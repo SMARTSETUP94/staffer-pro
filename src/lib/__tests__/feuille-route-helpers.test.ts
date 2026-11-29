@@ -21,6 +21,26 @@ function asg(employe_id: string, est_chef_jour = false): AssignationForResponsab
 }
 
 describe("resolveResponsable - fallback 4 niveaux", () => {
+  it("exclut le chef atelier au profit du référent terrain de la même affaire et du même jour", () => {
+    expect(resolveResponsable(aff, "2026-04-28", [
+      { ...asg("atelier", true), pole_planning: "atelier" },
+      { ...asg("terrain", true), pole_planning: "terrain" },
+    ], new Map())).toEqual({ id: "terrain", source: "chef_du_jour" });
+  });
+
+  it("conserve un chef du jour dont le pôle est NULL", () => {
+    expect(resolveResponsable(aff, "2026-04-28", [
+      { ...asg("historique", true), pole_planning: null },
+    ], new Map())).toEqual({ id: "historique", source: "chef_du_jour" });
+  });
+
+  it("ne choisit pas non plus un manutentionnaire atelier comme responsable terrain", () => {
+    expect(resolveResponsable(aff, "2026-04-28", [
+      { ...asg("atelier"), pole_planning: "atelier" },
+    ], new Map([["atelier", emp("atelier", { est_manutention: true })]])))
+      .toEqual({ id: null, source: null });
+  });
+
   it("1) prend le chef du jour si défini", () => {
     const employes = new Map([["e1", emp("e1")], ["e2", emp("e2", { est_manutention: true })]]);
     const r = resolveResponsable(

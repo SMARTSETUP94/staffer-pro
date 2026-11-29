@@ -93,7 +93,8 @@ export function useFeuilleRouteTableur({
           .in("statut", ["en_cours", "prospect"]),
         supabase
           .from("assignations")
-          .select("affaire_id, date, employe_id, est_chef_jour")
+          .select("affaire_id, date, employe_id, est_chef_jour, pole_planning")
+          .or("pole_planning.neq.atelier,pole_planning.is.null")
           .eq("historique_terrain", false)
           .gte("date", startISO)
           .lte("date", endISO),
@@ -135,6 +136,7 @@ export function useFeuilleRouteTableur({
           date: a.date,
           employe_id: a.employe_id,
           est_chef_jour: a.est_chef_jour ?? false,
+          pole_planning: a.pole_planning,
         }] : [],
       );
 

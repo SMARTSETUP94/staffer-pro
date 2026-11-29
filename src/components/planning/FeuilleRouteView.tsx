@@ -40,6 +40,7 @@ import { AssignationDialog } from "./AssignationDialog";
 interface ExtAssignation extends Assignation {
   type_operation: string | null;
   est_chef_jour: boolean;
+  pole_planning: string | null;
 }
 interface ExtAffaire extends Affaire {
   chef_projet_id: string | null;
@@ -84,7 +85,8 @@ export function FeuilleRouteView({ affaires, employes, metiers, initialDate }: P
     const [asgsRes, affsRes, profsRes] = await Promise.all([
       supabase
         .from("assignations")
-        .select("id, date, demi_journee, heures, affaire_id, employe_id, metier_id, devis_id, notes, statut_confirmation, type_operation, est_chef_jour")
+        .select("id, date, demi_journee, heures, affaire_id, employe_id, metier_id, devis_id, notes, statut_confirmation, type_operation, est_chef_jour, pole_planning")
+        .or("pole_planning.neq.atelier,pole_planning.is.null")
         .eq("date", dateISO),
       supabase
         .from("affaires")
@@ -135,6 +137,7 @@ export function FeuilleRouteView({ affaires, employes, metiers, initialDate }: P
             date: a.date,
             employe_id: a.employe_id,
             est_chef_jour: a.est_chef_jour,
+            pole_planning: a.pole_planning,
           })),
           employesParId,
         );
@@ -174,7 +177,8 @@ export function FeuilleRouteView({ affaires, employes, metiers, initialDate }: P
     const endISO = format(dates[dates.length - 1], "yyyy-MM-dd");
     const { data: asgsRange } = await supabase
       .from("assignations")
-      .select("affaire_id, date, employe_id, metier_id, type_operation, est_chef_jour")
+      .select("affaire_id, date, employe_id, metier_id, type_operation, est_chef_jour, pole_planning")
+      .or("pole_planning.neq.atelier,pole_planning.is.null")
       .gte("date", startISO)
       .lte("date", endISO);
 
@@ -196,6 +200,7 @@ export function FeuilleRouteView({ affaires, employes, metiers, initialDate }: P
               date: a.date,
               employe_id: a.employe_id,
               est_chef_jour: a.est_chef_jour,
+              pole_planning: a.pole_planning,
             })),
           employesParId,
         );

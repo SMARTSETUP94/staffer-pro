@@ -35,6 +35,8 @@ export interface AssignationForResponsable {
   date: string; // yyyy-MM-dd
   employe_id: string;
   est_chef_jour: boolean;
+  /** Les anciennes affectations sans pôle restent des candidates terrain. */
+  pole_planning?: string | null;
 }
 
 export interface EmployeForResponsable {
@@ -56,8 +58,10 @@ export function resolveResponsable(
   assignationsJour: AssignationForResponsable[],
   employesParId: Map<string, EmployeForResponsable>,
 ): ResponsableResult {
+  // Même règle que les lecteurs : pole_planning IS DISTINCT FROM 'atelier'.
+  const terrain = assignationsJour.filter((a) => a.pole_planning !== "atelier");
   // 1) Chef du jour
-  const chefJour = assignationsJour.find(
+  const chefJour = terrain.find(
     (a) => a.affaire_id === affaire.id && a.date === dateISO && a.est_chef_jour,
   );
   if (chefJour) {
@@ -70,7 +74,7 @@ export function resolveResponsable(
   }
 
   // 3) Manutention parmi les staffés du jour
-  const staffes = assignationsJour.filter(
+  const staffes = terrain.filter(
     (a) => a.affaire_id === affaire.id && a.date === dateISO,
   );
   for (const a of staffes) {

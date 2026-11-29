@@ -58,6 +58,7 @@ interface ExtAssignation {
   metier_id: number;
   type_operation: string | null;
   est_chef_jour: boolean;
+  pole_planning: string | null;
 }
 
 interface ProfileLite {
@@ -108,7 +109,8 @@ export async function exportPlanningZip(opts: ExportZipOpts): Promise<{
   const [asgsRes, affsRes, profsRes] = await Promise.all([
     supabase
       .from("assignations")
-      .select("affaire_id, date, employe_id, metier_id, type_operation, est_chef_jour")
+      .select("affaire_id, date, employe_id, metier_id, type_operation, est_chef_jour, pole_planning")
+      .or("pole_planning.neq.atelier,pole_planning.is.null")
       .gte("date", startISO)
       .lte("date", endISO),
     supabase
@@ -152,6 +154,7 @@ export async function exportPlanningZip(opts: ExportZipOpts): Promise<{
           date: a.date,
           employe_id: a.employe_id,
           est_chef_jour: a.est_chef_jour,
+          pole_planning: a.pole_planning,
         })),
         employesParId,
       );

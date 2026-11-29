@@ -1,5 +1,11 @@
 # Roadmap
 
+## Séparation des chefs atelier / terrain — 29 novembre 16:06
+- [x] Exclure pole_planning atelier des lecteurs feuille de route (vue, tableur, Excel, ZIP), en conservant les pôles NULL.
+- [x] 62 tests ciblés réussis, build OK ; chef atelier exclu et pôle NULL conservé. Aucune migration, donnée ou notification modifiée, aucune publication.
+- [ ] Chef atelier : attend la décision de Gabin sur la modification de l’index et du déclencheur ; ne rien appliquer.
+- [ ] Interface référent terrain : lot suivant, règle existante d’un seul référent conservée, aucune migration autorisée.
+
 ## Planning quotidien simplifié — 29 novembre 14:21
 - [x] Case quotidienne, présents seulement, deux affaires ou premier code +N ; légende limitée aux codes affichés.
 - [x] 33 tests réussis ; banc 40 personnes fictives à 1920×1080, 1366×768 et 390×844 sans débordement, pagination/pause vérifiées ; aucune migration ni donnée réelle modifiée.
