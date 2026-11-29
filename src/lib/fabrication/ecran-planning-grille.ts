@@ -5,8 +5,8 @@ export const PLANNING_PAUSE_MS = 60_000;
 export const PLANNING_ROW_ATELIER_PX = 44;
 export const PLANNING_ROW_METIER_MAX_PX = 74;
 export const PLANNING_ROW_METIER_MIN_PX = 44;
-/** Badge « ★ chef » : désactivé tant qu'aucune saisie atelier fiable n'existe (voir compte rendu). */
-export const PLANNING_BADGE_CHEF_ACTIF: boolean = false;
+/** Badge « ★ chef » : actif depuis la migration 0167 (chef du jour saisi dans le Planning atelier, un par chantier et par jour). */
+export const PLANNING_BADGE_CHEF_ACTIF: boolean = true;
 
 export type AffaireJour = { code: string; nom: string; couleur: number };
 export type PersonneGrille = {

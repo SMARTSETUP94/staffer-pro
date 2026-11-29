@@ -77,3 +77,11 @@ describe('semaineParPersonne', () => {
     expect(r[0].jours[1]).toEqual([]);
   });
 });
+import { estReferent as ref } from '@/lib/logistique/planning-semaine';
+describe('référent du jour (terrain)', () => {
+  const a = (id: string, emp: string, o = {}) => ({ id, employe_id: emp, dispos_intervenant_id: null, date: '2026-11-16', etape_id: 'e1', affaire_id: 'a', ...o });
+  it('l’étoile vaut pour toutes les étapes de la personne sur ce chantier ce jour-là, pas pour un autre jour, chantier ou collègue', () => {
+    const tous = [a('1', 'p1', { est_chef_jour: true }), a('2', 'p1', { etape_id: 'e2' }), a('3', 'p2'), a('4', 'p1', { date: '2026-11-17' }), a('5', 'p1', { affaire_id: 'b' })];
+    expect(tous.map(x => ref(x, tous))).toEqual([true, true, false, false, false]);
+  });
+});

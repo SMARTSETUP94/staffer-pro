@@ -16,3 +16,11 @@ export const modifierPersonneAtelier=createServerFn({method:"POST"}).middleware(
  if(data.retirer){let total=0;const ranges=data.jours?days.map(j=>({debut:j,fin:j})):[{debut:data.debut,fin:data.fin}];for(const range of ranges){const r=await context.supabase.rpc("planning_atelier_personne_retirer",{_affaire:data.affaire,_metier:data.metier,_personne:data.personne,_debut:range.debut,_fin:range.fin});if(r.error)throw new Error(r.error.message);total+=r.data??0;}return total;}
  const r=await context.supabase.rpc("planning_atelier_personne_ajouter",{_affaire:data.affaire,_metier:data.metier,_personne:data.personne,_origine:data.origine,_badge:data.badge,_jours:days});if(r.error)throw new Error(r.error.message);return r.data;
 });
+const chefJour=z.object({affaire:z.string().uuid(),personne:z.string().uuid(),debut:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),fin:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),jours:z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional(),chef:z.boolean()});
+/** Chef du jour atelier : mêmes droits que l'affectation (vérifiés en base) ; désigner remplace l'ancien chef du jour. */
+export const definirChefAtelier=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator((v:z.infer<typeof chefJour>)=>chefJour.parse(v)).handler(async({context,data})=>{
+ const days=joursAtelier(data.debut,data.fin,data.jours);if(!days.length||days.length>130)throw new Error("Choisir entre 1 et 130 jours ouvrés");
+ const ranges=data.jours?days.map(j=>({debut:j,fin:j})):[{debut:data.debut,fin:data.fin}];let total=0;
+ for(const range of ranges){const r=await context.supabase.rpc("planning_atelier_chef_jour_definir",{_affaire:data.affaire,_personne:data.personne,_debut:range.debut,_fin:range.fin,_chef:data.chef});if(r.error)throw new Error(r.error.message);total+=r.data??0;}
+ return total;
+});

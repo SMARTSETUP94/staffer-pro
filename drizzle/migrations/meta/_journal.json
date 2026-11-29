@@ -1170,6 +1170,13 @@
       "when": 1795967352046,
       "tag": "0166_fabrication_ecran_planning_couleurs",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1795977580303,
+      "tag": "0167_chef_du_jour_par_pole",
+      "breakpoints": true
     }
   ]
 }

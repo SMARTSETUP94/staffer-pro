@@ -36,7 +36,7 @@ beforeAll(async () => {
     INSERT INTO assignations(affaire_id,employe_id,date) VALUES('${A}','${P1}','${J}');
     INSERT INTO assignations(affaire_id,employe_id,date,historique_terrain) VALUES('${A}','${P2}','${J}',true);
   `);
-  const sql = readFileSync("docs/propositions/chef-du-jour-par-pole-a-approuver.sql", "utf8");
+  const sql = readFileSync("drizzle/migrations/0167_chef_du_jour_par_pole.sql", "utf8");
   const banc = sql.split("-- >>> BANC DEBUT")[1]?.split("-- >>> BANC FIN")[0];
   if (!banc) throw new Error("Section banc absente");
   await db.exec(banc);

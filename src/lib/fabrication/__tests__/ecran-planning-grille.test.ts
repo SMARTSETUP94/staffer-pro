@@ -79,7 +79,7 @@ describe('Planning écran — spécification finale', () => {
   it('nom court coupé au mot', () => {
     expect(nomCourt('The Ring')).toBe('The Ring'); expect(nomCourt('Salle Marseille The Ring')).toBe('Salle Marseille…');
   });
-  it('badge chef désactivé tant que la saisie atelier n’est pas fiable', () => expect(PLANNING_BADGE_CHEF_ACTIF).toBe(false));
+  it('badge chef actif (saisie fiable dans le Planning atelier depuis 0167)', () => expect(PLANNING_BADGE_CHEF_ACTIF).toBe(true));
   it('le contrat reste strict : ni demi-journée, ni absence, ni donnée sensible', () => {
     const row = l('Alice', '6064'); const dto = { jours: J, total: 1, lignes: [row] };
     expect(screenPlanningSchema.safeParse(dto).success).toBe(true);

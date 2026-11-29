@@ -7,4 +7,4 @@
 
 - Bureau display rules (units, names, history and active work) use pure shared helpers; safe source quantities come only through a guarded bureau RPC, never material purchase units, so counters remain consistent without exposing costs.
 
-- The screen chef badge stays behind PLANNING_BADGE_CHEF_ACTIF until Gabin decides on a reliable workshop entry; affair ids never reach screens, only a server-derived colour index.
+- The screen chef badge (PLANNING_BADGE_CHEF_ACTIF) is on since the workshop chef is entered in Planning atelier; it reads est_chef_jour of the first displayed day only and is never inferred; affair ids never reach screens, only a server-derived colour index.

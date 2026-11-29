@@ -1,5 +1,5 @@
 import { useState, type DragEvent } from 'react';
-import { AlertTriangle, Copy, MoreHorizontal, Pencil, Truck, UserPlus, History } from 'lucide-react';
+import { AlertTriangle, Copy, MoreHorizontal, Pencil, Star, Truck, UserPlus, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -22,12 +22,13 @@ const ALERTE = { rouge: 'ring-2 ring-destructive', orange: 'ring-2 ring-warning'
 
 export type CibleCopie = { etape: EtapeSemaine; jour: string };
 
-export function EtapeCarte({ e, jour, equipe, dispos, droits, focus, cibles, onCompleter, onModifier, onRenommer, onDrop, onCopier, onSemaineDerniere, onConfirmation, onRole, onRetirer }: {
+export function EtapeCarte({ e, jour, equipe, dispos, droits, focus, cibles, onCompleter, onModifier, onRenommer, onDrop, onCopier, onSemaineDerniere, onConfirmation, onRole, onRetirer, estReferent, onReferent }: {
   e: EtapeSemaine; jour: string; equipe: MembreEquipe[]; dispos: DispoPlanning[]; droits: boolean; focus?: boolean; cibles: CibleCopie[];
   onCompleter: () => void; onModifier: () => void; onRenommer: () => void; onDrop: (d: DragPayload) => void;
   onCopier: (cibles: CibleCopie[]) => void; onSemaineDerniere: () => void;
   onConfirmation: (a: AffectationSemaine, statut: string) => void; onRole: (a: AffectationSemaine, role: 'chef_equipe' | 'equipier') => void;
   onRetirer?: (a: AffectationSemaine, nom: string) => void;
+  estReferent?: (a: AffectationSemaine) => boolean; onReferent?: (a: AffectationSemaine, referent: boolean, portee: 'jour' | 'semaine') => void;
 }) {
   const [survol, setSurvol] = useState(false);
   const [choix, setChoix] = useState<Set<string>>(new Set());
@@ -58,9 +59,10 @@ export function EtapeCarte({ e, jour, equipe, dispos, droits, focus, cibles, onC
       </div>
       <ul className="flex flex-wrap gap-1.5">{equipe.map(({ a, p }) => {
         const s = p ? statutDispo(p, jour, dispos) : 'vide'; const al = p ? alerteDispo(s) : 'orange'; const conf = CONFIRMATION[a.confirmation ?? ''];
+        const ref = estReferent?.(a) ?? false;
         const chip = <span className="flex items-center gap-1">
           <span className="flex size-6 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">{initiales(p)}</span>
-          {p && <PastilleDispo statut={s} />}<span>{p ? `${p.nom} ${p.prenom}` : 'À vérifier'}</span>
+          {p && <PastilleDispo statut={s} />}{ref && <Star aria-label="Référent du jour" className="size-3.5 shrink-0 fill-warning text-warning" />}<span>{p ? `${p.nom} ${p.prenom}` : 'À vérifier'}</span>
           {a.role === 'chef_equipe' && <span className="rounded bg-primary px-1 text-[10px] text-primary-foreground">Chef</span>}
           {conf && <span className={`rounded px-1 text-[10px] ${conf.cls}`}>{conf.label}</span>}
         </span>;
@@ -71,6 +73,9 @@ export function EtapeCarte({ e, jour, equipe, dispos, droits, focus, cibles, onC
             {Object.entries(CONFIRMATION).map(([k, v]) => <DropdownMenuItem key={k} onClick={() => onConfirmation(a, k)}>{v.label}</DropdownMenuItem>)}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => onRole(a, a.role === 'chef_equipe' ? 'equipier' : 'chef_equipe')}>{a.role === 'chef_equipe' ? 'Retirer le rôle chef' : 'Marquer chef d’équipe'}</DropdownMenuItem>
+            {onReferent && !a.historique && <><DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => onReferent(a, !ref, 'jour')}>{ref ? 'Retirer le référent du jour' : 'Désigner référent du jour'}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onReferent(a, !ref, 'semaine')}>{ref ? 'Retirer le référent jusqu’à dimanche' : 'Désigner référent jusqu’à dimanche'}</DropdownMenuItem></>}
             {onRetirer && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onRetirer(a, p ? `${p.prenom ?? ''} ${p.nom ?? ''}`.trim() : 'cette personne')}>Retirer de l’équipe</DropdownMenuItem></>}
           </DropdownMenuContent></DropdownMenu> : chip}
         </li>;

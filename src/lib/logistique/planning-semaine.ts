@@ -2,13 +2,19 @@
 import { memePersonne, statutDispo, alerteDispo, heureCourte, horaire, type AffectationPlanning, type DispoPlanning, type EtapePlanning, type PersonnePlanning } from '@/lib/imports/planning-equipes';
 
 export type EtapeSemaine = EtapePlanning & { affaire_id: string; permis_requis?: string[] | null; caces_requis?: string[] | null; caces_autre_requis?: string | null; vehicule?: string | null };
-export type AffectationSemaine = AffectationPlanning & { id: string; confirmation?: string | null };
+export type AffectationSemaine = AffectationPlanning & { id: string; confirmation?: string | null; est_chef_jour?: boolean; historique?: boolean };
 export type PersonneSemaine = PersonnePlanning & { telephone?: string | null };
 
 const PERMIS_COUVRE: Record<string, string[]> = { B: ['B', 'C', 'CE'], C: ['C', 'CE'], CE: ['CE'] };
 
 export function equipeDe<P extends PersonnePlanning>(e: { id: string }, jour: string, affectations: AffectationSemaine[], personnes: P[]) {
   return affectations.filter(a => a.etape_id === e.id && a.date === jour).map(a => ({ a, p: personnes.find(p => memePersonne(p, a)) }));
+}
+
+/** Référent du jour : un seul par chantier et par jour sur le terrain ; l'étoile vaut pour toutes les étapes de la personne sur ce chantier ce jour-là. */
+export function estReferent(a: AffectationSemaine, affectations: AffectationSemaine[]) {
+  return affectations.some(x => x.est_chef_jour === true && x.affaire_id === a.affaire_id && x.date === a.date
+    && (a.employe_id ? x.employe_id === a.employe_id : !!a.dispos_intervenant_id && x.dispos_intervenant_id === a.dispos_intervenant_id));
 }
 
 export type Besoin = { label: string; couvert: boolean };

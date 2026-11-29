@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { ajouterJours, libelleJour } from '@/lib/dispos';
-import { MessageCircle, Phone, MapPin } from 'lucide-react';
+import { MessageCircle, Phone, MapPin, Star } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { personnesStaffees, memePersonne, statutDispo, alerteDispo, dispoNonStaffes, libelleCase, horaire, type DispoPlanning } from '@/lib/imports/planning-equipes';
-import { equipeDe, equipeACopier, filtrerEtapes, messageWhatsappJour, missionsPersonne, type Alerte, type AffectationSemaine, type EtapeSemaine, type FiltresPlanning, type PersonneSemaine } from '@/lib/logistique/planning-semaine';
+import { equipeDe, equipeACopier, estReferent, filtrerEtapes, messageWhatsappJour, missionsPersonne, type Alerte, type AffectationSemaine, type EtapeSemaine, type FiltresPlanning, type PersonneSemaine } from '@/lib/logistique/planning-semaine';
 import { ETAPE_LABELS } from '@/lib/logistique/etapes';
 import { EtapeDialog } from '@/components/logistique/EtapeDialog';
 import type { EtapeLogistique } from '@/hooks/use-etapes-logistiques';
@@ -127,12 +127,22 @@ export function PlanningEquipes({ debut, vue, filtres, alertes, focus }: { debut
     const { error } = await updateAssignation(a.id, { ...patch, ...(patch.statut_confirmation === 'confirmee' ? { confirmee_le: new Date().toISOString() } : {}) } as never);
     if (error) toast.error('Modification impossible', { description: error.message }); else await rafraichir();
   }
+  /** Référent du jour : un seul par chantier et par jour (l'ancien est remplacé en base) ; seuls les jours où la personne est sur ce chantier sont touchés. */
+  async function definirReferent(a: AffectationSemaine, referent: boolean, portee: 'jour' | 'semaine') {
+    const personne = a.employe_id ?? a.dispos_intervenant_id; if (!personne) return;
+    const { data, error } = await supabase.rpc('planning_terrain_referent_definir', { _affaire: a.affaire_id, _personne: personne, _debut: a.date, _fin: portee === 'semaine' ? ajouterJours(debut, 6) : a.date, _referent: referent });
+    if (error) { toast.error('Modification impossible', { description: error.message }); return; }
+    if (data) toast.success(referent ? `Référent désigné sur ${data} jour(s)` : `Référent retiré sur ${data} jour(s)`, referent ? { description: 'Un seul référent par chantier et par jour : l’ancien est remplacé.' } : undefined);
+    else toast.info('Rien à modifier sur ces jours');
+    await rafraichir();
+  }
+  const etoile = (a: AffectationSemaine) => estReferent(a, affectations) && <Star aria-label="Référent du jour" className="size-3.5 shrink-0 fill-warning text-warning" />;
   const ciblesCopie = (e: EtapeSemaine, jour: string): CibleCopie[] => dates.filter(d => d > jour).flatMap(d => toutes.filter(x => x.date <= d && x.fin >= d && (x.id === e.id || (x.affaire_id === e.affaire_id && x.type === e.type))).map(x => ({ etape: x, jour: d })));
 
   const caseAffectation = (a: Affectation, p: Personne) => {
     const e = etapeDe(a.etape_id); const al = alerteDispo(statutDispo(p, a.date, dispos));
     return <button type="button" key={a.id} disabled={!droits || !a.etape_id} onClick={() => void ouvrirEtape(a.etape_id)} className={`flex w-full flex-wrap items-center justify-center gap-1 rounded bg-primary/10 px-1 py-0.5 text-primary enabled:hover:bg-primary/20 ${al ? ALERTE[al] : ''}`} title={al === 'rouge' ? 'Staffé alors que pas dispo' : al === 'orange' ? 'Staffé sans réponse dispo' : undefined}>
-      <span>{e ? libelleCase(e, ETAPE_LABELS) : 'Étape'}</span>{a.role === 'chef_equipe' && <span className="rounded bg-primary px-1 text-[10px] text-primary-foreground">Chef</span>}
+      {etoile(a)}<span>{e ? libelleCase(e, ETAPE_LABELS) : 'Étape'}</span>{a.role === 'chef_equipe' && <span className="rounded bg-primary px-1 text-[10px] text-primary-foreground">Chef</span>}
     </button>;
   };
 
@@ -157,7 +167,8 @@ export function PlanningEquipes({ debut, vue, filtres, alertes, focus }: { debut
           focus={focus?.etape_id === e.id && (!focus.jour || focus.jour === jour)} cibles={ciblesCopie(e, jour)}
           onCompleter={() => setCompleter({ etape: e, jour })} onModifier={() => void ouvrirEtape(e.id)} onRenommer={() => ouvrirRenommer(e)}
           onDrop={d => void surDrop(d, e, jour)} onCopier={c => void copierEquipe(e, jour, c)} onSemaineDerniere={() => void semaineDerniere(e, jour)}
-          onConfirmation={(a, s) => void majAffectation(a, { statut_confirmation: s as 'en_attente' | 'confirmee' | 'refusee' })} onRole={(a, r) => void majAffectation(a, { role_terrain: r })} onRetirer={(a, n) => void retirer(a, n)} />)}</div>
+          onConfirmation={(a, s) => void majAffectation(a, { statut_confirmation: s as 'en_attente' | 'confirmee' | 'refusee' })} onRole={(a, r) => void majAffectation(a, { role_terrain: r })} onRetirer={(a, n) => void retirer(a, n)}
+          estReferent={a => estReferent(a, affectations)} onReferent={(a, r, portee) => void definirReferent(a, r, portee)} />)}</div>
       </div>;
     })}
     <PanneauCompleter cible={completer} onClose={() => setCompleter(null)} personnes={personnes} dispos={dispos} affectations={affectations} etapes={toutes} onAjouter={async p => { if (completer) await affecter(p, completer.etape.id, completer.jour); }} />
@@ -194,7 +205,7 @@ function VueChef({ dates, etapes, affectations, personnes }: { dates: string[]; 
         <p className="text-sm">{e.nom}</p>
         {e.lieu && <a className="flex items-center gap-1 text-sm text-primary underline" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.lieu)}`} target="_blank" rel="noreferrer"><MapPin className="size-4" />{e.lieu}</a>}
         {e.note && <p className="text-sm text-muted-foreground">{e.note}</p>}
-        <ul className="space-y-1">{equipeDe(e, jour, affectations, personnes).map(({ a, p }) => <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm"><span className="font-medium">{p ? `${p.nom} ${p.prenom}` : 'À vérifier'}</span>{a.role === 'chef_equipe' && <span className="rounded bg-primary px-1 text-[10px] text-primary-foreground">Chef</span>}{p?.telephone && <a className="flex items-center gap-1 text-primary underline" href={`tel:${p.telephone.replace(/\s/g, '')}`}><Phone className="size-3" />{p.telephone}</a>}</li>)}</ul>
+        <ul className="space-y-1">{equipeDe(e, jour, affectations, personnes).map(({ a, p }) => <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">{estReferent(a, affectations) && <Star aria-label="Référent du jour" className="size-3.5 shrink-0 fill-warning text-warning" />}<span className="font-medium">{p ? `${p.nom} ${p.prenom}` : 'À vérifier'}</span>{a.role === 'chef_equipe' && <span className="rounded bg-primary px-1 text-[10px] text-primary-foreground">Chef</span>}{p?.telephone && <a className="flex items-center gap-1 text-primary underline" href={`tel:${p.telephone.replace(/\s/g, '')}`}><Phone className="size-3" />{p.telephone}</a>}</li>)}</ul>
       </article>)}</div>)}
   </section>;
 }

@@ -9,8 +9,9 @@
 - [x] Atelier exclu uniquement du choix du responsable (resolveResponsable) ; les lecteurs feuille de route / ZIP relisent toutes les lignes (91 lignes atelier réelles, 6064 et 6028, y figuraient).
 - [x] 62 tests ciblés réussis, build OK ; chef atelier exclu et pôle NULL conservé. Aucune migration, donnée ou notification modifiée, aucune publication.
 - [x] Décision de Gabin (29/11 18:22) : un chef par chantier, par jour et par pôle. SQL rédigé dans docs/propositions/chef-du-jour-par-pole-a-approuver.sql, 7 essais réussis sur PostgreSQL jetable ; rien appliqué.
-- [ ] Attend l’accord sur ce SQL (index + déclencheur non additifs) avant application.
-- [ ] Après accord : appliquer, puis étoile / case « Chef du jour » / menu contextuel du Planning atelier, badge et tri des écrans atelier, étoile + désigner / retirer du planning logistique, essais 390 et 1 366 px avec captures.
+- [x] Accord reçu (29/11 18:38) : migration 0167 appliquée, ligne chef existante intacte.
+- [x] Planning atelier : étoile dans les barres, case « Chef du jour » à l’ajout, menu et clic droit « Désigner / Retirer ». Écrans : badge « ★ chef » et tri activés. Planning logistique : étoile et « Désigner / Retirer référent » (jour ou jusqu’à dimanche).
+- [x] Banc fictif e2e/chef-du-jour (base en mémoire, 0167 telle quelle) : parcours 1 366 et 390 px réussis, captures livrées. Fuseau : affichages bureau remis comme avant. Rien publié.
 
 ## Planning quotidien simplifié — 29 novembre 14:21
 - [x] Case quotidienne, présents seulement, deux affaires ou premier code +N ; légende limitée aux codes affichés.

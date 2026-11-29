@@ -1,4 +1,4 @@
--- PROPOSITION — NON APPLIQUÉE (29/11). Chef du jour : UN par chantier, par jour ET PAR PÔLE.
+-- 0167 — Chef du jour : UN par chantier, par jour ET PAR PÔLE (accord donné le 29/11).
 -- Décision de Gabin : un chef atelier et un référent terrain de la même affaire peuvent coexister le même jour.
 -- Aucune colonne, aucune table, aucune donnée modifiée. État lu le 29/11 : 91 lignes atelier (0 chef),
 -- 442 lignes terrain (0 chef), 1 ligne de l'ancien planning (pôle vide, chef) : elle satisfait le nouvel index.

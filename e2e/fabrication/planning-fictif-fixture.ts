@@ -28,6 +28,9 @@ export function planningFictif(cas: CasPlanning): ScreenPlanning & { today: stri
       }
     });
   });
+  // Un chef du jour par chantier et par jour (règle 0167) : la première personne rencontrée.
+  const vus = new Set<string>();
+  for (const x of lignes) { const k = `${x.date}:${x.chantier_code}`; if (!vus.has(k)) { vus.add(k); x.chef = true; } }
   // Couleur comme le lecteur : rang du numéro parmi les affaires présentes dans la fenêtre.
   const rangs = [...new Set(lignes.map(x => x.chantier_code))].sort();
   for (const x of lignes) x.couleur = rangs.indexOf(x.chantier_code) % 12;

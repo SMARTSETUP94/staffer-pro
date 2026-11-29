@@ -28,7 +28,7 @@ async def main():
     head=page.locator('.ae-pl-col').first.locator('.ae-pl-head')
     await expect(head.locator('.ae-pl-today h3 span').first).to_have_text('Aujourd’hui')
     await expect(head).to_contain_text('présents'); await expect(page.locator('.ae-pl')).not_to_contain_text('Absent'); await expect(page.locator('.ae-pl')).not_to_contain_text('absents')
-    await expect(page.locator('.ae-pl-chef')).to_have_count(0)
+    await expect(page.locator('.ae-pl-chef').first).to_have_text('★ chef')
     await expect(head.locator('.ae-pl-weekend')).to_have_count(1 if cas=='samedi' else 0)
     await expect(page.locator('.ae-pl-col').first.locator('.ae-pl-body')).not_to_contain_text('Galerie des couleurs')
     await page.screenshot(path=str(OUT/f'atelier-{cas}-{w}.png'))

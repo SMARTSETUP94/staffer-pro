@@ -11497,6 +11497,16 @@ export type Database = {
         Returns: Json
       }
       pipeline_regularisation: { Args: { _executer?: boolean }; Returns: Json }
+      planning_atelier_chef_jour_definir: {
+        Args: {
+          _affaire: string
+          _chef: boolean
+          _debut: string
+          _fin: string
+          _personne: string
+        }
+        Returns: number
+      }
       planning_atelier_ecriture_autorisee: { Args: never; Returns: boolean }
       planning_atelier_enregistrer: {
         Args: {
@@ -11577,6 +11587,16 @@ export type Database = {
       }
       planning_terrain_lire_autorise: { Args: never; Returns: boolean }
       planning_terrain_references: { Args: never; Returns: Json }
+      planning_terrain_referent_definir: {
+        Args: {
+          _affaire: string
+          _debut: string
+          _fin: string
+          _personne: string
+          _referent: boolean
+        }
+        Returns: number
+      }
       planning_terrain_semaine: {
         Args: { _debut: string; _fin: string }
         Returns: Json
