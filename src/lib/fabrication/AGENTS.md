@@ -10,3 +10,5 @@
 - The screen chef badge (PLANNING_BADGE_CHEF_ACTIF) is on since the workshop chef is entered in Planning atelier; it reads est_chef_jour of the first displayed day only and is never inferred; affair ids never reach screens, only a server-derived colour index.
 - A screen leaves to pairing and drops cached data only on a confirmed revocation (42501 from the identity RPC, or missing cookie); network cuts and transient failures keep the last data, so wall screens stay readable offline without leaking after revocation.
 - Screens self-reload on a new published build by comparing the page's /assets/ file signature (5 min and on reconnect), only when idle; the pairing cookie survives, so no build id or config change is needed.
+
+- Workshop screens are told of atelier assignment changes by data-free statement triggers on assignations (existing private trade topics); the 30 s planning re-read stays as fallback because missed signals are not replayed.

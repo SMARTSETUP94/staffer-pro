@@ -1,0 +1,1 @@
+- Planning atelier/BE reads full quotes only for chantiers whose per-trade hours are used (pure chantiersUtiles in planning-simple.server.ts), BE hours alone for the rest; this keeps bars and weekly load identical while cutting round trips.

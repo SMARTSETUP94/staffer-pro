@@ -21,6 +21,8 @@ export async function createIsolatedDatabase(root: string) {
   for (const file of ['fabrication-etape-1-v2.sql','fabrication-etape-2.sql','fabrication-badges-sources.sql','fabrication-ecran-planning-additif.sql','fabrication-ecran-planning-couleur-chef-additif.sql']) {
     await db.exec(readFileSync(resolve(root, 'docs/propositions', file), 'utf8'));
   }
+  // Migration 0168 exécutée telle quelle : les déclencheurs écrivent leurs signaux dans realtime.test_events.
+  await db.exec(readFileSync(resolve(root, 'drizzle/migrations/0168_fabrication_ecran_planning_temps_reel.sql'), 'utf8'));
   const listeners = new Set<() => void>();
   async function rpc(name: string, args: Record<string, unknown> = {}, admin = false) {
     if (!/^fabrication_[a-z_]+$/.test(name)) throw new Error('RPC interdite');
@@ -73,5 +75,12 @@ export async function createIsolatedDatabase(root: string) {
     const ticket=newScreenToken();await rpc('fabrication_ecran_appairage_creer',{_poste:id,_empreinte:await hashScreenToken(ticket)},true);
     postes.push({id,libelle,ticket});
   }
-  return {db,rpc,gateway,listeners,postes,planPiece:planPiece.id,pieces,close:()=>db.close()};
+  // Relais local : remplace le transport Cloud ; ne prévient les écrans que si le déclencheur a émis un signal.
+  async function ecrirePlanning(sqlText: string, params: unknown[] = []) {
+    const compte = async () => Number((await db.query<{n: number}>(`SELECT count(*)::int n FROM realtime.test_events WHERE event='changement' AND topic LIKE 'fabrication:metier:%'`)).rows[0]?.n ?? 0);
+    const avant = await compte(); await db.query(sqlText, params); const signaux = await compte() - avant;
+    if (signaux > 0) listeners.forEach(fn => fn());
+    return signaux;
+  }
+  return {db,rpc,gateway,listeners,ecrirePlanning,postes,planPiece:planPiece.id,pieces,close:()=>db.close()};
 }

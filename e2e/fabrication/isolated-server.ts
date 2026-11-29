@@ -59,6 +59,15 @@ const server=await createServer({
         const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(Buffer.from(chunk));
         const d=JSON.parse(Buffer.concat(chunks).toString()||'{}');
         if(req.method!=='POST'||req.headers.origin!=='http://127.0.0.1:8081')throw new Error('Origine refusée');
+        if(name==='planning-affectation'){
+          // Écritures directes fictives sur assignations, comme le ferait le Planning atelier du bureau.
+          const pole=d.terrain?null:'atelier';let signaux=0;
+          if(d.action==='ajouter'){await bank.db.query(`INSERT INTO employes(id,prenom,nom,metier_principal_id) VALUES('00000000-0000-0000-0000-000000000199','Denis','Fictif',3) ON CONFLICT DO NOTHING`);
+            signaux=await bank.ecrirePlanning(`INSERT INTO assignations(employe_id,affaire_id,metier_id,date,demi_journee,pole_planning) VALUES('00000000-0000-0000-0000-000000000199',$1,3,(clock_timestamp() AT TIME ZONE 'Europe/Paris')::date,'JOURNEE',$2)`,[AFFAIRE,pole]);}
+          else if(d.action==='chef')signaux=await bank.ecrirePlanning(`UPDATE assignations SET est_chef_jour=$1 WHERE employe_id='00000000-0000-0000-0000-000000000199' AND pole_planning='atelier'`,[Boolean(d.chef)]);
+          else signaux=await bank.ecrirePlanning(`DELETE FROM assignations WHERE employe_id='00000000-0000-0000-0000-000000000199' AND pole_planning IS NOT DISTINCT FROM $1`,[pole]);
+          json({signaux});return;
+        }
         if(name==='race'){raceEnabled=true;json({ok:true});return;}
         if(name==='revoke'){await bank.rpc('fabrication_ecran_poste_revoquer',{_poste:d.poste,_desactiver:true},true);json({ok:true});return;}
         if(name==='evidence'){json({mutations,validations:(await bank.db.query(`SELECT piece_id,acteur_libelle,evenement,reference_operation FROM fabrication_journal WHERE evenement IN ('termine','annule','signalement') ORDER BY survenu_le`)).rows,signals:(await bank.db.query('SELECT id,piece_id,motif,note,traite_le FROM fabrication_signalements')).rows});return;}

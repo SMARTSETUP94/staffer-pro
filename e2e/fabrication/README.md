@@ -31,3 +31,6 @@ Les cookies de test sont HttpOnly/SameSite=Lax sur HTTP local. Cela ne teste pas
 Deux contextes Chromium indépendants appairent « Peinture 2 » et « Peinture 1 ». Une barrière laisse arriver les deux requêtes HTTP de validation avant de les exécuter : un seul premier auteur est conservé, une seule validation est journalisée, et le second poste lit « Déjà terminé par … ». **PGlite sérialise les transactions sur une instance** : ce scénario ne prouve pas une course entre deux connexions PostgreSQL indépendantes.
 
 Le relais SSE de production est utilisé, mais ses abonnements Cloud sont remplacés par un relais local après les RPC SQL. Le transport Realtime Cloud n’est pas exercé. Un contrôle toutes les quinze secondes reste actif, et la révocation déclenche aussi le signal local. Les tests SQL séparés couvrent les politiques, l’annulation après le délai et les refus d’accès.
+## Signal temps réel du planning (0168)
+
+`python3 e2e/fabrication/temps-reel-planning-isole.py` : la migration 0168 est exécutée telle quelle ; `realtime.send` écrit dans une table de test et le relais local ne prévient l’écran que si le déclencheur a émis un signal. Le transport Realtime Cloud n’est pas exercé.

@@ -1177,6 +1177,13 @@
       "when": 1795977580303,
       "tag": "0167_chef_du_jour_par_pole",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1795988346632,
+      "tag": "0168_fabrication_ecran_planning_temps_reel",
+      "breakpoints": true
     }
   ]
 }
