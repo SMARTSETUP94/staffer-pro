@@ -79,7 +79,17 @@ const server=await createServer({
           const docs=z.object({total:z.number(),lignes:z.array(documentSchema)}).parse(await admin('fabrication_documents_lire',{_affaire:d.affaireId,_piece:d.pieceId,_debut:0,_limite:200}));
           const sig=z.object({total:z.number(),lignes:z.array(signalementSchema)}).parse(await admin('fabrication_signalements_lire',{_affaire:d.affaireId,_piece:d.pieceId,_debut:0,_limite:200}));
           const hist=historiqueSchema.parse(await admin('fabrication_historique_lire',{_affaire:d.affaireId,_debut:0,_limite:500}));
-          json({description:null,documents:docs.lignes.map(doc=>({...doc,url:null})),signalements:sig.lignes,historique:hist.lignes.filter(j=>j.piece_id===d.pieceId),historiqueTotal:hist.total});return;
+          const descr=await bank.db.query<{description_atelier:string|null}>('SELECT description_atelier FROM fabrication_pieces WHERE id=$1',[d.pieceId]);
+          json({description:descr.rows[0]?.description_atelier??null,documents:docs.lignes.map(doc=>({...doc,url:null})),signalements:sig.lignes,historique:hist.lignes.filter(j=>j.piece_id===d.pieceId),historiqueTotal:hist.total});return;
+        }
+        if(name==='saveScreenDescription'){await admin('fabrication_description_enregistrer',{_piece:d.piece,_description:d.description});json({saved:true});return;}
+        if(name==='modifierFabrication'&&['piece','metiers','heures','ajouter','eclater','reprendre'].includes(d.action)){
+          if(d.action==='piece'){const id=await admin('fabrication_piece_enregistrer',{_affaire:d.affaireId,_piece:d.pieceId,_version:d.version,_valeurs:d.valeurs});json({id,ids:[]});return;}
+          if(d.action==='metiers'){const id=await admin('fabrication_metiers_enregistrer',{_piece:d.pieceId,_metiers:d.metiers});json({id,ids:[]});return;}
+          if(d.action==='heures'){const id=await admin('fabrication_heures_enregistrer',{_piece:d.pieceId,_metier:d.metierId,_heures_unite:d.heures});json({id,ids:[]});return;}
+          if(d.action==='ajouter'){const ids=await admin('fabrication_liste_ajouter',{_affaire:d.affaireId,_lignes:d.lignes});json({id:null,ids});return;}
+          if(d.action==='eclater'){const ids=await admin('fabrication_eclater',{_piece:d.pieceId,_version:d.version,_reperes:d.reperes});json({id:null,ids});return;}
+          const result=await admin('fabrication_reprendre_devis',{_affaire:d.affaireId});json(result);return;
         }
         if(name==='modifierFabrication'&&d.action==='traiter'){await admin('fabrication_signalement_traiter',{_signalement:d.signalement,_reponse:d.reponse});json({id:null,ids:[]});return;}
         const {h}=await context();

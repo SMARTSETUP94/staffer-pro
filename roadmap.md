@@ -289,3 +289,11 @@
 - [x] Classeur Excel (xlsx-js-style chargé à la demande) + fenêtre « Version équipe » dans l'éditeur.
 - [x] PDF de la même synthèse (heures + matériaux par objet + synthèse) — landscape A4, jsPDF chargé à la demande.
 - [x] Entrée depuis la liste des devis + captures 390/1366 px + 11 tests (heures par unité, option hors total, ligne à la corbeille écartée, zéro mention de coût).
+
+## Recette production Fabrication — 29 novembre 2026
+- [x] Corriger rafraîchissement, noms, dimensions affichées, bandeau devis, historique, panneau et dialogue.
+- [x] Corriger filtre Écrans atelier, marge et ancienne URL.
+- [x] Mettre à jour uniquement les pièces 6064 autorisées ; fournir avant/après (340 → 40, 27 lignes conservées).
+- [x] Proposition SQL de reprise présentée séparément et testée en PostgreSQL jetable.
+- [ ] Application des redéfinitions de reprise : attend accord Gabin (unités, absence métier, ordre et dimensions des reprises futures).
+- [x] 105 tests et session Gabin à 390/1366 ; banc fictif collage/éclatement/enregistrement vérifié puis détruit ; rapport livré.

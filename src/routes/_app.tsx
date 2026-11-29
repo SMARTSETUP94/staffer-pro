@@ -54,7 +54,11 @@ function AppGuard() {
   });
 
   const modeSuivi = useFeatureFlag("deploiement_suivi_affaires");
-  const bloquee = modeSuivi && estPageAncienneMasquee(currentPath);
+  const ancienneFabrication = currentPath === "/fabrication" || currentPath === "/fabrication/";
+  const bloquee = modeSuivi && estPageAncienneMasquee(currentPath) && !ancienneFabrication;
+  useEffect(() => {
+    if (ancienneFabrication && user && rolesLoaded) navigate({ to: "/ecrans-atelier", replace: true });
+  }, [ancienneFabrication, user, rolesLoaded, navigate]);
   useEffect(() => {
     if (bloquee) {
       toast.info("Cette ancienne page n'est plus disponible.");
@@ -90,7 +94,7 @@ function AppGuard() {
     }
   }, [currentPath]);
 
-  if (loading || !rolesLoaded || !user || bloquee) {
+  if (loading || !rolesLoaded || !user || bloquee || ancienneFabrication) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

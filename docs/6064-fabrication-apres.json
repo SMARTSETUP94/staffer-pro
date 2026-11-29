@@ -1,0 +1,302 @@
+{
+  "pieces": [
+    {
+      "id": "19032dae-62e3-4023-a1c7-06b06d8d5c85",
+      "nom": "Bureau d'études – dessins graphiques et plans techniques",
+      "code": null,
+      "ordre": 1,
+      "quantite": 1.0,
+      "groupe_id": null,
+      "dimensions": "",
+      "supprime_le": "2026-11-29T13:53:29.752739+00:00"
+    },
+    {
+      "id": "43fd00f0-4376-459a-bb6a-56e3eae204ba",
+      "nom": "Chef monteur",
+      "code": null,
+      "ordre": 1,
+      "quantite": 1.0,
+      "groupe_id": null,
+      "dimensions": "",
+      "supprime_le": "2026-11-29T13:53:29.763419+00:00"
+    },
+    {
+      "id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": null,
+      "ordre": 1,
+      "quantite": 11.0,
+      "groupe_id": null,
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "e357b301-85d0-4c54-bb08-a25bddace679",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "02A",
+      "ordre": 1.001,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "9ca99362-c89a-4533-ae2e-2e4a7de390c4",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "03A",
+      "ordre": 1.002,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "2dc38b47-128f-48e9-b042-116bda0493ad",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "06A",
+      "ordre": 1.003,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "e0812587-c6d1-426e-9a22-e702b99c7527",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "07A",
+      "ordre": 1.004,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "7c38f869-7384-408d-835d-3d0d4b83af57",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "08A",
+      "ordre": 1.005,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "0ea10053-89b2-4fd1-841c-ac1855d01a81",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "09B",
+      "ordre": 1.006,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "b6e188bc-d07c-48ee-97f4-8157fb6808a8",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "10B",
+      "ordre": 1.007,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "0bc6f77e-9fb8-41e1-9365-3aed03b45b72",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "11B",
+      "ordre": 1.008,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "205aa281-b601-40b7-a59a-8633051e1700",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "11B-bis",
+      "ordre": 1.009,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "44659cfa-1227-430e-8f7c-7f812f62720a",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "12B",
+      "ordre": 1.01,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "d1bfeeba-5b8b-438e-a0cc-fca5b03b46aa",
+      "nom": "Modules arrondis niveau 1 – 02A, 03A, 06A, 07A, 08A, 09B, 10B, 11B, 11B-bis, 12B, 13B",
+      "code": "13B",
+      "ordre": 1.011,
+      "quantite": 1.0,
+      "groupe_id": "5a10a12b-e56f-482e-8849-adeca5ef483a",
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "79c6d7ae-aeaf-41c0-b41d-c5f99eef1a9a",
+      "nom": "Module niveau 1 01A – grand module droit 3500 x 1800 mm",
+      "code": null,
+      "ordre": 2,
+      "quantite": 1.0,
+      "groupe_id": null,
+      "dimensions": "3500 × 1800",
+      "supprime_le": null
+    },
+    {
+      "id": "da03c936-200b-4215-86bc-109685a9bed2",
+      "nom": "Modules niveau 1 04A et 05A – modules droits 2500 x 2000 mm",
+      "code": null,
+      "ordre": 3,
+      "quantite": 2.0,
+      "groupe_id": null,
+      "dimensions": "2500 × 2000",
+      "supprime_le": null
+    },
+    {
+      "id": "9474c99d-a40a-4ccd-9dc2-93b4b2983468",
+      "nom": "Modules arrondis niveau 2 – 02-01B à 02-13B (2500 x 2500 mm)",
+      "code": null,
+      "ordre": 4,
+      "quantite": 13.0,
+      "groupe_id": null,
+      "dimensions": "2500 × 2500",
+      "supprime_le": null
+    },
+    {
+      "id": "01d5ac22-fa5b-41ca-a2de-03693adb7331",
+      "nom": "Rampes droites niveau 1 (2500 à 4400 x 1850 mm)",
+      "code": null,
+      "ordre": 5,
+      "quantite": 2.0,
+      "groupe_id": null,
+      "dimensions": null,
+      "supprime_le": null
+    },
+    {
+      "id": "08b1e8dc-9ee6-4e17-9b4b-b6b105899655",
+      "nom": "Rampes droites niveau 2 (2500 à 4400 x 1850 mm)",
+      "code": null,
+      "ordre": 6,
+      "quantite": 2.0,
+      "groupe_id": null,
+      "dimensions": null,
+      "supprime_le": null
+    },
+    {
+      "id": "eea7559b-36e6-4bf4-8127-bc7a943efc26",
+      "nom": "Glissières au sol niveau 0 (prix au mètre linéaire)",
+      "code": null,
+      "ordre": 7,
+      "quantite": 1.0,
+      "groupe_id": null,
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "45f1119f-e039-4597-b3d7-17693f92954a",
+      "nom": "Lino imprimé au sol niveau 0 (prix au m²)",
+      "code": null,
+      "ordre": 8,
+      "quantite": 1.0,
+      "groupe_id": null,
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "b0fc6eab-ccf6-4ce2-817f-f94881f7eab6",
+      "nom": "Protections de piste – plexi garde-corps",
+      "code": null,
+      "ordre": 9,
+      "quantite": 1.0,
+      "groupe_id": null,
+      "dimensions": "",
+      "supprime_le": null
+    },
+    {
+      "id": "e5e7c6af-8bdf-4cd1-8594-7f9363cad684",
+      "nom": "Arche de départ",
+      "code": null,
+      "ordre": 10,
+      "quantite": 1.0,
+      "groupe_id": null,
+      "dimensions": "2205 × 995",
+      "supprime_le": null
+    },
+    {
+      "id": "a4b6fbfb-2c2b-4670-bfc7-89bc80460384",
+      "nom": "Paddock",
+      "code": null,
+      "ordre": 11,
+      "quantite": 2.0,
+      "groupe_id": null,
+      "dimensions": "1645 × 800 × 565",
+      "supprime_le": null
+    },
+    {
+      "id": "492e5327-5579-49f0-89a7-cfba995da1e3",
+      "nom": "Comptoir de bar en U",
+      "code": null,
+      "ordre": 12,
+      "quantite": 1.0,
+      "groupe_id": null,
+      "dimensions": "4210 × 1800 × 1000",
+      "supprime_le": null
+    },
+    {
+      "id": "f042e0ea-e0aa-4c72-a354-89d5612033ea",
+      "nom": "Meuble arrière-bar",
+      "code": null,
+      "ordre": 13,
+      "quantite": 1.0,
+      "groupe_id": null,
+      "dimensions": "4030 × 2350",
+      "supprime_le": null
+    },
+    {
+      "id": "99fbab64-920a-4987-8255-efc6a23ec6fb",
+      "nom": "Garde-corps 01, 02 et 03",
+      "code": null,
+      "ordre": 14,
+      "quantite": 1.0,
+      "groupe_id": null,
+      "dimensions": "1000",
+      "supprime_le": null
+    }
+  ],
+  "metiers": [
+    {
+      "total": 40.0,
+      "metier_id": 1,
+      "terminees": null
+    },
+    {
+      "total": 34.0,
+      "metier_id": 2,
+      "terminees": null
+    },
+    {
+      "total": 37.0,
+      "metier_id": 3,
+      "terminees": null
+    },
+    {
+      "total": 36.0,
+      "metier_id": 4,
+      "terminees": null
+    },
+    {
+      "total": 7.0,
+      "metier_id": 9,
+      "terminees": null
+    }
+  ],
+  "total_pieces": 40.0
+}

@@ -14,7 +14,7 @@ export function useActionsFabrication() {
    else if(data.action==='supprimer'&&result.suppression_id){const suppression=result.suppression_id;toast.success('Objet supprimé',{duration:6000,action:{label:'Annuler',onClick:()=>{void execute({action:'suppression_annuler',affaireId:data.affaireId,pieceId:data.pieceId,suppression});}}});}
    else if(data.action==='reprendre')toast.success(`${result.ajoutes??0} nouvel(s) objet(s) repris`);
    else toast.success('Enregistré');
-   void cache.invalidateQueries({queryKey:['fabrication-bureau']});return result;
+   await cache.invalidateQueries({queryKey:['fabrication-bureau'],refetchType:'all'});return result;
   } catch(error){toast.error(error instanceof Error?error.message:'Action impossible');return null;}
   finally{setBusy(false);}
  }

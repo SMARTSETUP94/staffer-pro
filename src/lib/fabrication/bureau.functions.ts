@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@/integrations/supabase/types';
 import { fabricationSchema, origineSchema, ecartSchema, heuresSchema, historiqueSchema, chantiersSchema, documentSchema, signalementSchema, valeursPieceSchema, repereSchema, ajoutSchema, metierSchema } from './contracts';
-import { checkFichier } from './helpers';
+import { checkFichier,evenementAtelier,chantierAVenir } from './helpers';
 type RPC = Extract<keyof Database['public']['Functions'],`fabrication_${string}`>;
 // Generated signatures omit PostgreSQL nullable arguments. Every input is validated below.
 async function rpc(client:SupabaseClient<Database>,name:RPC,args:Record<string,Json|undefined>) {
@@ -15,8 +15,11 @@ export const lireFabrication = createServerFn({method:'POST'}).middleware([requi
  let result=fabricationSchema.parse(await rpc(context.supabase,'fabrication_lire',{_affaire:data.affaireId,_debut:0,_limite:200}));
  if(result.total>10000)throw new Error('Liste de fabrication trop longue : limite de lecture 10 000 lignes');
  const origines:z.infer<typeof origineSchema>[]=[];
+ const sourceSchema=z.object({piece_id:z.string(),quantite_source:z.coerce.number(),unite_source:z.string()});
+ const quantites:z.infer<typeof sourceSchema>[]=[];
  for(let debut=0;debut<result.total;debut+=200){
   const page=debut===0?result:fabricationSchema.parse(await rpc(context.supabase,'fabrication_lire',{_affaire:data.affaireId,_debut:debut,_limite:200}));
+  quantites.push(...z.array(sourceSchema).parse(await rpc(context.supabase,'fabrication_quantites_sources_lire',{_affaire:data.affaireId,_pieces:page.pieces.map(p=>p.id)})));
   origines.push(...z.array(origineSchema).parse(await rpc(context.supabase,'fabrication_origines_lire',{_affaire:data.affaireId,_pieces:page.pieces.map(p=>p.id)})));
   if(debut>0)result={...result,pieces:[...result.pieces,...page.pieces],metiers:[...result.metiers,...page.metiers]};
  }
@@ -28,21 +31,31 @@ export const lireFabrication = createServerFn({method:'POST'}).middleware([requi
  if(docs.total>10000)throw new Error('Trop de documents de fabrication');
  for(let debut=200;debut<docs.total;debut+=200){const page=docSchema.parse(await rpc(context.supabase,'fabrication_documents_lire',{_affaire:data.affaireId,_piece:null,_debut:debut,_limite:200}));docs={...docs,lignes:[...docs.lignes,...page.lignes]};}
  const plans=Object.fromEntries(result.pieces.map(p=>[p.id,docs.lignes.filter(d=>d.piece_id===null||d.piece_id===p.id||d.piece_id===p.groupe_id).length]));
- return {...result,origines,ecarts,plans};
+ return {...result,pieces:result.pieces.map(p=>{const source=quantites.find(q=>q.piece_id===p.id&& !['u','ens','pce'].includes(q.unite_source));return source?{...p,quantite_source:source.quantite_source,unite_source:source.unite_source}:p;}),origines,ecarts,plans};
 });
 export const lireHeuresFabrication=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:{affaireId:string})=>affaireInput.parse(input)).handler(async({data,context})=>{
  let result=heuresSchema.parse(await rpc(context.supabase,'fabrication_heures_lire',{_affaire:data.affaireId,_debut:0,_limite:500}));
  if(result.total>60000)throw new Error('Trop de lignes d’heures');
  for(let debut=500;debut<result.total;debut+=500){const page=heuresSchema.parse(await rpc(context.supabase,'fabrication_heures_lire',{_affaire:data.affaireId,_debut:debut,_limite:500}));result={...result,lignes:[...result.lignes,...page.lignes]};}return result;
 });
-const histInput=z.object({affaireId:z.string().uuid().optional(),metierId:metierSchema.optional(),du:z.string().datetime().optional(),au:z.string().datetime().optional(),debut:z.number().int().min(0).default(0),tout:z.boolean().default(false)});
+const histInput=z.object({affaireId:z.string().uuid().optional(),metierId:metierSchema.optional(),du:z.string().datetime().optional(),au:z.string().datetime().optional(),debut:z.number().int().min(0).default(0),tout:z.boolean().default(false),toutAfficher:z.boolean().default(false)});
 export const lireHistoriqueFabrication=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:z.input<typeof histInput>)=>histInput.parse(input)).handler(async({data,context})=>{
- const args={_affaire:data.affaireId,_metier:data.metierId,_du:data.du,_au:data.au,_debut:data.debut,_limite:data.tout?500:50};
+ const args={_affaire:data.affaireId,_metier:data.metierId,_du:data.du,_au:data.au,_debut:0,_limite:500};
  let result=historiqueSchema.parse(await rpc(context.supabase,'fabrication_historique_lire',args));
- if(data.tout){if(result.total>20000)throw new Error('Plus de 20 000 événements : précisez la période avant export');for(let debut=500;debut<result.total;debut+=500){const p=historiqueSchema.parse(await rpc(context.supabase,'fabrication_historique_lire',{...args,_debut:debut}));result={...result,lignes:[...result.lignes,...p.lignes]};}}return result;
+ if(result.total>20000)throw new Error('Plus de 20 000 événements : précisez la période');
+ for(let debut=500;debut<result.total;debut+=500){const p=historiqueSchema.parse(await rpc(context.supabase,'fabrication_historique_lire',{...args,_debut:debut}));result={...result,lignes:[...result.lignes,...p.lignes]};}
+ const lignes=data.toutAfficher?result.lignes:result.lignes.filter(j=>evenementAtelier(j.evenement));
+ return {total:lignes.length,lignes:data.tout?lignes:lignes.slice(data.debut,data.debut+50)};
 });
 const chantiersInput=z.object({filtre:z.enum(['a_venir','affiches','masques','montages_seuls','tous']).default('a_venir'),debut:z.number().int().min(0).default(0)});
-export const lireChantiersFabrication=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:z.input<typeof chantiersInput>)=>chantiersInput.parse(input)).handler(async({data,context})=>chantiersSchema.parse(await rpc(context.supabase,'fabrication_chantiers_lire',{_filtre:data.filtre,_debut:data.debut,_limite:100})));
+export const lireChantiersFabrication=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:z.input<typeof chantiersInput>)=>chantiersInput.parse(input)).handler(async({data,context})=>{
+ if(data.filtre!=='a_venir')return chantiersSchema.parse(await rpc(context.supabase,'fabrication_chantiers_lire',{_filtre:data.filtre,_debut:data.debut,_limite:100}));
+ let result=chantiersSchema.parse(await rpc(context.supabase,'fabrication_chantiers_lire',{_filtre:'tous',_debut:0,_limite:200}));
+ if(result.total>10000)throw new Error('Plus de 10 000 chantiers : précisez le filtre');
+ for(let debut=200;debut<result.total;debut+=200){const page=chantiersSchema.parse(await rpc(context.supabase,'fabrication_chantiers_lire',{_filtre:'tous',_debut:debut,_limite:200}));result={...result,lignes:[...result.lignes,...page.lignes]};}
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const lignes=result.lignes.filter(c=>chantierAVenir(c,today));return {total:lignes.length,lignes:lignes.slice(data.debut,data.debut+100)};
+});
 const panneauInput=affaireInput.extend({pieceId:z.string().uuid()});
 export const lirePanneauFabrication=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:z.input<typeof panneauInput>)=>panneauInput.parse(input)).handler(async({data,context})=>{
  const docPage=z.object({total:z.number(),lignes:z.array(documentSchema)});const sigPage=z.object({total:z.number(),lignes:z.array(signalementSchema)});

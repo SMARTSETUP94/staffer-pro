@@ -2,3 +2,5 @@
 - Screen privileged access is confined to fixed service-only RPCs that validate session, trade and displayed target in each transaction; never select bureau, quote or contact tables directly for a screen.
 - Screen files are served through a cookie-verified proxy, and private Realtime doorbells are relayed through per-request SSE clients; never send storage paths or privileged tokens to browsers.
 - Keep the pure gateway transport-injectable for disposable PostgreSQL/HTTP integration tests; no fixture or bypass may enter production handlers.
+
+- Bureau display rules (units, names, history and active work) use pure shared helpers; safe source quantities come only through a guarded bureau RPC, never material purchase units, so counters remain consistent without exposing costs.

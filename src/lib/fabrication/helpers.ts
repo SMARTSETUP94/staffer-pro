@@ -63,3 +63,27 @@ export const formatHeures=(n:number)=>`${n.toLocaleString('fr-FR',{maximumFracti
 const NOMS_METIERS:Record<number,string>={1:'Menuiserie',2:'Métallerie',3:'Peinture',4:'Numérique',5:'Tapisserie',9:'Impression UV'};
 export const libelleMetier=(id:number)=>NOMS_METIERS[id]??'—';
 export const bureauRoleAutorise=(roles:readonly string[],ecrans=false)=>!roles.includes('ecran_atelier')&&!roles.includes('atelier_metier')&&roles.some(r=>['admin','bureau_etude','commercial','chef_chantier',...(ecrans?['atelier_chef']:[])].includes(r));
+
+/** Only explicit sales units are interpreted; material purchase units are not sales units. */
+export function uniteVenteLibelle(nom:string):string {
+ const value=norm(nom);
+ if(/prix au (?:metre lineaire|ml)\b/.test(value))return 'ml';
+ if(/prix au (?:m[²2]|metre carre)/.test(value))return 'm²';
+ if(/prix au (?:m[³3]|metre cube)/.test(value))return 'm³';
+ if(/prix (?:a l.heure|par heure)/.test(value))return 'h';
+ if(/\bforfait\b/.test(value))return 'forfait';
+ return 'u';
+}
+export function quantiteFabrication(quantite:number,unite:string):number {return ['u','ens','pce'].includes(unite.trim().toLowerCase())?quantite:1;}
+export function nomRepere(nom:string,code:string|null|undefined):string {
+ if(!code)return nom;
+ let result=nom.replace(new RegExp(`^${code.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\s*[·–—-]?\\s*`,'i'),'');
+ // Strip only a suffix made of codes; preserve prose, dimensions and single codes in a title.
+ result=result.replace(/\s*[–—-]\s*\d{1,4}[A-Za-z](?:-[A-Za-z]+)?(?:\s*[,;…]\s*\d{1,4}[A-Za-z](?:-[A-Za-z]+)?)+(?:[.…]*)\s*$/,'');
+ return result.trim();
+}
+export function dimensionsCompletes(value:string|null):string|null {return value&&/^\s*\d+(?:[.,]\d+)?\s*[×x]\s*\d+(?:[.,]\d+)?(?:\s*[×x]\s*\d+(?:[.,]\d+)?)?\s*(?:mm|cm|m)?\s*$/i.test(value)?value:null;}
+export const EVENEMENTS_ATELIER=new Set(['termine','rouvert','signalement','signale']);
+export const evenementAtelier=(evenement:string)=>EVENEMENTS_ATELIER.has(evenement);
+export const libelleEvenement=(evenement:string)=>({modifie:'Modifié',metiers:'Métiers modifiés',document:'Document rattaché',signalement:'Signalé',traite:'Traité',affichage:'Affichage modifié',cree:'Créé',eclate:'Éclaté',termine:'Terminé',rouvert:'Rouvert',signale:'Signalé',annule:'Annulé',validation_annulee:'Annulé',supprime:'Supprimé',suppression_annulee:'Suppression annulée',regroupe:'Regroupé',duplique:'Dupliqué',photo:'Photo ajoutée',photo_ajoutee:'Photo ajoutée',piece_modifiee:'Modifié',metiers_modifies:'Métiers modifiés',signalement_traite:'Signalement traité',affichage_modifie:'Affichage modifié',document_rattache:'Document rattaché',reprise_erreur:'Reprise à vérifier'} as Record<string,string>)[evenement]??evenement.replaceAll('_',' ');
+export function chantierAVenir(c:{date_montage:string|null;metiers:{total:number;terminees:number}[]},today:string):boolean {return Boolean(c.date_montage&&c.date_montage>=today)||c.metiers.some(m=>m.terminees<m.total);}

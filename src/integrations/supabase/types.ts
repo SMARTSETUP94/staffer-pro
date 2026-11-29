@@ -10929,6 +10929,10 @@ export type Database = {
         }
         Returns: string
       }
+      fabrication_quantites_sources_lire: {
+        Args: { _affaire: string; _pieces: string[] }
+        Returns: Json
+      }
       fabrication_regrouper: {
         Args: { _groupe: string; _version: number }
         Returns: undefined

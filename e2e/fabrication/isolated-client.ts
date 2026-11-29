@@ -9,7 +9,7 @@ export const readScreen=(input:{data:unknown})=>call('readScreen',input);
 export const mutateScreen=(input:{data:unknown})=>call('mutateScreen',input);
 export const readScreenEvents=(input:{data:unknown})=>call('readScreenEvents',input);
 export const uploadScreenPhoto=()=>{throw new Error('Photo hors périmètre de ce banc');};
-export const saveScreenDescription=()=>{throw new Error('Écriture bureau non prévue');};
+export const saveScreenDescription=(input:{data:unknown})=>call('saveScreenDescription',input);
 export const lireFabrication=(input:{data:unknown})=>call('lireFabrication',input);
 export const lireHeuresFabrication=(input:{data:unknown})=>call('lireHeuresFabrication',input);
 export const lirePanneauFabrication=(input:{data:unknown})=>call('lirePanneauFabrication',input);
