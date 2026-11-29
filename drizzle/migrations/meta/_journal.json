@@ -1212,6 +1212,13 @@
       "when": 1795990775605,
       "tag": "0172_bareme_charges_lecture_rh",
       "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1795991457177,
+      "tag": "0173_employes_droits_lecture_remuneration_etape_2",
+      "breakpoints": true
     }
   ]
 }

@@ -6,7 +6,7 @@
 - [ ] Lot ultérieur : faire lire statut_contrat aux 21 écrans et 3 règles en base, puis basculer le type « Interim » des intermittents.
 - [x] SQL essayés sur base jetable (13 essais) puis appliqués : 0169 (import, journal, archivage), 0170 (charges patronales), 0171 (droits des fiches, étape 1). Aucune fiche modifiée.
 - [x] Droits : rémunérations lues par une fonction réservée admin / RH ; chefs bloqués sur rémunération, contrat, état civil et adresse ; PDF des contrats réservé admin, RH et salarié concerné (fonction déployée).
-- [ ] Droits, étape 2 : retirer la lecture directe des trois colonnes (docs/propositions/droits-fiches-personnel-etape-2-apres-publication.sql) — à appliquer après la publication, sinon la page Personnel publiée ne se charge plus.
+- [x] Droits, étape 2 : appliquée en 0173 après la publication ; les trois colonnes ne se lisent plus dans la table.
 - [x] Lot 1, règles : lecture du classeur, rapprochement, statuts, dérogations et propositions, 12 tests sur classeur fictif.
 - [x] Lot 1, écran : page Paramètres › Import personnel (lecture en flux, aperçu par catégorie, cases, taux masqués, ambiguïtés, « Appliquer la sélection » en une transaction). Essayé sur banc fictif à 1 366 et 390 px.
 - [ ] Import réel : fait par Gabin lui-même après publication ; la lecture du vrai classeur de 6 Mo par l'application publiée reste à constater à ce moment-là.
