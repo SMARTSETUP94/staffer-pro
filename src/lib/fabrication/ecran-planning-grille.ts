@@ -5,7 +5,6 @@ export const PLANNING_PAUSE_MS = 60_000;
 export const PLANNING_ROW_ATELIER_PX = 44;
 export const PLANNING_ROW_METIER_MAX_PX = 74;
 export const PLANNING_ROW_METIER_MIN_PX = 44;
-export const PLANNING_PALETTE = 12;
 /** Badge « ★ chef » : désactivé tant qu'aucune saisie atelier fiable n'existe (voir compte rendu). */
 export const PLANNING_BADGE_CHEF_ACTIF: boolean = false;
 
@@ -17,14 +16,6 @@ export type PersonneGrille = {
 export type LigneGrille =
   | { kind: 'metier'; metier: number; suite: boolean }
   | { kind: 'personne'; personne: PersonneGrille };
-
-/** Couleur stable d'une affaire : indice serveur dérivé de l'id si fourni, sinon repli sur le code. */
-export function couleurAffaire(code: string, couleur?: number) {
-  if (couleur !== undefined && Number.isInteger(couleur) && couleur >= 0 && couleur < PLANNING_PALETTE) return couleur;
-  let hash = 0;
-  for (const c of code) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
-  return hash % PLANNING_PALETTE;
-}
 
 /** Nom court : coupe au mot, 18 caractères au plus (aucun champ « nom court » n'existe en base). */
 export function nomCourt(nom: string, max = 18) {
@@ -39,16 +30,16 @@ export function personnesGrille(lignes: readonly PlanningPresence[], metier: num
   const map = new Map<string, PersonneGrille>();
   const premier = jours[0] ?? '';
   for (const p of lignes) {
-    if (p.absent || !p.chantier_code || !jours.includes(p.date) || (!tout && p.metier_id !== metier)) continue;
+    if (!jours.includes(p.date) || (!tout && p.metier_id !== metier)) continue;
     const key = `${p.metier_id}:${p.prenom}\u0000${p.initiale}`;
     const person = map.get(key) ?? { key, prenom: p.prenom, initiale: p.initiale, metier: p.metier_id, chef: false, jours: {} };
     const jour = person.jours[p.date] ?? [];
     if (!jour.some(a => a.code === p.chantier_code)) {
-      jour.push({ code: p.chantier_code, nom: p.chantier_nom, couleur: couleurAffaire(p.chantier_code, p.couleur) });
+      jour.push({ code: p.chantier_code, nom: p.chantier_nom, couleur: p.couleur });
       jour.sort((a, b) => a.code.localeCompare(b.code));
     }
     person.jours[p.date] = jour;
-    if (p.chef === true && p.date === premier) person.chef = true;
+    if (p.chef && p.date === premier) person.chef = true;
     map.set(key, person);
   }
   const affaireDuJour = (p: PersonneGrille) => p.jours[premier]?.[0]?.code ?? '\uffff';

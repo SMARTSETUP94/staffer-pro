@@ -22,14 +22,14 @@ export function planningFictif(cas: CasPlanning): ScreenPlanning & { today: stri
       const codes = [a];
       if (index % 6 === 1) codes.push((a + 2) % AFFAIRES.length);                                   // 2 affaires le même jour
       if (index % 13 === 5) codes.push((a + 2) % AFFAIRES.length, (a + 4) % AFFAIRES.length);       // 3 affaires : « +2 »
-      codes.forEach((c, k) => {
-        const affaire = AFFAIRES[c]; if (!affaire) return;
-        for (const demi_journee of (codes.length === 1 ? ['AM', 'PM'] : [k % 2 ? 'PM' : 'AM']) as ('AM' | 'PM')[])
-          lignes.push({ date, demi_journee, prenom, initiale, metier_id, chantier_code: affaire[0], chantier_nom: affaire[1], absent: false });
-      });
+      for (const c of new Set(codes)) {
+        const affaire = AFFAIRES[c]; if (!affaire) continue;
+        lignes.push({ date, prenom, initiale, metier_id, chantier_code: affaire[0], chantier_nom: affaire[1], couleur: 0, chef: false });
+      }
     });
   });
-  // Une absence validée : la ligne source arrive vide et ne doit jamais s'afficher.
-  lignes.push({ date: jours[0] ?? '', demi_journee: 'AM', prenom: 'Absente', initiale: 'X', metier_id: 3, chantier_code: '', chantier_nom: '', absent: true });
+  // Couleur comme le lecteur : rang du numéro parmi les affaires présentes dans la fenêtre.
+  const rangs = [...new Set(lignes.map(x => x.chantier_code))].sort();
+  for (const x of lignes) x.couleur = rangs.indexOf(x.chantier_code) % 12;
   return { jours, total: lignes.length, lignes, today: jours[0] ?? '' };
 }

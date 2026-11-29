@@ -42,3 +42,46 @@ Remplace les trois comptes rendus précédents de ce lot. Rien n'est publié. Au
 Modifiés : `src/components/atelier-ecran/PlanningEcran.tsx`, `src/components/atelier-ecran/AtelierEcran.tsx`, `src/lib/fabrication/ecran-planning-grille.ts`, `src/lib/fabrication/ecran-planning.ts`, `src/lib/fabrication/ecran.css`, `src/lib/fabrication/AGENTS.md`, `src/lib/fabrication/__tests__/ecran-planning-grille.test.ts`, `e2e/fabrication/isolated-app.tsx`, `e2e/fabrication/planning-ecran-isole.py`, `roadmap.md`.
 Ajoutés : `e2e/fabrication/planning-fictif-fixture.ts`, `e2e/fabrication/planning-final.py`, `docs/propositions/fabrication-ecran-planning-couleur-chef-additif.sql`, ce compte rendu.
 Supprimés : `e2e/fabrication/planning-40-fixture.ts`, `e2e/fabrication/planning-grille-40.py`, `docs/compte-rendu-grille-atelier-40.md`.
+
+---
+
+# Suite du 29 nov. 2026 — décisions validées et migrations appliquées
+
+Les sections 4 et 5 ci-dessus sont remplacées par ce qui suit. Rien n'est publié.
+
+## A. Migrations appliquées (SHA-256 du fichier)
+- `0165_fabrication_reprise_lots_ordre_metiers_atelier.sql` : `783fc0fa763c4f01f6ece2074ebaa5b6a79676c3d7e06a9e74f2d3ac4b447f46`. Identique à la proposition approuvée (`9f7642da…`), hors première ligne de commentaire et saut de ligne final.
+- `0166_fabrication_ecran_planning_couleurs.sql` : `6ab324f4c71832b94ab4a7a3f30586123f1ab42e02c0809fa44890185b035b67`. Identique à `docs/propositions/fabrication-ecran-planning-couleur-chef-additif.sql` (`4f84570d…`), hors saut de ligne final.
+
+## B. Simulation de la reprise sur 6064
+Copie locale jetable en mémoire : lignes réelles du chantier lues en lecture seule (1 devis, 32 lignes, 88 heures, 27 pièces), migration 0165 exacte, puis « Reprendre les objets des devis » lancé deux fois. La base réelle n'a reçu aucune écriture.
+
+| | Avant | Après 2 reprises |
+|---|---|---|
+| Lignes de pièces | 27 | 27 |
+| Pièces masquées (BE, Chef monteur) | 2 | 2, non recréées |
+| Groupe éclaté / repères | 1 / 11 | 1 / 11 |
+| Objets simples | 13 | 13 |
+| Pièces comptées | 40 | 40 |
+| Ajouts annoncés | — | 0 puis 0 |
+| Quantités, ordre, dimensions, heures | — | identiques ligne à ligne |
+| Entrées de journal créées | — | 0 |
+
+Les nouvelles règles produisent 14 sources, dans l'ordre 1 à 14 déjà en place, Glissières et Lino en lot de 1, sans la ligne BE ni le Chef monteur.
+
+## C. Correction de données sur 6064
+« Garde-corps 01, 02 et 03 » : dimensions « 1000 » → vide. Tracé au journal (« Gabin — correction recette 6064 », « Dimensions incomplètes retirées : « 1000 » → vide »). Après correction : 27 lignes, 2 masquées, 40 pièces comptées.
+
+## D. Planning écran : solution retenue
+L'écran lit exclusivement la nouvelle fonction `fabrication_ecran_planning_couleurs` ; celle de 0164 reste en place, inutilisée. Aucune fonction appliquée n'a été redéfinie.
+- Filtres : pôle atelier, fenêtre de dates, confirmations refusées exclues, affaire non archivée. Plus de filtre de signature ni d'affichage des objets.
+- Une ligne par personne, par jour et par affaire ; plus de matin / après-midi ni d'indicateur d'absence dans la sortie.
+- Absences : une affectation disparaît quand une absence validée couvre toutes ses demi-journées. Une absence d'une demi-journée sur une affectation à la journée laisse la personne présente.
+- Couleur : rang du numéro parmi les affaires des 3 jours affichés, modulo 12 au-delà de 12.
+- Droits vérifiés en base : anonyme non, compte humain non, API écran oui.
+- Affaire sans numéro : affichée « Interne ».
+
+## E. Vérifications
+- 146 tests Fabrication réussis.
+- Banc fictif : 3 formats × 3 cas, poste fictif appairé (écran métier, tout l'atelier, relecture 2 min, retour aux objets, mode écran d'entrée).
+- Données réelles du 30/11 au 2/12 : 5 personnes le lundi 30/11 sur 6064 (3 en menuiserie, 2 en métallerie), personne les 1er et 2 décembre. Capture obtenue en lisant la base en lecture seule avec la même requête que la fonction, puis en affichant le résultat dans le composant réel sur le banc local : aucun poste écran réel n'existe, donc pas de passage par une tablette appairée. Le bandeau de la capture porte la mention du banc.

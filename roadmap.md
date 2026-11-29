@@ -317,5 +317,5 @@
 ## Planning des personnes sur les écrans atelier (spécification finale 29 nov. 2026)
 - [x] Grille une case par jour, « Qui est où – Atelier » 2 colonnes paginées, écran métier adaptatif ; banc fictif 30/45 personnes, non publié.
 - [ ] Badge « ★ chef » : affichage prêt mais désactivé — attend la décision de Gabin sur le sens et le lieu de saisie.
-- [ ] Lecteur additif couleur (dérivée de l'id d'affaire) + chef : proposition `docs/propositions/fabrication-ecran-planning-couleur-chef-additif.sql`, non appliquée, attend l'accord de Gabin.
-- [ ] Nom court des chantiers : aucun champ en base, le nom est tronqué ; à décider avec Gabin.
+- [x] Lecteur `fabrication_ecran_planning_couleurs` appliqué (0166) et branché : sans filtre de signature ni d'affichage, une ligne par personne/jour/affaire, couleur par rang. Reprise devis appliquée (0165).
+- [x] Nom court : troncature au mot conservée (décision 29/11).

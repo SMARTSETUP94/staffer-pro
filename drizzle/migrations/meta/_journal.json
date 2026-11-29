@@ -1156,6 +1156,20 @@
       "when": 1795961214695,
       "tag": "0164_fabrication_ecran_planning_lecture_seule",
       "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1795967098229,
+      "tag": "0165_fabrication_reprise_lots_ordre_metiers_atelier",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1795967352046,
+      "tag": "0166_fabrication_ecran_planning_couleurs",
+      "breakpoints": true
     }
   ]
 }

@@ -3,7 +3,7 @@ export const PLANNING_FIXTURE_SQL = `
 CREATE TYPE public.confirmation_status AS ENUM ('non_requise','en_attente','confirmee','refusee');
 ALTER TABLE public.employes ADD COLUMN metier_principal_id integer;
 CREATE TABLE public.dispos_intervenants(id uuid PRIMARY KEY,employe_id uuid,prenom text,nom text);
-CREATE TABLE public.assignations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),employe_id uuid,dispos_intervenant_id uuid,affaire_id uuid,metier_id integer,date date,demi_journee text,pole_planning text,statut_confirmation public.confirmation_status DEFAULT 'non_requise');
+CREATE TABLE public.assignations(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),employe_id uuid,dispos_intervenant_id uuid,affaire_id uuid,metier_id integer,date date,demi_journee text,pole_planning text,est_chef_jour boolean NOT NULL DEFAULT false,statut_confirmation public.confirmation_status DEFAULT 'non_requise');
 CREATE TABLE public.absences(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),employe_id uuid,date_debut date,date_fin date,demi_journee text,valide boolean,motif text);
 `;
 export const PLANNING_SEED_SQL = `

@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import { identitySchema,screenChantierSchema,screenPieceSchema,screenDetailSchema,screenDocumentInternal,directEventSchema,doneSchema } from './ecran-contracts';
 import { screenPlanningSchema } from './ecran-planning';
-export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning';
+export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning_couleurs';
 export interface ScreenTransport { rpc(name:ScreenRPC,args:Record<string,unknown>):Promise<unknown> }
 export function createScreenGateway(transport:ScreenTransport) {
  const call=(name:ScreenRPC,args:Record<string,unknown>)=>transport.rpc(name,args);
  const page=<T extends z.ZodTypeAny>(schema:T)=>z.object({total:z.number().nonnegative(),lignes:z.array(schema)}).strict();
  return {
   identity:async(hash:string)=>identitySchema.parse(await call('fabrication_ecran_identite',{_empreinte:hash})),
-  planning:async(hash:string,metier:number,debut=0)=>screenPlanningSchema.parse(await call('fabrication_ecran_planning',{_empreinte:hash,_metier:metier,_debut:debut,_limite:200})),
+  planning:async(hash:string,metier:number,debut=0)=>screenPlanningSchema.parse(await call('fabrication_ecran_planning_couleurs',{_empreinte:hash,_metier:metier,_debut:debut,_limite:200})),
   pair:async(ticket:string,hash:string)=>z.string().uuid().parse(await call('fabrication_ecran_appairer',{_appairage:ticket,_session:hash})),
   chantiers:async(hash:string,metier:number,debut=0)=>page(screenChantierSchema).parse(await call('fabrication_ecran_chantiers',{_empreinte:hash,_metier:metier,_debut:debut,_limite:100})),
   pieces:async(hash:string,metier:number,affaire:string,tout=false,debut=0)=>page(screenPieceSchema).parse(await call('fabrication_ecran_pieces',{_empreinte:hash,_metier:metier,_affaire:affaire,_tout:tout,_debut:debut,_limite:100})),
