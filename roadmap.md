@@ -1,5 +1,16 @@
 # Roadmap
 
+## Personnel aligné sur l'Excel de Gabin — 29 novembre 21:35
+- [x] Plan présenté ; SQL proposés dans docs/propositions/personnel-import-a-approuver.sql et charges-patronales-a-approuver.sql, rien appliqué.
+- [ ] Décision de Gabin : faut-il changer le type « Interim » des intermittents (21 écrans et 3 règles en base en dépendent) ou seulement leur statut ?
+- [ ] Lot 1 — Import personnel (Excel) avec aperçu et journal : attend l'accord sur le plan et le SQL.
+- [ ] Lot 2 — Archivage des intermittents sans contrat ni affectation : après le lot 1.
+- [ ] Lot 3 — Taux chargé calculé, table de charges versionnée, interrupteur : attend l'accord sur le SQL.
+
+## Contrats des intermittents depuis le planning — 29 novembre 21:28
+- [x] Étude rédigée dans le plan (état des lieux, algorithme, cycle de vie, droits, lots). Rien codé.
+- [ ] Lots contrats 1 à 4 : attendent les décisions de Gabin et la fin de l'alignement du personnel.
+
 ## Recette production chef du jour et écrans — 29 novembre 22:13
 - [x] Révocation : l’écran vide ses données et revient à l’appairage sans rechargement (flux ou contrôle de session) ; coupure réseau : données gardées. Essayé sur banc fictif (5,9 s sans flux).
 - [x] Planning de l’écran relu toutes les 30 s. Signal temps réel sur les affectations atelier : SQL proposé (docs/propositions/ecran-planning-temps-reel-a-approuver.sql), non appliqué.
