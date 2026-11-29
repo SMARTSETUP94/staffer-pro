@@ -3,5 +3,6 @@
 - Screen files are served through a cookie-verified proxy, and private Realtime doorbells are relayed through per-request SSE clients; never send storage paths or privileged tokens to browsers.
 - Keep the pure gateway transport-injectable for disposable PostgreSQL/HTTP integration tests; no fixture or bypass may enter production handlers.
 - Screen people planning uses a service-only session-checked RPC over atelier assignations and validated absences, with strict minimal DTOs and two-minute polling; it never reads HR tables directly in the gateway.
+- Screen planning grids paginate measured row space with pure grouping/count/block helpers; presentation-only trade filters and pause state never alter the authorized reader.
 
 - Bureau display rules (units, names, history and active work) use pure shared helpers; safe source quantities come only through a guarded bureau RPC, never material purchase units, so counters remain consistent without exposing costs.

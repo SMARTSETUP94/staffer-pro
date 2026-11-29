@@ -1,5 +1,10 @@
 # Roadmap
 
+## Grille personnes atelier — ajustement 29 novembre
+- [x] Grille métier par défaut, Tout l’atelier, blocs journée/AM/PM et légende des codes.
+- [x] Compteurs journaliers métier/atelier, pagination automatique 15 s, pause tactile et ajustement sans défilement.
+- [x] Recette 40 personnes fictives : 2 pages en 1920×1080 / 4 en 1366×768, lignes 32px et police 20px ; rotation/pause et 390px vérifiés, 57 tests ciblés réussis ; aucune écriture réelle ni migration.
+
 ## Planning des personnes — écrans atelier (29 novembre 2026)
 - [x] Source confirmée : Planning atelier > Personnes lit assignations, pole_planning atelier ; la charge reste distincte.
 - [x] Lecteur écran minimal, absence validée sans motif ; migration additive 0164 présentée puis appliquée, aucune donnée métier modifiée.
