@@ -10,5 +10,7 @@ export function planningQuarante():ScreenPlanning {
    lignes.push({date,demi_journee,prenom,initiale:String.fromCharCode(65+index%26),metier_id:metier,chantier_code:absent?'':codes[codeIndex]??'6064',chantier_nom:absent?'':titres[codeIndex]??'Projet',absent});
   }
  }));
+ const premiere=lignes[0];
+ if(premiere)lignes.push({...premiere,chantier_code:'6099',chantier_nom:'Salle Marseille The Ring'});
  return {jours,total:lignes.length,lignes};
 }

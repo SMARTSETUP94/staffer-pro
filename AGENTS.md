@@ -69,3 +69,5 @@
 - Quote-list edits reuse guarded quote/team RPCs and the finalisation dialog; refresh all affair-linked quotes to avoid stale statuses or team holders.
 
 - Fabrication uses guarded physical-piece RPCs; quote budgets remain isolated.
+
+- Screen grids: src/lib/fabrication/AGENTS.md.

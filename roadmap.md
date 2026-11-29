@@ -1,5 +1,9 @@
 # Roadmap
 
+## Planning quotidien simplifié — 29 novembre 14:21
+- [x] Case quotidienne, présents seulement, deux affaires ou premier code +N ; légende limitée aux codes affichés.
+- [x] 33 tests réussis ; banc 40 personnes fictives à 1920×1080, 1366×768 et 390×844 sans débordement, pagination/pause vérifiées ; aucune migration ni donnée réelle modifiée.
+
 ## Grille personnes atelier — ajustement 29 novembre
 - [x] Grille métier par défaut, Tout l’atelier, blocs journée/AM/PM et légende des codes.
 - [x] Compteurs journaliers métier/atelier, pagination automatique 15 s, pause tactile et ajustement sans défilement.

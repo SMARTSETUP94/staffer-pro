@@ -6,3 +6,5 @@
 - Screen planning grids paginate measured row space with pure grouping/count/block helpers; presentation-only trade filters and pause state never alter the authorized reader.
 
 - Bureau display rules (units, names, history and active work) use pure shared helpers; safe source quantities come only through a guarded bureau RPC, never material purchase units, so counters remain consistent without exposing costs.
+
+- Screen people grids aggregate daily affair codes in pure helpers and derive legends from displayed blocks only; this keeps half-day source data private and prevents hidden assignments entering the legend.

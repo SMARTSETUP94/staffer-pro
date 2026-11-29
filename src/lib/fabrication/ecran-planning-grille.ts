@@ -6,7 +6,7 @@ export type LigneGrille={kind:'metier';metier:number}|{kind:'personne';personne:
 export const identiteGrille=(p:PlanningPresence)=>`${p.prenom}\u0000${p.initiale}`;
 export function personnesGrille(lignes:readonly PlanningPresence[],metier:number,tout:boolean) {
  const map=new Map<string,PersonneGrille>();
- for(const p of lignes){if(!tout&&p.metier_id!==metier)continue;
+ for(const p of lignes){if(p.absent||(!tout&&p.metier_id!==metier))continue;
   const key=`${p.metier_id}:${identiteGrille(p)}`;const person=map.get(key)??{key,prenom:p.prenom,initiale:p.initiale,metier:p.metier_id,lignes:[]};
   person.lignes.push(p);map.set(key,person);
  }
@@ -14,14 +14,21 @@ export function personnesGrille(lignes:readonly PlanningPresence[],metier:number
 }
 export function compteJour(lignes:readonly PlanningPresence[],date:string) {
  const jour=lignes.filter(p=>p.date===date);
- return {presents:new Set(jour.filter(p=>!p.absent).map(identiteGrille)).size,absents:new Set(jour.filter(p=>p.absent).map(identiteGrille)).size};
+ return {presents:new Set(jour.filter(p=>!p.absent).map(identiteGrille)).size};
 }
 export function blocsJour(personne:PersonneGrille,date:string) {
- const slots=(['AM','PM'] as const).map(slot=>personne.lignes.filter(p=>p.date===date&&p.demi_journee===slot));
- const codes=slots.map(rows=>[...new Set(rows.filter(p=>!p.absent).map(p=>p.chantier_code))].sort());
- const absents=slots.map(rows=>rows.some(p=>p.absent));
- const fusion=codes[0]?.length===1&&codes[1]?.length===1&&codes[0][0]===codes[1][0]&&!absents.some(Boolean);
- return {codes,absents,fusion};
+ const codes=[...new Set(personne.lignes.filter(p=>p.date===date&&!p.absent&&p.chantier_code).map(p=>p.chantier_code))].sort();
+ return codes.length>2?codes.slice(0,1).map(code=>({code,supplement:codes.length-1})):codes.map(code=>({code,supplement:0}));
+}
+export function legendeGrille(lignes:readonly LigneGrille[],jours:readonly string[]) {
+ const noms=new Map<string,string>();
+ for(const ligne of lignes){if(ligne.kind!=='personne')continue;
+  for(const date of jours)for(const bloc of blocsJour(ligne.personne,date)){
+   const source=ligne.personne.lignes.find(p=>!p.absent&&p.date===date&&p.chantier_code===bloc.code);
+   if(source)noms.set(bloc.code,source.chantier_nom);
+  }
+ }
+ return [...noms].map(([code,nom])=>({code,nom})).sort((a,b)=>a.code.localeCompare(b.code));
 }
 export function paginerGrille(personnes:readonly PersonneGrille[],hauteur:number,tout:boolean):LigneGrille[][] {
  const capacite=Math.max(tout?2:1,Math.floor(hauteur/PLANNING_ROW_PX));

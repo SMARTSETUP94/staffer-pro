@@ -18,9 +18,15 @@ async def main():
    print(width,height,metrics)
    assert not metrics['overflow'] and not metrics['documentOverflow']
    assert metrics['rowHeight']==32 and metrics['font']=='20px'
-   assert '37 présents · 3 absents' in await page.locator('.ae-grille-head').inner_text()
+   assert '37 présents' in await page.locator('.ae-grille-head').inner_text()
    assert 'Modules arrondis' not in await page.locator('.ae-grille-body').inner_text()
-   assert await page.locator('.ae-grille-full').count()>0
+   assert await page.locator('.ae-grille-extra').count()>0
+   assert 'Absent' not in await page.locator('.ae-planning').inner_text()
+   assert 'Matin' not in await page.locator('.ae-grille-head').inner_text()
+   assert 'Après-midi' not in await page.locator('.ae-grille-head').inner_text()
+   visible=await page.locator('.ae-grille-block').evaluate_all('(els)=>[...new Set(els.map(e=>e.firstChild.textContent))].sort()')
+   legend=await page.locator('.ae-grille-legend b').all_text_contents()
+   assert sorted(legend)==visible
    await page.clock.install()
    start=await page.get_by_label('Page du planning').inner_text()
    await page.clock.fast_forward(16000)
