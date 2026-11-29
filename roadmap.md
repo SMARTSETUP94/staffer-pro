@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Fabrication & écrans atelier — 29 novembre 2026
-- [x] Étape 1 : plan, maquettes et SQL proposés, sans application ; 22 vérifications SQL sur PostgreSQL local jetable avec données fictives.
+- [x] Étape 1 : plan approuvé, maquettes et SQL proposés sans application ; 22 vérifications SQL sur PostgreSQL local jetable avec données fictives.
 - [ ] Accord explicite de Gabin sur le SQL avant toute application ; accord sur le plan distinct.
 - [ ] Après accord distinct : appliquer uniquement la migration relue, réaliser Fabrication, repères, documents, signalements, historique et gestion des chantiers affichés.
 - [ ] Recette étape 1 : droits, heures séparées, états/idempotence, import/rattachement, captures 390/1366 ; uniquement essais fictifs nettoyés, rien publié.
