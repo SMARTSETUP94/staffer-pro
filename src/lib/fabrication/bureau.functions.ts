@@ -59,7 +59,9 @@ export const lirePanneauFabrication=createServerFn({method:'POST'}).middleware([
  const signed=paths.length?await context.supabase.storage.from('affaires-photos').createSignedUrls(paths,3600):{data:[],error:null};
  if(signed.error)throw new Error(signed.error.message);
  const urls=Object.fromEntries((signed.data??[]).filter(d=>d.path&&d.signedUrl).map(d=>[d.path,d.signedUrl]));
- return {documents:docs.lignes.map(d=>({...d,url:urls[d.storage_path]??null})),signalements:sig.lignes,historique:historique.lignes.filter(j=>j.piece_id===data.pieceId),historiqueTotal:historique.total};
+ const description=await context.supabase.from('fabrication_pieces').select('description_atelier').eq('id',data.pieceId).eq('affaire_id',data.affaireId).maybeSingle();
+ if(description.error)throw new Error('Description indisponible');
+ return {description:description.data?.description_atelier??null,documents:docs.lignes.map(d=>({...d,url:urls[d.storage_path]??null})),signalements:sig.lignes,historique:historique.lignes.filter(j=>j.piece_id===data.pieceId),historiqueTotal:historique.total};
 });
 export const lireDocumentsFabrication=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:{affaireId:string;debut?:number})=>affaireInput.extend({debut:z.number().int().min(0).default(0)}).parse(input)).handler(async({data,context})=>{
  await rpc(context.supabase,'fabrication_assert',{_affaire_id:data.affaireId,_action:'lire'});

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as AtelierEcranRouteImport } from './routes/atelier-ecran'
 import { Route as DemandeLogistiqueRouteImport } from './routes/demande-logistique'
 import { Route as DisposRouteImport } from './routes/dispos'
 import { Route as LoginRouteImport } from './routes/login'
@@ -115,6 +116,7 @@ import { Route as AppOpportunitesImportRouteImport } from './routes/_app.opportu
 import { Route as AppParametresArticlesSansPrixRouteImport } from './routes/_app.parametres.articles-sans-prix'
 import { Route as AppParametresAutorisationsVehiculesRouteImport } from './routes/_app.parametres.autorisations-vehicules'
 import { Route as AppParametresCompetencesEquipeRouteImport } from './routes/_app.parametres.competences-equipe'
+import { Route as AppParametresComptesEcranRouteImport } from './routes/_app.parametres.comptes-ecran'
 import { Route as AppParametresDevisMateriauxRouteImport } from './routes/_app.parametres.devis-materiaux'
 import { Route as AppParametresDevisTauxRouteImport } from './routes/_app.parametres.devis-taux'
 import { Route as AppParametresFormulaireLogistiqueRouteImport } from './routes/_app.parametres.formulaire-logistique'
@@ -148,6 +150,8 @@ import { Route as AppClientsAdminOrphelinsRouteImport } from './routes/_app.clie
 import { Route as AppMissionsAffaireIdPhaseRouteImport } from './routes/_app.missions.$affaireId.$phase'
 import { Route as AppParametresDevisModelesIndexRouteImport } from './routes/_app.parametres.devis-modeles.index'
 import { Route as AppParametresDevisModelesDevisIdRouteImport } from './routes/_app.parametres.devis-modeles.$devisId'
+import { Route as ApiPublicAtelierDirectRouteImport } from './routes/api/public/atelier/direct'
+import { Route as ApiPublicAtelierDocumentRouteImport } from './routes/api/public/atelier/document'
 import { Route as ApiPublicHooksPollSharedInboxesRouteImport } from './routes/api/public/hooks/poll-shared-inboxes'
 import { Route as ApiPublicHooksPollSmartInboxRouteImport } from './routes/api/public/hooks/poll-smart-inbox'
 import { Route as ApiPublicHooksPurgeMcpTmpRouteImport } from './routes/api/public/hooks/purge-mcp-tmp'
@@ -157,6 +161,11 @@ import { Route as AppAffairesAffaireIdObjetsObjetIdRouteImport } from './routes/
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AtelierEcranRoute = AtelierEcranRouteImport.update({
+  id: '/atelier-ecran',
+  path: '/atelier-ecran',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DemandeLogistiqueRoute = DemandeLogistiqueRouteImport.update({
@@ -697,6 +706,12 @@ const AppParametresCompetencesEquipeRoute =
     path: '/parametres/competences-equipe',
     getParentRoute: () => AppRoute,
   } as any)
+const AppParametresComptesEcranRoute =
+  AppParametresComptesEcranRouteImport.update({
+    id: '/parametres/comptes-ecran',
+    path: '/parametres/comptes-ecran',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppParametresDevisMateriauxRoute =
   AppParametresDevisMateriauxRouteImport.update({
     id: '/parametres/devis-materiaux',
@@ -886,6 +901,17 @@ const AppParametresDevisModelesDevisIdRoute =
     path: '/parametres/devis-modeles/$devisId',
     getParentRoute: () => AppRoute,
   } as any)
+const ApiPublicAtelierDirectRoute = ApiPublicAtelierDirectRouteImport.update({
+  id: '/api/public/atelier/direct',
+  path: '/api/public/atelier/direct',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAtelierDocumentRoute =
+  ApiPublicAtelierDocumentRouteImport.update({
+    id: '/api/public/atelier/document',
+    path: '/api/public/atelier/document',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPollSharedInboxesRoute =
   ApiPublicHooksPollSharedInboxesRouteImport.update({
     id: '/api/public/hooks/poll-shared-inboxes',
@@ -925,6 +951,7 @@ const AppAffairesAffaireIdObjetsObjetIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/atelier-ecran': typeof AtelierEcranRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
   '/login': typeof LoginRoute
@@ -1022,6 +1049,7 @@ export interface FileRoutesByFullPath {
   '/parametres/articles-sans-prix': typeof AppParametresArticlesSansPrixRoute
   '/parametres/autorisations-vehicules': typeof AppParametresAutorisationsVehiculesRoute
   '/parametres/competences-equipe': typeof AppParametresCompetencesEquipeRoute
+  '/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
   '/parametres/devis-taux': typeof AppParametresDevisTauxRoute
   '/parametres/formulaire-logistique': typeof AppParametresFormulaireLogistiqueRoute
@@ -1060,6 +1088,8 @@ export interface FileRoutesByFullPath {
   '/clients/admin/orphelins': typeof AppClientsAdminOrphelinsRoute
   '/missions/$affaireId/$phase': typeof AppMissionsAffaireIdPhaseRoute
   '/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
+  '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
+  '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1070,6 +1100,7 @@ export interface FileRoutesByFullPath {
   '/affaires/$affaireId/devis-staffing/': typeof AppAffairesAffaireIdDevisStaffingIndexRoute
 }
 export interface FileRoutesByTo {
+  '/atelier-ecran': typeof AtelierEcranRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
   '/login': typeof LoginRoute
@@ -1165,6 +1196,7 @@ export interface FileRoutesByTo {
   '/parametres/articles-sans-prix': typeof AppParametresArticlesSansPrixRoute
   '/parametres/autorisations-vehicules': typeof AppParametresAutorisationsVehiculesRoute
   '/parametres/competences-equipe': typeof AppParametresCompetencesEquipeRoute
+  '/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
   '/parametres/devis-taux': typeof AppParametresDevisTauxRoute
   '/parametres/formulaire-logistique': typeof AppParametresFormulaireLogistiqueRoute
@@ -1203,6 +1235,8 @@ export interface FileRoutesByTo {
   '/clients/admin/orphelins': typeof AppClientsAdminOrphelinsRoute
   '/missions/$affaireId/$phase': typeof AppMissionsAffaireIdPhaseRoute
   '/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
+  '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
+  '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1215,6 +1249,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/atelier-ecran': typeof AtelierEcranRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
   '/login': typeof LoginRoute
@@ -1313,6 +1348,7 @@ export interface FileRoutesById {
   '/_app/parametres/articles-sans-prix': typeof AppParametresArticlesSansPrixRoute
   '/_app/parametres/autorisations-vehicules': typeof AppParametresAutorisationsVehiculesRoute
   '/_app/parametres/competences-equipe': typeof AppParametresCompetencesEquipeRoute
+  '/_app/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/_app/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
   '/_app/parametres/devis-taux': typeof AppParametresDevisTauxRoute
   '/_app/parametres/formulaire-logistique': typeof AppParametresFormulaireLogistiqueRoute
@@ -1351,6 +1387,8 @@ export interface FileRoutesById {
   '/_app/clients/admin/orphelins': typeof AppClientsAdminOrphelinsRoute
   '/_app/missions/$affaireId/$phase': typeof AppMissionsAffaireIdPhaseRoute
   '/_app/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
+  '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
+  '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1364,6 +1402,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/atelier-ecran'
     | '/demande-logistique'
     | '/dispos'
     | '/login'
@@ -1461,6 +1500,7 @@ export interface FileRouteTypes {
     | '/parametres/articles-sans-prix'
     | '/parametres/autorisations-vehicules'
     | '/parametres/competences-equipe'
+    | '/parametres/comptes-ecran'
     | '/parametres/devis-materiaux'
     | '/parametres/devis-taux'
     | '/parametres/formulaire-logistique'
@@ -1499,6 +1539,8 @@ export interface FileRouteTypes {
     | '/clients/admin/orphelins'
     | '/missions/$affaireId/$phase'
     | '/parametres/devis-modeles/$devisId'
+    | '/api/public/atelier/direct'
+    | '/api/public/atelier/document'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -1509,6 +1551,7 @@ export interface FileRouteTypes {
     | '/affaires/$affaireId/devis-staffing/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/atelier-ecran'
     | '/demande-logistique'
     | '/dispos'
     | '/login'
@@ -1604,6 +1647,7 @@ export interface FileRouteTypes {
     | '/parametres/articles-sans-prix'
     | '/parametres/autorisations-vehicules'
     | '/parametres/competences-equipe'
+    | '/parametres/comptes-ecran'
     | '/parametres/devis-materiaux'
     | '/parametres/devis-taux'
     | '/parametres/formulaire-logistique'
@@ -1642,6 +1686,8 @@ export interface FileRouteTypes {
     | '/clients/admin/orphelins'
     | '/missions/$affaireId/$phase'
     | '/parametres/devis-modeles/$devisId'
+    | '/api/public/atelier/direct'
+    | '/api/public/atelier/document'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -1653,6 +1699,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/atelier-ecran'
     | '/demande-logistique'
     | '/dispos'
     | '/login'
@@ -1751,6 +1798,7 @@ export interface FileRouteTypes {
     | '/_app/parametres/articles-sans-prix'
     | '/_app/parametres/autorisations-vehicules'
     | '/_app/parametres/competences-equipe'
+    | '/_app/parametres/comptes-ecran'
     | '/_app/parametres/devis-materiaux'
     | '/_app/parametres/devis-taux'
     | '/_app/parametres/formulaire-logistique'
@@ -1789,6 +1837,8 @@ export interface FileRouteTypes {
     | '/_app/clients/admin/orphelins'
     | '/_app/missions/$affaireId/$phase'
     | '/_app/parametres/devis-modeles/$devisId'
+    | '/api/public/atelier/direct'
+    | '/api/public/atelier/document'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -1801,6 +1851,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  AtelierEcranRoute: typeof AtelierEcranRoute
   DemandeLogistiqueRoute: typeof DemandeLogistiqueRoute
   DisposRoute: typeof DisposRoute
   LoginRoute: typeof LoginRoute
@@ -1813,6 +1864,8 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthSetPasswordRoute: typeof AuthSetPasswordRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicAtelierDirectRoute: typeof ApiPublicAtelierDirectRoute
+  ApiPublicAtelierDocumentRoute: typeof ApiPublicAtelierDocumentRoute
   ApiPublicHooksPollSharedInboxesRoute: typeof ApiPublicHooksPollSharedInboxesRoute
   ApiPublicHooksPollSmartInboxRoute: typeof ApiPublicHooksPollSmartInboxRoute
   ApiPublicHooksPurgeMcpTmpRoute: typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1825,6 +1878,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/atelier-ecran': {
+      id: '/atelier-ecran'
+      path: '/atelier-ecran'
+      fullPath: '/atelier-ecran'
+      preLoaderRoute: typeof AtelierEcranRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/demande-logistique': {
@@ -2562,6 +2622,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppParametresCompetencesEquipeRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/parametres/comptes-ecran': {
+      id: '/_app/parametres/comptes-ecran'
+      path: '/parametres/comptes-ecran'
+      fullPath: '/parametres/comptes-ecran'
+      preLoaderRoute: typeof AppParametresComptesEcranRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/parametres/devis-materiaux': {
       id: '/_app/parametres/devis-materiaux'
       path: '/parametres/devis-materiaux'
@@ -2792,6 +2859,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/parametres/devis-modeles/$devisId'
       preLoaderRoute: typeof AppParametresDevisModelesDevisIdRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/api/public/atelier/direct': {
+      id: '/api/public/atelier/direct'
+      path: '/api/public/atelier/direct'
+      fullPath: '/api/public/atelier/direct'
+      preLoaderRoute: typeof ApiPublicAtelierDirectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/atelier/document': {
+      id: '/api/public/atelier/document'
+      path: '/api/public/atelier/document'
+      fullPath: '/api/public/atelier/document'
+      preLoaderRoute: typeof ApiPublicAtelierDocumentRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/poll-shared-inboxes': {
       id: '/api/public/hooks/poll-shared-inboxes'
@@ -3038,6 +3119,7 @@ interface AppRouteChildren {
   AppParametresArticlesSansPrixRoute: typeof AppParametresArticlesSansPrixRoute
   AppParametresAutorisationsVehiculesRoute: typeof AppParametresAutorisationsVehiculesRoute
   AppParametresCompetencesEquipeRoute: typeof AppParametresCompetencesEquipeRoute
+  AppParametresComptesEcranRoute: typeof AppParametresComptesEcranRoute
   AppParametresDevisMateriauxRoute: typeof AppParametresDevisMateriauxRoute
   AppParametresDevisTauxRoute: typeof AppParametresDevisTauxRoute
   AppParametresFormulaireLogistiqueRoute: typeof AppParametresFormulaireLogistiqueRoute
@@ -3143,6 +3225,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppParametresAutorisationsVehiculesRoute:
     AppParametresAutorisationsVehiculesRoute,
   AppParametresCompetencesEquipeRoute: AppParametresCompetencesEquipeRoute,
+  AppParametresComptesEcranRoute: AppParametresComptesEcranRoute,
   AppParametresDevisMateriauxRoute: AppParametresDevisMateriauxRoute,
   AppParametresDevisTauxRoute: AppParametresDevisTauxRoute,
   AppParametresFormulaireLogistiqueRoute:
@@ -3172,6 +3255,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  AtelierEcranRoute: AtelierEcranRoute,
   DemandeLogistiqueRoute: DemandeLogistiqueRoute,
   DisposRoute: DisposRoute,
   LoginRoute: LoginRoute,
@@ -3185,6 +3269,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSetPasswordRoute: AuthSetPasswordRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicAtelierDirectRoute: ApiPublicAtelierDirectRoute,
+  ApiPublicAtelierDocumentRoute: ApiPublicAtelierDocumentRoute,
   ApiPublicHooksPollSharedInboxesRoute: ApiPublicHooksPollSharedInboxesRoute,
   ApiPublicHooksPollSmartInboxRoute: ApiPublicHooksPollSmartInboxRoute,
   ApiPublicHooksPurgeMcpTmpRoute: ApiPublicHooksPurgeMcpTmpRoute,

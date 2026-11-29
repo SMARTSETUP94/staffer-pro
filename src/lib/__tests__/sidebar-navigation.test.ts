@@ -34,11 +34,11 @@ const quoteRoles = new Set(["admin", "commercial", "bureau_etude", "chef_chantie
 
 describe("Menu unique — aucune extension des entrées visibles", () => {
   for (const [role, capabilities] of Object.entries(roles)) {
-    it(`${role} conserve son périmètre (Lieux est la seule exception admin)`, () => {
+    it(`${role} conserve son périmètre hors ajouts atelier autorisés`, () => {
       const previous = new Set(["/", ...capabilities.flatMap(cap => before[cap] ?? [])]);
       if (!quoteRoles.has(role)) previous.delete("/devis-staffing");
       const current = visibleSidebarSections(new Set(capabilities), quoteRoles.has(role), [role]).flatMap(s => s.items.map(i => i.url));
-      expect(current.filter(url => !previous.has(url))).toEqual([...(["admin", "commercial", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/ecrans-atelier"] : []), ...(role === "admin" ? ["/parametres/lieux"] : [])]);
+      expect(current.filter(url => !previous.has(url))).toEqual([...(["admin", "commercial", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/ecrans-atelier"] : []), ...(role === "admin" ? ["/parametres/comptes-ecran", "/parametres/lieux"] : [])]);
       expect(current).not.toContain("/liste-chantiers");
       expect(current).not.toContain("/jalonnements");
       expect(current).toContain("/demandes-logistique");

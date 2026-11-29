@@ -1135,6 +1135,13 @@
       "when": 1795940552550,
       "tag": "0161_fabrication_badge_devis_source",
       "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1795943219228,
+      "tag": "0162_fabrication_ecrans_etape_2",
+      "breakpoints": true
     }
   ]
 }

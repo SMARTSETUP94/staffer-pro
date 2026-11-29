@@ -4494,6 +4494,112 @@ export type Database = {
           },
         ]
       }
+      fabrication_ecran_appairages: {
+        Row: {
+          cree_le: string
+          cree_par: string
+          empreinte: string
+          expire_le: string
+          id: string
+          poste_id: string
+          utilise_le: string | null
+        }
+        Insert: {
+          cree_le?: string
+          cree_par: string
+          empreinte: string
+          expire_le?: string
+          id?: string
+          poste_id: string
+          utilise_le?: string | null
+        }
+        Update: {
+          cree_le?: string
+          cree_par?: string
+          empreinte?: string
+          expire_le?: string
+          id?: string
+          poste_id?: string
+          utilise_le?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_ecran_appairages_poste_id_fkey"
+            columns: ["poste_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_ecran_postes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fabrication_ecran_postes: {
+        Row: {
+          actif: boolean
+          cree_le: string
+          cree_par: string
+          id: string
+          libelle: string
+          metier_ids: number[]
+          modifie_le: string
+        }
+        Insert: {
+          actif?: boolean
+          cree_le?: string
+          cree_par: string
+          id?: string
+          libelle: string
+          metier_ids: number[]
+          modifie_le?: string
+        }
+        Update: {
+          actif?: boolean
+          cree_le?: string
+          cree_par?: string
+          id?: string
+          libelle?: string
+          metier_ids?: number[]
+          modifie_le?: string
+        }
+        Relationships: []
+      }
+      fabrication_ecran_sessions: {
+        Row: {
+          cree_le: string
+          derniere_activite: string
+          empreinte: string
+          expire_le: string
+          id: string
+          poste_id: string
+          revoque_le: string | null
+        }
+        Insert: {
+          cree_le?: string
+          derniere_activite?: string
+          empreinte: string
+          expire_le?: string
+          id?: string
+          poste_id: string
+          revoque_le?: string | null
+        }
+        Update: {
+          cree_le?: string
+          derniere_activite?: string
+          empreinte?: string
+          expire_le?: string
+          id?: string
+          poste_id?: string
+          revoque_le?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_ecran_sessions_poste_id_fkey"
+            columns: ["poste_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_ecran_postes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fabrication_etapes: {
         Row: {
           assignee_id: string | null
@@ -5283,6 +5389,7 @@ export type Database = {
           code: string | null
           cree_le: string
           cree_par: string
+          description_atelier: string | null
           devis_famille_id: string | null
           devis_ligne_id: string | null
           dimensions: string | null
@@ -5308,6 +5415,7 @@ export type Database = {
           code?: string | null
           cree_le?: string
           cree_par: string
+          description_atelier?: string | null
           devis_famille_id?: string | null
           devis_ligne_id?: string | null
           dimensions?: string | null
@@ -5333,6 +5441,7 @@ export type Database = {
           code?: string | null
           cree_le?: string
           cree_par?: string
+          description_atelier?: string | null
           devis_famille_id?: string | null
           devis_ligne_id?: string | null
           dimensions?: string | null
@@ -10579,6 +10688,10 @@ export type Database = {
         Args: { _debut?: number; _filtre?: string; _limite?: number }
         Returns: Json
       }
+      fabrication_description_enregistrer: {
+        Args: { _description: string; _piece: string }
+        Returns: undefined
+      }
       fabrication_document_rattacher: {
         Args: {
           _affaire: string
@@ -10607,6 +10720,148 @@ export type Database = {
       }
       fabrication_eclater: {
         Args: { _piece: string; _reperes: Json; _version: number }
+        Returns: Json
+      }
+      fabrication_ecran_admin_assert: { Args: never; Returns: undefined }
+      fabrication_ecran_annuler: {
+        Args: {
+          _empreinte: string
+          _metier: number
+          _piece: string
+          _validation: string
+        }
+        Returns: undefined
+      }
+      fabrication_ecran_appairage_creer: {
+        Args: { _empreinte: string; _poste: string }
+        Returns: string
+      }
+      fabrication_ecran_appairer: {
+        Args: { _appairage: string; _session: string }
+        Returns: string
+      }
+      fabrication_ecran_assert_interne: {
+        Args: { _empreinte: string; _metier: number; _piece?: string }
+        Returns: {
+          cree_le: string
+          derniere_activite: string
+          empreinte: string
+          expire_le: string
+          id: string
+          poste_id: string
+          revoque_le: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "fabrication_ecran_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      fabrication_ecran_chantiers: {
+        Args: {
+          _debut?: number
+          _empreinte: string
+          _limite?: number
+          _metier: number
+        }
+        Returns: Json
+      }
+      fabrication_ecran_direct: {
+        Args: {
+          _debut?: number
+          _depuis: string
+          _empreinte: string
+          _limite?: number
+          _metier: number
+        }
+        Returns: Json
+      }
+      fabrication_ecran_documents: {
+        Args: {
+          _debut?: number
+          _empreinte: string
+          _limite?: number
+          _metier: number
+          _piece: string
+        }
+        Returns: Json
+      }
+      fabrication_ecran_identite: {
+        Args: { _empreinte: string }
+        Returns: Json
+      }
+      fabrication_ecran_notifier_interne: {
+        Args: { _affaires: string[] }
+        Returns: undefined
+      }
+      fabrication_ecran_photo: {
+        Args: {
+          _document: string
+          _empreinte: string
+          _extension: string
+          _metier: number
+          _mime: string
+          _piece: string
+          _taille: number
+        }
+        Returns: string
+      }
+      fabrication_ecran_piece: {
+        Args: { _empreinte: string; _metier: number; _piece: string }
+        Returns: Json
+      }
+      fabrication_ecran_pieces: {
+        Args: {
+          _affaire: string
+          _debut?: number
+          _empreinte: string
+          _limite?: number
+          _metier: number
+          _tout?: boolean
+        }
+        Returns: Json
+      }
+      fabrication_ecran_poste_enregistrer: {
+        Args: { _libelle: string; _metiers: number[]; _poste: string }
+        Returns: string
+      }
+      fabrication_ecran_poste_revoquer: {
+        Args: { _desactiver?: boolean; _poste: string }
+        Returns: undefined
+      }
+      fabrication_ecran_service_assert: { Args: never; Returns: undefined }
+      fabrication_ecran_session_interne: {
+        Args: { _empreinte: string }
+        Returns: {
+          cree_le: string
+          derniere_activite: string
+          empreinte: string
+          expire_le: string
+          id: string
+          poste_id: string
+          revoque_le: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "fabrication_ecran_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      fabrication_ecran_signaler: {
+        Args: {
+          _empreinte: string
+          _metier: number
+          _motif: string
+          _note: string
+          _operation: string
+          _piece: string
+        }
+        Returns: string
+      }
+      fabrication_ecran_terminer: {
+        Args: { _empreinte: string; _metier: number; _piece: string }
         Returns: Json
       }
       fabrication_famille_interne: { Args: { _devis: string }; Returns: string }

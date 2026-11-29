@@ -38,12 +38,14 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Devis (taux, matériaux, modèles)", url: "/parametres/devis-taux", icon: Settings, cap: "devis.parametres", subtitle: "Paramètres" },
     { title: "Référents par rôle", url: "/parametres/referents-roles", icon: UsersRound, cap: "section.admin" },
     { title: "Lien formulaire logistique", url: "/parametres/formulaire-logistique", icon: Settings, cap: "section.admin" },
+    { title: "Comptes écran atelier", url: "/parametres/comptes-ecran", icon: Monitor, cap: "section.admin" },
     { title: "Lieux", url: "/parametres/lieux", icon: Warehouse, cap: "section.admin" },
   ] },
 ];
 export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean, roles: readonly string[] = []): NavSection[] {
   return SIDEBAR_SECTIONS.map(section => ({ ...section, items: section.items.filter(item =>
     (!item.cap || caps.has(item.cap)) && (!item.flag || devisStaffing)
+    && (item.url !== "/parametres/comptes-ecran" || roles.includes("admin"))
     && (item.url !== "/ecrans-atelier" || (!roles.includes("ecran_atelier") && !roles.includes("atelier_metier") && roles.some(role => ["admin", "bureau_etude", "commercial", "chef_chantier", "atelier_chef"].includes(role))))
   ) })).filter(section => section.items.length > 0);
 }

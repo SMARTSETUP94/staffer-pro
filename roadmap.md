@@ -9,9 +9,9 @@
 - [x] 1D : gestion Écrans atelier et historique/export.
 - [x] 63 tests locaux/SQL jetables et captures lecture seule 390/1366, sept tables toujours vides, rien publié.
 - [ ] Recette Cloud écriture, vraie concurrence et captures peuplées : attend un environnement isolé permettant nettoyage du journal immuable sans toucher les chantiers réels.
-- [x] Étape 2 : plan et SQL préparés (3 tables, 23 fonctions, 8 triggers), 31 tests SQL jetables + 19 régressions verts ; étape 1 validée le 29 novembre à 08:47 UTC. Application attend l’accord explicite sur le fichier proposé.
-- [ ] Après accord sur le SQL : comptes écran isolés, écrans tactiles/souris, fichiers/caméra, temps réel et révocation ; développement d’un trait.
-- [ ] Recette étape 2 : deux sessions simultanées sur données fictives en environnement jetable, captures 1920×1080 liste/fiche/problème, nettoyage et compte rendu ; rien publié.
+- [x] Étape 2 : plan approuvé et migration 0162 appliquée, octet pour octet identique au SQL joint ; 3 tables RLS actives, dix tables du lot vides après application.
+- [x] Code comptes écran isolés, écrans tactiles/souris, fichiers/caméra, temps réel privé et révocation ; 92 tests ciblés verts, build OK, rien publié.
+- [ ] Recette étape 2 incomplète : transport jetable d’appairage en échec de sérialisation ; deux tablettes, concurrence réellement simultanée, captures peuplées liste/fiche/problème et Realtime Cloud non validés. Base fictive arrêtée et détruite ; compte rendu fourni. Ne pas considérer l’étape 2 comme réceptionnée avant cette recette.
 
 ## Modification rapide des devis — 25 novembre 2026
 - [x] Statut et chargé d’affaires modifiables depuis la liste, avec les droits et confirmations existants ; aucune migration.

@@ -1,0 +1,4 @@
+- Screen posts use independent opaque, hashed, revocable sessions rather than bureau Auth identities; legacy bureau RPC permissions must never authenticate screen cookies.
+- Screen privileged access is confined to fixed service-only RPCs that validate session, trade and displayed target in each transaction; never select bureau, quote or contact tables directly for a screen.
+- Screen files are served through a cookie-verified proxy, and private Realtime doorbells are relayed through per-request SSE clients; never send storage paths or privileged tokens to browsers.
+- Keep the pure gateway transport-injectable for disposable PostgreSQL/HTTP integration tests; no fixture or bypass may enter production handlers.

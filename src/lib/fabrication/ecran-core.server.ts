@@ -1,0 +1,36 @@
+import { z } from 'zod';
+import { identitySchema,screenChantierSchema,screenPieceSchema,screenDetailSchema,screenDocumentInternal,directEventSchema,doneSchema } from './ecran-contracts';
+export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct';
+export interface ScreenTransport { rpc(name:ScreenRPC,args:Record<string,unknown>):Promise<unknown> }
+export function createScreenGateway(transport:ScreenTransport) {
+ const call=(name:ScreenRPC,args:Record<string,unknown>)=>transport.rpc(name,args);
+ const page=<T extends z.ZodTypeAny>(schema:T)=>z.object({total:z.number().nonnegative(),lignes:z.array(schema)}).strict();
+ return {
+  identity:async(hash:string)=>identitySchema.parse(await call('fabrication_ecran_identite',{_empreinte:hash})),
+  pair:async(ticket:string,hash:string)=>z.string().uuid().parse(await call('fabrication_ecran_appairer',{_appairage:ticket,_session:hash})),
+  chantiers:async(hash:string,metier:number,debut=0)=>page(screenChantierSchema).parse(await call('fabrication_ecran_chantiers',{_empreinte:hash,_metier:metier,_debut:debut,_limite:100})),
+  pieces:async(hash:string,metier:number,affaire:string,tout=false,debut=0)=>page(screenPieceSchema).parse(await call('fabrication_ecran_pieces',{_empreinte:hash,_metier:metier,_affaire:affaire,_tout:tout,_debut:debut,_limite:100})),
+  piece:async(hash:string,metier:number,piece:string)=>screenDetailSchema.parse(await call('fabrication_ecran_piece',{_empreinte:hash,_metier:metier,_piece:piece})),
+  documents:async(hash:string,metier:number,piece:string,debut=0)=>page(screenDocumentInternal).parse(await call('fabrication_ecran_documents',{_empreinte:hash,_metier:metier,_piece:piece,_debut:debut,_limite:100})),
+  done:async(hash:string,metier:number,piece:string)=>doneSchema.parse(await call('fabrication_ecran_terminer',{_empreinte:hash,_metier:metier,_piece:piece})),
+  undo:async(hash:string,metier:number,piece:string,validation:string)=>{await call('fabrication_ecran_annuler',{_empreinte:hash,_metier:metier,_piece:piece,_validation:validation});},
+  problem:async(hash:string,metier:number,piece:string,motif:string,note:string,operation:string)=>z.string().uuid().parse(await call('fabrication_ecran_signaler',{_empreinte:hash,_metier:metier,_piece:piece,_motif:motif,_note:note,_operation:operation})),
+  photo:async(hash:string,metier:number,piece:string,document:string,extension:string,mime:string,size:number)=>z.string().uuid().parse(await call('fabrication_ecran_photo',{_empreinte:hash,_metier:metier,_piece:piece,_document:document,_extension:extension,_mime:mime,_taille:size})),
+  direct:async(hash:string,metier:number,depuis:string,debut=0)=>page(directEventSchema).parse(await call('fabrication_ecran_direct',{_empreinte:hash,_metier:metier,_depuis:depuis,_debut:debut,_limite:100})),
+ };
+}
+export async function hashScreenToken(token:string) {
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));
+ return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+}
+export function newScreenToken() {
+ return Array.from(crypto.getRandomValues(new Uint8Array(32)),n=>n.toString(16).padStart(2,'0')).join('');
+}
+export async function checkScreenPhoto(file:File) {
+ if(file.size<1||file.size>10*1024*1024)throw new Error('Photo : 10 Mo maximum');
+ const b=new Uint8Array(await file.slice(0,12).arrayBuffer());
+ if(b[0]===255&&b[1]===216&&file.type==='image/jpeg')return {extension:'jpg',mime:'image/jpeg'};
+ if(b[0]===137&&String.fromCharCode(...b.slice(1,4))==='PNG'&&file.type==='image/png')return {extension:'png',mime:'image/png'};
+ if(String.fromCharCode(...b.slice(0,4))==='RIFF'&&String.fromCharCode(...b.slice(8,12))==='WEBP'&&file.type==='image/webp')return {extension:'webp',mime:'image/webp'};
+ throw new Error('Photo JPEG, PNG ou WebP valide requise');
+}
