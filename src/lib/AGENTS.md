@@ -1,3 +1,8 @@
 - Planning atelier/BE reads full quotes only for chantiers whose per-trade hours are used (pure chantiersUtiles in planning-simple.server.ts), BE hours alone for the rest; this keeps bars and weekly load identical while cutting round trips.
 - Pay fields (taux_horaire_brut, taux_horaire_charge, forfait) are never selected from employes: read them through employes_remuneration_lire (admin and RH only) and only send them back when they were read; a guard test enforces it so the column-level revoke can be applied safely.
 - Personnel Excel import rules (bounded sheet read, matching, status mapping, Gabin's overrides, per-category proposals) are pure in src/lib/personnel/import-excel.ts; writes go only through personnel_import_appliquer after an admin confirms the preview.
+- The personnel workbook is read by the streaming reader src/lib/personnel/lecture-flux.ts (only the needed sheets are inflated, in small chunks, stopping after a run of empty rows); never parse it with a whole-workbook library on the server, because the real file declares a million rows and would exhaust server memory.
+- The import preview is computed in the browser from one admin-only analysis (rows, records, history names, staffed ids) with the same pure rules; nothing is stored, and writes go only through personnel_import_appliquer / personnel_archiver so the database guards stay authoritative.
+- The computed loaded rate comes only from the pure src/lib/personnel/charges.ts over the versioned scale; it is display-only while the taux_charge_calcule switch is off, so costs keep using the recorded rate.
+- e2e/personnel is a local bench (in-memory database, invented data, migrations 0169–0171 run as written); real personnel data is never loaded for tests or screenshots.
+

@@ -115,11 +115,13 @@ import { Route as AppOpportunitesAffaireIdRouteImport } from './routes/_app.oppo
 import { Route as AppOpportunitesImportRouteImport } from './routes/_app.opportunites.import'
 import { Route as AppParametresArticlesSansPrixRouteImport } from './routes/_app.parametres.articles-sans-prix'
 import { Route as AppParametresAutorisationsVehiculesRouteImport } from './routes/_app.parametres.autorisations-vehicules'
+import { Route as AppParametresChargesPatronalesRouteImport } from './routes/_app.parametres.charges-patronales'
 import { Route as AppParametresCompetencesEquipeRouteImport } from './routes/_app.parametres.competences-equipe'
 import { Route as AppParametresComptesEcranRouteImport } from './routes/_app.parametres.comptes-ecran'
 import { Route as AppParametresDevisMateriauxRouteImport } from './routes/_app.parametres.devis-materiaux'
 import { Route as AppParametresDevisTauxRouteImport } from './routes/_app.parametres.devis-taux'
 import { Route as AppParametresFormulaireLogistiqueRouteImport } from './routes/_app.parametres.formulaire-logistique'
+import { Route as AppParametresImportPersonnelRouteImport } from './routes/_app.parametres.import-personnel'
 import { Route as AppParametresLieuxRouteImport } from './routes/_app.parametres.lieux'
 import { Route as AppParametresMetiersRouteImport } from './routes/_app.parametres.metiers'
 import { Route as AppParametresPennylaneRouteImport } from './routes/_app.parametres.pennylane'
@@ -700,6 +702,12 @@ const AppParametresAutorisationsVehiculesRoute =
     path: '/parametres/autorisations-vehicules',
     getParentRoute: () => AppRoute,
   } as any)
+const AppParametresChargesPatronalesRoute =
+  AppParametresChargesPatronalesRouteImport.update({
+    id: '/parametres/charges-patronales',
+    path: '/parametres/charges-patronales',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppParametresCompetencesEquipeRoute =
   AppParametresCompetencesEquipeRouteImport.update({
     id: '/parametres/competences-equipe',
@@ -727,6 +735,12 @@ const AppParametresFormulaireLogistiqueRoute =
   AppParametresFormulaireLogistiqueRouteImport.update({
     id: '/parametres/formulaire-logistique',
     path: '/parametres/formulaire-logistique',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppParametresImportPersonnelRoute =
+  AppParametresImportPersonnelRouteImport.update({
+    id: '/parametres/import-personnel',
+    path: '/parametres/import-personnel',
     getParentRoute: () => AppRoute,
   } as any)
 const AppParametresLieuxRoute = AppParametresLieuxRouteImport.update({
@@ -1048,11 +1062,13 @@ export interface FileRoutesByFullPath {
   '/opportunites/import': typeof AppOpportunitesImportRoute
   '/parametres/articles-sans-prix': typeof AppParametresArticlesSansPrixRoute
   '/parametres/autorisations-vehicules': typeof AppParametresAutorisationsVehiculesRoute
+  '/parametres/charges-patronales': typeof AppParametresChargesPatronalesRoute
   '/parametres/competences-equipe': typeof AppParametresCompetencesEquipeRoute
   '/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
   '/parametres/devis-taux': typeof AppParametresDevisTauxRoute
   '/parametres/formulaire-logistique': typeof AppParametresFormulaireLogistiqueRoute
+  '/parametres/import-personnel': typeof AppParametresImportPersonnelRoute
   '/parametres/lieux': typeof AppParametresLieuxRoute
   '/parametres/metiers': typeof AppParametresMetiersRoute
   '/parametres/pennylane': typeof AppParametresPennylaneRoute
@@ -1195,11 +1211,13 @@ export interface FileRoutesByTo {
   '/opportunites/import': typeof AppOpportunitesImportRoute
   '/parametres/articles-sans-prix': typeof AppParametresArticlesSansPrixRoute
   '/parametres/autorisations-vehicules': typeof AppParametresAutorisationsVehiculesRoute
+  '/parametres/charges-patronales': typeof AppParametresChargesPatronalesRoute
   '/parametres/competences-equipe': typeof AppParametresCompetencesEquipeRoute
   '/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
   '/parametres/devis-taux': typeof AppParametresDevisTauxRoute
   '/parametres/formulaire-logistique': typeof AppParametresFormulaireLogistiqueRoute
+  '/parametres/import-personnel': typeof AppParametresImportPersonnelRoute
   '/parametres/lieux': typeof AppParametresLieuxRoute
   '/parametres/metiers': typeof AppParametresMetiersRoute
   '/parametres/pennylane': typeof AppParametresPennylaneRoute
@@ -1347,11 +1365,13 @@ export interface FileRoutesById {
   '/_app/opportunites/import': typeof AppOpportunitesImportRoute
   '/_app/parametres/articles-sans-prix': typeof AppParametresArticlesSansPrixRoute
   '/_app/parametres/autorisations-vehicules': typeof AppParametresAutorisationsVehiculesRoute
+  '/_app/parametres/charges-patronales': typeof AppParametresChargesPatronalesRoute
   '/_app/parametres/competences-equipe': typeof AppParametresCompetencesEquipeRoute
   '/_app/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/_app/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
   '/_app/parametres/devis-taux': typeof AppParametresDevisTauxRoute
   '/_app/parametres/formulaire-logistique': typeof AppParametresFormulaireLogistiqueRoute
+  '/_app/parametres/import-personnel': typeof AppParametresImportPersonnelRoute
   '/_app/parametres/lieux': typeof AppParametresLieuxRoute
   '/_app/parametres/metiers': typeof AppParametresMetiersRoute
   '/_app/parametres/pennylane': typeof AppParametresPennylaneRoute
@@ -1499,11 +1519,13 @@ export interface FileRouteTypes {
     | '/opportunites/import'
     | '/parametres/articles-sans-prix'
     | '/parametres/autorisations-vehicules'
+    | '/parametres/charges-patronales'
     | '/parametres/competences-equipe'
     | '/parametres/comptes-ecran'
     | '/parametres/devis-materiaux'
     | '/parametres/devis-taux'
     | '/parametres/formulaire-logistique'
+    | '/parametres/import-personnel'
     | '/parametres/lieux'
     | '/parametres/metiers'
     | '/parametres/pennylane'
@@ -1646,11 +1668,13 @@ export interface FileRouteTypes {
     | '/opportunites/import'
     | '/parametres/articles-sans-prix'
     | '/parametres/autorisations-vehicules'
+    | '/parametres/charges-patronales'
     | '/parametres/competences-equipe'
     | '/parametres/comptes-ecran'
     | '/parametres/devis-materiaux'
     | '/parametres/devis-taux'
     | '/parametres/formulaire-logistique'
+    | '/parametres/import-personnel'
     | '/parametres/lieux'
     | '/parametres/metiers'
     | '/parametres/pennylane'
@@ -1797,11 +1821,13 @@ export interface FileRouteTypes {
     | '/_app/opportunites/import'
     | '/_app/parametres/articles-sans-prix'
     | '/_app/parametres/autorisations-vehicules'
+    | '/_app/parametres/charges-patronales'
     | '/_app/parametres/competences-equipe'
     | '/_app/parametres/comptes-ecran'
     | '/_app/parametres/devis-materiaux'
     | '/_app/parametres/devis-taux'
     | '/_app/parametres/formulaire-logistique'
+    | '/_app/parametres/import-personnel'
     | '/_app/parametres/lieux'
     | '/_app/parametres/metiers'
     | '/_app/parametres/pennylane'
@@ -2615,6 +2641,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppParametresAutorisationsVehiculesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/parametres/charges-patronales': {
+      id: '/_app/parametres/charges-patronales'
+      path: '/parametres/charges-patronales'
+      fullPath: '/parametres/charges-patronales'
+      preLoaderRoute: typeof AppParametresChargesPatronalesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/parametres/competences-equipe': {
       id: '/_app/parametres/competences-equipe'
       path: '/parametres/competences-equipe'
@@ -2648,6 +2681,13 @@ declare module '@tanstack/react-router' {
       path: '/parametres/formulaire-logistique'
       fullPath: '/parametres/formulaire-logistique'
       preLoaderRoute: typeof AppParametresFormulaireLogistiqueRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/parametres/import-personnel': {
+      id: '/_app/parametres/import-personnel'
+      path: '/parametres/import-personnel'
+      fullPath: '/parametres/import-personnel'
+      preLoaderRoute: typeof AppParametresImportPersonnelRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/parametres/lieux': {
@@ -3118,11 +3158,13 @@ interface AppRouteChildren {
   AppLogistiqueVehiculesPlanningRoute: typeof AppLogistiqueVehiculesPlanningRoute
   AppParametresArticlesSansPrixRoute: typeof AppParametresArticlesSansPrixRoute
   AppParametresAutorisationsVehiculesRoute: typeof AppParametresAutorisationsVehiculesRoute
+  AppParametresChargesPatronalesRoute: typeof AppParametresChargesPatronalesRoute
   AppParametresCompetencesEquipeRoute: typeof AppParametresCompetencesEquipeRoute
   AppParametresComptesEcranRoute: typeof AppParametresComptesEcranRoute
   AppParametresDevisMateriauxRoute: typeof AppParametresDevisMateriauxRoute
   AppParametresDevisTauxRoute: typeof AppParametresDevisTauxRoute
   AppParametresFormulaireLogistiqueRoute: typeof AppParametresFormulaireLogistiqueRoute
+  AppParametresImportPersonnelRoute: typeof AppParametresImportPersonnelRoute
   AppParametresLieuxRoute: typeof AppParametresLieuxRoute
   AppParametresMetiersRoute: typeof AppParametresMetiersRoute
   AppParametresPennylaneRoute: typeof AppParametresPennylaneRoute
@@ -3224,12 +3266,14 @@ const AppRouteChildren: AppRouteChildren = {
   AppParametresArticlesSansPrixRoute: AppParametresArticlesSansPrixRoute,
   AppParametresAutorisationsVehiculesRoute:
     AppParametresAutorisationsVehiculesRoute,
+  AppParametresChargesPatronalesRoute: AppParametresChargesPatronalesRoute,
   AppParametresCompetencesEquipeRoute: AppParametresCompetencesEquipeRoute,
   AppParametresComptesEcranRoute: AppParametresComptesEcranRoute,
   AppParametresDevisMateriauxRoute: AppParametresDevisMateriauxRoute,
   AppParametresDevisTauxRoute: AppParametresDevisTauxRoute,
   AppParametresFormulaireLogistiqueRoute:
     AppParametresFormulaireLogistiqueRoute,
+  AppParametresImportPersonnelRoute: AppParametresImportPersonnelRoute,
   AppParametresLieuxRoute: AppParametresLieuxRoute,
   AppParametresMetiersRoute: AppParametresMetiersRoute,
   AppParametresPennylaneRoute: AppParametresPennylaneRoute,

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, Pencil, Search, Loader2, Table2, List, Download, Upload, ClipboardList } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchEmployesForExport, exportEmployesXlsx } from "@/lib/employes-excel";
-import { lireRemunerations } from "@/lib/employes-remuneration";
+import { lireRemunerations, messageFiche, CHAMP_RESERVE } from "@/lib/employes-remuneration";
+import { TauxChargeCalcule } from "@/components/personnel/BaremeCharges";
 import { EmployesImportPostesDialog } from "@/components/employes/EmployesImportPostesDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useMetiers } from "@/hooks/use-metiers";
@@ -173,6 +174,9 @@ function EmployesPage() {
   const canViewSalaries = useCapability("data.salaries");
   const canViewRh = useCapability("data.employee_rh");
   const [remuLue, setRemuLue] = useState(false);
+  const [form, setForm] = useState<FormState>(emptyForm);
+  // Fiche existante ouverte par un chef : contrat, état civil et adresse sont réservés aux admins et à la RH (garde en base).
+  const reserve = Boolean(form.id) && !canViewSalaries;
   const canManagePostes = useCapability("employes.import");
   const canEditFabRoles = useCapability("section.admin");
   const { metiers, byId } = useMetiers();
@@ -185,7 +189,6 @@ function EmployesPage() {
   const [filterMetierSecondaire, setFilterMetierSecondaire] = useState<Set<string | number>>(new Set());
   const [viewMode, setViewMode] = useState<"liste" | "tableur">("liste");
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [importPostesOpen, setImportPostesOpen] = useState(false);
@@ -199,7 +202,7 @@ function EmployesPage() {
     setTogglingId(null);
     if (error) {
       setRows((rs) => rs.map((r) => (r.id === row.id ? { ...r, actif: !next } : r)));
-      toast.error("Modification impossible", { description: error.message });
+      toast.error("Modification impossible", { description: messageFiche(error.message) });
       return;
     }
     toast.success(next ? `${row.prenom} ${row.nom} → Actif` : `${row.prenom} ${row.nom} → Inactif`);
@@ -414,10 +417,10 @@ function EmployesPage() {
     let employeId = form.id;
     if (employeId) {
       const { error } = await supabase.from("employes").update(payload).eq("id", employeId);
-      if (error) { toast.error("Mise à jour impossible", { description: error.message }); setSaving(false); return; }
+      if (error) { toast.error("Mise à jour impossible", { description: messageFiche(error.message) }); setSaving(false); return; }
     } else {
       const { data, error } = await supabase.from("employes").insert(payload).select("id").single();
-      if (error || !data) { toast.error("Création impossible", { description: error?.message }); setSaving(false); return; }
+      if (error || !data) { toast.error("Création impossible", { description: messageFiche(error?.message) }); setSaving(false); return; }
       employeId = data.id;
     }
 
@@ -540,7 +543,7 @@ function EmployesPage() {
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
           </div>
         ) : (
-          <EmployesSpreadsheet rows={spreadsheetRows} onSaved={fetchAll} />
+          <EmployesSpreadsheet rows={spreadsheetRows} onSaved={fetchAll} reserve={!canViewSalaries} />
         )
       ) : (
       <div className="overflow-x-auto rounded-2xl border border-border bg-card">
@@ -650,6 +653,7 @@ function EmployesPage() {
             <DialogTitle>{form.id ? "Modifier l'employé" : "Nouvel employé"}</DialogTitle>
             <DialogDescription>
               Renseignez les informations de la fiche. Les compétences secondaires permettent de proposer cet employé sur d'autres métiers que son métier principal.
+              {reserve && <span className="mt-1 block font-medium text-foreground">Contrat, date de naissance et matricule : champs réservés aux admins et à la RH.</span>}
             </DialogDescription>
           </DialogHeader>
 
@@ -676,18 +680,22 @@ function EmployesPage() {
                 type="date"
                 value={form.date_naissance}
                 onChange={(e) => setForm({ ...form, date_naissance: e.target.value })}
+                disabled={reserve}
+                title={reserve ? CHAMP_RESERVE : undefined}
                 className="h-10 rounded-xl"
               />
+              {reserve && <p className="text-[10px] text-muted-foreground">{CHAMP_RESERVE}</p>}
             </div>
             <div className="space-y-1.5">
               <Label>Type de contrat</Label>
-              <Select value={form.type_contrat} onValueChange={(v) => setForm({ ...form, type_contrat: v as ContratType })}>
-                <SelectTrigger className="h-10 rounded-xl"><SelectValue /></SelectTrigger>
+              <Select value={form.type_contrat} disabled={reserve} onValueChange={(v) => setForm({ ...form, type_contrat: v as ContratType })}>
+                <SelectTrigger className="h-10 rounded-xl" title={reserve ? CHAMP_RESERVE : undefined}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="CDI">CDI</SelectItem>
                   <SelectItem value="Interim">Intermittent</SelectItem>
                 </SelectContent>
               </Select>
+              {reserve && <p className="text-[10px] text-muted-foreground">{CHAMP_RESERVE}</p>}
             </div>
             <div className="space-y-1.5">
               <Label>Agence intermittent</Label>
@@ -708,7 +716,8 @@ function EmployesPage() {
                 value={form.matricule_silae}
                 onChange={(e) => setForm({ ...form, matricule_silae: e.target.value })}
                 placeholder="Ex. 00123"
-                disabled={!canViewRh}
+                disabled={!canViewRh || reserve}
+                title={reserve ? CHAMP_RESERVE : undefined}
                 className="h-10 rounded-xl font-mono"
               />
               <p className="text-[10px] text-muted-foreground">
@@ -924,6 +933,7 @@ function EmployesPage() {
                       placeholder="ex. 27.30"
                     />
                   </div>
+                  <TauxChargeCalcule brut={Number.parseFloat(form.taux_horaire_brut.replace(",", ".")) || null} constate={Number.parseFloat(form.taux_horaire_charge.replace(",", ".")) || null} />
                 </div>
               </div>
             )}

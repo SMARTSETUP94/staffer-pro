@@ -1,3 +1,4 @@
+import { messageFiche, CHAMP_RESERVE } from "@/lib/employes-remuneration";
 import { useState } from "react";
 import { Loader2, Save, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,6 +48,8 @@ export interface SpreadsheetRow {
 interface Props {
   rows: SpreadsheetRow[];
   onSaved: () => void;
+  /** Type et sous-type de contrat réservés aux admins et à la RH : grisés pour les autres. */
+  reserve?: boolean;
 }
 
 type DraftPatch = Partial<
@@ -68,7 +71,7 @@ type DraftPatch = Partial<
   >
 >;
 
-export function EmployesSpreadsheet({ rows, onSaved }: Props) {
+export function EmployesSpreadsheet({ rows, onSaved, reserve = false }: Props) {
   const { metiers } = useMetiers();
   const [drafts, setDrafts] = useState<Record<string, DraftPatch>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -97,7 +100,7 @@ export function EmployesSpreadsheet({ rows, onSaved }: Props) {
     const { error } = await supabase.from("employes").update(payload).eq("id", row.id);
     setSavingId(null);
     if (error) {
-      toast.error("Sauvegarde impossible", { description: error.message });
+      toast.error("Sauvegarde impossible", { description: messageFiche(error.message) });
       return;
     }
     toast.success("Modifié");
@@ -166,9 +169,10 @@ export function EmployesSpreadsheet({ rows, onSaved }: Props) {
                   <TableCell>
                     <Select
                       value={v("type_contrat") as ContratType}
+                      disabled={reserve}
                       onValueChange={(val) => setField(row.id, { type_contrat: val as ContratType })}
                     >
-                      <SelectTrigger className="h-8 rounded-md text-xs">
+                      <SelectTrigger className="h-8 rounded-md text-xs" title={reserve ? CHAMP_RESERVE : undefined}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -183,6 +187,8 @@ export function EmployesSpreadsheet({ rows, onSaved }: Props) {
                     <Input
                       value={(v("sous_type_contrat") as string | null) ?? ""}
                       onChange={(e) => setField(row.id, { sous_type_contrat: e.target.value })}
+                      disabled={reserve}
+                      title={reserve ? CHAMP_RESERVE : undefined}
                       placeholder="—"
                       className="h-8 rounded-md text-xs"
                     />

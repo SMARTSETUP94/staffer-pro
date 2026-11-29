@@ -97,3 +97,82 @@ describe("propositions", () => {
     expect(lignesAAppliquer(choisies)).toEqual([{ employe_id: "f2", avant: { statut_contrat: "Intérim", taux_horaire_brut: null }, apres: { statut_contrat: "CDDU intermittent", taux_horaire_brut: 22.22 } }]);
   });
 });
+
+import { separerNom, metierSuggere, propositionCreation, propositionsAbsent, estFicheRemplacement, candidatsArchivage } from "../import-excel";
+import { calculerTauxCharge, ecartTaux, ecartASignaler, type LigneCharges } from "../charges";
+
+describe("fiches à créer et dérogations hors Excel", () => {
+  it("sépare NOM Prénom et propose un métier d'après le poste", () => {
+    expect(separerNom("DURAND-MARTIN Élodie")).toEqual({ nom: "DURAND-MARTIN", prenom: "Élodie" });
+    expect(separerNom("DE LA TOUR Jean Paul")).toEqual({ nom: "DE LA TOUR", prenom: "Jean Paul" });
+    expect(metierSuggere("Menuisier de décors")).toBe(1);
+    expect(metierSuggere("Tapissier")).toBe(5);
+    expect(metierSuggere(null)).toBeNull();
+  });
+  it("nouvel auto-entrepreneur : indépendant ; nouvel intermittent : statut CDDU, type des intermittents actuels", () => {
+    const { bdd } = lireClasseur(classeur());
+    const sam = propositionCreation(bdd.find((l) => l.nom === "NOUVEAU Sam")!, 1);
+    expect(sam.apres).toMatchObject({ nom: "NOUVEAU", prenom: "Sam", metier_principal_id: 1, type_contrat: "Independant", statut_contrat: "Auto-entrepreneur", taux_horaire_brut: 14.14 });
+    expect(sam.employeId).toBeNull();
+    expect(sam.sensible).toBe(true);
+    const jean = propositionCreation(bdd.find((l) => l.nom === "PETIT Jean")!, null);
+    expect(jean.apres).toMatchObject({ statut_contrat: "CDDU intermittent", type_contrat: "Interim", forfait: true, metier_principal_id: null });
+  });
+  it("Aidel Areski, absent de l'Excel : intermittent et fiche à compléter ; Aidel Farid n'est pas concerné", () => {
+    const areski = propositionsAbsent(fiche("a1", "AIDEL", "Areski"));
+    expect(areski.map((p) => p.categorie)).toEqual(["statut", "a_completer"]);
+    expect(areski[0]!.apres).toEqual({ statut_contrat: "CDDU intermittent" });
+    expect(propositionsAbsent(fiche("a2", "AIDEL", "Farid"))).toEqual([]);
+  });
+});
+
+describe("archivage", () => {
+  it("reconnaît les fiches de remplacement", () => {
+    expect(estFicheRemplacement("GARS À Momo", "A")).toBe(true);
+    expect(estFicheRemplacement("RIVERIDE", "D")).toBe(true);
+    expect(estFicheRemplacement("MONSIEUR", "X")).toBe(true);
+    expect(estFicheRemplacement("MONSIEUR", "Xavier")).toBe(false);
+  });
+  it("candidat : intermittent actif, sans contrat ni affectation ; staffé, sous contrat, permanent, agence et remplacement exclus", () => {
+    const { bdd, historiques } = lireClasseur(classeur());
+    const fiches = [...FICHES, fiche("r1", "RIVERIDE", "A"), fiche("x1", "ABSENT", "Intermittent", { statut_contrat: "CDDU intermittent" }), fiche("x2", "ABSENT", "Inactif", { statut_contrat: "CDDU intermittent", actif: false })];
+    const a = candidatsArchivage(rapprocher(bdd, fiches), historiques, new Set(["f5"]));
+    // f1 a un contrat dans l'historique ; f3 est permanent ; f4 (Savadoux) intermittent par décision ; f5 (Carvalho) auto-entrepreneur ; f6/f7 à trancher ; f8 en agence.
+    expect(a.candidats.map((c) => c.id).sort()).toEqual(["f2", "f4", "x1"]);
+    expect(a.remplacement.map((c) => c.id)).toEqual(["r1"]);
+    expect(a.aTrancher).toBe(2);
+    const b = candidatsArchivage(rapprocher(bdd, fiches), historiques, new Set(["f2", "f4"]));
+    expect(b.candidats.map((c) => c.id)).toEqual(["x1"]);
+    expect(b.staffesExclus).toBe(2);
+  });
+});
+
+describe("taux chargé calculé (valeurs fictives)", () => {
+  const lignes: LigneCharges[] = [
+    { code: "a", libelle: "Ligne simple", taux: 10, taux_reduit: null, seuil_smic: null, plafonnee: false },
+    { code: "b", libelle: "Ligne à taux réduit", taux: 12, taux_reduit: 6, seuil_smic: 2, plafonnee: false },
+    { code: "c", libelle: "Ligne plafonnée", taux: 8, taux_reduit: null, seuil_smic: null, plafonnee: true },
+    { code: "d", libelle: "Ligne à saisir", taux: null, taux_reduit: null, seuil_smic: null, plafonnee: false },
+  ];
+  it("coefficient = 1 + somme des taux, avec taux réduit sous le seuil SMIC", () => {
+    const r = calculerTauxCharge(15, { smic_horaire: 10, plafond_horaire_ss: 30 }, lignes);
+    expect(r.coefficient).toBe(1.24);
+    expect(r.tauxCharge).toBe(18.6);
+    expect(r.manquants).toEqual(["Ligne à saisir"]);
+  });
+  it("au-dessus du seuil : taux plein ; au-dessus du plafond : cotisation limitée au plafond", () => {
+    expect(calculerTauxCharge(25, { smic_horaire: 10, plafond_horaire_ss: 30 }, lignes).coefficient).toBe(1.3);
+    expect(calculerTauxCharge(40, { smic_horaire: 10, plafond_horaire_ss: 30 }, lignes).coefficient).toBe(1.28);
+  });
+  it("sans SMIC ni plafond : calcul majorant et paramètres signalés", () => {
+    const r = calculerTauxCharge(15, { smic_horaire: null, plafond_horaire_ss: null }, lignes);
+    expect(r.coefficient).toBe(1.3);
+    expect(r.manquants).toEqual(["SMIC horaire", "Plafond horaire de la sécurité sociale", "Ligne à saisir"]);
+  });
+  it("écart signalé au-delà de 3 %", () => {
+    expect(ecartASignaler(ecartTaux(100, 103))).toBe(false);
+    expect(ecartASignaler(ecartTaux(100, 103.5))).toBe(true);
+    expect(ecartASignaler(ecartTaux(100, 96))).toBe(true);
+    expect(ecartTaux(null, 10)).toBeNull();
+  });
+});

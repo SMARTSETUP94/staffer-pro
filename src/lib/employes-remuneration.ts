@@ -14,3 +14,9 @@ export async function lireRemunerations(): Promise<Map<string, Remuneration> | n
   }
   return new Map((data ?? []).map((r) => [r.employe_id, { taux_horaire_brut: r.taux_horaire_brut, taux_horaire_charge: r.taux_horaire_charge, forfait: r.forfait ?? false }]));
 }
+
+export const CHAMP_RESERVE = "Champ réservé aux admins et à la RH";
+/** Message lisible pour un refus d'écriture sur une fiche (le garde en base renvoie CHAMPS_RESERVES_ADMIN_RH). */
+export function messageFiche(message: string | null | undefined): string {
+  return (message ?? "").includes("CHAMPS_RESERVES_ADMIN_RH") ? CHAMP_RESERVE : message || "Opération refusée";
+}

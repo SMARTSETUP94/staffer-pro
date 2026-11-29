@@ -8,9 +8,12 @@
 - [x] Droits : rémunérations lues par une fonction réservée admin / RH ; chefs bloqués sur rémunération, contrat, état civil et adresse ; PDF des contrats réservé admin, RH et salarié concerné (fonction déployée).
 - [ ] Droits, étape 2 : retirer la lecture directe des trois colonnes (docs/propositions/droits-fiches-personnel-etape-2-apres-publication.sql) — à appliquer après la publication, sinon la page Personnel publiée ne se charge plus.
 - [x] Lot 1, règles : lecture du classeur, rapprochement, statuts, dérogations et propositions, 12 tests sur classeur fictif.
-- [ ] Lot 1, écran : page Paramètres › Import personnel (téléversement, aperçu, cases, taux masqués, « Appliquer la sélection ») — à construire.
-- [ ] Lot 2 — Archivage des intermittents sans contrat ni affectation : après le lot 1.
-- [ ] Lot 3 — Taux chargé calculé : barème et interrupteur créés (0170) ; calcul, affichage et écran de paramètres à construire.
+- [x] Lot 1, écran : page Paramètres › Import personnel (lecture en flux, aperçu par catégorie, cases, taux masqués, ambiguïtés, « Appliquer la sélection » en une transaction). Essayé sur banc fictif à 1 366 et 390 px.
+- [ ] Import réel : fait par Gabin lui-même après publication ; la lecture du vrai classeur de 6 Mo par l'application publiée reste à constater à ce moment-là.
+- [x] Lot 2 — Onglet Archivage : candidats, fiches de remplacement à part, Restaurer ; essayé sur banc fictif.
+- [x] Lot 3 — Page Paramètres › Charges patronales (19 lignes, saisie AT/MP, versement mobilité, SMIC, plafond) et taux calculé sur la fiche ; interrupteur coupé.
+- [ ] Lot 3, suite : lecture du barème par la RH (docs/propositions/bareme-charges-lecture-rh-a-approuver.sql, en attente d'accord) ; utilisation du taux calculé dans les coûts seulement après validation de Gabin.
+- [x] Chefs d'équipe : champs réservés grisés et message « Champ réservé aux admins et à la RH ».
 
 ## Contrats des intermittents depuis le planning — 29 novembre 21:28
 - [x] Étude rédigée dans le plan (état des lieux, algorithme, cycle de vie, droits, lots). Rien codé.
