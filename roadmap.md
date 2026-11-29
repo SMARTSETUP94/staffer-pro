@@ -3,8 +3,9 @@
 ## Séparation des chefs atelier / terrain — 29 novembre 16:06
 - [x] Atelier exclu uniquement du choix du responsable (resolveResponsable) ; les lecteurs feuille de route / ZIP relisent toutes les lignes (91 lignes atelier réelles, 6064 et 6028, y figuraient).
 - [x] 62 tests ciblés réussis, build OK ; chef atelier exclu et pôle NULL conservé. Aucune migration, donnée ou notification modifiée, aucune publication.
-- [ ] Chef atelier : attend la décision de Gabin sur la modification de l’index et du déclencheur ; ne rien appliquer.
-- [ ] Interface référent terrain : lot suivant, règle existante d’un seul référent conservée, aucune migration autorisée.
+- [x] Décision de Gabin (29/11 18:22) : un chef par chantier, par jour et par pôle. SQL rédigé dans docs/propositions/chef-du-jour-par-pole-a-approuver.sql, 7 essais réussis sur PostgreSQL jetable ; rien appliqué.
+- [ ] Attend l’accord sur ce SQL (index + déclencheur non additifs) avant application.
+- [ ] Après accord : appliquer, puis étoile / case « Chef du jour » / menu contextuel du Planning atelier, badge et tri des écrans atelier, étoile + désigner / retirer du planning logistique, essais 390 et 1 366 px avec captures.
 
 ## Planning quotidien simplifié — 29 novembre 14:21
 - [x] Case quotidienne, présents seulement, deux affaires ou premier code +N ; légende limitée aux codes affichés.
