@@ -176,3 +176,27 @@ describe("taux chargé calculé (valeurs fictives)", () => {
     expect(ecartTaux(null, 10)).toBeNull();
   });
 });
+
+describe("classeur réécrit par un autre outil (textes en ligne, feuilles en tête d'archive)", () => {
+  // Forme du fichier nettoyé de novembre : pas de textes partagés, feuilles compressées placées avant le sommaire.
+  const feuille = (lignes: (string | number | null)[][]) => `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${lignes.map((l, i) =>
+    `<row r="${i + 1}">${l.map((v, c) => v == null ? "" : typeof v === "number" ? `<c r="${String.fromCharCode(65 + c)}${i + 1}"><v>${v}</v></c>` : `<c r="${String.fromCharCode(65 + c)}${i + 1}" t="inlineStr"><is><t>${v}</t></is></c>`).join("")}</row>`).join("")}</sheetData></worksheet>`;
+  const octets = async () => {
+    const { zipSync, strToU8 } = await import("fflate");
+    const bdd: (string | number | null)[][] = [BDD.map((h) => h.trim())];
+    for (let i = 0; i < 300; i++) bdd.push([`FICTIF${i} Personne`, `FICTIF${i} Personne`, `${i} rue Fictive`, 94400, "Vitry-sur-Seine", null, null, "Menuisier", null, "Intermittent", i % 9 ? null : "OUI", 10 + i / 100, null, `p${i}@exemple.test`, null]);
+    const hist: (string | number | null)[][] = [HIST.map((h) => h.trim())];
+    for (let i = 0; i < 400; i++) hist.push(["01/06/2026", `Personne FICTIF${i % 50}`, null, "Menuisier", "Chantier fictif", "02/06/2026", "05/06/2026", 10, "CDD_fictif.pdf", "Signé"]);
+    return zipSync({
+      "xl/worksheets/sheet1.xml": strToU8(feuille(bdd)), "xl/worksheets/sheet2.xml": strToU8(feuille(hist)),
+      "xl/workbook.xml": strToU8(`<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets><sheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" name="BDD" sheetId="1" r:id="rId1"/><sheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" name="Historiques" sheetId="2" r:id="rId2"/></sheets></workbook>`),
+      "xl/_rels/workbook.xml.rels": strToU8(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="/xl/worksheets/sheet1.xml"/><Relationship Id="rId2" Target="/xl/worksheets/sheet2.xml"/></Relationships>`),
+    }, { level: 6 });
+  };
+  it("est lu en entier, sans être déclaré illisible", async () => {
+    const c = lireClasseur(await octets());
+    expect(c.bdd).toHaveLength(300);
+    expect(c.bdd[9]).toMatchObject({ nom: "FICTIF9 Personne", forfait: true, statut: "Intermittent", email: "p9@exemple.test" });
+    expect(c.historiques.size).toBe(50);
+  });
+});

@@ -8,7 +8,6 @@ type Options = { lignesVidesMax: number; lignesMax: number };
 
 const MORCEAU = 64 * 1024;
 const TEXTE_MAX = 30_000_000;
-const FIN = Symbol("fin");
 
 const xml = (s: string) => s.replace(/&(lt|gt|quot|apos|amp|#x[0-9a-fA-F]+|#\d+);/g, (_m, e: string) =>
   e === "lt" ? "<" : e === "gt" ? ">" : e === "quot" ? '"' : e === "apos" ? "'" : e === "amp" ? "&"
@@ -25,22 +24,25 @@ function colonne(ref: string): number {
 function parcourir(zip: Uint8Array, veut: (nom: string) => boolean, surTexte: (nom: string, morceau: string, fin: boolean) => boolean, termine: () => boolean) {
   const u = new Unzip();
   u.register(UnzipInflate);
+  // Arrêt par drapeau : une exception levée dans ondata est rattrapée par le décompresseur et reviendrait comme une erreur de lecture.
+  let stop = false;
   u.onfile = (f) => {
     if (!veut(f.name)) return;
     const dec = new TextDecoder();
     let actif = true;
     f.ondata = (err, morceau, fin) => {
+      if (stop) return;
       if (err) throw new Error("Classeur illisible");
       if (!actif) return;
       if (!surTexte(f.name, dec.decode(morceau, { stream: !fin }), fin)) actif = false;
-      if (termine()) throw FIN;
+      if (termine()) stop = true;
     };
     f.start();
   };
   try {
-    for (let i = 0; i < zip.length; i += MORCEAU) u.push(zip.subarray(i, i + MORCEAU), i + MORCEAU >= zip.length);
+    for (let i = 0; i < zip.length && !stop; i += MORCEAU) u.push(zip.subarray(i, i + MORCEAU), i + MORCEAU >= zip.length);
   } catch (e) {
-    if (e !== FIN) throw e instanceof Error && e.message === "Classeur illisible" ? e : new Error("Classeur illisible");
+    if (!stop) throw e instanceof Error && ["Classeur illisible", "TROP_DE_LIGNES", "Classeur trop volumineux"].includes(e.message) ? e : new Error("Classeur illisible");
   }
 }
 
