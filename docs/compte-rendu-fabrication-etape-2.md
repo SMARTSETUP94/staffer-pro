@@ -1,37 +1,85 @@
-# Fabrication — étape 2 : compte rendu provisoire
+# Fabrication — étape 2 : compte rendu consolidé
 
-## État : code livré, réception non acquise
+29 novembre 2026 — vérification complémentaire après l’accord renouvelé de 09:23 UTC.
 
-Le plan a été approuvé et la migration 0162 appliquée. Le développement prévu est présent, mais la recette complète des deux tablettes n’a pas abouti ; cette étape ne doit pas être considérée comme validée pour utilisation opérationnelle. Rien publié.
+## Résultat et réserve de réception
 
-## Migration et données
-- Fichier appliqué `drizzle/migrations/0162_fabrication_ecrans_etape_2.sql` strictement identique au fichier proposé et joint : comparaison octet pour octet réussie.
-- SHA-256 : `73bc72e348b5ef5913f021b5aee7262e9fc3e4edf597ecb7a0a9485058385b1b`.
-- Trois tables supplémentaires, 23 fonctions, huit triggers ; description technique nullable ajoutée à la pièce. Aucune redéfinition de fonction/policy existante.
-- Trois nouvelles tables avec RLS active ; dix tables du lot vides après application et après les essais. Aucun compte écran réel créé, aucun chantier/document/devis réel modifié.
-- Avertissement de performance du vérificateur sur la policy admin des postes : sans impact de sécurité démontré ; pas de migration corrective improvisée sans présentation préalable.
+Les développements 2A à 2D et la migration exacte étaient déjà présents au début de cette demande. Aucune réapplication, aucune nouvelle migration et aucune publication n’ont été effectuées. Les tests jetables ont été complétés et relancés. La recette intégrale sur deux tablettes reste non réalisée : le code ne doit pas être considéré comme réceptionné pour une utilisation opérationnelle.
 
-## Code présent
-- Paramètres › Comptes écran atelier : création/modification des postes et métiers, appairage lien/QR cinq minutes, désactivation/révocation et réactivation.
-- `/atelier-ecran` : identité distincte du bureau, cookie sécurisé, sessions 30 jours glissants ; liste chantiers/pièces, À faire/Tout, état des métiers, horloge, fiche horizontale, plans/images, 3D GLB/STL, lien ou téléchargement SKP.
-- Validation confirmée puis annulation pendant la fenêtre serveur de six secondes, signalements aux quatre motifs, caméra arrière/choix photo, description technique éditable au bureau.
-- API dédiée, fonctions à noms fixes service-only vérifiant session/métier/pièce affichée, aucun jeton privilégié côté écran ni lecture directe des devis/heures/contacts.
-- Documents privés servis par un proxy revérifiant session et rattachement, sans URL signée durable. Realtime privé relayé par SSE serveur ; contrôle de révocation quinze secondes, retour fiche après deux minutes, boutons bloqués hors ligne.
+Conformément à votre solution de repli, aucun essai n’a été lancé dans la base réelle et aucun poste réel n’a été créé. L’environnement isolé complet de recette n’est pas disponible en état de fonctionnement : l’ancien banc a échoué sur la sérialisation de l’appairage puis a été arrêté et détruit. Il n’a pas été reconstruit pendant cette vérification. PostgreSQL embarqué jetable reste disponible pour les tests SQL, sans connexion à la base réelle.
 
-## Vérifications effectuées
-- 92 tests ciblés réussis : 31 SQL étape 2, 19 régressions SQL étape 1, 10 règles écran, 17 helpers fabrication, 15 navigation/capacités.
-- SQL exact exécuté sur PostgreSQL jetable : droits, RLS, expiration/appairage, état/idempotence, annulation, signalements, rattachement photo et notifications privées/non bloquantes. Les deux appels séquentiels avec deux identités ne sont pas présentés comme une vraie concurrence.
-- Dernier contrôle automatique : build OK.
-- Navigateur 1920×1080 : écran sans session ouvert, champs d’appairage visibles, aucune erreur JavaScript observée sur ce parcours. Cette capture vide n’est pas une capture de liste/fiche peuplée.
+## Identité exacte du SQL et preuve d’application
 
-## Blocage de recette et limites
-- Une base PostgreSQL locale séparée a été créée, avec six pièces/plans entièrement fictifs. Le contrôleur écran partagé a été branché sur un transport HTTP jetable pour deux contextes navigateur.
-- L’appairage de ce transport de recette échoue sur la sérialisation des appels : les deux sessions n’ont pas atteint la liste. Il s’agit d’un échec du banc de recette, pas d’une preuve que l’appairage déployable fonctionne ou échoue.
-- Les captures peuplées demandées **liste, fiche, dialogue problème en 1920×1080 ne sont pas fournies** : les produire à partir d’une maquette ou d’une identité injectée aurait contourné le parcours à vérifier.
-- Restent non vérifiés bout en bout : appairage réel, session longue/cookie en aperçu intégré, révocation, course entre tablettes/connexions indépendantes, photo relue, signalement relu au bureau, visionneuse 3D rendue, pertes réseau, transport Realtime Cloud et retour inactif.
-- Aucun résultat simulé de Realtime n’est présenté comme un résultat Cloud. Aucun dépôt ni événement immuable d’essai n’a été laissé dans la base réelle.
+Le fichier joint autorisé, la proposition conservée dans le projet et le fichier de migration déjà appliqué sont identiques octet pour octet. Le contrôle actuel retrouve la même empreinte que celle enregistrée avant/après l’application dans le compte rendu initial :
 
-## Nettoyage
-Base locale arrêtée, répertoire de données/sessions/fichiers fictifs détruit et utilisateur système temporaire retiré. Les tables réelles restent à zéro ligne. Les tests conservés utilisent des transactions annulées et une base embarquée jetable.
+| Élément comparé | SHA-256 |
+| --- | --- |
+| Fichier autorisé `fabrication-etape-2/migration-proposee.sql` | `73bc72e348b5ef5913f021b5aee7262e9fc3e4edf597ecb7a0a9485058385b1b` |
+| Proposition du projet `docs/propositions/fabrication-etape-2.sql` | `73bc72e348b5ef5913f021b5aee7262e9fc3e4edf597ecb7a0a9485058385b1b` |
+| Migration `0162_fabrication_ecrans_etape_2.sql` | `73bc72e348b5ef5913f021b5aee7262e9fc3e4edf597ecb7a0a9485058385b1b` |
+| Empreinte relue dans l’historique de la base réelle | `73bc72e348b5ef5913f021b5aee7262e9fc3e4edf597ecb7a0a9485058385b1b` |
 
-**À terminer avant réception : réparer le banc isolé, exercer les deux sessions et le transport réel, inspecter les trois captures demandées, puis compléter ce compte rendu.**
+Diff : **aucune différence**. L’inspection de l’historique confirme l’entrée 0162 et ne signale aucune incohérence. Cette preuve évite de réappliquer un fichier qui crée des objets déjà existants.
+
+Périmètre inchangé : trois tables, une colonne nullable `description_atelier`, 23 nouvelles fonctions, huit triggers ; aucune redéfinition de fonction ou policy existante.
+
+## 2A — postes et sécurité, déjà développés
+
+- Paramètres › Comptes écran atelier : création/modification des postes et métiers, QR/lien d’appairage cinq minutes à usage unique, désactivation/révocation et réactivation.
+- Identité de poste indépendante des utilisateurs du bureau ; cookie sécurisé et sessions révocables à renouvellement glissant de trente jours.
+- API dédiée avec contrôles de session, métier et pièce affichée dans chaque opération. Aucun accès direct des écrans aux devis, prix, coûts, heures ou contacts.
+- Plans/documents privés servis après revalidation de session et rattachement, sans exposer le chemin de stockage ni une URL signée durable.
+
+## 2B — liste et fiche, déjà développées
+
+- Bandeau métier, horloge, chantiers triés par montage et signal rouge à sept jours, progression, filtres À faire/Tout.
+- Cartes des pièces, repères, emplacement, quantité, cotes, finition, pièces prêtes en premier.
+- « Attend … » purement informatif : la validation reste possible avant les métiers précédents, désormais vérifiée par un test SQL explicite.
+- Fiche horizontale avec plan, chaîne des métiers, description technique et note du bureau d’études ; onglets Plan/3D/Photos, GLB/STL en visionneuse et SKP ouvrable/téléchargeable sans rendu natif.
+
+## 2C — actions atelier, déjà développées
+
+- Terminer avec confirmation serveur, retour liste et annulation dans la fenêtre serveur de six secondes. Une deuxième validation conserve le premier auteur ; pas de réouverture depuis l’écran.
+- Quatre motifs de signalement vers le bureau d’études, caméra arrière/choix photo et rattachement aux documents de la pièce.
+- Les actions ne sont pas présentées comme réussies sans confirmation du serveur.
+
+## 2D — plusieurs tablettes, déjà développé
+
+- Diffusion privée relayée par SSE sous cookie et bandeau de validations récentes.
+- Recontrôle de session toutes les quinze secondes, fermeture sur révocation ou panne, boutons bloqués hors ligne.
+- Retour à la liste après deux minutes d’inactivité ; aucune gestion de mise en veille.
+
+## Vérifications de cette demande
+
+**88 tests passent dans six fichiers**, exécutés à 09:25 UTC :
+
+| Groupe | Tests |
+| --- | ---: |
+| SQL écran étape 2, migration exacte sur PostgreSQL jetable | 36 |
+| Régressions SQL étape 1 | 19 |
+| Règles écran : délais, urgence, jetons, photos | 10 |
+| Relais SSE local : quinze secondes, panne et nettoyage | 3 |
+| Helpers fabrication | 17 |
+| Cohérence navigation/capacités | 3 |
+
+Les cinq tests SQL ajoutés vérifient : validation malgré l’attente d’un métier précédent ; priorité aux pièces prêtes indépendamment de leur ordre ; exclusion des terminées dans À faire et conservation de l’auteur dans Tout ; refus immédiat après retrait du métier ; refus des documents et événements après révocation. Les trois tests SSE utilisent un transport fictif local : ils ne constituent pas une recette du service Realtime Cloud.
+
+Chaque scénario SQL est exécuté dans une transaction annulée ; les instances PostgreSQL jetables sont fermées après les tests. Aucun essai ne se connecte à la base réelle. Les deux validations avec deux identités restent séquentielles : elles ne prouvent pas une course entre connexions simultanées.
+
+Dernier contrôle automatique relu : **build OK** (09:25:16 UTC). Aucun parcours navigateur peuplé supplémentaire n’a été exercé.
+
+## Contrôles en base réelle, lecture seule
+
+- RLS active sur les trois nouvelles tables : postes, appairages et sessions.
+- Colonne `description_atelier` présente et nullable.
+- Zéro fonction `fabrication_ecran_*` accessible au rôle anonyme.
+- Les dix tables du lot sont toujours vides : pièces, métiers, heures, journal, documents, signalements, affichages, postes, appairages et sessions, chacune à **0 ligne**.
+- Aucune écriture, aucun poste ni document réel créé par cette demande ; rien publié.
+
+## Ce qui reste à vérifier avant réception
+
+Le blocage est l’absence d’un banc isolé complet opérationnel. Restent ouverts : appairage/cookie de bout en bout, vraie concurrence entre deux sessions, révocation observée sur deux tablettes, Realtime Cloud, photo relue dans la fiche, signalement relu au bureau, visionneuse 3D effectivement rendue, pertes réseau et retour inactif dans l’interface.
+
+Les trois captures peuplées demandées — **liste, fiche, dialogue problème à 1920×1080** — ne sont donc pas fournies. La capture historique sans session n’est pas comptée comme une capture de recette. Aucun résultat visuel simulé ou transport local n’est présenté comme une validation de production.
+
+**Conclusion : SQL exact déjà appliqué et vérifié, 2A–2D déjà développés, 88 tests relancés avec succès ; réception complète en attente du banc isolé, sans essai réel ni publication.**

@@ -1,6 +1,7 @@
 # Roadmap
 
 ## Fabrication & écrans atelier — 29 novembre 2026
+- [x] Accord renouvelé étape 2 (09:23) : SHA-256 du fichier et de l’historique réel identiques, 88 tests jetables verts dont attente informative et contrôle SSE 15 s ; trois tables RLS, dix tables vides. Compte rendu consolidé ; aucune réapplication ni essai réel, rien publié.
 - [x] Étape 1 : plan approuvé, maquettes et SQL proposés sans application ; 22 vérifications SQL sur PostgreSQL local jetable avec données fictives.
 - [x] Accord explicite reçu le 29 novembre ; migration 0159 + restauration de transcription 0160, sept tables vides et RLS active.
 - [x] 1A : liste physique, métiers, heures séparées et états.
@@ -11,7 +12,7 @@
 - [ ] Recette Cloud écriture, vraie concurrence et captures peuplées : attend un environnement isolé permettant nettoyage du journal immuable sans toucher les chantiers réels.
 - [x] Étape 2 : plan approuvé et migration 0162 appliquée, octet pour octet identique au SQL joint ; 3 tables RLS actives, dix tables du lot vides après application.
 - [x] Code comptes écran isolés, écrans tactiles/souris, fichiers/caméra, temps réel privé et révocation ; 92 tests ciblés verts, build OK, rien publié.
-- [ ] Recette étape 2 incomplète : transport jetable d’appairage en échec de sérialisation ; deux tablettes, concurrence réellement simultanée, captures peuplées liste/fiche/problème et Realtime Cloud non validés. Base fictive arrêtée et détruite ; compte rendu fourni. Ne pas considérer l’étape 2 comme réceptionnée avant cette recette.
+- [ ] Recette étape 2 incomplète : attend un banc isolé complet opérationnel (ancien transport d’appairage en échec de sérialisation, arrêté/détruit) ; deux tablettes, concurrence réellement simultanée, captures peuplées liste/fiche/problème et Realtime Cloud non validés. Repli tests SQL jetables appliqué selon accord de Gabin, aucun essai réel. Ne pas considérer l’étape 2 comme réceptionnée avant cette recette.
 
 ## Modification rapide des devis — 25 novembre 2026
 - [x] Statut et chargé d’affaires modifiables depuis la liste, avec les droits et confirmations existants ; aucune migration.

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { FIXTURE_SQL, SEED_SQL, AFFAIRE, ACTEUR } from './fixture';
 
-// Proposed migration only; every example is rolled back in this disposable PostgreSQL.
+// Exact approved migration; every example is rolled back in this disposable PostgreSQL.
 let db: PGlite;
 let piece: string;
 let poste: string;
@@ -96,6 +96,38 @@ describe('Étape 2 — SQL proposé exact, données fictives uniquement', () => 
  it('attend Menuiserie avant Peinture', async () => {
  const result = await value<{lignes: {prete: boolean; attend_metier_ids: number[]}[]}>('SELECT fabrication_ecran_pieces($1,3,$2) result', [session1, AFFAIRE]);
  expect(result.lignes[0]?.prete).toBe(false); expect(result.lignes[0]?.attend_metier_ids).toEqual([1]);
+ });
+ it('attente informative : Peinture peut terminer avant Menuiserie', async () => {
+ const result = await value<{deja_termine:boolean}>('SELECT fabrication_ecran_terminer($1,3,$2) result', [session1, piece]);
+ expect(result.deja_termine).toBe(false);
+ expect(await value<string>('SELECT statut result FROM fabrication_piece_metiers WHERE piece_id=$1 AND metier_id=1', [piece])).toBe('a_faire');
+ expect(await value<string>('SELECT statut result FROM fabrication_piece_metiers WHERE piece_id=$1 AND metier_id=3', [piece])).toBe('termine');
+ });
+ it('pièces prêtes avant les pièces en attente indépendamment de leur ordre', async () => {
+ await admin();
+ const ids = await value<string[]>('SELECT fabrication_liste_ajouter($1,$2::jsonb) result', [AFFAIRE, JSON.stringify([{nom:'Pièce prête fictive',quantite:1,metiers:[3]}])]);
+ const ready=ids[0];if(!ready)throw new Error('Pièce absente');
+ await db.query('UPDATE fabrication_pieces SET ordre=100 WHERE id=$1', [ready]);
+ await service();
+ const result=await value<{lignes:{id:string;prete:boolean}[]}>('SELECT fabrication_ecran_pieces($1,3,$2) result', [session1,AFFAIRE]);
+ expect(result.lignes.map(p=>p.id)).toEqual([ready,piece]);
+ expect(result.lignes.map(p=>p.prete)).toEqual([true,false]);
+ });
+ it('À faire exclut la pièce terminée et Tout conserve son auteur', async () => {
+ await db.query('SELECT fabrication_ecran_terminer($1,3,$2)', [session1,piece]);
+ expect(await value<{total:number;lignes:unknown[]}>('SELECT fabrication_ecran_pieces($1,3,$2) result', [session1,AFFAIRE])).toEqual({total:0,lignes:[]});
+ const all=await value<{lignes:{id:string;statut:string;par:string}[]}>('SELECT fabrication_ecran_pieces($1,3,$2,true) result', [session1,AFFAIRE]);
+ expect(all.lignes[0]).toMatchObject({id:piece,statut:'termine',par:'Peinture 2 fictive'});
+ });
+ it('métier retiré du poste interdit immédiatement lecture et validation', async () => {
+ await admin();await db.query('SELECT fabrication_ecran_poste_enregistrer($1,\'Poste modifié fictif\',ARRAY[1])', [poste]);await service();
+ expect(await refuses('SELECT fabrication_ecran_piece($1,3,$2)', [session1,piece])).toBe(true);
+ expect(await refuses('SELECT fabrication_ecran_terminer($1,3,$2)', [session1,piece])).toBe(true);
+ });
+ it('révocation refuse aussi les documents rattachés et les événements', async () => {
+ await admin();await db.query('SELECT fabrication_ecran_poste_revoquer($1,true)', [poste]);await service();
+ expect(await refuses('SELECT fabrication_ecran_documents($1,3,$2)', [session1,piece])).toBe(true);
+ expect(await refuses('SELECT fabrication_ecran_direct($1,3,now()-interval \'1 day\')', [session1])).toBe(true);
  });
  it('métier précédent terminé rend Peinture prête', async () => {
  await admin(); await db.query('SELECT fabrication_terminer($1,1)', [piece]); await service();
