@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { metierPlanning, type ScreenPlanning } from '@/lib/fabrication/ecran-planning';
@@ -9,7 +9,9 @@ import {
 
 type Props = { planning: ScreenPlanning | undefined; metier: number; today: string; loading: boolean; error: Error | null; tout: boolean; onToutChange: (tout: boolean) => void };
 
-const jourLabel = (date: string, court: boolean) => new Intl.DateTimeFormat('fr-FR', court ? { weekday: 'short', day: 'numeric', timeZone: 'UTC' } : { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+// Les dates du planning sont des jours civils de Paris (calculés par le serveur) : on les formate à midi UTC, sans dépendre du fuseau du navigateur.
+const jourNom = (date: string, court: boolean) => new Intl.DateTimeFormat('fr-FR', { weekday: court ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
+const jourDate = (date: string, court: boolean) => new Intl.DateTimeFormat('fr-FR', court ? { day: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 const estWeekend = (date: string) => [0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay());
 
 export function PlanningEcran({ planning, metier, today, loading, error, tout, onToutChange }: Props) {
@@ -20,18 +22,26 @@ export function PlanningEcran({ planning, metier, today, loading, error, tout, o
   const [hauteur, setHauteur] = useState(0);
   const [mobile, setMobile] = useState(false);
   const body = useRef<HTMLDivElement>(null);
+  const pied = useRef<HTMLElement>(null);
+  const [legendeCourte, setLegendeCourte] = useState(false);
   const reprise = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const jours = planning?.jours ?? [];
   const personnes = useMemo(() => personnesGrille(planning?.lignes ?? [], metier, tout, jours), [planning, metier, tout]);
   const colonnes = tout && !mobile ? 2 : 1;
-  const ligne = tout ? (mobile ? 40 : PLANNING_ROW_ATELIER_PX) : hauteurLigneMetier(hauteur, personnes.length);
-  const pages = useMemo(() => paginerColonnes(personnes, hauteur > 0 ? hauteur / ligne : 1, colonnes, tout), [personnes, hauteur, ligne, colonnes, tout]);
+  const ligne = tout ? (mobile ? 40 : PLANNING_ROW_ATELIER_PX) : hauteurLigneMetier(hauteur, personnes.length ? personnes.length + 1 : 0);
+  const pages = useMemo(() => paginerColonnes(personnes, hauteur > 0 ? hauteur / ligne : 1, colonnes, true), [personnes, hauteur, ligne, colonnes]);
   const current = Math.min(page, pages.length - 1);
   const cols = pages[current] ?? [];
   const visibles = cols.flatMap(col => col.flatMap(l => (l.kind === 'personne' ? [l.personne] : [])));
   const legende = tout ? legendeGrille(visibles, personnes, jours) : [];
   const pause = manuel || touche;
+  // La 2e colonne n'existe que si elle contient des lignes ; sinon une seule colonne pleine largeur.
+  const affichees = Math.max(1, Math.min(colonnes, cols.length));
+  const cleLegende = legende.map(a => a.code).join('|');
+  // Légende : noms complets ; noms courts seulement si les deux lignes débordent.
+  useLayoutEffect(() => { setLegendeCourte(false); }, [cleLegende, affichees]);
+  useLayoutEffect(() => { const el = pied.current; if (el && !legendeCourte && el.scrollHeight > el.clientHeight + 1) setLegendeCourte(true); });
 
   useEffect(() => { setPage(0); }, [metier, tout]);
   useEffect(() => {
@@ -68,8 +78,8 @@ export function PlanningEcran({ planning, metier, today, loading, error, tout, o
     <div className="ae-pl-head ae-pl-tracks">
       <div />
       {jours.map((date, i) => (
-        <div key={date} className={`ae-pl-day ${date === today ? 'ae-pl-today' : estWeekend(date) ? 'ae-pl-weekend' : ''}`} data-jour={i}>
-          <h3>{date === today ? 'Aujourd’hui' : jourLabel(date, mobile)}</h3>
+        <div key={date} className={`ae-pl-day ${i === 0 ? 'ae-pl-today' : estWeekend(date) ? 'ae-pl-weekend' : ''}`} data-jour={i}>
+          <h3><span>{date === today ? 'Aujourd’hui' : jourNom(date, mobile)}</span><span>{jourDate(date, mobile)}</span></h3>
           <p>{presentsJour(personnes, date)} présents</p>
         </div>
       ))}
@@ -95,8 +105,8 @@ export function PlanningEcran({ planning, metier, today, loading, error, tout, o
       {loading ? <p role="status" className="ae-empty">Chargement du planning…</p>
         : error ? <p role="alert" className="ae-empty">Planning indisponible. Nouvelle lecture dans deux minutes.</p>
         : <>
-          <div className="ae-pl-cols" data-colonnes={colonnes}>
-            {Array.from({ length: colonnes }, (_, c) => (
+          <div className="ae-pl-cols" data-colonnes={affichees}>
+            {Array.from({ length: affichees }, (_, c) => (
               <div key={c} className="ae-pl-col">
                 {entetes}
                 <div className="ae-pl-body" ref={c === 0 ? body : undefined}>
@@ -109,8 +119,8 @@ export function PlanningEcran({ planning, metier, today, loading, error, tout, o
             ))}
           </div>
           {tout && (
-            <footer className="ae-pl-legend" aria-label="Légende des chantiers">
-              {legende.map(a => <span key={a.code}><b data-job={a.couleur}>{a.code}</b><span>{a.nom}</span><i>{a.effectif}</i></span>)}
+            <footer className="ae-pl-legend" aria-label="Légende des chantiers" ref={pied}>
+              {legende.map(a => <span key={a.code}><b data-job={a.couleur}>{a.code}</b><span>{legendeCourte ? a.court : a.nom}</span><i>{a.effectif}</i></span>)}
               {!legende.length && <span>Aucun chantier sur cette page</span>}
             </footer>
           )}

@@ -26,7 +26,7 @@ async def main():
     if w>=1366: assert m['rowH']==44, m
     if w==1920: assert m['font']=='24px' and max(m['lines'])>=16, m
     head=page.locator('.ae-pl-col').first.locator('.ae-pl-head')
-    await expect(head.locator('.ae-pl-today h3')).to_have_text('Aujourd’hui')
+    await expect(head.locator('.ae-pl-today h3 span').first).to_have_text('Aujourd’hui')
     await expect(head).to_contain_text('présents'); await expect(page.locator('.ae-pl')).not_to_contain_text('Absent'); await expect(page.locator('.ae-pl')).not_to_contain_text('absents')
     await expect(page.locator('.ae-pl-chef')).to_have_count(0)
     await expect(head.locator('.ae-pl-weekend')).to_have_count(1 if cas=='samedi' else 0)

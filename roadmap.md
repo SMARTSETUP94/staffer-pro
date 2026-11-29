@@ -1,5 +1,10 @@
 # Roadmap
 
+## Recette production écrans atelier — 29 novembre 18:26
+- [x] Qui est où : 2e colonne seulement si elle a des lignes, colonne des noms fixe (260 px, 230 px sous 1 400 px), en-têtes de jour sur deux lignes, premier jour toujours en noir (« Aujourd’hui » ou nom du jour), légende non tronquée sauf débordement.
+- [x] Vue objets : plus de ligne « — » vide, compteur unique « N pièces · N terminées ». Écran métier : en-tête de groupe avec pastille.
+- [x] Horloge : déjà à l’heure de Paris (19:25 = 18:25 UTC) ; fuseau de Paris imposé aussi à l’expiration d’appairage et aux dates Fabrication. 150 tests, banc fictif 1920 / 1366 / 390 sans débordement. Poste de test réel non touché, rien publié.
+
 ## Séparation des chefs atelier / terrain — 29 novembre 16:06
 - [x] Atelier exclu uniquement du choix du responsable (resolveResponsable) ; les lecteurs feuille de route / ZIP relisent toutes les lignes (91 lignes atelier réelles, 6064 et 6028, y figuraient).
 - [x] 62 tests ciblés réussis, build OK ; chef atelier exclu et pôle NULL conservé. Aucune migration, donnée ou notification modifiée, aucune publication.

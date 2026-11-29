@@ -66,6 +66,16 @@ describe('Planning écran — spécification finale', () => {
     const visibles = toutes.filter(p => p.prenom !== 'David' && p.prenom !== 'Bruno');
     expect(legendeGrille(visibles, toutes, J).map(a => [a.code, a.effectif])).toEqual([['6064', 2], ['6067', 1]]);
   });
+  it('légende : nom complet par défaut, nom court de repli seulement', () => {
+    const p = personnesGrille([{ ...l('Alice', '6064'), chantier_nom: 'Salle Marseille The Ring Extension' }], 1, false, J);
+    const [a] = legendeGrille(p, p, J);
+    expect(a?.nom).toBe('Salle Marseille The Ring Extension'); expect(a?.court).toBe('Salle Marseille The…');
+  });
+  it('en-tête de métier aussi sur l’écran métier, une seule colonne si tout tient', () => {
+    const pages = paginerColonnes(personnesGrille([l('Alice', '6064'), l('Bruno', '6064')], 1, false, J), 17, 2, true);
+    expect(pages).toHaveLength(1); expect(pages[0]).toHaveLength(1);
+    expect(pages[0]?.[0]?.map(x => x.kind)).toEqual(['metier', 'personne', 'personne']);
+  });
   it('nom court coupé au mot', () => {
     expect(nomCourt('The Ring')).toBe('The Ring'); expect(nomCourt('Salle Marseille The Ring')).toBe('Salle Marseille…');
   });

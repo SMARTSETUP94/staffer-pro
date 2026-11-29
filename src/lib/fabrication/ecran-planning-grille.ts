@@ -62,13 +62,13 @@ export function caseJour(personne: PersonneGrille, date: string) {
   return { blocs: affaires, supplement: 0 };
 }
 
-/** Légende des seules affaires visibles : code, nom court, effectif du premier jour, tri par effectif décroissant. */
+/** Légende des seules affaires visibles : code, nom complet (et nom court de repli si la légende déborde), effectif du premier jour, tri par effectif décroissant. */
 export function legendeGrille(visibles: readonly PersonneGrille[], toutes: readonly PersonneGrille[], jours: readonly string[]) {
   const premier = jours[0] ?? '';
   const affaires = new Map<string, AffaireJour>();
   for (const p of visibles) for (const date of jours) for (const bloc of caseJour(p, date).blocs) affaires.set(bloc.code, bloc);
   return [...affaires.values()].map(a => ({
-    ...a, nom: nomCourt(a.nom, 22),
+    ...a, nom: a.nom.trim().replace(/\s+/g, ' '), court: nomCourt(a.nom, 22),
     effectif: new Set(toutes.filter(p => p.jours[premier]?.some(x => x.code === a.code)).map(p => `${p.prenom}\u0000${p.initiale}`)).size,
   })).sort((a, b) => b.effectif - a.effectif || a.code.localeCompare(b.code));
 }
