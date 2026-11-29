@@ -1,0 +1,33 @@
+# Recette Fabrication isolée
+
+Ce banc n’utilise que PostgreSQL embarqué en mémoire (`PGlite`) et des données fictives. Il ne charge ni `.env` ni la configuration Vite de production. Les imports des fonctions écran/bureau et du contexte utilisateur sont remplacés **uniquement dans ce serveur de test**, jamais dans `src` ni dans la configuration publiée.
+
+## Lancer
+
+Depuis la racine du projet :
+
+```sh
+bun e2e/fabrication/isolated-server.ts
+```
+
+Dans un autre terminal :
+
+```sh
+python3 e2e/fabrication/parcours-isole.py
+```
+
+Le serveur écoute seulement `127.0.0.1:8081`. Le script navigateur refuse toute requête réseau extérieure ; les URL internes du lecteur PDF Chromium sont autorisées. Captures et résultats sont écrits dans `/tmp/browser/fabrication-isolee`.
+
+Arrêter le serveur après chaque recette ; supprimer le dossier temporaire `runtime` s’il reste après un arrêt forcé. La base est entièrement en mémoire, donc la fin du processus détruit ses lignes, sessions et journal. Aucun poste ni document n’est créé dans Cloud.
+
+## Correctif du banc
+
+Les composants réels `AtelierEcran` et `FabricationBureau`, les contrats Zod, le gateway, le relais SSE et les migrations exactes sont réutilisés. Le transport local renvoie seulement la valeur JSON de la colonne `result`, pas l’objet de résultat PostgreSQL ; il n’essaie plus d’envoyer du JSON brut dans le protocole interne des fonctions TanStack. Les flux SSE ouverts ne sont pas attendus avec `networkidle` après appairage.
+
+Les cookies de test sont HttpOnly/SameSite=Lax sur HTTP local. Cela ne teste pas le cookie Secure/SameSite=None de production, ni les handlers TanStack publiés. L’identité bureau et ses dépendances historiques de permissions sont fictives ; cette recette n’est pas un audit des droits Cloud.
+
+## Concurrence et transport
+
+Deux contextes Chromium indépendants appairent « Peinture 2 » et « Peinture 1 ». Une barrière laisse arriver les deux requêtes HTTP de validation avant de les exécuter : un seul premier auteur est conservé, une seule validation est journalisée, et le second poste lit « Déjà terminé par … ». **PGlite sérialise les transactions sur une instance** : ce scénario ne prouve pas une course entre deux connexions PostgreSQL indépendantes.
+
+Le relais SSE de production est utilisé, mais ses abonnements Cloud sont remplacés par un relais local après les RPC SQL. Le transport Realtime Cloud n’est pas exercé. Un contrôle toutes les quinze secondes reste actif, et la révocation déclenche aussi le signal local. Les tests SQL séparés couvrent les politiques, l’annulation après le délai et les refus d’accès.

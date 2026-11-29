@@ -1,0 +1,20 @@
+// Aliased only by the standalone test server; production imports never resolve here.
+async function call(name: string, input?: {data:unknown}) {
+  const response = await fetch(`/__recette/${name}`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input?.data ?? {})});
+  const dto=await response.json(); if(!response.ok)throw new Error(dto.error ?? 'Recette refusée');return dto;
+}
+export const identifyScreen=()=>call('identifyScreen');
+export const pairScreen=(input:{data:unknown})=>call('pairScreen',input);
+export const readScreen=(input:{data:unknown})=>call('readScreen',input);
+export const mutateScreen=(input:{data:unknown})=>call('mutateScreen',input);
+export const readScreenEvents=(input:{data:unknown})=>call('readScreenEvents',input);
+export const uploadScreenPhoto=()=>{throw new Error('Photo hors périmètre de ce banc');};
+export const saveScreenDescription=()=>{throw new Error('Écriture bureau non prévue');};
+export const lireFabrication=(input:{data:unknown})=>call('lireFabrication',input);
+export const lireHeuresFabrication=(input:{data:unknown})=>call('lireHeuresFabrication',input);
+export const lirePanneauFabrication=(input:{data:unknown})=>call('lirePanneauFabrication',input);
+export const lireHistoriqueFabrication=(input:{data:unknown})=>call('lireHistoriqueFabrication',input);
+export const modifierFabrication=(input:{data:unknown})=>call('modifierFabrication',input);
+export const lireChantiersFabrication=()=>{throw new Error('Hors périmètre');};
+export const lireDocumentsFabrication=()=>{throw new Error('Hors périmètre');};
+export const deposerFichierFabrication=()=>{throw new Error('Hors périmètre');};
