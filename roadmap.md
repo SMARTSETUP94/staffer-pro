@@ -1,5 +1,12 @@
 # Roadmap
 
+## Planning des personnes — écrans atelier (29 novembre 2026)
+- [x] Source confirmée : Planning atelier > Personnes lit assignations, pole_planning atelier ; la charge reste distincte.
+- [x] Lecteur écran minimal, absence validée sans motif ; migration additive 0164 présentée puis appliquée, aucune donnée métier modifiée.
+- [x] Onglet Planning, Qui est où plein écran, trois jours, retour inactif et rafraîchissement 2 minutes.
+- [x] 84 tests SQL/règles, parcours fictif appairé 16:9 / 1366 / 390, lecture périodique et inactivité observées ; compte rendu livré.
+- [ ] Parcours réel appairé : aucun poste écran existant en base ; nécessite un poste appairé par Gabin, aucun compte créé en production.
+
 ## Fabrication & écrans atelier — 29 novembre 2026
 - [x] Banc PGlite réparé ; deux appairages fictifs, requêtes HTTP simultanées avec premier auteur unique, annulation 6 s, signalement relu bureau, révocation 0,39 s ; quatre captures inspectées, 86 tests verts ; banc détruit, aucun accès réel ni publication.
 - [x] Accord renouvelé étape 2 (09:23) : SHA-256 du fichier et de l’historique réel identiques, 88 tests jetables verts dont attente informative et contrôle SSE 15 s ; trois tables RLS, dix tables vides. Compte rendu consolidé ; aucune réapplication ni essai réel, rien publié.

@@ -18,3 +18,4 @@ export const modifierFabrication=(input:{data:unknown})=>call('modifierFabricati
 export const lireChantiersFabrication=()=>{throw new Error('Hors périmètre');};
 export const lireDocumentsFabrication=()=>{throw new Error('Hors périmètre');};
 export const deposerFichierFabrication=()=>{throw new Error('Hors périmètre');};
+export const readScreenPlanning=(input:{data:unknown})=>call('readScreenPlanning',input);

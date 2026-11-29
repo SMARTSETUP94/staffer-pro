@@ -29,6 +29,13 @@ export const readScreenEvents=createServerFn({method:'POST'}).inputValidator((in
  const {screenContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenContext();
  const events=[];let total=0;for(let debut=0;debut===0||debut<total;debut+=100){const page=await gateway.direct(hash,data.metier,data.depuis,debut);total=page.total;if(total>2000)throw new Error('Trop d’événements');events.push(...page.lignes);}return events;
 });
+export const readScreenPlanning=createServerFn({method:'POST'}).inputValidator((input:{metier:number})=>z.object({metier}).strict().parse(input)).handler(async({data})=>{
+ const {screenContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenContext();
+ const first=await gateway.planning(hash,data.metier);const lignes=[...first.lignes];
+ if(first.total>10000)throw new Error('Planning trop volumineux');
+ for(let debut=200;debut<first.total;debut+=200){const page=await gateway.planning(hash,data.metier,debut);lignes.push(...page.lignes);}
+ return {...first,lignes};
+});
 const mutation=z.discriminatedUnion('action',[
  z.object({action:z.literal('terminer'),metier,piece:id}).strict(),
  z.object({action:z.literal('annuler'),metier,piece:id,validation:id}).strict(),

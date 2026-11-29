@@ -1149,6 +1149,13 @@
       "when": 1795960235592,
       "tag": "0163_fabrication_quantites_sources_lecteur_additif",
       "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1795961214695,
+      "tag": "0164_fabrication_ecran_planning_lecture_seule",
+      "breakpoints": true
     }
   ]
 }

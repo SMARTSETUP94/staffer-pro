@@ -99,6 +99,7 @@ const server=await createServer({
           if(data.affaire){json({kind:'pieces',...await bank.gateway.pieces(h,data.metier,data.affaire,data.tout,data.debut)});return;}
           json({kind:'chantiers',...await bank.gateway.chantiers(h,data.metier,data.debut)});return;
         }
+        if(name==='readScreenPlanning'){json(await bank.gateway.planning(h,d.metier));return;}
         if(name==='readScreenEvents'){json((await bank.gateway.direct(h,d.metier,d.depuis)).lignes);return;}
         if(name==='mutateScreen'){
           if(d.action==='terminer'){

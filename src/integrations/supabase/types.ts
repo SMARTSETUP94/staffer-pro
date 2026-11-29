@@ -10822,6 +10822,15 @@ export type Database = {
         }
         Returns: Json
       }
+      fabrication_ecran_planning: {
+        Args: {
+          _debut?: number
+          _empreinte: string
+          _limite?: number
+          _metier: number
+        }
+        Returns: Json
+      }
       fabrication_ecran_poste_enregistrer: {
         Args: { _libelle: string; _metiers: number[]; _poste: string }
         Returns: string

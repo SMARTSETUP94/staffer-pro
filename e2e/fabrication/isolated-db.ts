@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { FIXTURE_SQL, SEED_SQL, AFFAIRE, ACTEUR } from '../../src/lib/fabrication/__tests__/fixture';
 import { createScreenGateway } from '../../src/lib/fabrication/ecran-core.server';
+import { PLANNING_FIXTURE_SQL,PLANNING_SEED_SQL } from '../../src/lib/fabrication/__tests__/planning-fixture';
 
 export { AFFAIRE, ACTEUR };
 export const SECOND_AFFAIRE = '00000000-0000-0000-0000-000000000011';
@@ -11,12 +12,13 @@ export const DOCUMENT = '00000000-0000-0000-0000-000000000091';
 export async function createIsolatedDatabase(root: string) {
   const db = new PGlite();
   await db.exec(FIXTURE_SQL);
+  await db.exec(PLANNING_FIXTURE_SQL);
   await db.exec(`ALTER TABLE affaire_documents ADD COLUMN uploaded_by uuid;
     CREATE SCHEMA realtime;
     CREATE TABLE realtime.test_events(topic text,event text,payload jsonb,private boolean);
     CREATE FUNCTION realtime.send(payload jsonb,event text,topic text,private boolean)
       RETURNS void LANGUAGE sql AS $$INSERT INTO realtime.test_events VALUES(topic,event,payload,private)$$;`);
-  for (const file of ['fabrication-etape-1-v2.sql','fabrication-etape-2.sql','fabrication-badges-sources.sql']) {
+  for (const file of ['fabrication-etape-1-v2.sql','fabrication-etape-2.sql','fabrication-badges-sources.sql','fabrication-ecran-planning-additif.sql']) {
     await db.exec(readFileSync(resolve(root, 'docs/propositions', file), 'utf8'));
   }
   const listeners = new Set<() => void>();
@@ -39,6 +41,7 @@ export async function createIsolatedDatabase(root: string) {
   }
   const gateway = createScreenGateway({rpc: (name,args) => rpc(name,args)});
   await db.exec(SEED_SQL);
+  await db.exec(PLANNING_SEED_SQL);
   await db.query(`UPDATE affaires SET phase='signe',numero='REC-6001',nom='Pavillon des formes · fictif',date_montage='2026-12-03' WHERE id=$1`, [AFFAIRE]);
   await db.query(`INSERT INTO affaires(id,phase,numero,nom,date_montage,typologie) VALUES($1,'signe','REC-6002','Galerie des couleurs · fictif','2026-12-14','fabrication')`, [SECOND_AFFAIRE]);
   const add = async (affaire: string, lignes: unknown[]) => rpc('fabrication_liste_ajouter', {_affaire:affaire,_lignes:JSON.stringify(lignes)}, true) as Promise<string[]>;
