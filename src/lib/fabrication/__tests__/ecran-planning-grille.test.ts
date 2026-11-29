@@ -1,26 +1,91 @@
-import { describe,it,expect } from 'vitest';
-import { planningQuarante } from '../../../../e2e/fabrication/planning-40-fixture';
-import { blocsJour,compteJour,couleurChantier,legendeGrille,paginerGrille,pageSuivante,personnesGrille,PLANNING_PAGE_MS,PLANNING_ROW_PX } from '../ecran-planning-grille';
-const fixture=planningQuarante();
-const personne=personnesGrille(fixture.lignes,3,false)[1];
-if(!personne)throw new Error('Fixture manquante');
-const source=personne.lignes[0];
-if(!source)throw new Error('Source manquante');
-const avecCodes=(codes:string[])=>({...personne,lignes:codes.map(chantier_code=>({...source,chantier_code,chantier_nom:`Chantier ${chantier_code}`}))});
-describe('Grille quotidienne atelier',()=>{
- it('métier seul par défaut : 8 peintres',()=>{const p=personnesGrille(fixture.lignes,3,false);expect(p).toHaveLength(8);expect(p.every(p=>p.metier===3)).toBe(true);});
- it('Tout l’atelier exclut les personnes uniquement absentes et met le métier du poste en premier',()=>{const p=personnesGrille(fixture.lignes,3,true);expect(p).toHaveLength(37);expect(p[0]?.metier).toBe(3);expect(p.some(p=>p.prenom==='Yanis')).toBe(false);});
- it('compte uniquement 37 présents distincts sans compteur d’absents',()=>expect(compteJour(fixture.lignes,'2026-11-30')).toEqual({presents:37}));
- it('compte tout le métier et non la page',()=>expect(compteJour(personnesGrille(fixture.lignes,3,false).flatMap(p=>p.lignes),'2026-11-30')).toEqual({presents:8}));
- it('une seule affaire dans les deux demi-journées donne un bloc quotidien',()=>expect(blocsJour(personne,'2026-11-30')).toEqual([{code:source.chantier_code,supplement:0}]));
- it('deux affaires donnent exactement deux blocs',()=>expect(blocsJour(avecCodes(['6064','6067']),'2026-11-30')).toEqual([{code:'6064',supplement:0},{code:'6067',supplement:0}]));
- it('trois affaires donnent le premier code +2',()=>expect(blocsJour(avecCodes(['6064','6067','6072']),'2026-11-30')).toEqual([{code:'6064',supplement:2}]));
- it('quatre affaires donnent le premier code +3 sans compter les doublons',()=>expect(blocsJour(avecCodes(['6064','6064','6067','6072','6073']),'2026-11-30')).toEqual([{code:'6064',supplement:3}]));
- it('une absence ne donne ni bloc ni information affichable',()=>expect(blocsJour({...personne,lignes:[{...source,absent:true}]},'2026-11-30')).toEqual([]));
- it('légende restreinte aux codes réellement visibles, pas aux affaires masquées derrière +N',()=>expect(legendeGrille([{kind:'personne',personne:avecCodes(['6064','6067','6072'])}],['2026-11-30'])).toEqual([{code:'6064',nom:'Chantier 6064'}]));
- it('légende exclut les jours non affichés',()=>expect(legendeGrille([{kind:'personne',personne}],['2026-12-03'])).toEqual([]));
- it('couleur stable de 6064 indépendamment du jour, de l’écran et de l’ordre des affaires',()=>{expect(couleurChantier('6064')).toBe('ae-job-4');couleurChantier('6072');expect(couleurChantier('6064')).toBe('ae-job-4');});
- it('1080p : toutes les personnes présentes paginées sans perte',()=>{const pages=paginerGrille(personnesGrille(fixture.lignes,3,true),736,true);expect(pages).toHaveLength(2);expect(pages.every(p=>p.length*PLANNING_ROW_PX<=736)).toBe(true);expect(pages.flat().filter(p=>p.kind==='personne')).toHaveLength(37);});
- it('768p : pages bornées et en-têtes métier répétés',()=>{const pages=paginerGrille(personnesGrille(fixture.lignes,3,true),400,true);expect(pages).toHaveLength(4);expect(pages.every(p=>p.length*32<=400&&p[0]?.kind==='metier')).toBe(true);});
- it('rotation 15 secondes et pause tactile inchangées',()=>{expect(PLANNING_PAGE_MS).toBe(15000);expect(pageSuivante(0,2,false)).toBe(1);expect(pageSuivante(1,2,false)).toBe(0);expect(pageSuivante(0,2,true)).toBe(0);});
+import { describe, it, expect } from 'vitest';
+import { planningFictif } from '../../../../e2e/fabrication/planning-fictif-fixture';
+import { screenPlanningSchema, type PlanningPresence } from '../ecran-planning';
+import {
+  caseJour, couleurAffaire, hauteurLigneMetier, legendeGrille, nomCourt, pageSuivante, paginerColonnes, personnesGrille, policeLigne, presentsJour,
+  PLANNING_BADGE_CHEF_ACTIF, PLANNING_PAGE_MS, PLANNING_PAUSE_MS, PLANNING_ROW_ATELIER_PX,
+} from '../ecran-planning-grille';
+
+const J = ['2026-11-30', '2026-12-01', '2026-12-02'];
+const l = (prenom: string, code: string, extra: Partial<PlanningPresence> = {}): PlanningPresence =>
+  ({ date: J[0]!, demi_journee: 'AM', prenom, initiale: 'A', metier_id: 1, chantier_code: code, chantier_nom: `Chantier ${code}`, absent: false, ...extra });
+
+describe('Planning écran — spécification finale', () => {
+  it('une case par jour : matin et après-midi sur la même affaire donnent un seul bloc', () => {
+    const [p] = personnesGrille([l('Alice', '6064'), l('Alice', '6064', { demi_journee: 'PM' })], 1, false, J);
+    expect(caseJour(p!, J[0]!)).toEqual({ blocs: [expect.objectContaining({ code: '6064' })], supplement: 0 });
+  });
+  it('deux affaires le même jour : case coupée en deux', () => {
+    const [p] = personnesGrille([l('Alice', '6067'), l('Alice', '6064', { demi_journee: 'PM' })], 1, false, J);
+    const c = caseJour(p!, J[0]!);
+    expect(c.blocs.map(b => b.code)).toEqual(['6064', '6067']); expect(c.supplement).toBe(0);
+  });
+  it('au-delà de deux affaires : premier numéro suivi de +n', () => {
+    const [p] = personnesGrille([l('Alice', '6064'), l('Alice', '6067'), l('Alice', '6072'), l('Alice', '6081')], 1, false, J);
+    const c = caseJour(p!, J[0]!);
+    expect(c.blocs.map(b => b.code)).toEqual(['6064']); expect(c.supplement).toBe(3);
+  });
+  it('pas d’affectation : case vide', () => {
+    const [p] = personnesGrille([l('Alice', '6064')], 1, false, J);
+    expect(caseJour(p!, J[1]!).blocs).toEqual([]);
+  });
+  it('les absences validées ne sont ni affichées ni comptées', () => {
+    const personnes = personnesGrille([l('Alice', '6064'), l('Bruno', '', { absent: true, chantier_nom: '' })], 1, false, J);
+    expect(personnes.map(p => p.prenom)).toEqual(['Alice']); expect(presentsJour(personnes, J[0]!)).toBe(1);
+  });
+  it('présents : personnes distinctes, pas demi-journées ni affaires', () => {
+    const personnes = personnesGrille([l('Alice', '6064'), l('Alice', '6067', { demi_journee: 'PM' }), l('Bruno', '6064'), l('Chloé', '6064', { date: J[1]! })], 1, false, J);
+    expect(presentsJour(personnes, J[0]!)).toBe(2); expect(presentsJour(personnes, J[1]!)).toBe(1);
+  });
+  it('écran métier : uniquement le métier du poste ; tout l’atelier : métier du poste en premier', () => {
+    const lignes = [l('Alice', '6064', { metier_id: 3 }), l('Bruno', '6064', { metier_id: 1 }), l('Chloé', '6064', { metier_id: 2 })];
+    expect(personnesGrille(lignes, 3, false, J).map(p => p.prenom)).toEqual(['Alice']);
+    expect(personnesGrille(lignes, 3, true, J).map(p => p.metier)).toEqual([3, 1, 2]);
+  });
+  it('tri dans un métier : affaire du jour, puis chef, puis nom ; sans affectation aujourd’hui en dernier', () => {
+    const lignes = [l('Zoé', '6064'), l('Alice', '6067'), l('Bruno', '6064'), l('Yanis', '6064', { chef: true }), l('Aaron', '6058', { date: J[1]! })];
+    expect(personnesGrille(lignes, 1, false, J).map(p => p.prenom)).toEqual(['Yanis', 'Bruno', 'Zoé', 'Alice', 'Aaron']);
+  });
+  it('couleur stable : 12 teintes, déterministe, indice serveur prioritaire', () => {
+    expect(couleurAffaire('6064')).toBe(couleurAffaire('6064'));
+    for (const code of ['6064', '6067', '9001', '21004']) { expect(couleurAffaire(code)).toBeGreaterThanOrEqual(0); expect(couleurAffaire(code)).toBeLessThan(12); }
+    expect(couleurAffaire('6064', 7)).toBe(7); expect(couleurAffaire('6064', 12)).toBe(couleurAffaire('6064'));
+    const a = personnesGrille([l('Alice', '6064'), l('Bruno', '6064', { date: J[2]!, metier_id: 3 })], 1, true, J);
+    expect(a[0]!.jours[J[0]!]![0]!.couleur).toBe(a[1]!.jours[J[2]!]![0]!.couleur);
+  });
+  it('pagination en colonnes : métier coupé marqué (suite), jamais d’en-tête orphelin', () => {
+    const lignes = [...Array.from({ length: 5 }, (_, i) => l(`M${i}`, '6064')), ...Array.from({ length: 3 }, (_, i) => l(`P${i}`, '6064', { metier_id: 3 }))];
+    const pages = paginerColonnes(personnesGrille(lignes, 1, true, J), 4, 2, true);
+    const forme = pages.map(page => page.map(col => col.map(x => x.kind === 'metier' ? `#${x.metier}${x.suite ? 's' : ''}` : x.personne.prenom)));
+    expect(forme).toEqual([[['#1', 'M0', 'M1', 'M2'], ['#1s', 'M3', 'M4']], [['#3', 'P0', 'P1', 'P2']]]);
+    for (const page of pages) for (const col of page) expect(col[col.length - 1]!.kind).toBe('personne');
+  });
+  it('lignes de 44 px, rotation 15 s, pause 60 s au toucher', () => {
+    expect(PLANNING_ROW_ATELIER_PX).toBe(44); expect(PLANNING_PAGE_MS).toBe(15_000); expect(PLANNING_PAUSE_MS).toBe(60_000);
+    expect(pageSuivante(0, 2, false)).toBe(1); expect(pageSuivante(1, 2, false)).toBe(0); expect(pageSuivante(1, 2, true)).toBe(1);
+  });
+  it('écran métier : ligne adaptée jusqu’à 74 px, police à 45 %', () => {
+    expect(hauteurLigneMetier(800, 5)).toBe(74); expect(hauteurLigneMetier(800, 14)).toBe(57); expect(hauteurLigneMetier(800, 40)).toBe(44);
+    expect(policeLigne(74)).toBe(33); expect(policeLigne(44)).toBe(20);
+  });
+  it('légende : affaires visibles seulement, effectif du jour sur tout le périmètre, tri décroissant', () => {
+    const toutes = personnesGrille([l('Alice', '6064'), l('Bruno', '6064'), l('Chloé', '6067'), l('David', '6090')], 1, false, J);
+    const visibles = toutes.filter(p => p.prenom !== 'David' && p.prenom !== 'Bruno');
+    expect(legendeGrille(visibles, toutes, J).map(a => [a.code, a.effectif])).toEqual([['6064', 2], ['6067', 1]]);
+  });
+  it('nom court coupé au mot', () => {
+    expect(nomCourt('The Ring')).toBe('The Ring'); expect(nomCourt('Salle Marseille The Ring')).toBe('Salle Marseille…');
+  });
+  it('badge chef désactivé tant que la saisie atelier n’est pas fiable', () => expect(PLANNING_BADGE_CHEF_ACTIF).toBe(false));
+  it('le contrat reste strict : couleur et chef acceptés, toute donnée sensible refusée', () => {
+    const row = l('Alice', '6064'); const dto = { jours: J, total: 1, lignes: [{ ...row, couleur: 3, chef: true }] };
+    expect(screenPlanningSchema.safeParse(dto).success).toBe(true);
+    for (const f of ['nom', 'motif', 'telephone', 'taux', 'heures', 'salaire', 'contrat', 'prix', 'affaire_id'])
+      expect(screenPlanningSchema.safeParse({ ...dto, lignes: [{ ...row, [f]: 'X' }] }).success).toBe(false);
+  });
+  it.each([['lundi', 30], ['samedi', 30], ['quarante-cinq', 45]] as const)('jeu fictif %s : %i personnes, contrat valide', (cas, n) => {
+    const { today, ...dto } = planningFictif(cas);
+    expect(screenPlanningSchema.safeParse(dto).success).toBe(true); expect(today).toBe(dto.jours[0]);
+    expect(personnesGrille(dto.lignes, 1, true, dto.jours)).toHaveLength(n);
+  });
 });

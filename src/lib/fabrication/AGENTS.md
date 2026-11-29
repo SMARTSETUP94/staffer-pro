@@ -3,8 +3,8 @@
 - Screen files are served through a cookie-verified proxy, and private Realtime doorbells are relayed through per-request SSE clients; never send storage paths or privileged tokens to browsers.
 - Keep the pure gateway transport-injectable for disposable PostgreSQL/HTTP integration tests; no fixture or bypass may enter production handlers.
 - Screen people planning uses a service-only session-checked RPC over atelier assignations and validated absences, with strict minimal DTOs and two-minute polling; it never reads HR tables directly in the gateway.
-- Screen planning grids paginate measured row space with pure grouping/count/block helpers; presentation-only trade filters and pause state never alter the authorized reader.
+- Screen people planning renders one cell per person and day from pure helpers in ecran-planning-grille.ts (daily affair blocks, sort, measured column pagination, legend from displayed blocks only); trade filter, pause and entrance mode (?vue=atelier) are presentation-only and never alter the authorized reader.
 
 - Bureau display rules (units, names, history and active work) use pure shared helpers; safe source quantities come only through a guarded bureau RPC, never material purchase units, so counters remain consistent without exposing costs.
 
-- Screen people grids aggregate daily affair codes in pure helpers and derive legends from displayed blocks only; this keeps half-day source data private and prevents hidden assignments entering the legend.
+- The screen chef badge stays behind PLANNING_BADGE_CHEF_ACTIF and optional strict DTO fields (couleur, chef) until a reliable workshop entry exists; affair ids never reach screens, only a server-derived colour index.

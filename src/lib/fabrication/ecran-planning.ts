@@ -6,6 +6,8 @@ export const planningPresenceSchema = z.object({
  date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/), demi_journee:z.enum(['AM','PM']),
  prenom:z.string(), initiale:z.string().max(1), metier_id:z.number().int(),
  chantier_code:z.string(), chantier_nom:z.string().max(48), absent:z.boolean(),
+ // Optionnels : fournis seulement par un lecteur additif approuvé (couleur dérivée de l'id d'affaire, chef du jour atelier).
+ couleur:z.number().int().min(0).max(11).optional(), chef:z.boolean().optional(),
 }).strict();
 export const screenPlanningSchema = z.object({jours:z.array(z.string()).length(3),total:z.number().int().nonnegative(),lignes:z.array(planningPresenceSchema)}).strict();
 export type PlanningPresence = z.infer<typeof planningPresenceSchema>;

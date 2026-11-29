@@ -313,3 +313,9 @@
 - [x] Proposition SQL de reprise présentée séparément et testée en PostgreSQL jetable.
 - [ ] Application des redéfinitions de reprise : attend accord Gabin (unités, absence métier, ordre et dimensions des reprises futures).
 - [x] 105 tests et session Gabin à 390/1366 ; banc fictif collage/éclatement/enregistrement vérifié puis détruit ; rapport livré.
+
+## Planning des personnes sur les écrans atelier (spécification finale 29 nov. 2026)
+- [x] Grille une case par jour, « Qui est où – Atelier » 2 colonnes paginées, écran métier adaptatif ; banc fictif 30/45 personnes, non publié.
+- [ ] Badge « ★ chef » : affichage prêt mais désactivé — attend la décision de Gabin sur le sens et le lieu de saisie.
+- [ ] Lecteur additif couleur (dérivée de l'id d'affaire) + chef : proposition `docs/propositions/fabrication-ecran-planning-couleur-chef-additif.sql`, non appliquée, attend l'accord de Gabin.
+- [ ] Nom court des chantiers : aucun champ en base, le nom est tronqué ; à décider avec Gabin.
