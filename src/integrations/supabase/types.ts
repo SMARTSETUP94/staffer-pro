@@ -1767,6 +1767,98 @@ export type Database = {
           },
         ]
       }
+      charges_patronales_lignes: {
+        Row: {
+          a_confirmer: boolean
+          code: string
+          id: string
+          libelle: string
+          ordre: number
+          organisme: string
+          plafonnee: boolean
+          seuil_smic: number | null
+          taux: number | null
+          taux_reduit: number | null
+          version_id: string
+        }
+        Insert: {
+          a_confirmer?: boolean
+          code: string
+          id?: string
+          libelle: string
+          ordre?: number
+          organisme: string
+          plafonnee?: boolean
+          seuil_smic?: number | null
+          taux?: number | null
+          taux_reduit?: number | null
+          version_id: string
+        }
+        Update: {
+          a_confirmer?: boolean
+          code?: string
+          id?: string
+          libelle?: string
+          ordre?: number
+          organisme?: string
+          plafonnee?: boolean
+          seuil_smic?: number | null
+          taux?: number | null
+          taux_reduit?: number | null
+          version_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "charges_patronales_lignes_version_id_fkey"
+            columns: ["version_id"]
+            isOneToOne: false
+            referencedRelation: "charges_patronales_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      charges_patronales_versions: {
+        Row: {
+          cree_le: string
+          cree_par: string | null
+          date_effet: string
+          id: string
+          libelle: string
+          plafond_horaire_ss: number | null
+          smic_horaire: number | null
+          source: string
+          validee_expert_comptable: boolean
+          validee_le: string | null
+          validee_par: string | null
+        }
+        Insert: {
+          cree_le?: string
+          cree_par?: string | null
+          date_effet: string
+          id?: string
+          libelle: string
+          plafond_horaire_ss?: number | null
+          smic_horaire?: number | null
+          source: string
+          validee_expert_comptable?: boolean
+          validee_le?: string | null
+          validee_par?: string | null
+        }
+        Update: {
+          cree_le?: string
+          cree_par?: string | null
+          date_effet?: string
+          id?: string
+          libelle?: string
+          plafond_horaire_ss?: number | null
+          smic_horaire?: number | null
+          source?: string
+          validee_expert_comptable?: boolean
+          validee_le?: string | null
+          validee_par?: string | null
+        }
+        Relationships: []
+      }
       client_contacts: {
         Row: {
           actif: boolean
@@ -4156,11 +4248,13 @@ export type Database = {
       }
       employes: {
         Row: {
+          a_completer: boolean
           actif: boolean
           adresse: string | null
           agence_interim: string | null
           caces: string[]
           categories_permis: Database["public"]["Enums"]["categorie_permis"][]
+          code_postal: string | null
           competences_polyvalentes: Json
           created_at: string
           date_entree: string | null
@@ -4196,13 +4290,16 @@ export type Database = {
           telephone: string | null
           type_contrat: Database["public"]["Enums"]["contrat_type"]
           updated_at: string
+          ville: string | null
         }
         Insert: {
+          a_completer?: boolean
           actif?: boolean
           adresse?: string | null
           agence_interim?: string | null
           caces?: string[]
           categories_permis?: Database["public"]["Enums"]["categorie_permis"][]
+          code_postal?: string | null
           competences_polyvalentes?: Json
           created_at?: string
           date_entree?: string | null
@@ -4238,13 +4335,16 @@ export type Database = {
           telephone?: string | null
           type_contrat?: Database["public"]["Enums"]["contrat_type"]
           updated_at?: string
+          ville?: string | null
         }
         Update: {
+          a_completer?: boolean
           actif?: boolean
           adresse?: string | null
           agence_interim?: string | null
           caces?: string[]
           categories_permis?: Database["public"]["Enums"]["categorie_permis"][]
+          code_postal?: string | null
           competences_polyvalentes?: Json
           created_at?: string
           date_entree?: string | null
@@ -4280,6 +4380,7 @@ export type Database = {
           telephone?: string | null
           type_contrat?: Database["public"]["Enums"]["contrat_type"]
           updated_at?: string
+          ville?: string | null
         }
         Relationships: [
           {
@@ -4369,6 +4470,56 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "employes_autorisations_vehicules_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      employes_modifications_journal: {
+        Row: {
+          action: string
+          apres: Json
+          auteur: string
+          avant: Json
+          cree_le: string
+          employe_id: string
+          fichier_nom: string | null
+          fichier_sha256: string | null
+          id: string
+          lot_id: string
+          origine: string
+        }
+        Insert: {
+          action: string
+          apres?: Json
+          auteur: string
+          avant?: Json
+          cree_le?: string
+          employe_id: string
+          fichier_nom?: string | null
+          fichier_sha256?: string | null
+          id?: string
+          lot_id: string
+          origine: string
+        }
+        Update: {
+          action?: string
+          apres?: Json
+          auteur?: string
+          avant?: Json
+          cree_le?: string
+          employe_id?: string
+          fichier_nom?: string | null
+          fichier_sha256?: string | null
+          id?: string
+          lot_id?: string
+          origine?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employes_modifications_journal_employe_id_fkey"
             columns: ["employe_id"]
             isOneToOne: false
             referencedRelation: "employes"
@@ -10658,6 +10809,15 @@ export type Database = {
         Args: { _affaire_id: string; _bilan: Json; _email_id: string }
         Returns: undefined
       }
+      employes_remuneration_lire: {
+        Args: never
+        Returns: {
+          employe_id: string
+          forfait: boolean
+          taux_horaire_brut: number
+          taux_horaire_charge: number
+        }[]
+      }
       etape_for_metier: {
         Args: { metier: string }
         Returns: Database["public"]["Enums"]["fabrication_etape_type"]
@@ -11488,6 +11648,14 @@ export type Database = {
         Returns: boolean
       }
       opportunites_planning_lire: { Args: never; Returns: Json }
+      personnel_archiver: {
+        Args: { _archiver: boolean; _ids: string[] }
+        Returns: Json
+      }
+      personnel_import_appliquer: {
+        Args: { _fichier_nom: string; _fichier_sha256: string; _lignes: Json }
+        Returns: Json
+      }
       pipeline_indicateurs: {
         Args: {
           _affaire_ids?: string[]

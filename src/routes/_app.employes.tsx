@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, Pencil, Search, Loader2, Table2, List, Download, Upload, ClipboardList } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { fetchEmployesForExport, exportEmployesXlsx } from "@/lib/employes-excel";
+import { lireRemunerations } from "@/lib/employes-remuneration";
 import { EmployesImportPostesDialog } from "@/components/employes/EmployesImportPostesDialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useMetiers } from "@/hooks/use-metiers";
@@ -171,6 +172,7 @@ function EmployesPage() {
   const canEdit = useCapability("employes.edit");
   const canViewSalaries = useCapability("data.salaries");
   const canViewRh = useCapability("data.employee_rh");
+  const [remuLue, setRemuLue] = useState(false);
   const canManagePostes = useCapability("employes.import");
   const canEditFabRoles = useCapability("section.admin");
   const { metiers, byId } = useMetiers();
@@ -207,7 +209,7 @@ function EmployesPage() {
     setLoading(true);
     const { data: emps, error } = await supabase
       .from("employes")
-      .select("id, prenom, nom, email, telephone, mobile, type_contrat, sous_type_contrat, is_apprenti, agence_interim, metier_principal_id, actif, non_staffing, est_livreur, categories_permis, date_naissance, adresse, notes, profile_id, taux_horaire_brut, taux_horaire_charge, forfait, statut_contrat, poste_principal, est_cadre, matricule_silae")
+      .select("id, prenom, nom, email, telephone, mobile, type_contrat, sous_type_contrat, is_apprenti, agence_interim, metier_principal_id, actif, non_staffing, est_livreur, categories_permis, date_naissance, adresse, notes, profile_id, statut_contrat, poste_principal, est_cadre, matricule_silae")
       .order("nom", { ascending: true })
       .limit(2000);
     if (error) {
@@ -215,6 +217,13 @@ function EmployesPage() {
       setLoading(false);
       return;
     }
+    // Rémunérations : jamais lues dans la table ; fonction réservée aux admins et RH.
+    let remu: Awaited<ReturnType<typeof lireRemunerations>> = null;
+    if (canViewSalaries) {
+      try { remu = await lireRemunerations(); }
+      catch (e) { toast.error("Chargement impossible", { description: e instanceof Error ? e.message : "Rémunérations indisponibles" }); setLoading(false); return; }
+    }
+    setRemuLue(remu !== null);
     const ids = (emps ?? []).map((e) => e.id);
     let secMap: Record<string, number[]> = {};
     if (ids.length) {
@@ -253,9 +262,6 @@ function EmployesPage() {
       (emps ?? []).map((e) => {
         const permis = (e as unknown as { categories_permis?: Permis[] | null }).categories_permis;
         const extra = e as unknown as {
-          taux_horaire_brut: number | null;
-          taux_horaire_charge: number | null;
-          forfait: boolean | null;
           statut_contrat: StatutContrat | null;
           est_cadre: boolean | null;
           matricule_silae: string | null;
@@ -265,9 +271,9 @@ function EmployesPage() {
           ...e,
           categories_permis: (permis ?? []) as Permis[],
           secondaires: secMap[e.id] ?? [],
-          taux_horaire_brut: extra.taux_horaire_brut ?? null,
-          taux_horaire_charge: extra.taux_horaire_charge ?? null,
-          forfait: extra.forfait ?? false,
+          taux_horaire_brut: remu?.get(e.id)?.taux_horaire_brut ?? null,
+          taux_horaire_charge: remu?.get(e.id)?.taux_horaire_charge ?? null,
+          forfait: remu?.get(e.id)?.forfait ?? false,
           statut_contrat: extra.statut_contrat ?? null,
           est_cadre: extra.est_cadre ?? false,
           matricule_silae: extra.matricule_silae ?? null,
@@ -283,7 +289,7 @@ function EmployesPage() {
     setLoading(false);
   };
 
-  useEffect(() => { fetchAll(); }, []);
+  useEffect(() => { fetchAll(); }, [canViewSalaries]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -393,12 +399,13 @@ function EmployesPage() {
       matricule_silae: form.matricule_silae.trim() || null,
     };
     // Champs admin-only (rémunération + statut contrat fin)
+    // La rémunération n'est envoyée que si elle a été lue : sinon un champ vide l'effacerait.
     const payload = canViewSalaries
       ? {
           ...basePayload,
-          taux_horaire_brut: parseNum(form.taux_horaire_brut),
-          taux_horaire_charge: parseNum(form.taux_horaire_charge),
-          forfait: form.forfait,
+          ...(remuLue
+            ? { taux_horaire_brut: parseNum(form.taux_horaire_brut), taux_horaire_charge: parseNum(form.taux_horaire_charge), forfait: form.forfait }
+            : {}),
           statut_contrat: form.statut_contrat || null,
           est_cadre: form.est_cadre,
         }

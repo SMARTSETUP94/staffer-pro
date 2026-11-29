@@ -1,1 +1,3 @@
 - Planning atelier/BE reads full quotes only for chantiers whose per-trade hours are used (pure chantiersUtiles in planning-simple.server.ts), BE hours alone for the rest; this keeps bars and weekly load identical while cutting round trips.
+- Pay fields (taux_horaire_brut, taux_horaire_charge, forfait) are never selected from employes: read them through employes_remuneration_lire (admin and RH only) and only send them back when they were read; a guard test enforces it so the column-level revoke can be applied safely.
+- Personnel Excel import rules (bounded sheet read, matching, status mapping, Gabin's overrides, per-category proposals) are pure in src/lib/personnel/import-excel.ts; writes go only through personnel_import_appliquer after an admin confirms the preview.

@@ -2,10 +2,15 @@
 
 ## Personnel aligné sur l'Excel de Gabin — 29 novembre 21:35
 - [x] Plan présenté ; SQL proposés dans docs/propositions/personnel-import-a-approuver.sql et charges-patronales-a-approuver.sql, rien appliqué.
-- [ ] Décision de Gabin : faut-il changer le type « Interim » des intermittents (21 écrans et 3 règles en base en dépendent) ou seulement leur statut ?
-- [ ] Lot 1 — Import personnel (Excel) avec aperçu et journal : attend l'accord sur le plan et le SQL.
+- [x] Décision de Gabin (21:48) : statut seul pour les intermittents ; Permanent → CDI et Auto-entrepreneur → Independant dès l'import.
+- [ ] Lot ultérieur : faire lire statut_contrat aux 21 écrans et 3 règles en base, puis basculer le type « Interim » des intermittents.
+- [x] SQL essayés sur base jetable (13 essais) puis appliqués : 0169 (import, journal, archivage), 0170 (charges patronales), 0171 (droits des fiches, étape 1). Aucune fiche modifiée.
+- [x] Droits : rémunérations lues par une fonction réservée admin / RH ; chefs bloqués sur rémunération, contrat, état civil et adresse ; PDF des contrats réservé admin, RH et salarié concerné (fonction déployée).
+- [ ] Droits, étape 2 : retirer la lecture directe des trois colonnes (docs/propositions/droits-fiches-personnel-etape-2-apres-publication.sql) — à appliquer après la publication, sinon la page Personnel publiée ne se charge plus.
+- [x] Lot 1, règles : lecture du classeur, rapprochement, statuts, dérogations et propositions, 12 tests sur classeur fictif.
+- [ ] Lot 1, écran : page Paramètres › Import personnel (téléversement, aperçu, cases, taux masqués, « Appliquer la sélection ») — à construire.
 - [ ] Lot 2 — Archivage des intermittents sans contrat ni affectation : après le lot 1.
-- [ ] Lot 3 — Taux chargé calculé, table de charges versionnée, interrupteur : attend l'accord sur le SQL.
+- [ ] Lot 3 — Taux chargé calculé : barème et interrupteur créés (0170) ; calcul, affichage et écran de paramètres à construire.
 
 ## Contrats des intermittents depuis le planning — 29 novembre 21:28
 - [x] Étude rédigée dans le plan (état des lieux, algorithme, cycle de vie, droits, lots). Rien codé.

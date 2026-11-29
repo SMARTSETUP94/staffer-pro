@@ -9,6 +9,7 @@
  * Politique xlsx : xlsx-js-style uniquement (lazy-loaded au clic).
  */
 import { supabase } from "@/integrations/supabase/client";
+import { lireRemunerations } from "@/lib/employes-remuneration";
 import { normalizeName } from "@/lib/string-normalize";
 
 export interface EmployeExportRow {
@@ -43,7 +44,7 @@ const HEADERS = [
 export async function fetchEmployesForExport(): Promise<EmployeExportEnriched[]> {
   const { data: emps, error } = await supabase
     .from("employes")
-    .select("id, nom, prenom, email, statut_contrat, poste_principal, taux_horaire_brut, taux_horaire_charge")
+    .select("id, nom, prenom, email, statut_contrat, poste_principal")
     .eq("actif", true)
     .order("nom", { ascending: true })
     .limit(2000);
@@ -51,6 +52,8 @@ export async function fetchEmployesForExport(): Promise<EmployeExportEnriched[]>
 
   const ids = (emps ?? []).map((e) => e.id);
   if (ids.length === 0) return [];
+  // Taux : fonction réservée aux admins et RH ; colonnes vides pour les autres.
+  const remu = await lireRemunerations();
 
   // Récup dernières assignations (1 par employé)
   const { data: assigns } = await supabase
@@ -71,6 +74,8 @@ export async function fetchEmployesForExport(): Promise<EmployeExportEnriched[]>
     const last = lastByEmp.get(e.id);
     return {
       ...e,
+      taux_horaire_brut: remu?.get(e.id)?.taux_horaire_brut ?? null,
+      taux_horaire_charge: remu?.get(e.id)?.taux_horaire_charge ?? null,
       date_derniere_activite: last?.date ?? null,
       chantier_recent: last?.chantier ?? null,
     } as EmployeExportEnriched;

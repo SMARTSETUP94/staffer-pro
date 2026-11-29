@@ -47,8 +47,8 @@ function RhHubPage() {
         { count: contratsActifs },
         { count: cdduMois },
       ] = await Promise.all([
-        supabase.from("employes").select("*", { count: "exact", head: true }),
-        supabase.from("employes").select("*", { count: "exact", head: true }).eq("actif", true),
+        supabase.from("employes").select("id", { count: "exact", head: true }),
+        supabase.from("employes").select("id", { count: "exact", head: true }).eq("actif", true),
         supabase.from("absences").select("*", { count: "exact", head: true }).eq("valide", false),
         supabase
           .from("absences")

@@ -59,10 +59,10 @@ Deno.serve(async (req) => {
       return new Response("not found", { status: 404, headers: corsHeaders });
     }
 
-    // 4. Auth check : admin OR employé concerné
+    // 4. Auth check : admin, RH ou salarié concerné. Le contrat porte le taux : jamais les chefs d'équipe.
     let allowed = false;
     const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", userId);
-    if (roles?.some((r) => r.role === "admin" || r.role === "chef_chantier")) {
+    if (roles?.some((r) => r.role === "admin" || r.role === "rh")) {
       allowed = true;
     } else {
       // employé : sa fiche employé référence profiles.id via profile_id
