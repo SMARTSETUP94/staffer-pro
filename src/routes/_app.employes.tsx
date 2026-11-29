@@ -880,7 +880,7 @@ function EmployesPage() {
                 <div>
                   <p className="text-sm font-semibold text-foreground">Rémunération</p>
                   <p className="text-xs text-muted-foreground">
-                    Confidentiel — visible uniquement par les administrateurs.
+                    Confidentiel — visible uniquement par les administrateurs et la RH.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

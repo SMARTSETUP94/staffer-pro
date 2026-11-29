@@ -149,3 +149,44 @@ describe("droits sur les fiches — étape 2 (après publication)", () => {
     expect((await en(ADMIN, (tx) => tx.query(`SELECT * FROM public.employes_remuneration_lire()`))).rows.length).toBeGreaterThan(2);
   });
 });
+
+describe("lecture du barème par la RH (0172)", () => {
+  it("la RH lit le barème comme les admins, sans pouvoir l'écrire ; le chef ne lit toujours rien", async () => {
+    expect((await en(RH, (tx) => tx.query(`SELECT 1 FROM charges_patronales_lignes`))).rows).toHaveLength(0);
+    await db.exec(lire("docs/propositions/bareme-charges-lecture-rh-a-approuver.sql"));
+    expect((await en(RH, (tx) => tx.query(`SELECT 1 FROM charges_patronales_lignes`))).rows).toHaveLength(19);
+    expect((await en(RH, (tx) => tx.query(`SELECT 1 FROM charges_patronales_versions`))).rows).toHaveLength(1);
+    expect((await en(RH, (tx) => tx.query(`UPDATE charges_patronales_lignes SET taux = 99 RETURNING id`))).rows).toHaveLength(0);
+    expect((await en(RH, (tx) => tx.query(`UPDATE charges_patronales_versions SET smic_horaire = 99 RETURNING id`))).rows).toHaveLength(0);
+    expect((await en(RH, (tx) => tx.query(`DELETE FROM charges_patronales_lignes RETURNING id`))).rows).toHaveLength(0);
+    await expect(en(RH, (tx) => tx.query(`INSERT INTO charges_patronales_lignes(version_id, organisme, code, libelle) SELECT id,'X','x','x' FROM charges_patronales_versions`))).rejects.toThrow();
+    expect((await en(CHEF, (tx) => tx.query(`SELECT 1 FROM charges_patronales_lignes`))).rows).toHaveLength(0);
+    expect((await en(ADMIN, (tx) => tx.query(`SELECT 1 FROM charges_patronales_lignes`))).rows).toHaveLength(19);
+    expect((await db.query(`SELECT 1 FROM charges_patronales_lignes WHERE taux = 99`)).rows).toHaveLength(0);
+  });
+});
+
+// Dernier bloc du fichier : il retire des droits de lecture, les essais précédents ne doivent pas s'exécuter après.
+describe("droits des fiches, étape 2 (à appliquer après publication)", () => {
+  it("plus personne ne lit les trois colonnes dans la table ; le reste fonctionne comme avant", async () => {
+    await db.exec(lire("docs/propositions/droits-fiches-personnel-etape-2-apres-publication.sql"));
+    for (const qui of [ADMIN, RH, CHEF]) {
+      await expect(en(qui, (tx) => tx.query(`SELECT taux_horaire_brut FROM employes`))).rejects.toThrow(/permission denied/);
+      await expect(en(qui, (tx) => tx.query(`SELECT forfait FROM employes`))).rejects.toThrow(/permission denied/);
+      await expect(en(qui, (tx) => tx.query(`SELECT * FROM employes`))).rejects.toThrow(/permission denied/);
+    }
+    // Lecture des autres champs, pour tous ceux qui lisaient déjà les fiches.
+    expect((await en(CHEF, (tx) => tx.query(`SELECT id,nom,prenom,type_contrat,statut_contrat,date_naissance,adresse,code_postal,ville,a_completer,matricule_silae FROM employes`))).rows.length).toBeGreaterThan(2);
+    // Admin et RH : rémunérations par la fonction dédiée ; refus pour le chef.
+    expect((await en(ADMIN, (tx) => tx.query(`SELECT * FROM public.employes_remuneration_lire()`))).rows.length).toBeGreaterThan(2);
+    expect((await en(RH, (tx) => tx.query(`SELECT * FROM public.employes_remuneration_lire()`))).rows.length).toBeGreaterThan(2);
+    await expect(en(CHEF, (tx) => tx.query(`SELECT * FROM public.employes_remuneration_lire()`))).rejects.toThrow(/ACCES_REFUSE/);
+    // Écritures inchangées : le chef modifie un champ libre, l'admin enregistre un taux et crée une fiche, l'import fonctionne.
+    expect((await en(CHEF, (tx) => tx.query(`UPDATE employes SET mobile='0711111111' WHERE id=$1 RETURNING id`, [E1]))).rows).toHaveLength(1);
+    expect((await en(ADMIN, (tx) => tx.query(`UPDATE employes SET taux_horaire_brut=66.66, forfait=true WHERE id=$1 RETURNING id`, [E3]))).rows).toHaveLength(1);
+    expect((await en(ADMIN, (tx) => tx.query(`INSERT INTO employes(nom,prenom,metier_principal_id,taux_horaire_brut) VALUES ('ETAPE','Deux',1,55.55) RETURNING id`))).rows).toHaveLength(1);
+    const r = await importer(ADMIN, [{ employe_id: E3, avant: { taux_horaire_brut: 66.66 }, apres: { taux_horaire_brut: 44.44 } }]);
+    expect(r).toMatchObject({ modifiees: 1 });
+    expect((await en(ADMIN, (tx) => tx.query(`SELECT public.personnel_archiver(ARRAY[$1]::uuid[], true)`, [E2]))).rows).toHaveLength(1);
+  });
+});

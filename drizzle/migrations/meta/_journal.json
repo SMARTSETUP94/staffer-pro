@@ -1205,6 +1205,13 @@
       "when": 1795989238603,
       "tag": "0171_employes_droits_champs_sensibles",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1795990775605,
+      "tag": "0172_bareme_charges_lecture_rh",
+      "breakpoints": true
     }
   ]
 }

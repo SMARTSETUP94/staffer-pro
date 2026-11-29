@@ -12,7 +12,8 @@
 - [ ] Import réel : fait par Gabin lui-même après publication ; la lecture du vrai classeur de 6 Mo par l'application publiée reste à constater à ce moment-là.
 - [x] Lot 2 — Onglet Archivage : candidats, fiches de remplacement à part, Restaurer ; essayé sur banc fictif.
 - [x] Lot 3 — Page Paramètres › Charges patronales (19 lignes, saisie AT/MP, versement mobilité, SMIC, plafond) et taux calculé sur la fiche ; interrupteur coupé.
-- [ ] Lot 3, suite : lecture du barème par la RH (docs/propositions/bareme-charges-lecture-rh-a-approuver.sql, en attente d'accord) ; utilisation du taux calculé dans les coûts seulement après validation de Gabin.
+- [x] Lecture du barème par la RH : appliquée en 0172 après essai sur base jetable (la RH lit, seuls les admins écrivent).
+- [ ] Lot 3, suite : utilisation du taux calculé dans les coûts seulement après validation de Gabin (interrupteur coupé).
 - [x] Chefs d'équipe : champs réservés grisés et message « Champ réservé aux admins et à la RH ».
 
 ## Contrats des intermittents depuis le planning — 29 novembre 21:28
