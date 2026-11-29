@@ -1,5 +1,12 @@
 # Roadmap
 
+## Fabrication & écrans atelier — 29 novembre 2026
+- [x] Étape 1 : plan, maquettes et SQL proposés, sans application ; 22 vérifications SQL sur PostgreSQL local jetable avec données fictives.
+- [ ] Accord explicite de Gabin sur le SQL avant toute application ; accord sur le plan distinct.
+- [ ] Après accord distinct : appliquer uniquement la migration relue, réaliser Fabrication, repères, documents, signalements, historique et gestion des chantiers affichés.
+- [ ] Recette étape 1 : droits, heures séparées, états/idempotence, import/rattachement, captures 390/1366 ; uniquement essais fictifs nettoyés, rien publié.
+- [ ] Étape 2 : comptes et écrans atelier tactiles/souris, temps réel et capture 1920×1080 — attend validation de l’étape 1 et revue de sa migration.
+
 ## Modification rapide des devis — 25 novembre 2026
 - [x] Statut et chargé d’affaires modifiables depuis la liste, avec les droits et confirmations existants ; aucune migration.
 - [x] 24 tests ciblés, menus et recherche/confirmation vérifiés en session admin à 390/1366 px ; contrôles avant validation ouverts depuis la liste. Confirmations annulées pour préserver les devis réels ; sauvegarde réelle non exercée. Rien publié.
