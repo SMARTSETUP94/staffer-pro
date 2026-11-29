@@ -13,7 +13,7 @@ describe('Planning écran — règles de Gabin',()=>{
  it('samedi affecté affiché',()=>expect(joursPlanning('2026-11-27',['2026-11-28'])).toEqual(['2026-11-27','2026-11-28','2026-11-30']));
  it('dimanche affecté affiché',()=>expect(joursPlanning('2026-11-29',['2026-11-29'])).toEqual(['2026-11-29','2026-11-30','2026-12-01']));
  it('retour après deux minutes exactement',()=>{expect(vueApresInactivite('planning',119999)).toBe('planning');expect(vueApresInactivite('planning',120000)).toBe('objets');});
- it('actualisation toutes les deux minutes',()=>expect(PLANNING_REFRESH_MS).toBe(120000));
+ it('actualisation toutes les 30 secondes',()=>expect(PLANNING_REFRESH_MS).toBe(30000));
  it('métier du poste en premier',()=>{
   const row={date:'2026-11-30',prenom:'Alice',initiale:'M',metier_id:3,chantier_code:'6064',chantier_nom:'Projet',couleur:0,chef:false};
   expect(metiersPlanning([{...row,metier_id:1},row],3)).toEqual([3,1]);

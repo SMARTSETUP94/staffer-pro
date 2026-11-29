@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { identitySchema,screenChantierSchema,screenPieceSchema,screenDetailSchema,screenDocumentInternal,directEventSchema,doneSchema } from './ecran-contracts';
 import { screenPlanningSchema } from './ecran-planning';
 export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning_couleurs';
+// 42501 sur le contrôle d'identité = session révoquée, expirée ou poste désactivé ; toute autre erreur est une panne passagère.
+export class ScreenAccessError extends Error { constructor(message:string,readonly code?:string){super(message);this.name='ScreenAccessError';} }
+export const estRevocation=(error:unknown)=>error instanceof ScreenAccessError&&error.code==='42501';
 export interface ScreenTransport { rpc(name:ScreenRPC,args:Record<string,unknown>):Promise<unknown> }
 export function createScreenGateway(transport:ScreenTransport) {
  const call=(name:ScreenRPC,args:Record<string,unknown>)=>transport.rpc(name,args);

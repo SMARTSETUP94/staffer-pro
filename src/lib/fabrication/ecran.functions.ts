@@ -5,8 +5,8 @@ import { screenRequestSchema,type ScreenRequest } from './ecran-contracts';
 const metier=z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(9)]);
 const id=z.string().uuid();
 export const identifyScreen=createServerFn({method:'POST'}).handler(async()=>{
- const {screenContext}=await import('./ecran-runtime.server');
- try{return {identity:(await screenContext()).identity};}catch{return {identity:null};}
+ const {screenSessionState}=await import('./ecran-runtime.server');
+ return screenSessionState();
 });
 export const pairScreen=createServerFn({method:'POST'}).inputValidator((input:{ticket:string})=>z.object({ticket:z.string().regex(/^[0-9a-f]{64}$/)}).strict().parse(input)).handler(async({data})=>{
  const {screenWriteGuard,screenCookie}=await import('./ecran-runtime.server');screenWriteGuard();

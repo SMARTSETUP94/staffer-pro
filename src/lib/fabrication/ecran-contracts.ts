@@ -28,3 +28,12 @@ export function montageUrgent(date: string|null, today: string): boolean {
 export function undoRemaining(until: string, serverNow: string, elapsed: number): number {
  return Math.max(0,Math.min(SCREEN_UNDO_MS,Date.parse(until)-Date.parse(serverNow)-elapsed));
 }
+export type EtatSessionEcran='active'|'revoquee'|'absente'|'indisponible';
+/** Session perdue = révoquée ou absente ; une panne (« indisponible ») ou une coupure réseau garde l'affichage. */
+export const sessionPerdue=(etat:EtatSessionEcran)=>etat==='revoquee'||etat==='absente';
+export const VERSION_CHECK_MS = 300_000;
+/** Empreinte de la version publiée : les fichiers /assets/ référencés par la page. Vide en développement. */
+export function signatureVersion(html:string) {
+ return [...new Set(html.match(/\/assets\/[A-Za-z0-9_.~-]+\.(?:js|css)/g)??[])].sort().join('|');
+}
+export const versionChangee=(reference:string,actuelle:string)=>reference!==''&&actuelle!==''&&reference!==actuelle;

@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { ATELIER_METIERS } from './contracts';
 
-export const PLANNING_REFRESH_MS = 120_000;
+// Lecture de secours : le flux temps réel ne signale pas (encore) les affectations atelier.
+export const PLANNING_REFRESH_MS = 30_000;
+export const PLANNING_INACTIVITE_MS = 120_000;
 // Une ligne par personne, par jour et par affaire. Aucune demi-journée, absence, heure ni identifiant ne sort vers l'écran.
 export const planningPresenceSchema = z.object({
  date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -29,5 +31,5 @@ export function metierPlanning(id:number) {
  return ATELIER_METIERS.find(m=>m.id===id)??{id,nom:id===6?'Machiniste':id===7?'Logistique':id===8?'Bureau d’études':'Métier à préciser',fond:'bg-muted',couleur:'text-muted-foreground'};
 }
 export function vueApresInactivite(vue:'objets'|'planning',elapsed:number) {
- return elapsed>=PLANNING_REFRESH_MS?'objets':vue;
+ return elapsed>=PLANNING_INACTIVITE_MS?'objets':vue;
 }

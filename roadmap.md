@@ -1,5 +1,13 @@
 # Roadmap
 
+## Recette production chef du jour et écrans — 29 novembre 22:13
+- [x] Révocation : l’écran vide ses données et revient à l’appairage sans rechargement (flux ou contrôle de session) ; coupure réseau : données gardées. Essayé sur banc fictif (5,9 s sans flux).
+- [x] Planning de l’écran relu toutes les 30 s. Signal temps réel sur les affectations atelier : SQL proposé (docs/propositions/ecran-planning-temps-reel-a-approuver.sql), non appliqué.
+- [ ] Appliquer le signal temps réel des affectations atelier : attend l’accord de Gabin sur le SQL proposé.
+- [x] Mise à jour seule des écrans après publication (toutes les 5 min et à la reconnexion, au repos, appairage conservé) ; essayée sur banc avec une version simulée, pas sur une vraie publication.
+- [x] Planning atelier : « Retirer du chantier… » dans le menu ⋯ avec confirmation ; jours précis « lun. 23/11 ». Écran métier : nom du chantier sur 2 lignes avant coupure.
+- [ ] Lenteur du Planning atelier : cause mesurée (73 devis relus un par un, 3 chantiers affichés) ; optimisation proposée, attend l’accord de Gabin.
+
 ## Recette production écrans atelier — 29 novembre 18:26
 - [x] Qui est où : 2e colonne seulement si elle a des lignes, colonne des noms fixe (260 px, 230 px sous 1 400 px), en-têtes de jour sur deux lignes, premier jour toujours en noir (« Aujourd’hui » ou nom du jour), légende non tronquée sauf débordement.
 - [x] Vue objets : plus de ligne « — » vide, compteur unique « N pièces · N terminées ». Écran métier : en-tête de groupe avec pastille.

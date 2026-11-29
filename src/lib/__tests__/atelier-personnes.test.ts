@@ -1,5 +1,5 @@
 import {describe,it,expect} from "vitest";
-import {joursAtelier,joursChefAtelier,mentionChef,nomsBarre,plagesAtelier,type PresenceAtelier} from "../atelier-personnes";
+import {joursAtelier,joursChefAtelier,libelleJourAtelier,mentionChef,nomsBarre,plagesAtelier,type PresenceAtelier} from "../atelier-personnes";
 const presence=(date:string):PresenceAtelier=>({id:date,date,affaire_id:"a",metier_id:1,employe_id:"p",dispos_intervenant_id:null,badge_atelier:null});
 describe("personnes atelier",()=>{
  it("exclut le 11 novembre et le week-end",()=>expect(joursAtelier("2026-11-09","2026-11-15")).toEqual(["2026-11-09","2026-11-10","2026-11-12","2026-11-13"]));
@@ -17,4 +17,5 @@ describe("personnes atelier",()=>{
   expect(plagesAtelier(rows.filter(r=>r.affaire_id==="a"&&r.employe_id==="p"))[0]?.chefs).toBe(1);
   expect(mentionChef(0,2)).toBe("");expect(mentionChef(2,2)).toBe("★ chef");expect(mentionChef(1,2)).toBe("★ chef 1/2 j");
  });
+ it("jours précis : « lun. 23/11 », « mar. 24/11 »",()=>{expect(libelleJourAtelier("2026-11-23")).toBe("lun. 23/11");expect(libelleJourAtelier("2026-11-24")).toBe("mar. 24/11");});
 });

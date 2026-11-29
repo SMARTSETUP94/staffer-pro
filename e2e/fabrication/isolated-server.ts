@@ -66,7 +66,7 @@ const server=await createServer({
           const token=newScreenToken();const h=await hashScreenToken(token);await bank.gateway.pair(await hashScreenToken(d.ticket),h);const identity=await bank.gateway.identity(h);
           res.setHeader('Set-Cookie',`setup_atelier_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`);json({identity});return;
         }
-        if(name==='identifyScreen'){try{json({identity:(await context()).identity});}catch{json({identity:null});}return;}
+        if(name==='identifyScreen'){try{json({identity:(await context()).identity,etat:'active'});}catch{json({identity:null,etat:(req.headers.cookie??'').includes('setup_atelier_session=')?'revoquee':'absente'});}return;}
         const admin=(rpc:string,args:Record<string,unknown>)=>bank.rpc(rpc,args,true);
         if(name==='lireFabrication'){
           const fab=fabricationSchema.parse(await admin('fabrication_lire',{_affaire:d.affaireId,_debut:0,_limite:200}));

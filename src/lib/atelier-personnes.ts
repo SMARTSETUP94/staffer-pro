@@ -37,3 +37,10 @@ export function joursChefAtelier(presences:PresenceAtelier[],affaire:string,pers
 }
 /** Mention d'une barre : étoile seule si chef tous les jours, sinon le décompte. */
 export const mentionChef=(chefs:number,jours:number)=>chefs<=0?"":chefs>=jours?"★ chef":`★ chef ${chefs}/${jours} j`;
+
+/** « lun. 23/11 » : jour civil formaté à midi UTC, sans dépendre du fuseau du navigateur. */
+export function libelleJourAtelier(jour: string) {
+  const [, mois, numero] = jour.split("-");
+  const nom = new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" }).format(new Date(`${jour}T12:00:00Z`));
+  return `${nom} ${numero}/${mois}`;
+}

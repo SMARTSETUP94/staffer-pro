@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { metierPlanning, type ScreenPlanning } from '@/lib/fabrication/ecran-planning';
 import {
-  caseJour, hauteurLigneMetier, legendeGrille, nomCourt, pageSuivante, paginerColonnes, personnesGrille, policeLigne, presentsJour,
+  caseJour, hauteurLigneMetier, legendeGrille, pageSuivante, paginerColonnes, personnesGrille, policeLigne, presentsJour,
   PLANNING_BADGE_CHEF_ACTIF, PLANNING_PAGE_MS, PLANNING_PAUSE_MS, PLANNING_ROW_ATELIER_PX, type PersonneGrille,
 } from '@/lib/fabrication/ecran-planning-grille';
 
@@ -103,7 +103,7 @@ export function PlanningEcran({ planning, metier, today, loading, error, tout, o
       </div>
       {pages.length > 1 && <div className="ae-pl-progress" aria-hidden="true"><span key={`${current}-${cycle}`} data-pause={pause} /></div>}
       {loading ? <p role="status" className="ae-empty">Chargement du planning…</p>
-        : error ? <p role="alert" className="ae-empty">Planning indisponible. Nouvelle lecture dans deux minutes.</p>
+        : error ? <p role="alert" className="ae-empty">Planning indisponible. Nouvelle lecture dans 30 secondes.</p>
         : <>
           <div className="ae-pl-cols" data-colonnes={affichees}>
             {Array.from({ length: affichees }, (_, c) => (
@@ -143,7 +143,7 @@ function Ligne({ personne, jours, detail }: { personne: PersonneGrille; jours: r
             {blocs.map(b => (
               <span key={b.code} className="ae-pl-bloc" data-job={b.couleur}>
                 <b>{b.code}</b>
-                {detail && blocs.length === 1 && supplement === 0 && <span className="ae-pl-nom">{nomCourt(b.nom, 24)}</span>}
+                {detail && blocs.length === 1 && supplement === 0 && <span className="ae-pl-nom line-clamp-2">{b.nom.trim().replace(/\s+/g, ' ')}</span>}
                 {supplement > 0 && <small>+{supplement}</small>}
               </span>
             ))}
