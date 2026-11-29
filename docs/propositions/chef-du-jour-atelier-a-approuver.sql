@@ -65,3 +65,16 @@ GRANT EXECUTE ON FUNCTION public.planning_atelier_chef_jour_definir(uuid,uuid[],
 --    (pour l'étoile dans la grille). À redéfinir à partir de la définition relue le jour de l'application.
 
 COMMIT;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- VARIANTE pour le lot « Référent chantier terrain » (plusieurs référents par jour) — NON APPLIQUÉE.
+-- Si Gabin veut plusieurs référents aussi côté terrain, le point 1 ci-dessus est remplacé par :
+--   DROP TRIGGER trg_unique_chef_jour ON public.assignations;      -- plus de décochage automatique
+--   DROP INDEX public.assignations_chef_jour_unique;               -- plus d'unicité, tous pôles
+--   (la fonction enforce_unique_chef_jour() reste en place, inutilisée)
+-- Et il faut en plus, côté terrain (planning_terrain_affecter n'écrit pas est_chef_jour,
+-- planning_terrain_semaine ne le renvoie pas) :
+--   * une fonction additive planning_terrain_referent_definir(_affaire, _personnes, _debut, _fin, _referent)
+--     gardée par planning_terrain_ecrire_autorise(), lignes terrain non historiques uniquement ;
+--   * la clé 'est_chef_jour' ajoutée à la sortie de planning_terrain_semaine (même corps par ailleurs).
+-- Conséquence à corriger dans le code : feuille-route-helpers ne retient que le premier chef trouvé.
