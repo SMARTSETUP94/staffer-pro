@@ -1,4 +1,4 @@
-import { PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, type LucideIcon } from "lucide-react";
+import { Monitor, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, type LucideIcon } from "lucide-react";
 
 export interface NavItem { title: string; url: string; icon: LucideIcon; cap?: string; flag?: string; subtitle?: string }
 export interface NavSection { label: string; items: NavItem[] }
@@ -16,6 +16,7 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Documents par affaire", url: "/documents-affaires", icon: FileText, cap: "section.affaires" },
   ] },
   { label: "Plannings", items: [
+    { title: "Écrans atelier", url: "/ecrans-atelier", icon: Monitor, cap: "section.affaires" },
     { title: "Planning atelier", url: "/planning-atelier", icon: GanttChart, cap: "section.affaires" },
     { title: "Planning bureau d'études", url: "/planning-be", icon: GanttChart, cap: "planning.pilotage" },
     { title: "Planning logistique", url: "/logistique", icon: Calendar, cap: "logistique.planning.view" },
@@ -40,8 +41,9 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Lieux", url: "/parametres/lieux", icon: Warehouse, cap: "section.admin" },
   ] },
 ];
-export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean): NavSection[] {
+export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean, roles: readonly string[] = []): NavSection[] {
   return SIDEBAR_SECTIONS.map(section => ({ ...section, items: section.items.filter(item =>
     (!item.cap || caps.has(item.cap)) && (!item.flag || devisStaffing)
+    && (item.url !== "/ecrans-atelier" || (!roles.includes("ecran_atelier") && !roles.includes("atelier_metier") && roles.some(role => ["admin", "bureau_etude", "commercial", "chef_chantier", "atelier_chef"].includes(role))))
   ) })).filter(section => section.items.length > 0);
 }

@@ -35,7 +35,7 @@ export function AppSidebar() {
   const currentPath = routerState.location.pathname;
   const { data: caps, isLoading: capsLoading } = useCapabilitiesSet();
   const devisStaffing = useFeatureFlag("devis_staffing_v1");
-  const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing);
+  const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing, roles);
 
   // Un item n'est actif que s'il est la correspondance la plus précise
   // (ex. /logistique/dispos ne surligne pas aussi /logistique).

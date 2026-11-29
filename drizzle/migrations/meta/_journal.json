@@ -1114,6 +1114,27 @@
       "when": 1795684055921,
       "tag": "0158_progbat_export_devis_signes",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1795940382740,
+      "tag": "0159_fabrication_etape_1_bureau",
+      "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1795940432012,
+      "tag": "0160_fabrication_retablir_texte_approuve",
+      "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1795940552550,
+      "tag": "0161_fabrication_badge_devis_source",
+      "breakpoints": true
     }
   ]
 }

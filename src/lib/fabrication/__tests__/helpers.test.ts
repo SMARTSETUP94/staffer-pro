@@ -1,0 +1,23 @@
+import {describe,it,expect} from 'vitest';
+import {extraireCodes,proposerRattachement,genererReperes,verifierReperes,lireListeTexte,listeVersObjets,listeVersReperes,heuresObjet,progressionGroupe,peutAnnuler,checkFichier,bureauRoleAutorise} from '../helpers';
+import {ajoutSchema,etatSchema,type Piece,type Heures} from '../contracts';
+const piece=(id:string,extra:Partial<Piece>={}):Piece=>({id,nom:'Modules arrondis',quantite:1,code:null,groupe_id:null,est_groupe:false,emplacement:null,dimensions:null,finition:null,note_atelier:null,lien_3d:null,version_liste:1,ordre:0,devis_ligne_id:null,...extra});
+describe('Fabrication bureau — règles de Gabin',()=>{
+ it('extrait 02A et 11B-bis sans utiliser le niveau 1',()=>expect(extraireCodes('Modules niveau 1 – 02A, 03A, 06A, 11B-bis')).toEqual(['02A','03A','06A','11B-bis']));
+ it('préserve les zéros des repères',()=>expect(genererReperes('',1,3).map(r=>r.code)).toEqual(['01','02','03']));
+ it('refuse 2 repères pour une quantité de 3',()=>expect(verifierReperes([{code:'01'},{code:'02'}],3)).toEqual(['2 repères pour 3 pièces attendues']));
+ it('refuse quantité fractionnaire pour éclatement',()=>expect(verifierReperes([{code:'01'}],1.5)).toContain('Quantité entière de 1 à 500 nécessaire'));
+ it('refuse codes en double et occupés',()=>expect(verifierReperes([{code:'02A'},{code:'02a'}],2,['02A'])).toEqual(['Code déjà utilisé : 02A','Code en double : 02a','Code déjà utilisé : 02a']));
+ it('lit CSV avec guillemets et point virgule dans le libellé',()=>expect(listeVersObjets(lireListeTexte('Nom;Quantité;Dimensions\n"Podium; entrée";2;120 × 60'),[1])).toEqual([{nom:'Podium; entrée',quantite:2,dimensions:'120 × 60',metiers:[1]}]));
+ it('lit TSV de repères et conserve 001',()=>expect(listeVersReperes(lireListeTexte('Repère\tEmplacement\tDimensions\n001\tEntrée\t100 × 200'))).toEqual([{code:'001',emplacement:'Entrée',dimensions:'100 × 200'}]));
+ it('ne crée pas de quantité nulle',()=>expect(()=>listeVersObjets([['Objet','0','']],[1])).toThrow());
+ it('privilégie un repère dans le nom de fichier',()=>expect(proposerRattachement('02A_plan.pdf',[piece('a',{code:'02A'}),piece('b',{code:'03A'})]).pieceId).toBe('a'));
+ it('signale correspondance ambiguë',()=>expect(proposerRattachement('podium.pdf',[piece('a',{nom:'Podium rouge'}),piece('b',{nom:'Podium bleu'})])).toEqual({pieceId:null,raison:'Correspondance ambiguë : à vérifier',ambigu:true}));
+ it('sans correspondance rattache au chantier entier',()=>expect(proposerRattachement('implantation_generale.pdf',[piece('a')]).pieceId).toBeNull());
+ it('ignore BE, machinistes et logistique',()=>{for(const id of [6,7,8])expect(ajoutSchema.safeParse({nom:'Objet',metiers:[id]}).success).toBe(false);});
+ it('seuls à faire / terminé sont acceptés',()=>expect(etatSchema.safeParse({piece_id:'a',metier_id:1,ordre:1,statut:'en_cours',validation_id:null,termine_le:null,par:null}).success).toBe(false));
+ it('groupes sans double comptage des heures',()=>{const g=piece('g',{est_groupe:true,quantite:3});const kids=[1,2,3].map(i=>piece(String(i),{groupe_id:'g'}));const heures:Heures={total:4,avancement:[],lignes:[g,...kids].map(p=>({piece_id:p.id,metier_id:1,groupe_id:p.groupe_id,est_groupe:p.est_groupe,concerne:true,heures_unite:4,origine:'devis',heures_prevues:p.quantite*4,heures_terminees:0}))};expect(heuresObjet(g,heures,[g,...kids])).toBe(12);});
+ it('annulation réservée au même auteur et 6 secondes',()=>{const t='2026-11-29T08:00:00Z';expect(peutAnnuler(t,'a','a',Date.parse(t)+6000)).toBe(true);expect(peutAnnuler(t,'a','a',Date.parse(t)+6001)).toBe(false);expect(peutAnnuler(t,'a','b',Date.parse(t)+100)).toBe(false);});
+ it('aucun accès bureau atelier ou écran, même avec rôle admin',()=>{expect(bureauRoleAutorise(['admin','ecran_atelier'],true)).toBe(false);expect(bureauRoleAutorise(['atelier_metier'],true)).toBe(false);expect(bureauRoleAutorise(['atelier_chef'],true)).toBe(true);expect(bureauRoleAutorise(['atelier_chef'])).toBe(false);});
+ it('fichiers techniques seulement, limite 10 Mo',()=>{expect(checkFichier({name:'piece.glb',size:42,type:''}).mime).toBe('model/gltf-binary');expect(()=>checkFichier({name:'a.html',size:10,type:'text/html'})).toThrow();expect(()=>checkFichier({name:'a.pdf',size:10*1024*1024+1,type:'application/pdf'})).toThrow();});
+});

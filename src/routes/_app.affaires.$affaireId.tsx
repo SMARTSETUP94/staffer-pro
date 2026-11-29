@@ -69,6 +69,7 @@ function AffaireDetailLayout() {
   const [savingStatut, setSavingStatut] = useState(false);
   const canSeeEquipe = useCapability("affaire.equipe.view");
   const canSeeFabrication = useCapability("section.fabrication");
+  const [canReadFabrication, setCanReadFabrication] = useState(false);
   const canCreateClient = useCapability("clients.view");
   const canUpdateClient = useCapability("clients.update");
   const [createClientOpen, setCreateClientOpen] = useState(false);
@@ -87,6 +88,9 @@ function AffaireDetailLayout() {
       .eq("id", id)
       .maybeSingle();
     if (signal?.cancelled) return;
+    const rights = await supabase.rpc("fabrication_droit", { _affaire_id: id, _action: "lire" });
+    if (signal?.cancelled) return;
+    setCanReadFabrication(!rights.error && rights.data === true);
     setAffaire(data as AffaireDetail | null);
     setLoading(false);
   };
@@ -191,7 +195,7 @@ function AffaireDetailLayout() {
       : []),
     { to: `/affaires/${affaire.id}/planning`, label: "Planning", match: path.endsWith("/planning") },
     { to: `/affaires/${affaire.id}/logistique`, label: "Logistique", match: path.endsWith("/logistique") },
-    ...(affaire.phase === "signe"
+    ...(affaire.phase === "signe" && canReadFabrication
       ? [{ to: `/affaires/${affaire.id}/fabrication`, label: "Fabrication", match: path.endsWith("/fabrication") }]
       : []),
     ...(canSeeFabrication

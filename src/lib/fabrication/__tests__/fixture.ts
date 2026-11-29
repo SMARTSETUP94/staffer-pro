@@ -1,0 +1,40 @@
+// Disposable SQL fixture only. No Cloud connection, no real users or affairs.
+export const FIXTURE_SQL=`
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
+CREATE TYPE public.app_role AS ENUM ('admin','chef_chantier','employe','bureau_etude','commercial','atelier_chef','atelier_metier','ecran_atelier');
+CREATE TYPE public.devis_ligne_type AS ENUM ('objet','zone','option','commentaire','chapitre_suivi','chapitre_pose','chapitre_depose');
+CREATE TABLE public.user_roles(user_id uuid,role public.app_role);
+CREATE FUNCTION public.has_role(u uuid,r public.app_role) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT EXISTS(SELECT 1 FROM public.user_roles WHERE user_id=u AND role=r)$$;
+CREATE FUNCTION public.user_has_cap(c text) RETURNS boolean LANGUAGE sql STABLE AS $$SELECT true$$;
+CREATE FUNCTION public.user_cap_scope(c text) RETURNS text LANGUAGE sql STABLE AS $$SELECT 'all'::text$$;
+CREATE TABLE public.profiles(id uuid PRIMARY KEY,full_name text);
+CREATE TABLE public.employes(id uuid PRIMARY KEY,profile_id uuid,actif boolean DEFAULT true,prenom text,nom text,created_at timestamptz DEFAULT now());
+CREATE TABLE public.affaire_roles(affaire_id uuid,employe_id uuid,role text);
+CREATE TABLE public.affaires(id uuid PRIMARY KEY,phase text DEFAULT 'opportunite',archived_at timestamptz,numero text,nom text,date_montage date,typologie text);
+CREATE TABLE public.devis(id uuid PRIMARY KEY,affaire_id uuid,version_precedente_id uuid,version integer DEFAULT 1,created_at timestamptz DEFAULT now(),pennylane_options_retenues uuid[],redige_dans_staffing boolean DEFAULT true,est_modele boolean DEFAULT false,archive boolean DEFAULT false,supprime_le timestamptz,statut_redaction text DEFAULT 'brouillon',numero text);
+CREATE TABLE public.devis_lignes(id uuid PRIMARY KEY,devis_id uuid,source_ligne_id uuid,parent_id uuid,type public.devis_ligne_type DEFAULT 'objet',supprime_le timestamptz,option_incluse boolean DEFAULT false,libelle text,quantite numeric DEFAULT 1,longueur_mm numeric,largeur_mm numeric,hauteur_mm numeric,finition text,ordre numeric DEFAULT 0);
+CREATE TABLE public.devis_heures(ligne_id uuid,poste_id uuid,heures numeric,par_unite boolean DEFAULT true,supprime_le timestamptz);
+CREATE TABLE public.devis_lignes_libres(ligne_id uuid,poste_info_id uuid,heures_info numeric,par_unite boolean DEFAULT true,supprime_le timestamptz);
+CREATE TABLE public.devis_postes_ref(id uuid PRIMARY KEY,metier_id integer);
+CREATE TABLE public.metiers(id integer PRIMARY KEY);
+CREATE TABLE public.affaire_documents(id uuid PRIMARY KEY,affaire_id uuid,deleted_at timestamptz,filename text,mime_type text,taille_bytes bigint,storage_path text);
+INSERT INTO public.metiers VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9);
+`;
+export const ACTEUR='00000000-0000-0000-0000-000000000001';
+export const AFFAIRE='00000000-0000-0000-0000-000000000010';
+export const DEVIS='00000000-0000-0000-0000-000000000020';
+export const LIGNE='00000000-0000-0000-0000-000000000030';
+export const POSTE='00000000-0000-0000-0000-000000000040';
+export const SEED_SQL=`
+SELECT set_config('request.jwt.claim.sub','${ACTEUR}',false);
+INSERT INTO user_roles VALUES ('${ACTEUR}','admin');
+INSERT INTO profiles VALUES ('${ACTEUR}','Compte de recette fictif');
+INSERT INTO affaires(id,numero,nom,date_montage,typologie) VALUES ('${AFFAIRE}','TEST-000','Recette Fabrication fictive','2026-12-12','fabrication');
+INSERT INTO devis(id,affaire_id,numero) VALUES ('${DEVIS}','${AFFAIRE}','TEST-R1');
+INSERT INTO devis_lignes(id,devis_id,libelle,quantite) VALUES ('${LIGNE}','${DEVIS}','Modules arrondis – 02A, 03A, 06A',3);
+INSERT INTO devis_postes_ref VALUES ('${POSTE}',1);
+INSERT INTO devis_heures(ligne_id,poste_id,heures,par_unite) VALUES ('${LIGNE}','${POSTE}',12,false);
+`;

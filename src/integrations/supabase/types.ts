@@ -4376,6 +4376,124 @@ export type Database = {
           },
         ]
       }
+      fabrication_affichages: {
+        Row: {
+          affaire_id: string
+          affiche: boolean
+          choix_manuel: boolean
+          modifie_le: string
+          modifie_par: string
+        }
+        Insert: {
+          affaire_id: string
+          affiche?: boolean
+          choix_manuel?: boolean
+          modifie_le?: string
+          modifie_par: string
+        }
+        Update: {
+          affaire_id?: string
+          affiche?: boolean
+          choix_manuel?: boolean
+          modifie_le?: string
+          modifie_par?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_affichages_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_affichages_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "fabrication_affichages_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fabrication_documents: {
+        Row: {
+          affaire_id: string
+          cree_le: string
+          cree_par: string
+          document_id: string
+          id: string
+          piece_id: string | null
+          retire_le: string | null
+          retire_par: string | null
+          usage: string
+        }
+        Insert: {
+          affaire_id: string
+          cree_le?: string
+          cree_par: string
+          document_id: string
+          id?: string
+          piece_id?: string | null
+          retire_le?: string | null
+          retire_par?: string | null
+          usage: string
+        }
+        Update: {
+          affaire_id?: string
+          cree_le?: string
+          cree_par?: string
+          document_id?: string
+          id?: string
+          piece_id?: string | null
+          retire_le?: string | null
+          retire_par?: string | null
+          usage?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_documents_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_documents_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "fabrication_documents_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_documents_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "affaire_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_documents_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fabrication_etapes: {
         Row: {
           assignee_id: string | null
@@ -4523,6 +4641,128 @@ export type Database = {
             columns: ["nouveau_assignee_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fabrication_journal: {
+        Row: {
+          acteur_id: string | null
+          acteur_libelle: string
+          affaire_id: string
+          cible_evenement_id: string | null
+          code_piece: string | null
+          evenement: string
+          id: string
+          metier_id: number | null
+          motif: string | null
+          nom_piece: string | null
+          piece_id: string | null
+          reference_document: string | null
+          reference_operation: string | null
+          survenu_le: string
+        }
+        Insert: {
+          acteur_id?: string | null
+          acteur_libelle: string
+          affaire_id: string
+          cible_evenement_id?: string | null
+          code_piece?: string | null
+          evenement: string
+          id?: string
+          metier_id?: number | null
+          motif?: string | null
+          nom_piece?: string | null
+          piece_id?: string | null
+          reference_document?: string | null
+          reference_operation?: string | null
+          survenu_le?: string
+        }
+        Update: {
+          acteur_id?: string | null
+          acteur_libelle?: string
+          affaire_id?: string
+          cible_evenement_id?: string | null
+          code_piece?: string | null
+          evenement?: string
+          id?: string
+          metier_id?: number | null
+          motif?: string | null
+          nom_piece?: string | null
+          piece_id?: string | null
+          reference_document?: string | null
+          reference_operation?: string | null
+          survenu_le?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_journal_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_journal_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "fabrication_journal_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_journal_cible_evenement_id_fkey"
+            columns: ["cible_evenement_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_journal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_journal_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "metiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_journal_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_atelier_charge_jour"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "fabrication_journal_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "fabrication_journal_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_objet_heures_consolidees"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "fabrication_journal_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_pieces"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_journal_reference_document_fkey"
+            columns: ["reference_document"]
+            isOneToOne: false
+            referencedRelation: "affaire_documents"
             referencedColumns: ["id"]
           },
         ]
@@ -4899,6 +5139,337 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_objet_heures_consolidees"
             referencedColumns: ["objet_id"]
+          },
+        ]
+      }
+      fabrication_piece_heures: {
+        Row: {
+          heures_unite: number
+          metier_id: number
+          modifie_le: string
+          modifie_par: string
+          origine: string
+          piece_id: string
+        }
+        Insert: {
+          heures_unite?: number
+          metier_id: number
+          modifie_le?: string
+          modifie_par: string
+          origine: string
+          piece_id: string
+        }
+        Update: {
+          heures_unite?: number
+          metier_id?: number
+          modifie_le?: string
+          modifie_par?: string
+          origine?: string
+          piece_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_piece_heures_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "metiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_piece_heures_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_atelier_charge_jour"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "fabrication_piece_heures_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "fabrication_piece_heures_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_objet_heures_consolidees"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "fabrication_piece_heures_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fabrication_piece_metiers: {
+        Row: {
+          actif: boolean
+          metier_id: number
+          ordre: number
+          piece_id: string
+          statut: string
+          termine_le: string | null
+          termine_par: string | null
+          termine_par_libelle: string | null
+          validation_id: string | null
+        }
+        Insert: {
+          actif?: boolean
+          metier_id: number
+          ordre?: number
+          piece_id: string
+          statut?: string
+          termine_le?: string | null
+          termine_par?: string | null
+          termine_par_libelle?: string | null
+          validation_id?: string | null
+        }
+        Update: {
+          actif?: boolean
+          metier_id?: number
+          ordre?: number
+          piece_id?: string
+          statut?: string
+          termine_le?: string | null
+          termine_par?: string | null
+          termine_par_libelle?: string | null
+          validation_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_piece_metiers_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "metiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_piece_metiers_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_atelier_charge_jour"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "fabrication_piece_metiers_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "fabrication_piece_metiers_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_objet_heures_consolidees"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "fabrication_piece_metiers_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fabrication_pieces: {
+        Row: {
+          affaire_id: string
+          code: string | null
+          cree_le: string
+          cree_par: string
+          devis_famille_id: string | null
+          devis_ligne_id: string | null
+          dimensions: string | null
+          emplacement: string | null
+          est_groupe: boolean
+          finition: string | null
+          groupe_id: string | null
+          id: string
+          lien_3d: string | null
+          modifie_le: string
+          nom: string
+          note_atelier: string | null
+          ordre: number
+          quantite: number
+          source_cle: string | null
+          suppression_id: string | null
+          supprime_le: string | null
+          supprime_par: string | null
+          version_liste: number
+        }
+        Insert: {
+          affaire_id: string
+          code?: string | null
+          cree_le?: string
+          cree_par: string
+          devis_famille_id?: string | null
+          devis_ligne_id?: string | null
+          dimensions?: string | null
+          emplacement?: string | null
+          est_groupe?: boolean
+          finition?: string | null
+          groupe_id?: string | null
+          id?: string
+          lien_3d?: string | null
+          modifie_le?: string
+          nom: string
+          note_atelier?: string | null
+          ordre?: number
+          quantite?: number
+          source_cle?: string | null
+          suppression_id?: string | null
+          supprime_le?: string | null
+          supprime_par?: string | null
+          version_liste?: number
+        }
+        Update: {
+          affaire_id?: string
+          code?: string | null
+          cree_le?: string
+          cree_par?: string
+          devis_famille_id?: string | null
+          devis_ligne_id?: string | null
+          dimensions?: string | null
+          emplacement?: string | null
+          est_groupe?: boolean
+          finition?: string | null
+          groupe_id?: string | null
+          id?: string
+          lien_3d?: string | null
+          modifie_le?: string
+          nom?: string
+          note_atelier?: string | null
+          ordre?: number
+          quantite?: number
+          source_cle?: string | null
+          suppression_id?: string | null
+          supprime_le?: string | null
+          supprime_par?: string | null
+          version_liste?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_pieces_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_pieces_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "fabrication_pieces_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_pieces_devis_famille_id_fkey"
+            columns: ["devis_famille_id"]
+            isOneToOne: false
+            referencedRelation: "devis"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_pieces_devis_famille_id_fkey"
+            columns: ["devis_famille_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["devis_id"]
+          },
+          {
+            foreignKeyName: "fabrication_pieces_devis_ligne_id_fkey"
+            columns: ["devis_ligne_id"]
+            isOneToOne: false
+            referencedRelation: "devis_lignes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_pieces_groupe_id_fkey"
+            columns: ["groupe_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fabrication_signalements: {
+        Row: {
+          affaire_id: string
+          cree_le: string
+          cree_par: string
+          id: string
+          motif: string
+          note: string | null
+          piece_id: string
+          reponse: string | null
+          traite_le: string | null
+          traite_par: string | null
+        }
+        Insert: {
+          affaire_id: string
+          cree_le?: string
+          cree_par: string
+          id?: string
+          motif: string
+          note?: string | null
+          piece_id: string
+          reponse?: string | null
+          traite_le?: string | null
+          traite_par?: string | null
+        }
+        Update: {
+          affaire_id?: string
+          cree_le?: string
+          cree_par?: string
+          id?: string
+          motif?: string
+          note?: string | null
+          piece_id?: string
+          reponse?: string | null
+          traite_le?: string | null
+          traite_par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_signalements_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_signalements_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "fabrication_signalements_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_signalements_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_pieces"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -9995,6 +10566,181 @@ export type Database = {
         }[]
       }
       fab_objet_affaire_id: { Args: { _objet_id: string }; Returns: string }
+      fabrication_acteur_interne: { Args: never; Returns: string }
+      fabrication_affichage_enregistrer: {
+        Args: { _affaire: string; _affiche: boolean }
+        Returns: undefined
+      }
+      fabrication_assert: {
+        Args: { _action: string; _affaire_id: string }
+        Returns: undefined
+      }
+      fabrication_chantiers_lire: {
+        Args: { _debut?: number; _filtre?: string; _limite?: number }
+        Returns: Json
+      }
+      fabrication_document_rattacher: {
+        Args: {
+          _affaire: string
+          _document: string
+          _piece: string
+          _usage: string
+        }
+        Returns: string
+      }
+      fabrication_documents_lire: {
+        Args: {
+          _affaire: string
+          _debut?: number
+          _limite?: number
+          _piece?: string
+        }
+        Returns: Json
+      }
+      fabrication_droit: {
+        Args: { _action: string; _affaire_id: string }
+        Returns: boolean
+      }
+      fabrication_dupliquer: {
+        Args: { _nom: string; _piece: string }
+        Returns: string
+      }
+      fabrication_eclater: {
+        Args: { _piece: string; _reperes: Json; _version: number }
+        Returns: Json
+      }
+      fabrication_famille_interne: { Args: { _devis: string }; Returns: string }
+      fabrication_heures_enregistrer: {
+        Args: { _heures_unite: number; _metier: number; _piece: string }
+        Returns: undefined
+      }
+      fabrication_heures_lire: {
+        Args: { _affaire: string; _debut?: number; _limite?: number }
+        Returns: Json
+      }
+      fabrication_heures_source_interne: {
+        Args: { _ligne: string }
+        Returns: {
+          heures_unite: number
+          metier_id: number
+        }[]
+      }
+      fabrication_historique_lire: {
+        Args: {
+          _affaire?: string
+          _au?: string
+          _debut?: number
+          _du?: string
+          _limite?: number
+          _metier?: number
+        }
+        Returns: Json
+      }
+      fabrication_journaliser_interne: {
+        Args: {
+          _affaire: string
+          _cible?: string
+          _document?: string
+          _evenement: string
+          _metier: number
+          _motif?: string
+          _operation?: string
+          _piece: string
+        }
+        Returns: string
+      }
+      fabrication_lire: {
+        Args: { _affaire: string; _debut?: number; _limite?: number }
+        Returns: Json
+      }
+      fabrication_liste_ajouter: {
+        Args: { _affaire: string; _lignes: Json }
+        Returns: string[]
+      }
+      fabrication_metiers_enregistrer: {
+        Args: { _metiers: number[]; _piece: string }
+        Returns: undefined
+      }
+      fabrication_origines_lire: {
+        Args: { _affaire: string; _pieces: string[] }
+        Returns: Json
+      }
+      fabrication_piece_enregistrer: {
+        Args: {
+          _affaire: string
+          _piece: string
+          _valeurs: Json
+          _version: number
+        }
+        Returns: string
+      }
+      fabrication_regrouper: {
+        Args: { _groupe: string; _version: number }
+        Returns: undefined
+      }
+      fabrication_reprendre_devis: { Args: { _affaire: string }; Returns: Json }
+      fabrication_reprendre_interne: {
+        Args: { _affaire: string }
+        Returns: number
+      }
+      fabrication_rouvrir: {
+        Args: {
+          _annuler?: boolean
+          _metier: number
+          _motif: string
+          _piece: string
+          _validation: string
+        }
+        Returns: undefined
+      }
+      fabrication_signalement_creer: {
+        Args: { _motif: string; _note?: string; _piece: string }
+        Returns: string
+      }
+      fabrication_signalement_traiter: {
+        Args: { _reponse?: string; _signalement: string }
+        Returns: undefined
+      }
+      fabrication_signalements_lire: {
+        Args: {
+          _affaire: string
+          _debut?: number
+          _limite?: number
+          _piece?: string
+        }
+        Returns: Json
+      }
+      fabrication_source_interne: { Args: { _ligne: string }; Returns: string }
+      fabrication_sources_ecarts: {
+        Args: { _affaire: string; _debut?: number; _limite?: number }
+        Returns: Json
+      }
+      fabrication_sources_interne: {
+        Args: { _affaire: string }
+        Returns: {
+          devis_id: string
+          dimensions: string
+          famille_id: string
+          finition: string
+          ligne_id: string
+          nom: string
+          ordre: number
+          quantite: number
+          source_cle: string
+        }[]
+      }
+      fabrication_suppression_annuler: {
+        Args: { _piece: string; _suppression: string }
+        Returns: undefined
+      }
+      fabrication_supprimer: {
+        Args: { _confirmer_validations?: boolean; _piece: string }
+        Returns: Json
+      }
+      fabrication_terminer: {
+        Args: { _metier: number; _piece: string }
+        Returns: Json
+      }
       fournisseur_tarif_enregistrer: { Args: { _f: Json }; Returns: string }
       get_active_contrat_template_id: { Args: never; Returns: string }
       get_active_phases_for_affaire: {

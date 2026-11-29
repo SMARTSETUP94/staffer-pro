@@ -2,9 +2,13 @@
 
 ## Fabrication & écrans atelier — 29 novembre 2026
 - [x] Étape 1 : plan approuvé, maquettes et SQL proposés sans application ; 22 vérifications SQL sur PostgreSQL local jetable avec données fictives.
-- [ ] Accord explicite de Gabin sur le SQL avant toute application ; accord sur le plan distinct.
-- [ ] Après accord distinct : appliquer uniquement la migration relue, réaliser Fabrication, repères, documents, signalements, historique et gestion des chantiers affichés.
-- [ ] Recette étape 1 : droits, heures séparées, états/idempotence, import/rattachement, captures 390/1366 ; uniquement essais fictifs nettoyés, rien publié.
+- [x] Accord explicite reçu le 29 novembre ; migration 0159 + restauration de transcription 0160, sept tables vides et RLS active.
+- [x] 1A : liste physique, métiers, heures séparées et états.
+- [x] 1B : ajouts/collages/imports, éclatement et regroupement.
+- [x] 1C : panneau, dépôts/documents et signalements.
+- [x] 1D : gestion Écrans atelier et historique/export.
+- [x] 63 tests locaux/SQL jetables et captures lecture seule 390/1366, sept tables toujours vides, rien publié.
+- [ ] Recette Cloud écriture, vraie concurrence et captures peuplées : attend un environnement isolé permettant nettoyage du journal immuable sans toucher les chantiers réels.
 - [ ] Étape 2 : comptes et écrans atelier tactiles/souris, temps réel et capture 1920×1080 — attend validation de l’étape 1 et revue de sa migration.
 
 ## Modification rapide des devis — 25 novembre 2026
