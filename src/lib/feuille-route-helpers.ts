@@ -58,7 +58,7 @@ export function resolveResponsable(
   assignationsJour: AssignationForResponsable[],
   employesParId: Map<string, EmployeForResponsable>,
 ): ResponsableResult {
-  // Même règle que les lecteurs : pole_planning IS DISTINCT FROM 'atelier'.
+  // Seul le choix du responsable ignore l'atelier ; les lecteurs gardent ces lignes (équipe affichée).
   const terrain = assignationsJour.filter((a) => a.pole_planning !== "atelier");
   // 1) Chef du jour
   const chefJour = terrain.find(

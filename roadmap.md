@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Séparation des chefs atelier / terrain — 29 novembre 16:06
-- [x] Exclure pole_planning atelier des lecteurs feuille de route (vue, tableur, Excel, ZIP), en conservant les pôles NULL.
+- [x] Atelier exclu uniquement du choix du responsable (resolveResponsable) ; les lecteurs feuille de route / ZIP relisent toutes les lignes (91 lignes atelier réelles, 6064 et 6028, y figuraient).
 - [x] 62 tests ciblés réussis, build OK ; chef atelier exclu et pôle NULL conservé. Aucune migration, donnée ou notification modifiée, aucune publication.
 - [ ] Chef atelier : attend la décision de Gabin sur la modification de l’index et du déclencheur ; ne rien appliquer.
 - [ ] Interface référent terrain : lot suivant, règle existante d’un seul référent conservée, aucune migration autorisée.

@@ -86,7 +86,6 @@ export function FeuilleRouteView({ affaires, employes, metiers, initialDate }: P
       supabase
         .from("assignations")
         .select("id, date, demi_journee, heures, affaire_id, employe_id, metier_id, devis_id, notes, statut_confirmation, type_operation, est_chef_jour, pole_planning")
-        .or("pole_planning.neq.atelier,pole_planning.is.null")
         .eq("date", dateISO),
       supabase
         .from("affaires")
@@ -178,7 +177,6 @@ export function FeuilleRouteView({ affaires, employes, metiers, initialDate }: P
     const { data: asgsRange } = await supabase
       .from("assignations")
       .select("affaire_id, date, employe_id, metier_id, type_operation, est_chef_jour, pole_planning")
-      .or("pole_planning.neq.atelier,pole_planning.is.null")
       .gte("date", startISO)
       .lte("date", endISO);
 

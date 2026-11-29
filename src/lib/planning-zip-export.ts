@@ -110,7 +110,6 @@ export async function exportPlanningZip(opts: ExportZipOpts): Promise<{
     supabase
       .from("assignations")
       .select("affaire_id, date, employe_id, metier_id, type_operation, est_chef_jour, pole_planning")
-      .or("pole_planning.neq.atelier,pole_planning.is.null")
       .gte("date", startISO)
       .lte("date", endISO),
     supabase
