@@ -175,3 +175,14 @@
 .dark .atelier-ecran{--color-su-fond:var(--background);--color-su-carte:var(--card);--color-su-filet:var(--border);--color-su-texte:var(--foreground);--color-su-second:var(--muted-foreground);--ae-pointille:var(--border)}
 .dark .atelier-ecran .ae-header{background:color-mix(in oklch,var(--ae-metier) 45%,black);color:oklch(0.98 0.005 80)}
 .dark .atelier-ecran .ae-metiers button[aria-pressed=true],.dark .atelier-ecran .ae-metiers button b{color:oklch(0.16 0.01 280)}
+
+/* Onglet « Tous » : les pastilles de métiers sont les boutons de validation (confirmation par l'écran). */
+.ae-chaine.ae-chaine-action{flex-wrap:wrap;gap:8px;overflow:visible;white-space:normal}
+.ae-chaine-action .ae-pastille{min-height:56px;min-width:64px;padding:0 14px;border-radius:8px;border:2px solid var(--m);background:var(--card);color:var(--m);font:inherit;font-size:max(18px,calc(18px*var(--ae-ob-e,1)));font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none}
+.ae-chaine-action .ae-pastille[data-etat=termine]{border-color:var(--ae-vert);background:var(--ae-vert);color:var(--ae-vert-texte)}
+.ae-chaine-action .ae-pastille:disabled{opacity:.55;cursor:default}
+.ae-chaine-action .ae-pastille:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.ae-chaine-action .ae-pastille+.ae-pastille::before{content:none}
+.ae-ob-moyenne .ae-chaine-action{flex-wrap:nowrap;overflow-x:auto;padding-top:calc(6px*var(--ae-ob-e,1))}
+.ae-tous-aide{font-size:18px;color:var(--muted-foreground)}
+.dark .atelier-ecran .ae-metiers button[aria-pressed=true] b{color:var(--m)}

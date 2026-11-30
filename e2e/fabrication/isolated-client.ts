@@ -27,3 +27,5 @@ export const readApercuPlanning=(input:{data:unknown})=>call('readApercuPlanning
 export const openScreenLink=(input:{data:unknown})=>call('openScreenLink',input);
 export const listScreenAccounts=()=>call('listScreenAccounts');
 export const editScreenAccount=(input:{data:unknown})=>call('editScreenAccount',input);
+export const readScreenTous=(input:{data:unknown})=>call('readScreenTous',input);
+export const readApercuTous=(input:{data:unknown})=>call('readApercuTous',input);

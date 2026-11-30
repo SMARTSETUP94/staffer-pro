@@ -2,7 +2,8 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { metierSchema } from './contracts';
-import { screenRequestSchema,screenChainesRequestSchema,type ScreenRequest,type ScreenChaine } from './ecran-contracts';
+import { lirePiecesTous } from './ecran-tous';
+import { screenRequestSchema,screenChainesRequestSchema,screenTousRequestSchema,type ScreenRequest,type ScreenChaine } from './ecran-contracts';
 import { createApercuGateway,type ApercuArgs,type ApercuChainesArgs } from './apercu-gateway';
 
 type Rpc = (name: string, args: ApercuArgs | ApercuChainesArgs) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
@@ -22,6 +23,11 @@ export const readApercuChaines = createServerFn({ method: 'POST' }).middleware([
  const gateway = passerelle(context.supabase); const lignes: ScreenChaine[] = [];
  let total = 0; for (let debut = 0; debut === 0 || debut < total; debut += 200) { const page = await gateway.chaines(data.metier, data.affaire, debut); total = page.total; if (total > 10000) throw new Error('Trop de pièces'); lignes.push(...page.lignes); if (page.lignes.length === 0) break; }
  return lignes;
+});
+// Onglet « Tous » de l'aperçu : mêmes lectures par métier, assemblées par la même règle que sur une tablette.
+export const readApercuTous = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: { affaire: string }) => screenTousRequestSchema.parse(input)).handler(async ({ data, context }) => {
+ const gateway = passerelle(context.supabase);
+ return lirePiecesTous({ pieces: (m, affaire, debut) => gateway.pieces(m, affaire, true, debut), chaines: (m, affaire, debut) => gateway.chaines(m, affaire, debut) }, data.affaire);
 });
 export const readApercu = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: ScreenRequest) => screenRequestSchema.parse(input)).handler(async ({ data, context }) => {
  const gateway = passerelle(context.supabase);

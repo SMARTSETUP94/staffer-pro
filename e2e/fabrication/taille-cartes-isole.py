@@ -21,7 +21,7 @@ async def main():
   print(f'check 1 ok: poste en automatique, {nb} pièces → grandes cartes sur l’écran réel')
   await choix.click(); options=await admin.get_by_role('option').all_text_contents(); assert options==['Automatique','Grande','Compacte'],options
   await admin.get_by_role('option',name='Compacte').click()
-  await expect(admin.get_by_text('Taille des cartes enregistrée')).to_be_visible(); await expect(choix).to_contain_text('Compacte')
+  await expect(admin.get_by_text('Réglage du poste enregistré')).to_be_visible(); await expect(choix).to_contain_text('Compacte')
   await admin.screenshot(path=str(OUT/'comptes-ecran-taille-1366.png'))
   await ecran.clock.fast_forward(61_000)
   await expect(zone.locator('article.ae-ob-carte').first).to_be_visible(); await expect(zone.locator('article.ae-piece')).to_have_count(0)

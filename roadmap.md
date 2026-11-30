@@ -5,6 +5,11 @@
 - [ ] À publier par Gabin avant le 2 décembre (fin de support de Haiku 4.5).
 - [ ] Tri de devis@ : Haiku 5.5 classe plus souvent en « opportunité » les mails « autre » ou « logistique » (24/30 contre 30/30). Préciser la consigne de tri seulement avec l'accord de Gabin.
 
+## Tous les métiers sur chaque tablette — 30 novembre 18:40
+- [x] Onglets de métiers (six + « Tous ») collés en haut, choix mémorisé par tablette, validation par pastille avec confirmation dans « Tous », aperçu identique, réglage « Métier par défaut ». Essayé sur banc fictif (deux tablettes sur le même lien, journal relu) à 1920, 1280×800 et 390 px.
+- [ ] Migration à approuver par Gabin : docs/propositions/ecran-tous-metiers-a-approuver.sql (non appliquée). Tant qu'elle ne l'est pas, une tablette réelle ne voit que les métiers de son poste, sans onglet « Tous ».
+- [ ] Sélecteur d'écran de la page Aperçu : fait doublon avec les onglets ; à simplifier si Gabin le souhaite.
+
 ## Lien permanent des écrans atelier — 30 novembre 14:29
 - [x] Construit et essayé sur banc fictif (1 366 et 390 px) : lien par poste, lien « Qui est où – Atelier », régénération, désactivation, journal des ouvertures, avertissement, QR code gardé en second.
 - [x] Migrations appliquées le 30/11 après accord : 0174 (aperçu des écrans) et 0175 (lien permanent), identiques aux propositions ; table des liens vide, poste et session existants inchangés.

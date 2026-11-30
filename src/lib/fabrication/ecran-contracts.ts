@@ -10,6 +10,7 @@ export const screenEtatSchema = z.object({metier_id:metierSchema,ordre:z.number(
 export const screenPieceSchema = z.object({id:z.string().uuid(),code:nullable,nom:z.string(),quantite:z.coerce.number(),emplacement:nullable,dimensions:nullable,finition:nullable,ordre:z.coerce.number(),statut:z.enum(['a_faire','termine']),termine_le:nullable,par:nullable,prete:z.boolean(),precedent:z.object({metier_id:metierSchema,statut:z.enum(['a_faire','termine'])}).nullable(),attend_metier_ids:z.array(metierSchema)}).strict();
 export const screenChaineSchema = z.object({id:z.string().uuid(),metiers:z.array(z.object({metier_id:metierSchema,statut:z.enum(['a_faire','termine'])}).strict())}).strict();
 export type ScreenChaine = z.infer<typeof screenChaineSchema>;
+export const screenTousRequestSchema = z.object({affaire:z.string().uuid()}).strict();
 export const screenChainesRequestSchema = z.object({metier:metierSchema,affaire:z.string().uuid()}).strict();
 export const screenDetailSchema = z.object({id:z.string().uuid(),code:nullable,nom:z.string(),quantite:z.coerce.number(),emplacement:nullable,dimensions:nullable,finition:nullable,description:nullable,note_atelier:nullable,lien_3d:nullable,metiers:z.array(screenEtatSchema)}).strict();
 export const screenDocumentInternal = z.object({id:z.string().uuid(),filename:z.string(),mime_type:z.string(),taille_bytes:z.coerce.number(),storage_path:z.string(),usage:z.enum(['plan','photo','3d','document'])}).strict();

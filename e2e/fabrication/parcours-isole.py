@@ -65,7 +65,7 @@ async def main():
   assert all(r['par']==winner for r in results)
   winning_page=a if winner=='Peinture 2' else b
   losing_page=b if winner=='Peinture 2' else a
-  await expect(losing_page.get_by_text('Déjà terminé par '+winner,exact=True)).to_be_visible()
+  await expect(losing_page.get_by_text('Peinture : déjà terminé par '+winner,exact=True)).to_be_visible()
   await expect(losing_page.get_by_text('En direct : 02A terminé sur '+winner,exact=True)).to_be_visible()
   await winning_page.get_by_role('button',name='Annuler').click()
   await expect(a.get_by_role('button',name='Ouvrir 02A')).to_be_visible()

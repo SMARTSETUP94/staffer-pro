@@ -2,7 +2,8 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { tailleCartesSchema } from './ecran-objets-grille';
-import { screenRequestSchema,screenChainesRequestSchema,ticketAppairage,jetonLien,etatLienSchema,type ScreenRequest,type ScreenChaine } from './ecran-contracts';
+import { lirePiecesTous } from './ecran-tous';
+import { screenRequestSchema,screenChainesRequestSchema,screenTousRequestSchema,ticketAppairage,jetonLien,etatLienSchema,type ScreenRequest,type ScreenChaine } from './ecran-contracts';
 const theme=z.enum(['clair','sombre']);
 const metier=z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(9)]);
 const id=z.string().uuid();
@@ -42,6 +43,11 @@ export const readScreenChaines=createServerFn({method:'POST'}).inputValidator((i
  const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
  const lignes:ScreenChaine[]=[];let total=0;for(let debut=0;debut===0||debut<total;debut+=200){const page=await gateway.chaines(hash,data.metier,data.affaire,debut);total=page.total;if(total>10000)throw new Error('Trop de pièces');lignes.push(...page.lignes);if(page.lignes.length===0)break;}
  return lignes;
+});
+// Onglet « Tous » : les lectures par métier du chantier, assemblées ; aucune autre donnée que celles des cartes.
+export const readScreenTous=createServerFn({method:'POST'}).inputValidator((input:{affaire:string})=>screenTousRequestSchema.parse(input)).handler(async({data})=>{
+ const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
+ return lirePiecesTous({pieces:(m,affaire,debut)=>gateway.pieces(hash,m,affaire,true,debut),chaines:(m,affaire,debut)=>gateway.chaines(hash,m,affaire,debut)},data.affaire);
 });
 export const readScreenReglages=createServerFn({method:'POST'}).handler(async()=>{
  const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
@@ -83,11 +89,11 @@ export const uploadScreenPhoto=createServerFn({method:'POST'}).inputValidator((f
  return {document};
 });
 // taille_cartes : absente tant que la migration du réglage n'est pas appliquée (le réglage est alors masqué).
-const posteSchema=z.object({id,libelle:z.string(),metier_ids:z.array(metier),actif:z.boolean(),cree_le:z.string(),modifie_le:z.string(),taille_cartes:tailleCartesSchema.optional(),theme:theme.optional()});
+const posteSchema=z.object({id,libelle:z.string(),metier_ids:z.array(metier),actif:z.boolean(),cree_le:z.string(),modifie_le:z.string(),taille_cartes:tailleCartesSchema.optional(),theme:theme.optional(),metier_defaut:metier.nullable().optional()});
 export const listScreenAccounts=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const check=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(check.error||!check.data)throw new Error('Administrateur requis');
  const lire=(colonnes:string)=>context.supabase.from('fabrication_ecran_postes').select(colonnes as 'id,libelle,metier_ids,actif,cree_le,modifie_le').order('libelle').order('id').limit(200);
- let {data,error}=await lire('id,libelle,metier_ids,actif,cree_le,modifie_le,taille_cartes,theme');
+ let {data,error}=await lire('id,libelle,metier_ids,actif,cree_le,modifie_le,taille_cartes,theme,metier_defaut');
  // 42703 : colonnes des réglages pas encore créées.
  if(error?.code==='42703')({data,error}=await lire('id,libelle,metier_ids,actif,cree_le,modifie_le'));
  if(error)throw new Error('Lecture des postes impossible');
@@ -101,13 +107,13 @@ const accountMutation=z.discriminatedUnion('action',[
  z.object({action:z.literal('revoquer'),poste:id,desactiver:z.boolean()}),
  z.object({action:z.literal('appairage'),poste:id}),
  z.object({action:z.literal('lien'),poste:id.nullable()}),
- z.object({action:z.literal('reglages'),poste:id,taille:tailleCartesSchema,theme}),
+ z.object({action:z.literal('reglages'),poste:id,taille:tailleCartesSchema,theme,metierDefaut:metier.nullable()}),
 ]);
 export type AccountMutation=z.infer<typeof accountMutation>;
 export const editScreenAccount=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:AccountMutation)=>accountMutation.parse(input)).handler(async({context,data})=>{
  if(data.action==='enregistrer'){const res=await context.supabase.rpc('fabrication_ecran_poste_enregistrer',{_poste:data.poste,_libelle:data.libelle,_metiers:data.metiers} as never);if(res.error)throw new Error('Création/modification refusée');return {ticket:null,expire:null,jeton:null};}
  if(data.action==='revoquer'){const res=await context.supabase.rpc('fabrication_ecran_poste_revoquer',{_poste:data.poste,_desactiver:data.desactiver});if(res.error)throw new Error('Révocation refusée');return {ticket:null,expire:null,jeton:null};}
- if(data.action==='reglages'){const res=await context.supabase.rpc('fabrication_ecran_poste_reglages' as never,{_poste:data.poste,_taille:data.taille,_theme:data.theme} as never);if(res.error)throw new Error('Réglage refusé');return {ticket:null,expire:null,jeton:null};}
+ if(data.action==='reglages'){const res=await context.supabase.rpc('fabrication_ecran_poste_reglages' as never,{_poste:data.poste,_taille:data.taille,_theme:data.theme,_metier_defaut:data.metierDefaut} as never);if(res.error)throw new Error('Réglage refusé');return {ticket:null,expire:null,jeton:null};}
  const {newScreenToken,hashScreenToken}=await import('./ecran-core.server');
  // Lien permanent (poste null : écran d'entrée) : le jeton n'est renvoyé qu'ici, une fois ; la base n'en reçoit que l'empreinte.
  if(data.action==='lien'){const jeton=newScreenToken();const res=await context.supabase.rpc('fabrication_ecran_lien_generer' as never,{_poste:data.poste,_empreinte:await hashScreenToken(jeton),_entree:data.poste===null} as never);if(res.error)throw new Error('Lien refusé');return {ticket:null,expire:null,jeton};}

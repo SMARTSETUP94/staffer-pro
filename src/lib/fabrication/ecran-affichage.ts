@@ -15,7 +15,7 @@ const affichageSchema = z.object({
 }).partial().strip();
 export type AffichageEcran = z.infer<typeof affichageSchema>;
 export const cleAffichage = (poste: string) => `ae-affichage:${poste}`;
-/** Valeur mémorisée relue avec prudence : illisible ou inattendue = aucun choix ; un métier que le poste n'a plus est ignoré. */
+/** Valeur mémorisée relue avec prudence : illisible ou inattendue = aucun choix ; un onglet inconnu (ni métier d'atelier ni « Tous ») est ignoré. */
 export function lireAffichage(brut: string | null | undefined, metiers: readonly number[]): AffichageEcran {
  if (!brut) return {};
  try {

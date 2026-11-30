@@ -29,8 +29,9 @@ async def main():
   ctx=await browser.new_context(viewport={'width':1920,'height':1080},color_scheme='dark'); page=await ctx.new_page(); erreurs=[]; page.on('pageerror',lambda e:erreurs.append(str(e)))
   await page.goto(lien['Peinture 1'])
   await expect(page.get_by_role('heading',name='Peinture',exact=True)).to_be_visible()
-  await expect(page.get_by_text('Poste Peinture · Peinture 1',exact=True)).to_be_visible()
-  await expect(page.get_by_role('navigation',name='Métier du poste')).to_have_count(0)
+  await expect(page.get_by_text('SET UP · Peinture 1',exact=True)).to_be_visible()
+  # Depuis le 30/11 : chaque tablette a les onglets des six métiers et « Tous ».
+  await expect(page.get_by_role('navigation',name='Métier affiché').get_by_role('button')).to_have_count(7)
   zone=page.get_by_role('region',name='Pièces du chantier')
   c02=zone.locator('article').filter(has_text='02A'); c06=zone.locator('article').filter(has_text='06A')
   await expect(c02.locator('.ae-badge')).to_have_text('À FAIRE'); await expect(c02.locator('.ae-metier-ligne')).to_have_text('Peinture')
@@ -43,7 +44,7 @@ async def main():
   assert await page.evaluate("!document.documentElement.classList.contains('dark')")
   fond=await page.evaluate("(()=>{const cv=document.createElement('canvas');cv.width=cv.height=1;const cx=cv.getContext('2d');cx.fillStyle=getComputedStyle(document.querySelector('.atelier-ecran')).backgroundColor;cx.fillRect(0,0,1,1);return [...cx.getImageData(0,0,1,1).data].slice(0,3)})()")
   assert min(fond)>225,fond
-  print(f'check 1 ok: poste mono-métier — bandeau « Peinture », « Poste Peinture », badges À FAIRE / EN ATTENTE de Menuiserie, chaîne des métiers, compteurs ; appareil en sombre → écran clair (fond {fond})')
+  print(f'check 1 ok: poste mono-métier — bandeau « Peinture », badges À FAIRE / EN ATTENTE de Menuiserie, chaîne des métiers, compteurs ; appareil en sombre → écran clair (fond {fond})')
   await contrastes(page,'1920 à faire / en attente'); await page.screenshot(path=str(OUT/'1920-poste-peinture-a-faire.png'))
   bouton=c02.get_by_role('button',name='Terminer – Peinture · 02A'); await expect(bouton).to_have_text('Terminer – Peinture'); await bouton.click()
   await expect(page.get_by_role('status').filter(has_text='Terminé ✓')).to_be_visible()
@@ -71,8 +72,8 @@ async def main():
 
   # 3. Poste à plusieurs métiers : onglets colorés avec le nombre à faire.
   ctx=await browser.new_context(viewport={'width':1920,'height':1080}); page=await ctx.new_page(); await page.goto(lien['Bois et peinture fictif'])
-  onglets=page.get_by_role('navigation',name='Métier du poste')
-  await expect(onglets.get_by_role('button')).to_have_count(2)
+  onglets=page.get_by_role('navigation',name='Métier affiché')
+  await expect(onglets.get_by_role('button')).to_have_count(7)
   bois=onglets.get_by_role('button',name=re.compile('^Menuiserie')); peint=onglets.get_by_role('button',name=re.compile('^Peinture'))
   await expect(bois).to_have_attribute('aria-pressed','true'); await expect(bois.get_by_label(re.compile(r'^\d+ à faire$'))).to_be_visible(); await expect(peint.get_by_label('7 à faire',exact=True)).to_be_visible()
   await expect(page.get_by_role('heading',name='Menuiserie',exact=True)).to_be_visible()
@@ -85,8 +86,9 @@ async def main():
   # 4. Téléphone 390 px, appareil en sombre.
   ctx=await browser.new_context(viewport={'width':390,'height':844},color_scheme='dark',has_touch=True,is_mobile=True); page=await ctx.new_page(); await page.goto(lien['Bois et peinture fictif'])
   liste=page.get_by_role('combobox',name='Chantier'); await expect(liste).to_be_visible(); await expect(page.locator('.ae-chantiers')).to_be_hidden()
+  await expect(liste.locator('option')).to_have_count(2)
   options=await liste.locator('option').all_text_contents(); assert len(options)==2 and all('à faire' in o for o in options),options
-  onglets=page.get_by_role('navigation',name='Métier du poste'); await onglets.get_by_role('button',name=re.compile('^Peinture')).click()
+  onglets=page.get_by_role('navigation',name='Métier affiché'); await onglets.get_by_role('button',name=re.compile('^Peinture')).click()
   zone=page.get_by_role('region',name='Pièces du chantier'); carte=zone.locator('article').filter(has_text='03A')
   await expect(carte.locator('.ae-badge')).to_have_text('À FAIRE'); await expect(carte.get_by_role('img',name=re.compile('^Métiers :'))).to_be_visible(); await expect(carte.get_by_role('button',name='Terminer – Peinture · 03A')).to_be_visible()
   largeurs=await zone.locator('article').evaluate_all('els=>els.map(e=>Math.round(e.getBoundingClientRect().width))'); assert min(largeurs)>=350,largeurs

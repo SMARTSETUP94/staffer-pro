@@ -4,7 +4,7 @@ import { createApercuGateway, type ApercuChainesArgs } from '../apercu-gateway';
 import { hashScreenToken } from '../ecran-core.server';
 import { chaineMetiers } from '../ecran-objets-etat';
 
-// Base jetable en mémoire, données fictives : docs/propositions/ecran-reglages-chaine-a-approuver.sql est exécutée telle quelle.
+// Base jetable en mémoire, données fictives : docs/propositions/ecran-tous-metiers-a-approuver.sql est exécutée telle quelle.
 type Banc = Awaited<ReturnType<typeof createIsolatedDatabase>>;
 let banc: Banc; let session: string;
 const AUTRE = '00000000-0000-0000-0000-0000000000a1';
@@ -43,8 +43,8 @@ describe('Chaîne des métiers des cartes — SQL proposé exact, données ficti
   expect(await apercuPour(ACTEUR).chaines(3, AFFAIRE)).toEqual(await banc.gateway.chaines(session, 3, AFFAIRE));
   expect(await compte()).toBe(avant);
  });
- it('métier hors poste, session inconnue, pagination hors bornes, visiteur et compte sans rôle refusés', async () => {
-  await expect(banc.gateway.chaines(session, 1, AFFAIRE)).rejects.toThrow();
+ it('métier hors atelier, session inconnue, pagination hors bornes, visiteur et compte sans rôle refusés', async () => {
+  await expect(banc.gateway.chaines(session, 7, AFFAIRE)).rejects.toThrow();
   await expect(banc.gateway.chaines('f'.repeat(64), 3, AFFAIRE)).rejects.toThrow();
   await expect(banc.rpc('fabrication_ecran_chaines', { _empreinte: session, _metier: 3, _affaire: AFFAIRE, _debut: 0, _limite: 500 })).rejects.toThrow();
   await expect(apercuPour(AUTRE).chaines(3, AFFAIRE)).rejects.toThrow();
