@@ -19,3 +19,4 @@
 - Client-PDF CGV come from dated devis_cgv_versions (version in force at date_devis) and only when devis.joindre_cgv; parametres_entreprise.cgv_devis is deprecated. Missing-price articles are priced only by admins through materiaux_sans_prix_enregistrer with materiaux_prix_historique.
 
 - PDF images are always downsized in the browser (images-pdf.ts: logo ≤600 px, photos ≤1000 px, JPEG 80) before construireDevisPdf; pre-export content warnings live in the pure controles-export-pdf.ts and never block export.
+- Signed → refused goes only through devis_signe_refuser (mandatory reason, journaled in devis_statuts_journal, consequences read first via devis_refus_signe_consequences; pure mirror in refus-signe.ts); devis_statut_changer stays unchanged. The shortcut creates the new draft version before refusing, so the signed source is never marked replaced, and nothing is ever sent to Pennylane or deleted in fabrication.

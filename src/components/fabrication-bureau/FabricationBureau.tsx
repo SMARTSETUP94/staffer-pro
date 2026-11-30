@@ -1,4 +1,5 @@
 import { Suspense,useState,useRef } from 'react';
+import { bandeauxDevisNonSignes } from '@/lib/devis/refus-signe';
 import { useSuspenseQuery,useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Plus,Upload,RefreshCw,ClipboardList,MoreHorizontal,Copy,Trash2,Split,Combine,Check,Circle,ChevronDown,ChevronRight,FileText,StickyNote,Search,Loader2,RotateCcw,AlertTriangle } from 'lucide-react';
@@ -31,7 +32,7 @@ function Bureau({affaireId}:{affaireId:string}) {
  const filtered=fab.pieces.filter(p=>!recherche||match(p)||fab.pieces.some(c=>c.groupe_id===p.id&&match(c))||Boolean(p.groupe_id&&fab.pieces.find(g=>g.id===p.groupe_id&&match(g))));
  const roots=filtered.filter(p=>!p.groupe_id);const visibles=roots.flatMap(p=>p.est_groupe&&(expanded.has(p.id)||recherche)?[p,...filtered.filter(c=>c.groupe_id===p.id)]:[p]);
  const hasValidation=(p:Piece)=>fab.metiers.some(m=>m.statut==='termine'&&(m.piece_id===p.id||fab.pieces.some(c=>c.id===m.piece_id&&c.groupe_id===p.id)));
- const devisIndicatifs=[...new Set(fab.origines.filter(o=>o.statut_devis==='valide').map(o=>o.numero_devis??'sans numéro'))];
+ const devisIndicatifs=bandeauxDevisNonSignes(fab.origines,fab.devisNonSignes??[]);
  function toggle(p:Piece){setExpanded(prev=>{const next=new Set(prev);if(next.has(p.id))next.delete(p.id);else next.add(p.id);return next;});}
  function openReopen(e:Etat){setMotif('');setReopen(e);}
  async function add(){if(!nom.trim()||qty<=0)return;const result=await execute({action:'ajouter',affaireId,lignes:[{nom:nom.trim(),quantite:qty,metiers,...(showHeures&&fab.droits.heures?{heures:metiers.map(metier_id=>({metier_id,heures_unite:heuresManuelles[metier_id]??0}))}:{})}]});if(result){setNom('');setQty(1);}}
@@ -45,7 +46,7 @@ function Bureau({affaireId}:{affaireId:string}) {
  };
  return <TooltipProvider><section className="relative min-w-0 space-y-5" onDragOver={e=>{if(canEdit&&e.dataTransfer.types.includes('Files'))e.preventDefault();}} onDragEnter={e=>{if(canEdit&&e.dataTransfer.types.includes('Files')){e.preventDefault();setDragging(true);}}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setDragging(false);}} onDrop={e=>{e.preventDefault();setDragging(false);if(canEdit&&e.dataTransfer.files.length)setDeposit({files:Array.from(e.dataTransfer.files)});}}>
  <header className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-semibold">Fabrication</h2><p className="mt-1 text-xs text-muted-foreground">{fab.pieces.filter(p=>!p.est_groupe).reduce((a,p)=>a+p.quantite,0)} pièces · {roots.length} objets{!canEdit?' · Lecture seule':''}</p></div>{fab.droits.heures&&<label className="flex items-center gap-2 text-xs"><Switch checked={showHeures} onCheckedChange={setShowHeures} aria-label="Heures du devis"/>Heures du devis</label>}</header>
- {devisIndicatifs.map(numero=><p key={numero} className="border-l-4 border-warning bg-warning/10 p-3 text-sm text-warning">Devis {numero} non signé — affiché à titre indicatif</p>)}
+ {devisIndicatifs.map(b=><p key={b.numero} className="border-l-4 border-warning bg-warning/10 p-3 text-sm text-warning">{b.texte}</p>)}
  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">{ATELIER_METIERS.map(m=>{const a=fab.avancement.find(a=>a.metier_id===m.id);const h=heures?.avancement.find(h=>h.metier_id===m.id);return <div key={m.id} className="rounded-md border border-border bg-card p-3"><div className="flex items-center gap-2 text-xs"><Circle className={`h-2.5 w-2.5 fill-current ${m.couleur}`}/><span className="font-medium">{m.nom}</span></div><p className="mt-3 text-xl tabular-nums font-semibold">{a?.pieces_terminees??0}<span className="text-sm font-normal text-muted-foreground"> / {a?.pieces_total??0}</span></p><progress value={a?.pieces_terminees??0} max={a?.pieces_total||1} className="mt-2 h-1.5 w-full accent-primary" aria-label={`Avancement ${m.nom}`}/>{heures&&<p className="mt-2 text-[11px] tabular-nums text-muted-foreground">{formatHeures(h?.heures_terminees??0)} / {formatHeures(h?.heures_prevues??0)}</p>}</div>;})}</div>
  {heuresQuery.error&&showHeures&&<p className="text-sm text-destructive">{heuresQuery.error.message}</p>}
  <Tabs defaultValue="objets"><TabsList><TabsTrigger value="objets">Objets & repères</TabsTrigger><TabsTrigger value="historique">Historique des validations</TabsTrigger></TabsList><TabsContent value="historique" className="mt-5"><HistoriqueFabrication affaireId={affaireId}/></TabsContent><TabsContent value="objets" className="space-y-4 mt-4">

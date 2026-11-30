@@ -30,6 +30,7 @@ import { ExportEquipeDialog } from "@/components/devis/ExportEquipeDialog";
 import { libelleNumeroProgbat, libelleStatutDevis, NUMERO_PROGBAT_PROVISOIRE_RE } from "@/lib/devis/progbat-export";
 import { BibliothequeDialog } from "./BibliothequeDialog";
 import { AvantValiderDialog } from "./AvantValiderDialog";
+import { RefuserDevisSigneDialog, HistoriqueStatutsDevis } from "@/components/devis/RefuserDevisSigne";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { SupprimerDevisDialog, SUPPRESSION_REFUSEE, devisSupprimable } from "@/components/devis/SupprimerDevis";
@@ -61,6 +62,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
   const [delCible, setDelCible] = useState<string>("");
   const [corbeille, setCorbeille] = useState(false);
   const [vueClient, setVueClient] = useState(false);
+  const [refusSigne, setRefusSigne] = useState(false);
   const [biblio, setBiblio] = useState(false);
   const [askMajClient, setAskMajClient] = useState<{ id: string | null } | null>(null);
   const [modeleDlg, setModeleDlg] = useState(false);
@@ -278,6 +280,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
                 {valideOuEnvoye && v && aff && nonSigne && <DropdownMenuItem onClick={() => void clientSigne()}>Signé</DropdownMenuItem>}
                 {["valide", "transfere", "signe"].includes(st) && v && nonSigne && <DropdownMenuItem onClick={() => void signer()}>Devis signé → créer la fabrication</DropdownMenuItem>}
                 {["a_valider", "valide", "transfere"].includes(st) && v && <DropdownMenuItem className="text-destructive" onClick={() => void changerStatut("refuse")}>Refusé</DropdownMenuItem>}
+                {st === "signe" && v && aff && <DropdownMenuItem className="text-destructive" onClick={() => setRefusSigne(true)}>Refusé (après signature)…</DropdownMenuItem>}
                 {st !== "brouillon" && e && <><DropdownMenuSeparator /><DropdownMenuItem onClick={() => void nouvelleVersion()}>Réviser (nouvelle version en brouillon)</DropdownMenuItem></>}
                 {st === "transfere" && d.devis.date_envoi && <p className="px-2 py-1 text-xs text-muted-foreground">Envoyé le {new Date(d.devis.date_envoi).toLocaleDateString("fr-FR")}</p>}
               </DropdownMenuContent>
@@ -310,6 +313,13 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
         </Button>
       </div>
       {st === "remplace" && <p className="text-sm text-muted-foreground">Version remplacée · lecture seule</p>}
+      {!d.devis.est_modele && <HistoriqueStatutsDevis devisId={devisId} statut={st} />}
+      {!d.devis.est_modele && <RefuserDevisSigneDialog devisId={devisId} numero={d.devis.numero} open={refusSigne} onOpenChange={setRefusSigne}
+        onDone={async ({ nouvelleVersionId }) => {
+          await q.refetch();
+          window.dispatchEvent(new Event("affaire-updated"));
+          if (nouvelleVersionId && affaireId) navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId, devisId: nouvelleVersionId } });
+        }} />}
       <NoteDevis devisId={devisId} statut={st} peutEcrire={d.droits.ecrire && st !== "remplace"} />
       <HistoriqueTextes devisId={devisId} cible="commentaire" ligneId={histComm} open={!!histComm} onOpenChange={(o) => { if (!o) setHistComm(null); }} peutRestaurer={texteEditable} onRestaure={() => void q.refetch()} />
       {/* En-tête */}

@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DevisStatutBadge } from "./DevisStatutBadge";
 import { AvantValiderDialog } from "./editeur/AvantValiderDialog";
+import { RefuserDevisSigneDialog } from "./RefuserDevisSigne";
 import { SignerOpportuniteDialog } from "@/components/opportunites/SignerOpportuniteDialog";
 import type { TypologieFuture } from "@/lib/typologie-future";
 import { EnregistrerTransfertDialog } from "./ProgbatTransfert";
@@ -58,7 +59,7 @@ export function DevisStatutListe({ row }: { row: DevisLigneAction }) {
   });
   const actions = actionsStatutListe(row.statut_redaction, droits.data?.ecrire ?? false, droits.data?.valider ?? false, row.numero_progbat, row.date_envoi);
   const avantFinal = row.statut_redaction === "brouillon" || row.statut_redaction === "a_valider";
-  const label = (a: ActionStatut) => avantFinal && a === "envoye" ? "Finaliser puis marquer envoyé…" : avantFinal && a === "signe" ? "Finaliser puis signé…" : a === "envoye" ? "Marquer envoyé…" : a === "revision" ? "Réviser · nouvelle version…" : `${STATUT_LABEL[a]}${["a_valider", "valide", "transfere"].includes(a) ? "…" : ""}`;
+  const label = (a: ActionStatut) => avantFinal && a === "envoye" ? "Finaliser puis marquer envoyé…" : avantFinal && a === "signe" ? "Finaliser puis signé…" : a === "envoye" ? "Marquer envoyé…" : a === "refuse_signe" ? "Refusé (après signature)…" : a === "revision" ? "Réviser · nouvelle version…" : `${STATUT_LABEL[a]}${["a_valider", "valide", "transfere"].includes(a) ? "…" : ""}`;
   const enregistrer = async () => {
     if (!action || busy) return;
     setBusy(true);
@@ -95,7 +96,7 @@ export function DevisStatutListe({ row }: { row: DevisLigneAction }) {
       <PopoverContent align="start" className="w-64 p-1">
         <p className="px-2 py-2 text-xs font-semibold">Statut · {row.numero}</p>
         {droits.isFetching ? <p className="p-2 text-sm text-muted-foreground">Chargement…</p> : droits.error ? <p role="alert" className="p-2 text-sm text-destructive">Droits indisponibles.</p> : <>
-          {actions.map((a) => <Button key={a} variant="ghost" className={`h-auto w-full justify-start py-2 text-sm ${a === "refuse" || a === "remplace" ? "text-destructive" : ""}`} onClick={() => {
+          {actions.map((a) => <Button key={a} variant="ghost" className={`h-auto w-full justify-start py-2 text-sm ${a === "refuse" || a === "remplace" || a === "refuse_signe" ? "text-destructive" : ""}`} onClick={() => {
             setOpen(false); setDate(new Date().toISOString().slice(0, 10));
             if (avantFinal && (a === "envoye" || a === "signe")) { setSuite(a); setAction("valide"); } else { setSuite(null); setAction(a); }
           }}>{label(a)}</Button>)}
@@ -108,7 +109,12 @@ export function DevisStatutListe({ row }: { row: DevisLigneAction }) {
     {action === "transfere" && <EnregistrerTransfertDialog devisId={row.id} netHt={Number(row.net_ht ?? 0)} numeroActuel={row.numero_progbat} open onOpenChange={(o) => { if (!o) setAction(null); }} onDone={() => void refresh()} />}
     {signOpp && <SignerOpportuniteDialog open onOpenChange={(o) => { if (!o) setSignOpp(null); }} affaireId={row.affaire_id} oldCode={signOpp.code} clientLabel={signOpp.client} typologieFuture={signOpp.typologie}
       onSigned={() => { setSignOpp(null); void refresh(); toast.success("Opportunité convertie en chantier. La fabrication reste à créer depuis l’affaire."); }} />}
-    <Dialog open={!!action && !["a_valider", "valide", "transfere"].includes(action)} onOpenChange={(o) => { if (!o && !busy) setAction(null); }}>
+    <RefuserDevisSigneDialog devisId={row.id} numero={row.numero} open={action === "refuse_signe"} onOpenChange={(o) => { if (!o) setAction(null); }}
+      onDone={async ({ nouvelleVersionId }) => {
+        await refresh();
+        if (nouvelleVersionId) void navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId: row.affaire_id, devisId: nouvelleVersionId } });
+      }} />
+    <Dialog open={!!action && !["a_valider", "valide", "transfere", "refuse_signe"].includes(action)} onOpenChange={(o) => { if (!o && !busy) setAction(null); }}>
       <DialogContent><DialogHeader><DialogTitle>{action ? label(action) : "Changer le statut"} · {row.numero}</DialogTitle>
         <DialogDescription>{action === "signe" ? "Confirmez que le client a signé ce devis. L’opportunité passe en « Gagné », cette version devient signée et les autres versions ouvertes sont refusées. La conversion en chantier et la création de fabrication restent à effectuer dans l’affaire."
           : action === "revision" ? "Une nouvelle version en brouillon sera créée. La version actuelle sera remplacée, sauf si elle est signée."

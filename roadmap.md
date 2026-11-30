@@ -371,3 +371,9 @@
 - [ ] Badge « ★ chef » : affichage prêt mais désactivé — attend la décision de Gabin sur le sens et le lieu de saisie.
 - [x] Lecteur `fabrication_ecran_planning_couleurs` appliqué (0166) et branché : sans filtre de signature ni d'affichage, une ligne par personne/jour/affaire, couleur par rang. Reprise devis appliquée (0165).
 - [x] Nom court : troncature au mot conservée (décision 29/11).
+
+## Devis signé → refusé (30/11)
+- [x] Proposition SQL additive (docs/propositions/devis-signe-refuse-a-approuver.sql), 37 contrôles sur base jetable, fenêtre de confirmation, historique, bandeau Fabrication, banc navigateur 1 366 / 390 px.
+- [ ] En attente de l'accord de Gabin : appliquer la migration (l'action reste indisponible d'ici là).
+- [ ] En attente de la décision de Gabin : chantier sans plus aucun devis signé — garder la phase « signé » (état actuel) ou prévoir un retour en opportunité.
+- [ ] Après application : recette dans l'éditeur et la liste des devis avec un vrai compte (non exercés sur le banc).

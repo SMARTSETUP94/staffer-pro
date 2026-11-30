@@ -23,6 +23,11 @@ export const lireFabrication = createServerFn({method:'POST'}).middleware([requi
   origines.push(...z.array(origineSchema).parse(await rpc(context.supabase,'fabrication_origines_lire',{_affaire:data.affaireId,_pieces:page.pieces.map(p=>p.id)})));
   if(debut>0)result={...result,pieces:[...result.pieces,...page.pieces],metiers:[...result.metiers,...page.metiers]};
  }
+ // Devis refusés après signature dont des pièces restent affichées (bandeau « devis non signé »).
+ // Tant que la migration n'existe pas (fonction inconnue, PGRST202 seulement), aucun bandeau supplémentaire.
+ const lectureNonSignes=await (context.supabase.rpc.bind(context.supabase) as unknown as (f:string,a:Record<string,unknown>)=>Promise<{data:unknown;error:{message:string;code?:string}|null}>)('fabrication_devis_non_signes_lire',{_affaire:data.affaireId});
+ if(lectureNonSignes.error&&lectureNonSignes.error.code!=='PGRST202')throw new Error(lectureNonSignes.error.message);
+ const devisNonSignes=lectureNonSignes.error?[]:z.array(z.object({numero:z.string(),numero_retenu:z.string().nullable(),statut_retenu:z.string().nullable()})).parse(lectureNonSignes.data);
  const ecarts:z.infer<typeof ecartSchema>[]=[];
  let ecartTotal=0;
  for(let debut=0;debut===0||debut<ecartTotal;debut+=200){const page=z.object({total:z.number(),lignes:z.array(ecartSchema)}).parse(await rpc(context.supabase,'fabrication_sources_ecarts',{_affaire:data.affaireId,_debut:debut,_limite:200}));ecartTotal=page.total;if(ecartTotal>10000)throw new Error('Trop de sources à vérifier');ecarts.push(...page.lignes);}
@@ -31,7 +36,7 @@ export const lireFabrication = createServerFn({method:'POST'}).middleware([requi
  if(docs.total>10000)throw new Error('Trop de documents de fabrication');
  for(let debut=200;debut<docs.total;debut+=200){const page=docSchema.parse(await rpc(context.supabase,'fabrication_documents_lire',{_affaire:data.affaireId,_piece:null,_debut:debut,_limite:200}));docs={...docs,lignes:[...docs.lignes,...page.lignes]};}
  const plans=Object.fromEntries(result.pieces.map(p=>[p.id,docs.lignes.filter(d=>d.piece_id===null||d.piece_id===p.id||d.piece_id===p.groupe_id).length]));
- return {...result,pieces:result.pieces.map(p=>{const source=quantites.find(q=>q.piece_id===p.id&& !['u','ens','pce'].includes(q.unite_source));return source?{...p,quantite_source:source.quantite_source,unite_source:source.unite_source}:p;}),origines,ecarts,plans};
+ return {...result,pieces:result.pieces.map(p=>{const source=quantites.find(q=>q.piece_id===p.id&& !['u','ens','pce'].includes(q.unite_source));return source?{...p,quantite_source:source.quantite_source,unite_source:source.unite_source}:p;}),origines,ecarts,plans,devisNonSignes};
 });
 export const lireHeuresFabrication=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:{affaireId:string})=>affaireInput.parse(input)).handler(async({data,context})=>{
  let result=heuresSchema.parse(await rpc(context.supabase,'fabrication_heures_lire',{_affaire:data.affaireId,_debut:0,_limite:500}));
