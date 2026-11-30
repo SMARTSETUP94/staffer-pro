@@ -46,6 +46,38 @@ async def main():
    await expect(ecrans[0].get_by_text(re.compile('Terminé ✓'))).to_be_visible()
    print('check 4 ok: validation d’une pièce depuis l’écran ouvert par lien')
 
+   # Choix d'affichage propres à chaque tablette ; données partagées synchronisées.
+   a,b=ecrans
+   await b.reload(); await expect(b.get_by_role('button',name=re.compile('REC-6001'))).to_have_attribute('aria-pressed','true')
+   await a.get_by_role('button',name='Tout',exact=True).click()
+   await a.get_by_role('button',name=re.compile('REC-6002')).click()
+   await expect(a.get_by_role('button',name=re.compile('REC-6002'))).to_have_attribute('aria-pressed','true')
+   await expect(b.get_by_role('button',name=re.compile('REC-6001'))).to_have_attribute('aria-pressed','true')
+   await expect(b.get_by_role('button',name='À faire',exact=True)).to_have_attribute('aria-pressed','true')
+   await a.reload()
+   await expect(a.get_by_role('button',name=re.compile('REC-6002'))).to_have_attribute('aria-pressed','true')
+   await expect(a.get_by_role('button',name='Tout',exact=True)).to_have_attribute('aria-pressed','true')
+   await expect(b.get_by_role('button',name=re.compile('REC-6001'))).to_have_attribute('aria-pressed','true')
+   print('check 4b ok: chantier REC-6002 et filtre Tout choisis sur la tablette A, gardés après rechargement ; tablette B inchangée (REC-6001, À faire)')
+   await a.get_by_role('button',name='Planning',exact=True).click()
+   await a.get_by_role('button',name='Tout l’atelier',exact=True).click()
+   await a.reload()
+   await expect(a.get_by_role('heading',name='Qui est où – Atelier',exact=True)).to_be_visible()
+   await expect(b.get_by_role('button',name='Objets',exact=True)).to_have_attribute('aria-pressed','true')
+   await a.get_by_role('button',name='Ce métier',exact=True).click(); await a.get_by_role('button',name='Objets',exact=True).click()
+   print('check 4c ok: onglet Planning et « Tout l’atelier » gardés sur A après rechargement ; B reste sur Objets')
+   # Donnée partagée : une pièce validée sur A apparaît sur B, qui garde son propre chantier.
+   avant=await b.get_by_role('button',name=re.compile('REC-6002')).inner_text()
+   await a.get_by_role('button',name=re.compile('^Terminer ')).first.click()
+   await expect(a.get_by_text(re.compile('Terminé ✓'))).to_be_visible()
+   await expect(b.get_by_role('button',name=re.compile('REC-6002'))).to_contain_text('1 terminée')
+   assert '0 terminée' in avant,avant
+   await expect(b.get_by_role('button',name=re.compile('REC-6001'))).to_have_attribute('aria-pressed','true')
+   await a.screenshot(path=str(OUT/'tablette-A-1366.png')); await b.screenshot(path=str(OUT/'tablette-B-390.png'))
+   memoire=await a.evaluate("Object.entries(localStorage).filter(([k])=>k.startsWith('ae-affichage:')).map(([,v])=>v).join('')")
+   assert 'affaire' in memoire and url.rsplit('/',1)[1] not in memoire
+   print('check 4d ok: pièce validée sur A (REC-6002) visible sur B sans que B change de chantier ; choix mémorisés dans le navigateur seulement')
+
    # Régénérer : l’ancien lien est coupé et les écrans reviennent à l’accueil.
    await admin.reload()
    bloc=admin.get_by_role('region',name=f'Lien permanent {nom}',exact=True)

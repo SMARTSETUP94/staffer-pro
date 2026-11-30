@@ -7,16 +7,19 @@ import {
   PLANNING_BADGE_CHEF_ACTIF, PLANNING_PAGE_MS, PLANNING_PAUSE_MS, PLANNING_ROW_ATELIER_PX, type PersonneGrille,
 } from '@/lib/fabrication/ecran-planning-grille';
 
-type Props = { planning: ScreenPlanning | undefined; metier: number; today: string; loading: boolean; error: Error | null; tout: boolean; onToutChange: (tout: boolean) => void; /** Écran d'entrée : toujours « tout l'atelier », sans bascule. */ figee?: boolean };
+type Props = { planning: ScreenPlanning | undefined; metier: number; today: string; loading: boolean; error: Error | null; tout: boolean; onToutChange: (tout: boolean) => void; /** Écran d'entrée : toujours « tout l'atelier », sans bascule. */ figee?: boolean; pauseManuelle?: boolean; onPauseManuelle?: (pause: boolean) => void };
 
 // Les dates du planning sont des jours civils de Paris (calculés par le serveur) : on les formate à midi UTC, sans dépendre du fuseau du navigateur.
 const jourNom = (date: string, court: boolean) => new Intl.DateTimeFormat('fr-FR', { weekday: court ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 const jourDate = (date: string, court: boolean) => new Intl.DateTimeFormat('fr-FR', court ? { day: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 const estWeekend = (date: string) => [0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay());
 
-export function PlanningEcran({ planning, metier, today, loading, error, tout, onToutChange, figee }: Props) {
+export function PlanningEcran({ planning, metier, today, loading, error, tout, onToutChange, figee, pauseManuelle, onPauseManuelle }: Props) {
   const [page, setPage] = useState(0);
-  const [manuel, setManuel] = useState(false);
+  const [manuelLocal, setManuelLocal] = useState(false);
+  // Pause choisie sur cette tablette : mémorisée par l'écran quand il la pilote, locale sinon.
+  const manuel = pauseManuelle ?? manuelLocal;
+  const setManuel = (valeur: boolean) => { setManuelLocal(valeur); onPauseManuelle?.(valeur); };
   const [touche, setTouche] = useState(false);
   const [cycle, setCycle] = useState(0);
   const [hauteur, setHauteur] = useState(0);
