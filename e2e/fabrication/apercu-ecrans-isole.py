@@ -50,9 +50,15 @@ async def main():
     assert options==['Numérique','Métallerie','Menuiserie','Peinture','Impression UV','Tapisserie','Qui est où – Atelier'],options
     await page.get_by_role('option',name='Qui est où – Atelier').click()
     atelier=page.frame_locator('iframe[title="Aperçu de l’écran Qui est où – Atelier"]')
-    await expect(atelier.get_by_role('heading',name='Qui est où – Atelier',exact=True)).to_be_visible()
+    await expect(atelier.get_by_role('heading',name='Qui est où – Atelier',exact=True,level=1)).to_be_visible()
+    await expect(atelier.get_by_role('heading',level=1)).to_have_count(1)  # « Peinture » ne reste qu'en tête de groupe du planning
+    await expect(atelier.get_by_role('button',name='Ce métier')).to_have_count(0)
+    await expect(atelier.get_by_role('button',name='Tout l’atelier')).to_have_count(0)
+    await expect(atelier.get_by_role('button',name='Objets',exact=True)).to_have_count(0)
+    assert await atelier.locator('header.ae-header').evaluate('e=>e.classList.contains("bg-primary")'),'bandeau non neutre'
+    await expect(atelier.get_by_role('region',name='Planning des personnes atelier').locator('.ae-pl-row').first).to_be_visible()
     await expect(atelier.get_by_role('status').filter(has_text='Aperçu — lecture seule')).to_be_visible()
-    print(f'check 4 ok ({largeur}px): sélecteur à 7 choix, « Qui est où – Atelier » affiché')
+    print(f'check 4 ok ({largeur}px): sélecteur à 7 choix, bandeau neutre « Qui est où – Atelier », sans « Ce métier » ni onglets')
     await page.screenshot(path=str(OUT/f'apercu-qui-est-ou-{largeur}.png'))
     apres=await evidence(page)
     assert apres['ecritures']==avant['ecritures'],(avant['ecritures'],apres['ecritures'])

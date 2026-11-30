@@ -11,7 +11,7 @@ export const Route=createFileRoute('/apercu-ecran-cadre')({
  component:CadreApercu,
 });
 function CadreApercu() {
- const {metier}=Route.useSearch();const choix=ATELIER_METIERS.find(m=>m.id===metier);
+ const {metier,vue}=Route.useSearch();const choix=ATELIER_METIERS.find(m=>m.id===metier);
  if(!choix)return <main className="p-6"><p role="alert">Écran inconnu.</p></main>;
- return <AtelierEcran initialIdentity={null} apercu={{metier:choix.id}}/>;
+ return <AtelierEcran initialIdentity={null} apercu={{metier:choix.id,atelier:vue==='atelier'}}/>;
 }
