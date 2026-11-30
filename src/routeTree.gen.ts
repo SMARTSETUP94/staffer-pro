@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as ApercuEcranCadreRouteImport } from './routes/apercu-ecran-cadre'
 import { Route as AtelierEcranRouteImport } from './routes/atelier-ecran'
 import { Route as DemandeLogistiqueRouteImport } from './routes/demande-logistique'
 import { Route as DisposRouteImport } from './routes/dispos'
@@ -21,6 +22,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppAbsencesRouteImport } from './routes/_app.absences'
+import { Route as AppApercuEcransRouteImport } from './routes/_app.apercu-ecrans'
 import { Route as AppAtelierRouteImport } from './routes/_app.atelier'
 import { Route as AppAuditAuthRouteImport } from './routes/_app.audit-auth'
 import { Route as AppAuditHeuresRouteImport } from './routes/_app.audit-heures'
@@ -165,6 +167,11 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApercuEcranCadreRoute = ApercuEcranCadreRouteImport.update({
+  id: '/apercu-ecran-cadre',
+  path: '/apercu-ecran-cadre',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AtelierEcranRoute = AtelierEcranRouteImport.update({
   id: '/atelier-ecran',
   path: '/atelier-ecran',
@@ -219,6 +226,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAbsencesRoute = AppAbsencesRouteImport.update({
   id: '/absences',
   path: '/absences',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppApercuEcransRoute = AppApercuEcransRouteImport.update({
+  id: '/apercu-ecrans',
+  path: '/apercu-ecrans',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAtelierRoute = AppAtelierRouteImport.update({
@@ -965,6 +977,7 @@ const AppAffairesAffaireIdObjetsObjetIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/apercu-ecran-cadre': typeof ApercuEcranCadreRoute
   '/atelier-ecran': typeof AtelierEcranRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
@@ -975,6 +988,7 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/absences': typeof AppAbsencesRoute
+  '/apercu-ecrans': typeof AppApercuEcransRoute
   '/atelier': typeof AppAtelierRoute
   '/audit-auth': typeof AppAuditAuthRoute
   '/audit-heures': typeof AppAuditHeuresRoute
@@ -1116,6 +1130,7 @@ export interface FileRoutesByFullPath {
   '/affaires/$affaireId/devis-staffing/': typeof AppAffairesAffaireIdDevisStaffingIndexRoute
 }
 export interface FileRoutesByTo {
+  '/apercu-ecran-cadre': typeof ApercuEcranCadreRoute
   '/atelier-ecran': typeof AtelierEcranRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
@@ -1126,6 +1141,7 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/absences': typeof AppAbsencesRoute
+  '/apercu-ecrans': typeof AppApercuEcransRoute
   '/atelier': typeof AppAtelierRoute
   '/audit-auth': typeof AppAuditAuthRoute
   '/audit-heures': typeof AppAuditHeuresRoute
@@ -1267,6 +1283,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/apercu-ecran-cadre': typeof ApercuEcranCadreRoute
   '/atelier-ecran': typeof AtelierEcranRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
@@ -1277,6 +1294,7 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_app/absences': typeof AppAbsencesRoute
+  '/_app/apercu-ecrans': typeof AppApercuEcransRoute
   '/_app/atelier': typeof AppAtelierRoute
   '/_app/audit-auth': typeof AppAuditAuthRoute
   '/_app/audit-heures': typeof AppAuditHeuresRoute
@@ -1422,6 +1440,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/apercu-ecran-cadre'
     | '/atelier-ecran'
     | '/demande-logistique'
     | '/dispos'
@@ -1432,6 +1451,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/.well-known/oauth-protected-resource'
     | '/absences'
+    | '/apercu-ecrans'
     | '/atelier'
     | '/audit-auth'
     | '/audit-heures'
@@ -1573,6 +1593,7 @@ export interface FileRouteTypes {
     | '/affaires/$affaireId/devis-staffing/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/apercu-ecran-cadre'
     | '/atelier-ecran'
     | '/demande-logistique'
     | '/dispos'
@@ -1583,6 +1604,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/.well-known/oauth-protected-resource'
     | '/absences'
+    | '/apercu-ecrans'
     | '/atelier'
     | '/audit-auth'
     | '/audit-heures'
@@ -1723,6 +1745,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/apercu-ecran-cadre'
     | '/atelier-ecran'
     | '/demande-logistique'
     | '/dispos'
@@ -1733,6 +1756,7 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/.well-known/oauth-protected-resource'
     | '/_app/absences'
+    | '/_app/apercu-ecrans'
     | '/_app/atelier'
     | '/_app/audit-auth'
     | '/_app/audit-heures'
@@ -1877,6 +1901,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  ApercuEcranCadreRoute: typeof ApercuEcranCadreRoute
   AtelierEcranRoute: typeof AtelierEcranRoute
   DemandeLogistiqueRoute: typeof DemandeLogistiqueRoute
   DisposRoute: typeof DisposRoute
@@ -1904,6 +1929,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/apercu-ecran-cadre': {
+      id: '/apercu-ecran-cadre'
+      path: '/apercu-ecran-cadre'
+      fullPath: '/apercu-ecran-cadre'
+      preLoaderRoute: typeof ApercuEcranCadreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/atelier-ecran': {
@@ -1981,6 +2013,13 @@ declare module '@tanstack/react-router' {
       path: '/absences'
       fullPath: '/absences'
       preLoaderRoute: typeof AppAbsencesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/apercu-ecrans': {
+      id: '/_app/apercu-ecrans'
+      path: '/apercu-ecrans'
+      fullPath: '/apercu-ecrans'
+      preLoaderRoute: typeof AppApercuEcransRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/atelier': {
@@ -3081,6 +3120,7 @@ const AppAffairesAffaireIdRouteWithChildren =
 
 interface AppRouteChildren {
   AppAbsencesRoute: typeof AppAbsencesRoute
+  AppApercuEcransRoute: typeof AppApercuEcransRoute
   AppAtelierRoute: typeof AppAtelierRoute
   AppAuditAuthRoute: typeof AppAuditAuthRoute
   AppAuditHeuresRoute: typeof AppAuditHeuresRoute
@@ -3188,6 +3228,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAbsencesRoute: AppAbsencesRoute,
+  AppApercuEcransRoute: AppApercuEcransRoute,
   AppAtelierRoute: AppAtelierRoute,
   AppAuditAuthRoute: AppAuditAuthRoute,
   AppAuditHeuresRoute: AppAuditHeuresRoute,
@@ -3299,6 +3340,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  ApercuEcranCadreRoute: ApercuEcranCadreRoute,
   AtelierEcranRoute: AtelierEcranRoute,
   DemandeLogistiqueRoute: DemandeLogistiqueRoute,
   DisposRoute: DisposRoute,

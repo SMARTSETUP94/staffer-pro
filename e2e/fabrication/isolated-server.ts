@@ -9,6 +9,7 @@ import { createIsolatedDatabase,AFFAIRE,DOCUMENT } from './isolated-db';
 import { hashScreenToken,newScreenToken } from '../../src/lib/fabrication/ecran-core.server';
 import { screenLiveStream } from '../../src/lib/fabrication/ecran-live.server';
 import { screenRequestSchema } from '../../src/lib/fabrication/ecran-contracts';
+import { createApercuGateway } from '../../src/lib/fabrication/apercu-gateway';
 import { fabricationSchema,heuresSchema,historiqueSchema,documentSchema,signalementSchema } from '../../src/lib/fabrication/contracts';
 import { z } from 'zod';
 
@@ -30,6 +31,7 @@ await bank.db.query('UPDATE affaire_documents SET taille_bytes=$1 WHERE id=$2',[
 let simultaneous: {resolve:()=>void}[]=[];
 let raceEnabled=false;
 const mutations: unknown[]=[];
+let apercuLectures=0;
 const server=await createServer({
   configFile:false,envFile:false,root:temp,
   plugins:[react(),tailwind(),{
@@ -55,6 +57,8 @@ const server=await createServer({
           res.setHeader('Content-Type','application/pdf');res.setHeader('Cache-Control','no-store');res.setHeader('Content-Disposition','inline; filename="02A-plan-fictif.pdf"');res.end(pdfBytes);return;
         }
         const name=url.pathname.split('/').pop();
+        // Aperçu bureau : plan fictif servi sans cookie de poste (en production : lien temporaire signé).
+        if(name==='apercu-document'){res.setHeader('Content-Type','application/pdf');res.setHeader('Cache-Control','no-store');res.end(pdfBytes);return;}
         if(name==='fixture'){json({postes:bank.postes,affaire:AFFAIRE,piece:bank.planPiece,pieces:bank.pieces});return;}
         const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(Buffer.from(chunk));
         const d=JSON.parse(Buffer.concat(chunks).toString()||'{}');
@@ -70,7 +74,7 @@ const server=await createServer({
         }
         if(name==='race'){raceEnabled=true;json({ok:true});return;}
         if(name==='revoke'){await bank.rpc('fabrication_ecran_poste_revoquer',{_poste:d.poste,_desactiver:true},true);json({ok:true});return;}
-        if(name==='evidence'){json({mutations,validations:(await bank.db.query(`SELECT piece_id,acteur_libelle,evenement,reference_operation FROM fabrication_journal WHERE evenement IN ('termine','annule','signalement') ORDER BY survenu_le`)).rows,signals:(await bank.db.query('SELECT id,piece_id,motif,note,traite_le FROM fabrication_signalements')).rows});return;}
+        if(name==='evidence'){json({apercuLectures,ecritures:(await bank.db.query(`SELECT ((SELECT count(*) FROM fabrication_journal)+(SELECT count(*) FROM fabrication_ecran_sessions)+(SELECT count(*) FROM fabrication_signalements))::int n`)).rows[0],mutations,validations:(await bank.db.query(`SELECT piece_id,acteur_libelle,evenement,reference_operation FROM fabrication_journal WHERE evenement IN ('termine','annule','signalement') ORDER BY survenu_le`)).rows,signals:(await bank.db.query('SELECT id,piece_id,motif,note,traite_le FROM fabrication_signalements')).rows});return;}
         if(name==='pairScreen'){
           const token=newScreenToken();const h=await hashScreenToken(token);await bank.gateway.pair(await hashScreenToken(d.ticket),h);const identity=await bank.gateway.identity(h);
           res.setHeader('Set-Cookie',`setup_atelier_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`);json({identity});return;
@@ -101,6 +105,15 @@ const server=await createServer({
           const result=await admin('fabrication_reprendre_devis',{_affaire:d.affaireId});json(result);return;
         }
         if(name==='modifierFabrication'&&d.action==='traiter'){await admin('fabrication_signalement_traiter',{_signalement:d.signalement,_reponse:d.reponse});json({id:null,ids:[]});return;}
+        // Aperçu : fonction proposée exécutée sous l'identité bureau fictive, sans cookie ni session de poste.
+        if(name==='readApercu'||name==='readApercuPlanning'){
+          apercuLectures++;const apercu=createApercuGateway(args=>bank.rpc('fabrication_ecran_apercu',Object.fromEntries(Object.entries(args).filter(([,v])=>v!==undefined)),true));
+          if(name==='readApercuPlanning'){json(await apercu.planning(d.metier));return;}
+          const data=screenRequestSchema.parse(d);
+          if(data.piece){const detail=await apercu.piece(data.metier,data.piece);const docs=await apercu.documents(data.metier,data.piece);json({kind:'piece',detail,documents:docs.lignes.map(({storage_path:_,...doc})=>({...doc,url:'/__recette/apercu-document'}))});return;}
+          if(data.affaire){json({kind:'pieces',...await apercu.pieces(data.metier,data.affaire,data.tout,data.debut)});return;}
+          json({kind:'chantiers',...await apercu.chantiers(data.metier,data.debut)});return;
+        }
         const {h}=await context();
         if(name==='readScreen'){
           const data=screenRequestSchema.parse(d);
@@ -128,6 +141,7 @@ const server=await createServer({
   resolve:{alias:[
     {find:'@tanstack/react-start',replacement:resolve(project,'e2e/fabrication/isolated-start.ts')},
     {find:'@/lib/fabrication/ecran.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
+    {find:'@/lib/fabrication/apercu.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/lib/fabrication/bureau.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/lib/auth-context',replacement:resolve(project,'e2e/fabrication/isolated-auth.ts')},
     {find:'@',replacement:resolve(project,'src')},

@@ -12,3 +12,6 @@
 - Screens self-reload on a new published build by comparing the page's /assets/ file signature (5 min and on reconnect), only when idle; the pairing cookie survives, so no build id or config change is needed.
 
 - Workshop screens are told of atelier assignment changes by data-free statement triggers on assignations (existing private trade topics); the 30 s planning re-read stays as fallback because missed signals are not replayed.
+
+- The bureau screen preview renders the same AtelierEcran (apercu prop, read-only, no pairing/SSE/version reload) in a bare 1920×1080 framed route; it reads through the single STABLE fabrication_ecran_apercu function under the signed-in user's own client (role-checked in SQL, cannot write), never through a screen session. Its five reads mirror the fabrication_ecran_* readers and a parity test compares them, so any screen reader change must be mirrored there.
+- The pairing field is a plain text input no password manager recognises; only a well-formed ticket (ticketAppairage, code or pasted link) is ever sent, and the server refuses anything else with a generic error that never echoes the value.

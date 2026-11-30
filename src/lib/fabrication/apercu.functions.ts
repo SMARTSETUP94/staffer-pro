@@ -1,0 +1,32 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { metierSchema } from './contracts';
+import { screenRequestSchema,type ScreenRequest } from './ecran-contracts';
+import { createApercuGateway,type ApercuArgs } from './apercu-gateway';
+
+type Rpc = (name: string, args: ApercuArgs) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
+// Lecture sous l'identité de l'utilisateur connecté : la base vérifie son rôle et n'écrit rien (fonction STABLE).
+const passerelle = (client: unknown) => createApercuGateway(async args => {
+ const { data, error } = await (client as { rpc: Rpc }).rpc('fabrication_ecran_apercu', args);
+ if (error) throw new Error(error.code === '42501' ? 'Aperçu réservé aux admins, chefs et bureau d’études.' : 'Aperçu indisponible.');
+ return data;
+});
+export const readApercu = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: ScreenRequest) => screenRequestSchema.parse(input)).handler(async ({ data, context }) => {
+ const gateway = passerelle(context.supabase);
+ if (data.piece) {
+  const detail = await gateway.piece(data.metier, data.piece); const internes = [];
+  let total = 0; for (let debut = 0; debut === 0 || debut < total; debut += 100) { const p = await gateway.documents(data.metier, data.piece, debut); total = p.total; if (total > 2000) throw new Error('Trop de documents'); internes.push(...p.lignes); }
+  const { signerDocumentsApercu } = await import('./apercu.server');
+  return { kind: 'piece' as const, detail, documents: await signerDocumentsApercu(internes) };
+ }
+ if (data.affaire) return { kind: 'pieces' as const, ...await gateway.pieces(data.metier, data.affaire, data.tout, data.debut) };
+ return { kind: 'chantiers' as const, ...await gateway.chantiers(data.metier, data.debut) };
+});
+export const readApercuPlanning = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: { metier: number }) => z.object({ metier: metierSchema }).strict().parse(input)).handler(async ({ data, context }) => {
+ const gateway = passerelle(context.supabase);
+ const first = await gateway.planning(data.metier); const lignes = [...first.lignes];
+ if (first.total > 10000) throw new Error('Planning trop volumineux');
+ for (let debut = 200; debut < first.total; debut += 200) { const page = await gateway.planning(data.metier, debut); lignes.push(...page.lignes); }
+ return { ...first, lignes };
+});

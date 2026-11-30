@@ -18,7 +18,7 @@ export async function createIsolatedDatabase(root: string) {
     CREATE TABLE realtime.test_events(topic text,event text,payload jsonb,private boolean);
     CREATE FUNCTION realtime.send(payload jsonb,event text,topic text,private boolean)
       RETURNS void LANGUAGE sql AS $$INSERT INTO realtime.test_events VALUES(topic,event,payload,private)$$;`);
-  for (const file of ['fabrication-etape-1-v2.sql','fabrication-etape-2.sql','fabrication-badges-sources.sql','fabrication-ecran-planning-additif.sql','fabrication-ecran-planning-couleur-chef-additif.sql']) {
+  for (const file of ['fabrication-etape-1-v2.sql','fabrication-etape-2.sql','fabrication-badges-sources.sql','fabrication-ecran-planning-additif.sql','fabrication-ecran-planning-couleur-chef-additif.sql','ecran-apercu-a-approuver.sql']) {
     await db.exec(readFileSync(resolve(root, 'docs/propositions', file), 'utf8'));
   }
   // Migration 0168 exécutée telle quelle : les déclencheurs écrivent leurs signaux dans realtime.test_events.

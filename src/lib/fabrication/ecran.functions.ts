@@ -1,14 +1,14 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { screenRequestSchema,type ScreenRequest } from './ecran-contracts';
+import { screenRequestSchema,ticketAppairage,type ScreenRequest } from './ecran-contracts';
 const metier=z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(9)]);
 const id=z.string().uuid();
 export const identifyScreen=createServerFn({method:'POST'}).handler(async()=>{
  const {screenSessionState}=await import('./ecran-runtime.server');
  return screenSessionState();
 });
-export const pairScreen=createServerFn({method:'POST'}).inputValidator((input:{ticket:string})=>z.object({ticket:z.string().regex(/^[0-9a-f]{64}$/)}).strict().parse(input)).handler(async({data})=>{
+export const pairScreen=createServerFn({method:'POST'}).inputValidator((input:{ticket:string})=>{const ticket=typeof input?.ticket==='string'?ticketAppairage(input.ticket):null;if(!ticket)throw new Error('Appairage expiré, utilisé ou indisponible');return {ticket};}).handler(async({data})=>{
  const {screenWriteGuard,screenCookie}=await import('./ecran-runtime.server');screenWriteGuard();
  const {newScreenToken,hashScreenToken,createScreenGateway}=await import('./ecran-core.server');
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');

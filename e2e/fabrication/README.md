@@ -34,3 +34,6 @@ Le relais SSE de production est utilisé, mais ses abonnements Cloud sont rempla
 ## Signal temps réel du planning (0168)
 
 `python3 e2e/fabrication/temps-reel-planning-isole.py` : la migration 0168 est exécutée telle quelle ; `realtime.send` écrit dans une table de test et le relais local ne prévient l’écran que si le déclencheur a émis un signal. Le transport Realtime Cloud n’est pas exercé.
+## Aperçu des écrans et champ d'appairage
+
+`python3 e2e/fabrication/apercu-ecrans-isole.py` (banc redémarré) : la proposition `docs/propositions/ecran-apercu-a-approuver.sql` est exécutée telle quelle ; la page d'aperçu, son cadre 16:9 et l'écran en lecture seule sont les composants réels. Les liens signés des plans et l'identité Cloud ne sont pas exercés.

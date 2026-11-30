@@ -11,7 +11,7 @@ async def main():
   page.on('request',lambda r:calls.append(r.url) if r.url.endswith('/readScreenPlanning') else None);page.on('pageerror',lambda e:errors.append(str(e)))
   await page.goto('http://127.0.0.1:8081')
   fixture=await (await page.request.get('http://127.0.0.1:8081/__recette/fixture')).json()
-  await page.get_by_label('Appairage',exact=True).fill(fixture['postes'][0]['ticket'])
+  await page.get_by_label('Code ou lien d’appairage',exact=True).fill(fixture['postes'][0]['ticket'])
   await page.get_by_role('button',name='Connecter ce poste').click()
   await page.get_by_role('button',name='Planning',exact=True).click()
   region=page.get_by_role('region',name='Planning des personnes atelier')

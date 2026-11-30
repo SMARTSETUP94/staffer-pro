@@ -37,3 +37,10 @@ export function signatureVersion(html:string) {
  return [...new Set(html.match(/\/assets\/[A-Za-z0-9_.~-]+\.(?:js|css)/g)??[])].sort().join('|');
 }
 export const versionChangee=(reference:string,actuelle:string)=>reference!==''&&actuelle!==''&&reference!==actuelle;
+/** Ticket d'appairage tiré d'un code ou d'un lien collé ; null si la saisie n'en contient pas (rien n'est alors envoyé au serveur). */
+export function ticketAppairage(saisie: string): string | null {
+ const valeur = saisie.trim();
+ if (/^[0-9a-f]{64}$/i.test(valeur)) return valeur.toLowerCase();
+ const lien = /[#?&]appairage=([0-9a-f]{64})(?![0-9a-f])/i.exec(valeur);
+ return lien?.[1]?.toLowerCase() ?? null;
+}
