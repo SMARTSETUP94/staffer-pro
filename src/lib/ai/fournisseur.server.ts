@@ -10,12 +10,13 @@ export type UsageIA =
   | "notes_frais" | "enrichissement_client" | "mail_client" | "planning_import" | "assistant_etapes" | "banc_essai";
 
 export const MODELE_SONNET = "anthropic/claude-sonnet-5";
-export const MODELE_HAIKU = "anthropic/claude-haiku-4-5";
+export const MODELE_HAIKU = "anthropic/claude-haiku-5-5";
 export const MODELE_SECOURS = "google/gemini-3-flash-preview";
 
 /**
- * Modèle choisi par usage (décision du 13/11/2026, banc d'essai) :
- * Haiku 4.5 pour le tri, l'extraction logistique et les tâches voisines (jalonnements,
+ * Modèle choisi par usage (décision du 13/11/2026, banc d'essai ; Haiku 4.5 remplacé par Haiku 5.5
+ * le 30/11/2026 avant sa fin de support, banc avant / après : e2e/ia/banc-modeles.ts) :
+ * Haiku 5.5 pour le tri, l'extraction logistique et les tâches voisines (jalonnements,
  * import de planning, assistant d'étapes), l'enrichissement et le mail client ;
  * Sonnet 5 pour documents fournisseurs, images des devis et notes de frais.
  * Gemini uniquement en secours.
@@ -34,15 +35,17 @@ export const MODELES_PAR_USAGE: Record<UsageIA, string> = {
   banc_essai: MODELE_HAIKU,
 };
 
-/** Coût en crédits par jeton (liste authentifiée de la passerelle, 13/11/2026). */
+/** Coût en crédits par jeton (liste authentifiée de la passerelle, 30/11/2026). */
 const PRIX: Record<string, [number, number]> = {
   "anthropic/claude-sonnet-5": [0.000008, 0.00004],
-  "anthropic/claude-haiku-4-5": [0.000004, 0.00002],
+  "anthropic/claude-haiku-5-5": [0.0000004, 0.000002],
   "google/gemini-3-flash-preview": [0.000002, 0.000012],
   "openai/gpt-6-astra": [0.00004, 0.0002],
 };
+/** Tarif de Haiku 5.5 pour une demande de 100 000 jetons d'entrée ou plus. */
+const PRIX_HAIKU_LONG: [number, number] = [0.000002, 0.00001];
 export function coutEstime(modele: string, entree: number, sortie: number): number {
-  const p = PRIX[modele]; if (!p) return 0;
+  const p = modele === "anthropic/claude-haiku-5-5" && entree >= 100_000 ? PRIX_HAIKU_LONG : PRIX[modele]; if (!p) return 0;
   return Math.round((entree * p[0] + sortie * p[1]) * 1e5) / 1e5;
 }
 

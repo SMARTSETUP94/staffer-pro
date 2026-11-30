@@ -4683,11 +4683,47 @@ export type Database = {
           },
         ]
       }
+      fabrication_ecran_liens: {
+        Row: {
+          cree_le: string
+          cree_par: string
+          empreinte: string
+          id: string
+          poste_id: string
+          revoque_le: string | null
+        }
+        Insert: {
+          cree_le?: string
+          cree_par: string
+          empreinte: string
+          id?: string
+          poste_id: string
+          revoque_le?: string | null
+        }
+        Update: {
+          cree_le?: string
+          cree_par?: string
+          empreinte?: string
+          id?: string
+          poste_id?: string
+          revoque_le?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_ecran_liens_poste_id_fkey"
+            columns: ["poste_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_ecran_postes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fabrication_ecran_postes: {
         Row: {
           actif: boolean
           cree_le: string
           cree_par: string
+          entree: boolean
           id: string
           libelle: string
           metier_ids: number[]
@@ -4697,6 +4733,7 @@ export type Database = {
           actif?: boolean
           cree_le?: string
           cree_par: string
+          entree?: boolean
           id?: string
           libelle: string
           metier_ids: number[]
@@ -4706,6 +4743,7 @@ export type Database = {
           actif?: boolean
           cree_le?: string
           cree_par?: string
+          entree?: boolean
           id?: string
           libelle?: string
           metier_ids?: number[]
@@ -4720,6 +4758,8 @@ export type Database = {
           empreinte: string
           expire_le: string
           id: string
+          lien_id: string | null
+          navigateur: string | null
           poste_id: string
           revoque_le: string | null
         }
@@ -4729,6 +4769,8 @@ export type Database = {
           empreinte: string
           expire_le?: string
           id?: string
+          lien_id?: string | null
+          navigateur?: string | null
           poste_id: string
           revoque_le?: string | null
         }
@@ -4738,10 +4780,19 @@ export type Database = {
           empreinte?: string
           expire_le?: string
           id?: string
+          lien_id?: string | null
+          navigateur?: string | null
           poste_id?: string
           revoque_le?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "fabrication_ecran_sessions_lien_id_fkey"
+            columns: ["lien_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_ecran_liens"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "fabrication_ecran_sessions_poste_id_fkey"
             columns: ["poste_id"]
@@ -10892,6 +10943,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      fabrication_ecran_apercu: {
+        Args: {
+          _affaire?: string
+          _debut?: number
+          _lecture: string
+          _limite?: number
+          _metier: number
+          _piece?: string
+          _tout?: boolean
+        }
+        Returns: Json
+      }
       fabrication_ecran_appairage_creer: {
         Args: { _empreinte: string; _poste: string }
         Returns: string
@@ -10908,6 +10971,8 @@ export type Database = {
           empreinte: string
           expire_le: string
           id: string
+          lien_id: string | null
+          navigateur: string | null
           poste_id: string
           revoque_le: string | null
         }
@@ -10951,6 +11016,20 @@ export type Database = {
         Args: { _empreinte: string }
         Returns: Json
       }
+      fabrication_ecran_lien_generer: {
+        Args: { _empreinte: string; _entree?: boolean; _poste: string }
+        Returns: string
+      }
+      fabrication_ecran_lien_ouvrir: {
+        Args: {
+          _actuelle: string
+          _lien: string
+          _navigateur: string
+          _nouvelle: string
+        }
+        Returns: Json
+      }
+      fabrication_ecran_liens_etat: { Args: never; Returns: Json }
       fabrication_ecran_notifier_interne: {
         Args: { _affaires: string[] }
         Returns: undefined
@@ -11009,6 +11088,7 @@ export type Database = {
         Returns: undefined
       }
       fabrication_ecran_service_assert: { Args: never; Returns: undefined }
+      fabrication_ecran_session: { Args: { _empreinte: string }; Returns: Json }
       fabrication_ecran_session_interne: {
         Args: { _empreinte: string }
         Returns: {
@@ -11017,6 +11097,8 @@ export type Database = {
           empreinte: string
           expire_le: string
           id: string
+          lien_id: string | null
+          navigateur: string | null
           poste_id: string
           revoque_le: string | null
         }

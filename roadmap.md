@@ -1,8 +1,14 @@
 # Roadmap
 
+## Claude Haiku 5.5 à la place de Haiku 4.5 — 30 novembre 14:54
+- [x] Haiku 5.5 sur tous les usages de Haiku 4.5 ; Sonnet 5 et secours Gemini inchangés. Banc avant / après : docs/compte-rendu-banc-haiku-5-5.md.
+- [ ] À publier par Gabin avant le 2 décembre (fin de support de Haiku 4.5).
+- [ ] Tri de devis@ : Haiku 5.5 classe plus souvent en « opportunité » les mails « autre » ou « logistique » (24/30 contre 30/30). Préciser la consigne de tri seulement avec l'accord de Gabin.
+
 ## Lien permanent des écrans atelier — 30 novembre 14:29
 - [x] Construit et essayé sur banc fictif (1 366 et 390 px) : lien par poste, lien « Qui est où – Atelier », régénération, désactivation, journal des ouvertures, avertissement, QR code gardé en second.
-- [ ] Migration additive à approuver par Gabin avant application : docs/propositions/ecran-lien-permanent-a-approuver.sql. Sans elle, la page affiche « en attente de la mise à jour de la base » et l'appairage QR continue de fonctionner.
+- [x] Migrations appliquées le 30/11 après accord : 0174 (aperçu des écrans) et 0175 (lien permanent), identiques aux propositions ; table des liens vide, poste et session existants inchangés.
+- [x] Choix d'affichage mémorisés par tablette (même lien partagé), essayé avec deux navigateurs.
 - [ ] Après application et publication : constater sur une vraie tablette l'ouverture par lien et la coupure en moins de 15 s.
 
 ## Personnel aligné sur l'Excel de Gabin — 29 novembre 21:35

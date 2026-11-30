@@ -44,9 +44,11 @@ describe("images des devis par l'IA", () => {
     expect(controlerAvantAppel(5, { appels: 1, cout: 0.01 })).toMatch(/5 propositions/);
     expect(controlerAvantAppel(0, { appels: 1, cout: 0.11 })).toMatch(/plafond/);
     expect(controlerAvantAppel(0, { appels: 5, cout: 0.05 })).toMatch(/4 appels/);
-    // Claude Haiku 4.5, plafond 0,10 € : la boîte de 9518 (35 images) passe, 80 images non.
+    // Claude Haiku 5.5, plafond 0,10 € inchangé : la boîte de 9518 (35 images) passe, 80 aussi (modèle moins cher), 120 non.
     expect(controlerAvantAppel(4, estimerCout(36, 2000))).toBeNull();
-    expect(controlerAvantAppel(0, estimerCout(80, 2000))).toMatch(/plafond|4 appels/);
+    expect(controlerAvantAppel(0, estimerCout(80, 2000))).toBeNull();
+    expect(controlerAvantAppel(0, estimerCout(120, 2000))).toMatch(/plafond/);
+    expect(controlerAvantAppel(0, estimerCout(121, 2000))).toMatch(/4 appels/);
     expect(estimerCout(31, 0).appels).toBe(2);
   });
   it("rendu de page : type réel et dimensions revérifiés", () => {
