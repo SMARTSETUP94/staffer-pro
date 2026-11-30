@@ -40,3 +40,6 @@ Le relais SSE de production est utilisé, mais ses abonnements Cloud sont rempla
 ## Lien permanent des écrans
 
 `python3 e2e/fabrication/lien-permanent-isole.py` (banc redémarré) : la proposition `docs/propositions/ecran-lien-permanent-a-approuver.sql` est exécutée telle quelle ; la page Comptes écran et l'écran sont les composants réels, l'ouverture par lien reprend l'enchaînement de `screenOpenLink`. Le cookie Secure de production, la route publiée et le signal Realtime Cloud ne sont pas exercés (ici le signal local coupe l'écran en moins d'une seconde ; en production le contrôle de session toutes les 15 s reste le filet).
+## Vue Objets : densité des cartes
+
+`python3 e2e/fabrication/objets-densite-isole.py` : page d'essai `/objets-demo` (composant réel `ObjetsEcran`, pièces inventées) à 1920×1080, 1366×768 et 1280×800 pour 3, 10, 24 et 60 pièces — aucune carte coupée, aucun défilement, tailles minimales, pagination, pause, validation sans saut. `python3 e2e/fabrication/taille-cartes-isole.py` (banc redémarré) : la proposition `docs/propositions/ecran-taille-cartes-a-approuver.sql` est exécutée telle quelle ; le réglage choisi dans Comptes écran atteint l'écran réel ouvert par lien.

@@ -92,13 +92,14 @@ const server=await createServer({
           return;
         }
         if(name==='listScreenAccounts'){
-          const postes=(await bank.db.query('SELECT id,libelle,metier_ids,actif,cree_le,modifie_le FROM fabrication_ecran_postes ORDER BY libelle,id')).rows;
+          const postes=(await bank.db.query('SELECT id,libelle,metier_ids,actif,cree_le,modifie_le,taille_cartes FROM fabrication_ecran_postes ORDER BY libelle,id')).rows;
           json(JSON.parse(JSON.stringify({postes,liens:await bank.rpc('fabrication_ecran_liens_etat',{},true)})));return;
         }
         if(name==='editScreenAccount'){
           if(d.action==='lien'){const jeton=newScreenToken();await bank.rpc('fabrication_ecran_lien_generer',{_poste:d.poste,_empreinte:await hashScreenToken(jeton),_entree:d.poste===null},true);json({ticket:null,expire:null,jeton});return;}
           if(d.action==='revoquer'){await bank.rpc('fabrication_ecran_poste_revoquer',{_poste:d.poste,_desactiver:d.desactiver},true);json({ticket:null,expire:null,jeton:null});return;}
           if(d.action==='enregistrer'){await bank.rpc('fabrication_ecran_poste_enregistrer',{_poste:d.poste,_libelle:d.libelle,_metiers:d.metiers},true);json({ticket:null,expire:null,jeton:null});return;}
+          if(d.action==='taille'){await bank.rpc('fabrication_ecran_poste_taille_cartes',{_poste:d.poste,_taille:d.taille},true);json({ticket:null,expire:null,jeton:null});return;}
           throw new Error('Action hors périmètre');
         }
         if(name==='journal-liens'){json((await bank.db.query(`SELECT p.libelle poste,s.navigateur,s.revoque_le IS NOT NULL revoquee,s.lien_id IS NOT NULL par_lien FROM fabrication_ecran_sessions s JOIN fabrication_ecran_postes p ON p.id=s.poste_id ORDER BY s.cree_le`)).rows);return;}
@@ -144,6 +145,7 @@ const server=await createServer({
           if(data.affaire){json({kind:'pieces',...await bank.gateway.pieces(h,data.metier,data.affaire,data.tout,data.debut)});return;}
           json({kind:'chantiers',...await bank.gateway.chantiers(h,data.metier,data.debut)});return;
         }
+        if(name==='readScreenReglages'){json(await bank.gateway.reglages(h));return;}
         if(name==='readScreenPlanning'){json(await bank.gateway.planning(h,d.metier));return;}
         if(name==='readScreenEvents'){json((await bank.gateway.direct(h,d.metier,d.depuis)).lignes);return;}
         if(name==='mutateScreen'){

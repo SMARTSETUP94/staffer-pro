@@ -1,6 +1,6 @@
 import { z } from 'zod';
 /**
- * Choix d'affichage propres à chaque tablette (chantier, onglet, filtre, métier, « Tout l'atelier », pause).
+ * Choix d'affichage propres à chaque tablette (chantier, onglet, filtre, page des objets, métier, « Tout l'atelier », pause).
  * Ils restent dans le navigateur de la tablette : jamais dans la base ni dans le flux temps réel,
  * si bien que plusieurs tablettes ouvertes sur le même lien ne se dérangent pas.
  */
@@ -11,6 +11,7 @@ const affichageSchema = z.object({
  metier: z.number().int(),
  planningTout: z.boolean(),
  pause: z.boolean(),
+ page: z.number().int().min(0).max(999),
 }).partial().strip();
 export type AffichageEcran = z.infer<typeof affichageSchema>;
 export const cleAffichage = (poste: string) => `ae-affichage:${poste}`;

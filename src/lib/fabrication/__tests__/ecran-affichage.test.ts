@@ -4,7 +4,7 @@ import { cleAffichage, lireAffichage } from '../ecran-affichage';
 const AFFAIRE = '00000000-0000-0000-0000-000000000010';
 describe('Choix d’affichage propres à chaque tablette', () => {
  it('relit chantier, onglet, filtre, métier, « Tout l’atelier » et pause', () => {
-  const choix = { affaire: AFFAIRE, vue: 'planning', tout: true, metier: 3, planningTout: true, pause: true };
+  const choix = { affaire: AFFAIRE, vue: 'planning', tout: true, metier: 3, planningTout: true, pause: true, page: 2 };
   expect(lireAffichage(JSON.stringify(choix), [1, 3])).toEqual(choix);
  });
  it('un métier que le poste n’a plus est ignoré, le reste est gardé', () => {

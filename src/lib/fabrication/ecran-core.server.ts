@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { identitySchema,sessionSchema,screenChantierSchema,screenPieceSchema,screenDetailSchema,screenDocumentInternal,directEventSchema,doneSchema } from './ecran-contracts';
 import { screenPlanningSchema } from './ecran-planning';
-export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning_couleurs'|'fabrication_ecran_session'|'fabrication_ecran_lien_ouvrir';
+import { tailleCartesSchema } from './ecran-objets-grille';
+export const reglagesEcranSchema=z.object({taille_cartes:tailleCartesSchema}).strict();
+export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning_couleurs'|'fabrication_ecran_session'|'fabrication_ecran_lien_ouvrir'|'fabrication_ecran_reglages';
 // 42501 sur le contrôle d'identité = session révoquée, expirée ou poste désactivé ; toute autre erreur est une panne passagère.
 export class ScreenAccessError extends Error { constructor(message:string,readonly code?:string){super(message);this.name='ScreenAccessError';} }
 /** Code renvoyé par l'API de la base quand une fonction n'existe pas encore. */
@@ -16,6 +18,8 @@ export function createScreenGateway(transport:ScreenTransport) {
   // Identité et vue de la session ; avant la migration du lien permanent la fonction manque et le transport lève FONCTION_ABSENTE.
   session:async(hash:string)=>{try{return sessionSchema.parse(await call('fabrication_ecran_session',{_empreinte:hash}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;return {...identitySchema.parse(await call('fabrication_ecran_identite',{_empreinte:hash})),vue:'poste' as const};}},
   openLink:async(lien:string,actuelle:string|null,nouvelle:string,navigateur:string)=>z.object({nouvelle:z.boolean()}).strict().parse(await call('fabrication_ecran_lien_ouvrir',{_lien:lien,_actuelle:actuelle,_nouvelle:nouvelle,_navigateur:navigateur})),
+  // Réglages d'affichage du poste ; tant que la fonction manque (migration non appliquée), l'écran reste en automatique.
+  reglages:async(hash:string)=>{try{return reglagesEcranSchema.parse(await call('fabrication_ecran_reglages',{_empreinte:hash}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;return {taille_cartes:'automatique' as const};}},
   planning:async(hash:string,metier:number,debut=0)=>screenPlanningSchema.parse(await call('fabrication_ecran_planning_couleurs',{_empreinte:hash,_metier:metier,_debut:debut,_limite:200})),
   pair:async(ticket:string,hash:string)=>z.string().uuid().parse(await call('fabrication_ecran_appairer',{_appairage:ticket,_session:hash})),
   chantiers:async(hash:string,metier:number,debut=0)=>page(screenChantierSchema).parse(await call('fabrication_ecran_chantiers',{_empreinte:hash,_metier:metier,_debut:debut,_limite:100})),

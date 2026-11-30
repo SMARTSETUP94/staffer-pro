@@ -119,12 +119,12 @@ async def main():
    for largeur,hauteur in ((1366,768),(390,844)):
     c=await browser.new_context(viewport={'width':largeur,'height':hauteur}); pg=await c.new_page(); pg.on('pageerror',lambda e:errors.append(str(e)))
     await pg.goto(lien_entree)
-    await expect(pg.get_by_role('heading',name='Qui est où – Atelier',exact=True,level=2)).to_be_visible(); await expect(pg.get_by_role('heading',name='Atelier',exact=True,level=1)).to_be_visible()
+    await expect(pg.get_by_role('heading',name='Qui est où – Atelier',exact=True,level=2)).to_be_visible(); await expect(pg.get_by_role('heading',name='Qui est où – Atelier',exact=True,level=1)).to_be_visible()
     await expect(pg.get_by_role('region',name='Planning des personnes atelier')).to_be_visible()
     await expect(pg.get_by_role('button',name='Objets',exact=True)).to_have_count(0)
     await expect(pg.get_by_role('button',name=re.compile('^Terminer'))).to_have_count(0)
     await pg.screenshot(path=str(OUT/f'entree-par-lien-{largeur}.png'))
-    for nom_fn,corps in (('readScreen','{"metier":3}'),('mutateScreen','{"action":"terminer","metier":3,"piece":"%s"}'%fixture['piece']),('readScreenEvents','{"metier":3,"depuis":"2026-01-01T00:00:00.000Z"}')):
+    for nom_fn,corps in (('readScreen','{"metier":3}'),('mutateScreen','{"action":"terminer","metier":3,"piece":"%s"}'%fixture['piece']),('readScreenEvents','{"metier":3,"depuis":"2026-01-01T00:00:00.000Z"}'),('readScreenReglages','{}')):
      refus=await c.request.post(f'{BASE}/__recette/{nom_fn}',headers=H,data=corps); assert refus.status==401,(nom_fn,refus.status)
     ok=await c.request.post(BASE+'/__recette/readScreenPlanning',headers=H,data='{"metier":3}'); assert ok.ok
     await c.close()

@@ -43,3 +43,46 @@
 @media(max-width:1400px){.ae-pl-atelier .ae-pl-tracks{grid-template-columns:230px repeat(3,minmax(0,1fr))}.ae-pl{padding:6px 16px 8px}.ae-pl-cols{gap:20px}.ae-pl-day h3{font-size:17px}.ae-pl-day p{font-size:15px;line-height:18px}.ae-pl-atelier{--ae-font:20px!important}.ae-pl-legend>span,.ae-pl-legend b{font-size:17px}.ae-pl-legend{gap:6px 18px}}
 @media(max-width:700px){.ae-planning-active .ae-header{height:auto;min-height:90px}.ae-view-tabs{padding:8px 12px}.ae-view-tabs button{font-size:16px}.ae-planning-full{margin-left:0;width:100%}.ae-planning-tout .ae-view-tabs{display:flex}.ae-pl{padding:8px 10px;gap:6px}.ae-pl-bar{height:auto;flex-wrap:wrap;gap:8px}.ae-pl-bar h2{font-size:20px}.ae-pl-bar>button{font-size:16px;min-height:40px}.ae-pl-pages{margin-left:0}.ae-pl-pages>span{font-size:16px}.ae-pl-tracks,.ae-pl-atelier .ae-pl-tracks{grid-template-columns:minmax(0,1.15fr) repeat(3,minmax(0,1fr));gap:4px}.ae-pl-day{padding:3px 5px}.ae-pl-day h3{font-size:13px;line-height:16px}.ae-pl-day p{font-size:12px;line-height:14px}.ae-pl-atelier{--ae-font:16px!important}.ae-pl-bloc{padding:0 3px;border-radius:4px}.ae-pl-nom{display:none}.ae-pl-metier-titre{font-size:16px}.ae-pl-legend{height:44px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:4px 14px}.ae-pl-legend>span{flex-shrink:0}.ae-pl-legend>span,.ae-pl-legend b{font-size:14px}.ae-pl-legend>span{height:26px}}
 .ae-apercu{flex:none;padding:6px 16px;background:var(--ae-encre);color:var(--ae-creme);font-size:14px;font-weight:600;letter-spacing:.04em;text-align:center}
+/* Vue Objets — cartes calibrées sur le nombre de pièces, sans défilement (pagination au-delà) */
+.ae-ob{display:flex;flex-direction:column;min-height:0;overflow:hidden;padding:18px 28px 20px;gap:10px}
+.ae-ob .ae-work-title{margin-bottom:0;gap:16px;justify-content:flex-start;flex-shrink:0;min-height:48px}
+.ae-ob .ae-work-title h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ae-ob-compteur{font-size:calc(18px*var(--ae-ob-e));color:var(--muted-foreground);white-space:nowrap}
+.ae-ob-zone{flex:1;min-height:0;overflow:hidden;position:relative}
+.ae-ob-page{height:100%;display:flex;flex-direction:column;gap:var(--ae-ob-gap)}
+.ae-ob-rangee{display:grid;gap:var(--ae-ob-gap);flex:1 1 var(--ae-ob-rangee);min-height:var(--ae-ob-rangee);max-height:var(--ae-ob-max)}
+.ae-ob-rangee>*{min-width:0;min-height:0}
+.ae-ob-titre{flex:0 0 var(--ae-ob-titre);display:flex;align-items:flex-end;gap:10px;font-size:calc(20px*var(--ae-ob-e));font-weight:650;line-height:1.2;white-space:nowrap;overflow:hidden;border-bottom:2px solid var(--color-su-texte);padding-bottom:3px}
+.ae-ob-titre span{overflow:hidden;text-overflow:ellipsis}.ae-ob-titre small{font-size:.8em;font-weight:500;color:var(--muted-foreground)}.ae-ob-titre b{margin-left:auto;font-variant-numeric:tabular-nums}
+.ae-ob-vide{border:1px dashed var(--color-su-filet);border-radius:8px;opacity:.5}
+/* Grandes cartes : format d'origine, à l'échelle de l'écran */
+.ae-ob .ae-piece{min-height:0;height:100%}
+.ae-ob .ae-piece-top{padding:calc(18px*var(--ae-ob-e)) calc(20px*var(--ae-ob-e)) calc(10px*var(--ae-ob-e));min-height:0;overflow:hidden}
+.ae-ob .ae-piece .ae-code{font-size:calc(18px*var(--ae-ob-e));margin-bottom:calc(8px*var(--ae-ob-e));padding:3px 8px}
+.ae-ob .ae-piece h3{font-size:calc(22px*var(--ae-ob-e));line-height:1.25;margin-bottom:calc(6px*var(--ae-ob-e));display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ae-ob .ae-piece p{font-size:calc(18px*var(--ae-ob-e));line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ae-ob .ae-piece .ae-ready{font-size:calc(18px*var(--ae-ob-e));margin-top:calc(6px*var(--ae-ob-e))}
+.ae-ob .ae-piece-actions{padding:10px 16px;flex-shrink:0}.ae-ob .ae-piece-actions button{height:56px;min-width:88px;font-size:calc(18px*var(--ae-ob-e))}
+/* Cartes moyennes et tuiles compactes */
+.ae-ob-carte{display:flex;align-items:stretch;gap:6px;background:var(--card);border:1px solid var(--color-su-filet);border-radius:8px;overflow:hidden;padding:4px;height:100%}
+.ae-ob-carte[data-attend=true]{border-left:5px solid var(--warning)}
+.ae-ob-carte[data-fait=true]{opacity:.62}
+.ae-ob-fiche{flex:1;min-width:0;min-height:56px;display:flex;flex-direction:column;justify-content:center;gap:2px;text-align:left;padding:2px 8px;border-radius:6px;background:transparent;color:inherit;cursor:pointer;overflow:hidden}
+.ae-ob-fiche:focus-visible{outline:3px solid var(--ring);outline-offset:-3px}.ae-ob-fiche:active{background:var(--accent)}
+.ae-ob-carte .ae-done{flex:0 0 64px;width:64px;min-width:64px;height:auto;min-height:64px;align-self:stretch;border-radius:6px;padding:0}
+.ae-ob-fait{flex:0 0 64px;align-self:center}
+.ae-ob-code{font:700 calc(30px*var(--ae-ob-e))/1.1 ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ae-ob-nom,.ae-ob-detail,.ae-ob-qte,.ae-ob-attente{font-size:calc(18px*var(--ae-ob-e));line-height:1.25;color:var(--color-su-second);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ae-ob-moyenne{padding:6px}.ae-ob-moyenne .ae-ob-fiche{gap:4px;padding:4px 10px}
+.ae-ob-ligne{display:flex;align-items:center;gap:10px;min-width:0}
+.ae-ob-moyenne .ae-code{font:600 calc(18px*var(--ae-ob-e)) ui-monospace,monospace;padding:2px 8px;background:var(--accent);color:var(--accent-foreground);border-radius:4px;white-space:nowrap}
+.ae-ob-moyenne strong{font-size:calc(20px*var(--ae-ob-e));font-weight:600;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.ae-ob-attente{color:var(--warning-foreground);margin-left:auto}
+@media(max-width:1366px){.ae-ob{padding:12px 18px 14px;gap:8px}.ae-ob .ae-work-title{min-height:44px}.ae-ob .ae-work-title h2{font-size:20px}}
+@media(max-height:820px){.ae-ob-moyenne strong{-webkit-line-clamp:1}}
+/* Téléphone : liste qui défile, sans pagination */
+@media(max-width:700px){.ae-ob{overflow:visible;padding:14px}.ae-ob-zone{overflow:visible}.ae-ob-page{height:auto}.ae-ob-rangee{flex:none;max-height:none}.ae-ob .ae-piece{height:auto}.ae-ob .ae-work-title{flex-wrap:wrap}}
+.ae-ob .ae-pl-pages button{width:56px;height:56px}.ae-ob .ae-work-title{min-height:56px}
+.ae-ob-repere .ae-ob-fiche{padding:2px 6px;gap:0}
+.ae-ob .ae-done svg{width:32px;height:32px}
+.ae-ob-attente{margin-left:0}
