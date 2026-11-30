@@ -29,6 +29,7 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
   ] },
   { label: "Équipes", items: [
     { title: "Employés", url: "/employes", icon: Users, cap: "section.equipes" },
+    { title: "Contrats CDDU", url: "/rh/contrats", icon: FileText, cap: "section.contrats_rh" },
     { title: "Valider les notes de frais", url: "/validation-notes-de-frais", icon: Wallet, cap: "section.admin" },
   ] },
   { label: "Administration", items: [

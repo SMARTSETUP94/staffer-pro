@@ -38,7 +38,7 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
       const previous = new Set(["/", ...capabilities.flatMap(cap => before[cap] ?? [])]);
       if (!quoteRoles.has(role)) previous.delete("/devis-staffing");
       const current = visibleSidebarSections(new Set(capabilities), quoteRoles.has(role), [role]).flatMap(s => s.items.map(i => i.url));
-      expect(current.filter(url => !previous.has(url))).toEqual([...(["admin", "commercial", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/ecrans-atelier"] : []), ...(role === "admin" ? ["/parametres/comptes-ecran", "/parametres/lieux"] : [])]);
+      expect(current.filter(url => !previous.has(url))).toEqual([...(["admin", "commercial", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/ecrans-atelier"] : []), ...(role === "admin" ? ["/parametres/comptes-ecran", "/parametres/lieux", "/parametres/import-personnel", "/parametres/charges-patronales"] : [])]);
       expect(current).not.toContain("/liste-chantiers");
       expect(current).not.toContain("/jalonnements");
       expect(current).toContain("/demandes-logistique");
@@ -49,5 +49,13 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
   });
   it("sans capacité seules les entrées universelles sont conservées", () => {
     expect(visibleSidebarSections(new Set(), true).flatMap(s => s.items.map(i => i.url))).toEqual(["/"]);
+  });
+  it.each(["admin", "rh"])("%s accède aux contrats avec la capacité existante", role => {
+    const sections = visibleSidebarSections(new Set(["section.contrats_rh"]), false, [role]);
+    expect(sections.find(section => section.label === "Équipes")?.items.map(item => item.url)).toContain("/rh/contrats");
+  });
+  it("ne montre pas les contrats sans leur capacité", () => {
+    const sections = visibleSidebarSections(new Set(["section.equipes"]), false, ["chef_chantier"]);
+    expect(sections.flatMap(section => section.items.map(item => item.url))).not.toContain("/rh/contrats");
   });
 });
