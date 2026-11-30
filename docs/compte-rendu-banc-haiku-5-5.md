@@ -17,3 +17,20 @@ Lancé par `bun e2e/ia/banc-modeles.ts`, en lecture seule (aucune écriture en b
 Durée par appel : plus courte ou égale sur tous les usages sauf les images (inchangée).
 
 Effet de bord du prix : le plafond de 0,10 € des images de devis est inchangé, mais le modèle étant moins cher, une boîte de 80 images passe désormais sous le plafond (refus à partir de 120 images environ, et toujours 4 appels au plus).
+
+## Précision de la consigne de tri de devis@ (30 novembre 2026, après le banc ci-dessus)
+
+Le tableau ci-dessus est conservé tel quel : c'est l'ancien banc, avec l'ancienne consigne. La consigne de tri de devis@ a ensuite été précisée (`REGLES_TRI_DEVIS` dans `src/lib/shared-inbox-classify.ts`), avec les six cas changés pris comme exemples négatifs anonymisés. Banc dédié : `bun e2e/ia/banc-tri-devis.ts [passages] [reserve]`, lecture seule, mêmes 30 mails figés par identifiant (`e2e/ia/banc-tri-devis.cas.json`).
+
+| Jeu | Ancienne consigne, Haiku 5.5 | Nouvelle consigne, Haiku 5.5 |
+| --- | --- | --- |
+| Référence (30 mails du banc) | 24/30, opportunités 21/21 | 29/30 sur 6 passages de suite, opportunités 21/21 à chaque passage |
+| Contrôle : 60 autres opportunités validées | 58/60 gardées | 54 à 55/60 gardées |
+| Réserve : 60 opportunités validées plus anciennes | 59/60 gardées | 56 à 58/60 gardées |
+| Mails de devis@ écartés par l'équipe (autre, logistique, pub), indicatif | 11/18 hors « opportunité » | 12 à 13/18 |
+
+Ancien banc repassé avec la nouvelle consigne (`banc-modeles.ts`, tri seul) : Haiku 4.5 28/30, Haiku 5.5 29/30.
+
+Le seul écart restant sur la référence est un mail interne « devis signé à facturer », classé « autre » au lieu de « logistique » : il ne redevient pas une opportunité.
+
+Limite à connaître : la référence n'est pas cohérente avec elle-même. Un devis envoyé par SETUP (« Ci-joint le devis ») y est tantôt « autre » (les exemples négatifs), tantôt « opportunité » (contrôle et réserve). En apprenant les exemples négatifs, le modèle classe donc en « autre » ou « logistique » trois ou quatre mails de plus sur 60 que l'équipe avait gardés en « opportunité ». Tous ceux relevés sont des devis ou suites de devis envoyés par SETUP à un client ou à un collègue, sauf un fil d'organisation d'intervention datée ; aucun n'est une première demande d'un client. Les versions intermédiaires de la consigne, plus larges, perdaient jusqu'à la moitié des opportunités : elles ont été écartées.

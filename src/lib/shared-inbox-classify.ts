@@ -93,6 +93,25 @@ export const REGLES_L1 =
   "N'ajoute aucune étape de conditionnement ou de chargement à l'atelier que le mail ou ses pièces jointes ne citent pas. " +
   "PIÈCES JOINTES — plannings et fiches techniques jointes se lisent comme le corps : leurs dates et horaires créent des échéances. ";
 
+/**
+ * Précision du tri de devis@ (30/11/2026, Claude Haiku 5.5) : quelques suites d'un devis déjà établi ne sont pas
+ * des opportunités ; tout le reste de la vie commerciale d'un projet le demeure. Exemples négatifs tirés des cas du banc, anonymisés. Banc : e2e/ia/banc-tri-devis.ts.
+ */
+export const REGLES_TRI_DEVIS =
+  "RÈGLE DE TRI devis@ : reste 'opportunite' tout échange commercial autour d'un projet client à chiffrer ou en cours de chiffrage : nouvelle demande, formulaire de demande de devis, projet transmis « à chiffrer », relance, devis envoyé ou mis à jour en réponse au client, questions ou remarques du client sur le devis, demande de remise, validation du devis par le client. Dans le doute, choisis toujours 'opportunite' : aucune demande client ne doit être perdue. " +
+  "Seules exceptions, à n'appliquer que si le message le plus récent (haut du mail) y correspond nettement, comme dans ces exemples (noms changés) : " +
+  "1) Trois conditions réunies : (a) la ligne Expéditeur porte une adresse SETUP (@setup.paris ou @groupe-smart.fr) ; (b) l'objet, écrit par SETUP et sans « Re: », annonce un SUPPLÉMENT ou une MISE À JOUR d'un devis existant (« Supplément <projet> », « Devis mis à jour <objet> ») ; (c) le corps, hors signature, se réduit à une phrase d'envoi (« Ci-joint le devis », « Voici le devis mis à jour »), sans fil transféré, sans message cité, sans description de besoin, de prestation ou de client → autre. " +
+  "Si une seule condition manque, c'est 'opportunite'. Contre-exemple : Expéditeur = le client, objet « Re: Nouvelle demande <projet> » ou « Re: <projet> - Demande de devis », corps « Devis ci-joint » → opportunite (devis envoyé en réponse à une demande). " +
+  "Hors de ce cas précis, un mail d'un collègue SETUP reste 'opportunite' : fil ou demande d'un client transférés, demande relayée en interne (« une autre demande : … », « projet à chiffrer »), premier devis ou devis d'une prestation décrite envoyé à un client. " +
+  "2) Objet « Modif devis <projet> » : le décorateur du projet envoie la dernière version des cotes et des options d'un meuble déjà chiffré (dimensions, caissons, tiroir, plateau, LED), sans demander de prix ni exprimer de besoin nouveau → autre. " +
+  "3) Devis signé renvoyé pour un travail déjà réalisé ou commandé, avec demande de facture (« le devis signé en PJ, vous pouvez envoyer la facture ») → autre. " +
+  "4) Réponse dans un fil « RE: Devis mis à jour <objet> » dont le message le plus récent vérifie un détail technique et organise la livraison (« Il y a bien 3 passe-câbles ? Livraison jeudi midi ou vendredi matin ? ») → logistique. " +
+  "5) Dans ce même fil, réponse d'une ligne d'un collaborateur SETUP qui confirme seulement ce détail de fabrication, sans parler de prix, de devis ni de validation (« Oui, il y a bien 3 passe-câbles ») → logistique. " +
+  "6) Message interne sur un chantier déjà signé, repéré par son numéro de chantier à 4 chiffres commençant par 4, 5 ou 6 (« 6083_<chantier> » ; un numéro en 9XXX est une opportunité), qui transmet une date d'intervention ou de livraison et une consigne d'exécution (« partons sur le début de semaine du 07/12, finition RAL 9010 ») → logistique. " +
+  "Ne sont PAS des exceptions et restent 'opportunite' : une réponse du client qui valide ou commente le devis (« Devis validé », « merci, je reviens vers toi »), tout mail dont l'historique cité contient la demande ou le brief du client et dont le dernier message envoie, commente ou valide le devis, et un devis envoyé au client pour une prestation décrite, même s'il s'agit de transport, de permanence, de rotation ou de réparation. " +
+  "Le mot « devis » dans l'objet ne décide jamais seul de la catégorie. " +
+  "VÉRIFICATION FINALE avant de répondre 'autre' ou 'logistique' sur devis@ : si l'objet est une réponse à une demande (« Re: Nouvelle demande … », « Re: … Demande de devis », « RE: Projet … ») ou si le corps cite le brief ou la demande d'un client, réponds 'opportunite', sauf cas 4 et 5. ";
+
 export function construireClassification(input: ClassifyInput, source: SharedSource, exemples = "") {
   const hint =
     source === "devis"
@@ -101,6 +120,7 @@ export function construireClassification(input: ClassifyInput, source: SharedSou
   const sys =
     "Tu tries des emails entrants pour une société de scénographie événementielle (SETUP Paris). " +
     hint +
+    (source === "devis" ? REGLES_TRI_DEVIS : "") +
     "Catégories : 'candidature', 'opportunite' (demande de devis, projet client), 'logistique' (transport, livraison, enlèvement, accès site, horaires), 'pub', 'autre'. " +
     "Si candidature, devine le métier parmi : construction, métallerie, peinture, numérique, tapisserie, machiniste, logistique, suivi_projet. " +
     "Si l'email est un transfert, le vrai demandeur est le premier expéditeur externe après les transferts internes. Les en-têtes Expéditeur et Sujet fournis ont priorité. Ignore les signatures des transmetteurs SETUP. " +
