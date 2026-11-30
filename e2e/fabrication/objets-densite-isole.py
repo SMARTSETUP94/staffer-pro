@@ -51,8 +51,8 @@ async def main():
     await page.screenshot(path=str(OUT/f'objets-reperes-{largeur}x{hauteur}.png'))
     # Valider un repère : la tuile laisse sa place vide, les autres ne bougent pas, le compteur passe à 1/11
     cible=page.get_by_role('button',name='Ouvrir 05A',exact=True); avant=await cible.bounding_box()
-    await page.get_by_role('button',name='Terminer 03A',exact=True).click()
-    await expect(page.locator('.ae-ob-titre b')).to_have_text('1/11'); await expect(page.get_by_role('button',name='Terminer 03A',exact=True)).to_have_count(0)
+    await page.get_by_role('button',name='Terminer – Menuiserie · 03A',exact=True).click()
+    await expect(page.locator('.ae-ob-titre b')).to_have_text('1/11'); await expect(page.get_by_role('button',name='Terminer – Menuiserie · 03A',exact=True)).to_have_count(0)
     assert await cible.bounding_box()==avant,'les tuiles ont bougé après validation'
     await page.get_by_role('button',name='Ouvrir 05A',exact=True).click(); await expect(page.get_by_test_id('fiche-ouverte')).to_have_text('Fiche 05A')
     print(f'check ok {largeur}×{hauteur} validation: place laissée vide, aucune tuile déplacée, 1/11, toucher une tuile ouvre sa fiche')
@@ -83,6 +83,8 @@ async def main():
   print('check ok reprise: la rotation reprend 60 s après le dernier toucher')
   # Validation en filtre « À faire » : la page en cours ne saute pas ; recalcul à la page suivante
   await page.goto(f'{BASE}/objets-demo?n=60'); await expect(libelle).to_have_text(f'Page 1/{total}')
+  # La ligne des pages n'apparaît qu'avec plusieurs pages : attendre que le calcul corresponde à la zone définitive.
+  await page.wait_for_function("(()=>{const z=document.querySelector('.ae-ob-zone');return Boolean(z)&&z.dataset.calcul===Math.floor(z.clientWidth)+'x'+Math.floor(z.clientHeight)})()")
   boutons=page.locator('.ae-ob-zone .ae-done'); nb=await boutons.count()
   noms=[await page.locator('.ae-ob-zone .ae-ob-fiche').nth(i).get_attribute('aria-label') for i in (2,3)]
   boite=await page.get_by_role('button',name=noms[1],exact=True).bounding_box()

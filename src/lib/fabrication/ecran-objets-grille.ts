@@ -14,7 +14,7 @@ export const OBJETS_PAGE_MS = 15_000;
 export const OBJETS_PAUSE_MS = 60_000;
 /** Cible tactile minimale (px), quelle que soit la taille de l'écran. */
 export const CIBLE_MIN_PX = 56;
-/** Bouton ✓ des cartes moyennes et compactes (px). */
+/** Hauteur minimale du bouton « Terminer » des cartes moyennes et compactes (px). */
 export const BOUTON_VALIDER_PX = 64;
 /** Plus petite police à 1920 px de large (px) ; elle suit l'échelle de l'écran en dessous. */
 export const POLICE_MIN_PX = 18;
@@ -52,9 +52,10 @@ export type Geometrie = { colonnes: number; colonnesRepere: number; rangee: numb
 export function geometrieCartes(densite: Densite, largeur: number, echelle: number): Geometrie {
   const cols = (min: number, max: number, gap: number) => Math.max(1, Math.min(max, Math.floor((largeur + gap) / (min * echelle + gap))));
   if (densite === 'grande') return { colonnes: cols(300, 3, 16), colonnesRepere: 1, rangee: Math.round(150 * echelle + 100), rangeeMax: Math.round(240 * echelle + 100), titre: 0, gap: 16 };
-  if (densite === 'moyenne') return { colonnes: cols(250, 4, 10), colonnesRepere: 1, rangee: Math.max(BOUTON_VALIDER_PX + 24, Math.round(132 * echelle)), rangeeMax: Math.round(200 * echelle), titre: 0, gap: 10 };
+  // Moyenne : badge + code, nom, chaîne des métiers, puis bouton libellé pleine largeur.
+  if (densite === 'moyenne') return { colonnes: cols(250, 4, 10), colonnesRepere: 1, rangee: Math.max(148, Math.round(194 * echelle)), rangeeMax: Math.max(174, Math.round(244 * echelle)), titre: 0, gap: 10 };
   return {
-    colonnes: cols(232, 6, 8), colonnesRepere: Math.max(1, Math.min(10, Math.floor((largeur + 8) / (Math.max(132, 150 * echelle) + 8)))),
+    colonnes: cols(232, 6, 8), colonnesRepere: Math.max(1, Math.min(10, Math.floor((largeur + 8) / (Math.max(150, 190 * echelle) + 8)))),
     rangee: Math.max(BOUTON_VALIDER_PX + 8, Math.round(84 * echelle)), rangeeMax: Math.round(150 * echelle), titre: Math.max(30, Math.round(40 * echelle)), gap: 8,
   };
 }

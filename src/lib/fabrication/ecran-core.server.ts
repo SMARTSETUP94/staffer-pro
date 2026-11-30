@@ -1,9 +1,10 @@
 import { z } from 'zod';
-import { identitySchema,sessionSchema,screenChantierSchema,screenPieceSchema,screenDetailSchema,screenDocumentInternal,directEventSchema,doneSchema } from './ecran-contracts';
+import { identitySchema,sessionSchema,screenChantierSchema,screenPieceSchema,screenChaineSchema,screenDetailSchema,screenDocumentInternal,directEventSchema,doneSchema } from './ecran-contracts';
 import { screenPlanningSchema } from './ecran-planning';
 import { tailleCartesSchema } from './ecran-objets-grille';
-export const reglagesEcranSchema=z.object({taille_cartes:tailleCartesSchema}).strict();
-export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning_couleurs'|'fabrication_ecran_session'|'fabrication_ecran_lien_ouvrir'|'fabrication_ecran_reglages';
+// theme : absent tant que la migration des réglages n'est pas appliquée (l'écran est alors en thème clair).
+export const reglagesEcranSchema=z.object({taille_cartes:tailleCartesSchema,theme:z.enum(['clair','sombre']).default('clair')}).strict();
+export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning_couleurs'|'fabrication_ecran_session'|'fabrication_ecran_lien_ouvrir'|'fabrication_ecran_reglages'|'fabrication_ecran_chaines';
 // 42501 sur le contrôle d'identité = session révoquée, expirée ou poste désactivé ; toute autre erreur est une panne passagère.
 export class ScreenAccessError extends Error { constructor(message:string,readonly code?:string){super(message);this.name='ScreenAccessError';} }
 /** Code renvoyé par l'API de la base quand une fonction n'existe pas encore. */
@@ -19,7 +20,9 @@ export function createScreenGateway(transport:ScreenTransport) {
   session:async(hash:string)=>{try{return sessionSchema.parse(await call('fabrication_ecran_session',{_empreinte:hash}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;return {...identitySchema.parse(await call('fabrication_ecran_identite',{_empreinte:hash})),vue:'poste' as const};}},
   openLink:async(lien:string,actuelle:string|null,nouvelle:string,navigateur:string)=>z.object({nouvelle:z.boolean()}).strict().parse(await call('fabrication_ecran_lien_ouvrir',{_lien:lien,_actuelle:actuelle,_nouvelle:nouvelle,_navigateur:navigateur})),
   // Réglages d'affichage du poste ; tant que la fonction manque (migration non appliquée), l'écran reste en automatique.
-  reglages:async(hash:string)=>{try{return reglagesEcranSchema.parse(await call('fabrication_ecran_reglages',{_empreinte:hash}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;return {taille_cartes:'automatique' as const};}},
+  reglages:async(hash:string)=>{try{return reglagesEcranSchema.parse(await call('fabrication_ecran_reglages',{_empreinte:hash}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;return {taille_cartes:'automatique' as const,theme:'clair' as const};}},
+  // Chaîne des métiers des pièces d'un chantier ; vide tant que la fonction manque (les cartes gardent leur badge d'état).
+  chaines:async(hash:string,metier:number,affaire:string,debut=0)=>{try{return page(screenChaineSchema).parse(await call('fabrication_ecran_chaines',{_empreinte:hash,_metier:metier,_affaire:affaire,_debut:debut,_limite:200}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;return {total:0,lignes:[]};}},
   planning:async(hash:string,metier:number,debut=0)=>screenPlanningSchema.parse(await call('fabrication_ecran_planning_couleurs',{_empreinte:hash,_metier:metier,_debut:debut,_limite:200})),
   pair:async(ticket:string,hash:string)=>z.string().uuid().parse(await call('fabrication_ecran_appairer',{_appairage:ticket,_session:hash})),
   chantiers:async(hash:string,metier:number,debut=0)=>page(screenChantierSchema).parse(await call('fabrication_ecran_chantiers',{_empreinte:hash,_metier:metier,_debut:debut,_limite:100})),

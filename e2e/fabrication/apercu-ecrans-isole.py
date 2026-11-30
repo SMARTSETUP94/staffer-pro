@@ -35,7 +35,7 @@ async def main():
     print(f'check 1 ok ({largeur}px): cadre 16:9 {round(boite["width"])}×{round(boite["height"])}, écran interne 1920×1080, bandeau lecture seule, Terminer désactivé')
     await page.screenshot(path=str(OUT/f'apercu-objets-{largeur}.png'))
     await cadre.get_by_role('button',name=re.compile('^Ouvrir ')).first.click()
-    await expect(cadre.get_by_role('button',name='Terminer',exact=True)).to_be_disabled()
+    await expect(cadre.get_by_role('button',name='Terminer – Peinture',exact=True)).to_be_disabled()
     await expect(cadre.get_by_role('button',name='Problème → BE')).to_be_disabled()
     await expect(cadre.get_by_label('Photo atelier')).to_be_disabled()
     print(f'check 2 ok ({largeur}px): fiche — Terminer, Photo et Problème → BE visibles mais désactivés')

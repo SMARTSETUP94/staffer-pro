@@ -7,7 +7,8 @@ import {
 const piece = (i: number, extra: Partial<PieceGrille> = {}): PieceGrille => ({ id: `p${String(i).padStart(3, '0')}`, code: null, nom: `Pièce fictive ${i}`, ordre: i, statut: 'a_faire', ...extra });
 const liste = (n: number) => Array.from({ length: n }, (_, i) => piece(i + 1));
 // Zone des pièces mesurée sur les trois écrans de recette (largeur × hauteur utiles, hors bandeaux et liste des chantiers).
-const ECRANS = [{ nom: '1920×1080', fenetre: 1920, l: 1534, h: 750 }, { nom: '1366×768', fenetre: 1366, l: 1050, h: 452 }, { nom: 'tablette 1280×800', fenetre: 1280, l: 964, h: 484 }];
+// Zones mesurées sur le banc (poste à un métier) : la ligne de titre n'existe plus quand tout tient sur une page.
+const ECRANS = [{ nom: '1920×1080', fenetre: 1920, l: 1534, h: 804 }, { nom: '1366×768', fenetre: 1366, l: 1050, h: 504 }, { nom: 'tablette 1280×800', fenetre: 1280, l: 964, h: 536 }];
 function pages(pieces: PieceGrille[], ecran: typeof ECRANS[number], tout = false, reglage: 'automatique' | 'grande' | 'compacte' = 'automatique') {
  const densite = densiteCartes(ordonnerPieces(pieces, tout).length, reglage);
  const g = geometrieCartes(densite, ecran.l, echelleEcran(ecran.fenetre));

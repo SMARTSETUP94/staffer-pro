@@ -6,7 +6,7 @@ import '@/lib/fabrication/ecran.css';
 // Lien permanent d'un poste : ouvre l'écran sans saisie. Le jeton n'est ni indexé ni transmis comme référent.
 export const Route=createFileRoute('/atelier-ecran_/l/$jeton')({
  loader:({params})=>openScreenLink({data:{jeton:params.jeton}}),
- head:()=>({meta:[{title:'Poste de fabrication — Écran atelier Setup Paris'},{name:'description',content:'Écran atelier Setup Paris ouvert par lien permanent.'},{property:'og:title',content:'Poste de fabrication — Setup Paris'},{property:'og:description',content:'Écran atelier tactile : pièces, plans, validations et présences quotidiennes.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex,nofollow'},{name:'referrer',content:'no-referrer'}]}),
+ head:()=>({meta:[{title:'Poste de fabrication — Écran atelier Setup Paris'},{name:'description',content:'Écran atelier Setup Paris ouvert par lien permanent.'},{property:'og:title',content:'Poste de fabrication — Setup Paris'},{property:'og:description',content:'Écran atelier tactile : pièces, plans, validations et présences quotidiennes.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex,nofollow'},{name:'color-scheme',content:'only light'},{name:'referrer',content:'no-referrer'}]}),
  component:EcranParLien,
  errorComponent:()=><main className="ae-pair"><div className="ae-pair-inner"><h1>Écran atelier</h1><p role="alert" className="text-destructive">Écran momentanément indisponible. Rechargez la page.</p></div></main>,
  notFoundComponent:()=><main className="ae-pair"><div className="ae-pair-inner"><h1>Écran atelier</h1><p role="alert" className="text-destructive">Lien indisponible.</p></div></main>,

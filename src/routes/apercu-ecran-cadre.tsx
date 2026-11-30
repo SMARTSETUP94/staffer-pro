@@ -7,7 +7,7 @@ import '@/lib/fabrication/ecran.css';
 export const Route=createFileRoute('/apercu-ecran-cadre')({
  ssr:false,
  validateSearch:(search:Record<string,unknown>)=>({metier:Number(search['metier']),...(search['vue']==='atelier'?{vue:'atelier' as const}:{})}),
- head:()=>({meta:[{title:'Aperçu d’un écran atelier — Set Up Staffing'},{name:'description',content:'Aperçu en lecture seule d’un écran de l’atelier.'},{property:'og:title',content:'Aperçu d’un écran atelier — Set Up Staffing'},{property:'og:description',content:'Aperçu en lecture seule d’un écran de l’atelier.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex,nofollow'}]}),
+ head:()=>({meta:[{title:'Aperçu d’un écran atelier — Set Up Staffing'},{name:'description',content:'Aperçu en lecture seule d’un écran de l’atelier.'},{property:'og:title',content:'Aperçu d’un écran atelier — Set Up Staffing'},{property:'og:description',content:'Aperçu en lecture seule d’un écran de l’atelier.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex,nofollow'},{name:'color-scheme',content:'only light'}]}),
  component:CadreApercu,
 });
 function CadreApercu() {

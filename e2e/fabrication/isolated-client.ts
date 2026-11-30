@@ -19,6 +19,8 @@ export const lireChantiersFabrication=()=>{throw new Error('Hors périmètre');}
 export const lireDocumentsFabrication=()=>{throw new Error('Hors périmètre');};
 export const deposerFichierFabrication=()=>{throw new Error('Hors périmètre');};
 export const readScreenReglages=()=>call('readScreenReglages');
+export const readScreenChaines=(input:{data:unknown})=>call('readScreenChaines',input);
+export const readApercuChaines=(input:{data:unknown})=>call('readApercuChaines',input);
 export const readScreenPlanning=(input:{data:unknown})=>call('readScreenPlanning',input);
 export const readApercu=(input:{data:unknown})=>call('readApercu',input);
 export const readApercuPlanning=(input:{data:unknown})=>call('readApercuPlanning',input);

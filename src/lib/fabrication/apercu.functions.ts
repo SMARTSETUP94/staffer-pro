@@ -2,15 +2,26 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { metierSchema } from './contracts';
-import { screenRequestSchema,type ScreenRequest } from './ecran-contracts';
-import { createApercuGateway,type ApercuArgs } from './apercu-gateway';
+import { screenRequestSchema,screenChainesRequestSchema,type ScreenRequest,type ScreenChaine } from './ecran-contracts';
+import { createApercuGateway,type ApercuArgs,type ApercuChainesArgs } from './apercu-gateway';
 
-type Rpc = (name: string, args: ApercuArgs) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
+type Rpc = (name: string, args: ApercuArgs | ApercuChainesArgs) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
 // Lecture sous l'identité de l'utilisateur connecté : la base vérifie son rôle et n'écrit rien (fonction STABLE).
 const passerelle = (client: unknown) => createApercuGateway(async args => {
  const { data, error } = await (client as { rpc: Rpc }).rpc('fabrication_ecran_apercu', args);
  if (error) throw new Error(error.code === '42501' ? 'Aperçu réservé aux admins, chefs et bureau d’études.' : 'Aperçu indisponible.');
  return data;
+}, async args => {
+ const { data, error } = await (client as { rpc: Rpc }).rpc('fabrication_ecran_apercu_chaines', args);
+ // PGRST202 : fonction pas encore créée — les cartes gardent leur badge d'état, sans pastilles.
+ if (error?.code === 'PGRST202') return { total: 0, lignes: [] };
+ if (error) throw new Error(error.code === '42501' ? 'Aperçu réservé aux admins, chefs et bureau d’études.' : 'Aperçu indisponible.');
+ return data;
+});
+export const readApercuChaines = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: { metier: number; affaire: string }) => screenChainesRequestSchema.parse(input)).handler(async ({ data, context }) => {
+ const gateway = passerelle(context.supabase); const lignes: ScreenChaine[] = [];
+ let total = 0; for (let debut = 0; debut === 0 || debut < total; debut += 200) { const page = await gateway.chaines(data.metier, data.affaire, debut); total = page.total; if (total > 10000) throw new Error('Trop de pièces'); lignes.push(...page.lignes); if (page.lignes.length === 0) break; }
+ return lignes;
 });
 export const readApercu = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: ScreenRequest) => screenRequestSchema.parse(input)).handler(async ({ data, context }) => {
  const gateway = passerelle(context.supabase);

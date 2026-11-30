@@ -30,7 +30,9 @@ async def main():
     c=await browser.new_context(viewport={'width':largeur,'height':hauteur}); pg=await c.new_page(); pg.on('pageerror',lambda e:errors.append(str(e)))
     await pg.goto(url)
     await expect(pg.get_by_role('heading',name='Peinture',exact=True)).to_be_visible()
-    await expect(pg.get_by_role('button',name=re.compile('REC-6001'))).to_be_visible()
+    # Téléphone : les chantiers sont dans une liste déroulante.
+    if largeur<=700: await expect(pg.get_by_role('combobox',name='Chantier')).to_contain_text('REC-6001')
+    else: await expect(pg.get_by_role('button',name=re.compile('REC-6001'))).to_be_visible()
     await expect(pg.get_by_label('Code ou lien d’appairage')).to_have_count(0)
     await expect(pg.get_by_text('En direct').first).to_be_visible()
     await pg.screenshot(path=str(OUT/f'ecran-par-lien-{largeur}.png')); ecrans.append(pg)
@@ -48,16 +50,16 @@ async def main():
 
    # Choix d'affichage propres à chaque tablette ; données partagées synchronisées.
    a,b=ecrans
-   await b.reload(); await expect(b.get_by_role('button',name=re.compile('REC-6001'))).to_have_attribute('aria-pressed','true')
+   await b.reload(); await expect(b.get_by_role('combobox',name='Chantier').locator('option:checked')).to_contain_text('REC-6001')
    await a.get_by_role('button',name='Tout',exact=True).click()
    await a.get_by_role('button',name=re.compile('REC-6002')).click()
    await expect(a.get_by_role('button',name=re.compile('REC-6002'))).to_have_attribute('aria-pressed','true')
-   await expect(b.get_by_role('button',name=re.compile('REC-6001'))).to_have_attribute('aria-pressed','true')
+   await expect(b.get_by_role('combobox',name='Chantier').locator('option:checked')).to_contain_text('REC-6001')
    await expect(b.get_by_role('button',name='À faire',exact=True)).to_have_attribute('aria-pressed','true')
    await a.reload()
    await expect(a.get_by_role('button',name=re.compile('REC-6002'))).to_have_attribute('aria-pressed','true')
    await expect(a.get_by_role('button',name='Tout',exact=True)).to_have_attribute('aria-pressed','true')
-   await expect(b.get_by_role('button',name=re.compile('REC-6001'))).to_have_attribute('aria-pressed','true')
+   await expect(b.get_by_role('combobox',name='Chantier').locator('option:checked')).to_contain_text('REC-6001')
    print('check 4b ok: chantier REC-6002 et filtre Tout choisis sur la tablette A, gardés après rechargement ; tablette B inchangée (REC-6001, À faire)')
    await a.get_by_role('button',name='Planning',exact=True).click()
    await a.get_by_role('button',name='Tout l’atelier',exact=True).click()
@@ -67,12 +69,13 @@ async def main():
    await a.get_by_role('button',name='Ce métier',exact=True).click(); await a.get_by_role('button',name='Objets',exact=True).click()
    print('check 4c ok: onglet Planning et « Tout l’atelier » gardés sur A après rechargement ; B reste sur Objets')
    # Donnée partagée : une pièce validée sur A apparaît sur B, qui garde son propre chantier.
-   avant=await b.get_by_role('button',name=re.compile('REC-6002')).inner_text()
+   # B est un téléphone : ses chantiers sont dans une liste déroulante, avec le nombre de pièces à faire.
+   option=b.get_by_role('combobox',name='Chantier').locator('option').filter(has_text='REC-6002'); avant=await option.text_content()
    await a.get_by_role('button',name=re.compile('^Terminer ')).first.click()
    await expect(a.get_by_text(re.compile('Terminé ✓'))).to_be_visible()
-   await expect(b.get_by_role('button',name=re.compile('REC-6002'))).to_contain_text('1 terminée')
-   assert '0 terminée' in avant,avant
-   await expect(b.get_by_role('button',name=re.compile('REC-6001'))).to_have_attribute('aria-pressed','true')
+   assert '3 à faire' in avant,avant
+   await expect(option).to_contain_text('2 à faire')
+   await expect(b.get_by_role('combobox',name='Chantier').locator('option:checked')).to_contain_text('REC-6001')
    await a.screenshot(path=str(OUT/'tablette-A-1366.png')); await b.screenshot(path=str(OUT/'tablette-B-390.png'))
    memoire=await a.evaluate("Object.entries(localStorage).filter(([k])=>k.startsWith('ae-affichage:')).map(([,v])=>v).join('')")
    assert 'affaire' in memoire and url.rsplit('/',1)[1] not in memoire

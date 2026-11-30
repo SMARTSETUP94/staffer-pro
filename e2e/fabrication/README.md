@@ -43,3 +43,5 @@ Le relais SSE de production est utilisé, mais ses abonnements Cloud sont rempla
 ## Vue Objets : densité des cartes
 
 `python3 e2e/fabrication/objets-densite-isole.py` : page d'essai `/objets-demo` (composant réel `ObjetsEcran`, pièces inventées) à 1920×1080, 1366×768 et 1280×800 pour 3, 10, 24 et 60 pièces — aucune carte coupée, aucun défilement, tailles minimales, pagination, pause, validation sans saut. `python3 e2e/fabrication/taille-cartes-isole.py` (banc redémarré) : la proposition `docs/propositions/ecran-taille-cartes-a-approuver.sql` est exécutée telle quelle ; le réglage choisi dans Comptes écran atteint l'écran réel ouvert par lien.
+
+`python3 e2e/fabrication/lisibilite-isole.py` : lisibilité des écrans (bandeau du métier collé, badges À FAIRE / TERMINÉ / EN ATTENTE, chaîne des métiers, onglets d'un poste à plusieurs métiers, thème clair imposé et thème sombre par poste, liste déroulante des chantiers à 390 px, sélecteur collé de l'aperçu) avec mesure des contrastes AA. Captures dans `/tmp/browser/lisibilite`.

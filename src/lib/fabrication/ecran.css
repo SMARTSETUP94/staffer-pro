@@ -86,3 +86,92 @@
 .ae-ob-repere .ae-ob-fiche{padding:2px 6px;gap:0}
 .ae-ob .ae-done svg{width:32px;height:32px}
 .ae-ob-attente{margin-left:0}
+/* ── Lisibilité : métier toujours visible, état de la pièce sans ambiguïté ── */
+.atelier-ecran,.ae-pair{color-scheme:only light;--ae-vert:oklch(0.45 0.12 150);--ae-vert-texte:oklch(0.99 0.005 80);--ae-gris:oklch(0.9 0.005 280);--ae-gris-texte:oklch(0.3 0.01 280)}
+.dark .atelier-ecran{color-scheme:dark;--ae-vert:oklch(0.8 0.15 150);--ae-vert-texte:oklch(0.18 0.03 150);--ae-gris:oklch(0.36 0.01 280);--ae-gris-texte:oklch(0.95 0.005 280)}
+.ae-haut{position:sticky;top:0;z-index:20;flex-shrink:0}
+/* Onglets de métiers d'un poste à plusieurs métiers */
+.ae-metiers{display:flex;gap:8px;padding:8px 32px;background:var(--card);border-bottom:1px solid var(--color-su-filet);overflow-x:auto}
+.ae-metiers button{flex:0 0 auto;min-height:56px;padding:0 18px;display:flex;align-items:center;gap:10px;border-radius:8px;border:2px solid var(--m);background:var(--card);color:var(--m);font-size:18px;font-weight:650;cursor:pointer;white-space:nowrap}
+.ae-metiers button[aria-pressed=true]{background:var(--m);color:var(--primary-foreground)}
+.ae-metiers button b{min-width:30px;padding:2px 8px;border-radius:999px;background:var(--m);color:var(--primary-foreground);font-variant-numeric:tabular-nums;text-align:center}
+.ae-metiers button[aria-pressed=true] b{background:var(--card);color:var(--m)}
+.ae-metiers button:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+/* En-tête du chantier : compteurs et filtre côte à côte */
+.ae-toolbar .ae-toolbar-chantier{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:22px}
+.ae-compteurs{margin-left:auto;display:flex;gap:10px;flex-shrink:0;font-size:18px;font-variant-numeric:tabular-nums}
+.ae-compteurs span{display:flex;align-items:baseline;gap:6px;padding:6px 14px;border-radius:8px;border:2px solid var(--ae-metier);background:var(--card);color:var(--foreground);white-space:nowrap}
+.ae-compteurs span[data-k=terminees]{border-color:var(--ae-vert)}
+.ae-compteurs b{font-size:26px;line-height:1;font-weight:700;color:var(--ae-metier)}.ae-compteurs span[data-k=terminees] b{color:var(--ae-vert)}
+.ae-toolbar .ae-compteurs+.ae-filter{margin-left:0}
+.ae-filter button{min-height:48px;font-size:17px}
+.ae-chantier-select{display:none}
+/* Badge d'état */
+.ae-badge{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;padding:4px 12px;border-radius:999px;border:2px solid transparent;font-size:calc(18px*var(--ae-ob-e,1));line-height:1.25;white-space:nowrap;overflow:hidden}
+.ae-badge b{font-weight:800;letter-spacing:.04em;flex-shrink:0}.ae-badge span{overflow:hidden;text-overflow:ellipsis;font-weight:500}
+.ae-badge svg{width:1.1em;height:1.1em;flex-shrink:0;stroke-width:3}
+.ae-badge[data-etat=a_faire]{border-color:var(--ae-metier);background:var(--card);color:var(--ae-metier)}
+.ae-badge[data-etat=termine]{background:var(--ae-vert);color:var(--ae-vert-texte)}
+.ae-badge[data-etat=attente]{background:var(--ae-gris);color:var(--ae-gris-texte)}
+.ae-metier-ligne{font-size:calc(18px*var(--ae-ob-e,1));font-weight:700;color:var(--ae-metier);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* Chaîne des métiers */
+.ae-chaine{display:flex;flex-wrap:nowrap;gap:0 4px;min-width:0;overflow:hidden;font-size:calc(18px*var(--ae-ob-e,1));line-height:1.35;white-space:nowrap}
+.ae-pastille+.ae-pastille::before{content:'· ';color:var(--muted-foreground);font-weight:400}
+.ae-pastille[data-etat=termine]{color:var(--ae-vert);font-weight:600}.dark .ae-pastille[data-etat=termine]{color:var(--ae-vert)}
+.ae-pastille[data-etat=en_cours]{color:var(--foreground);font-weight:700}
+.ae-pastille[data-etat=a_venir]{color:var(--muted-foreground)}
+.ae-pastille[data-poste=true]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--ae-metier)}
+/* Bouton « Terminer – Métier » : vert foncé, lisible même désactivé */
+.atelier-ecran .ae-done,.ae-ob .ae-done{background:var(--ae-vert);color:var(--ae-vert-texte);font-weight:700;gap:8px;white-space:nowrap}
+.atelier-ecran .ae-done:hover,.ae-ob .ae-done:hover{background:color-mix(in oklch,var(--ae-vert) 88%,black)}
+.atelier-ecran .ae-done:disabled,.ae-ob .ae-done:disabled{opacity:1;background:var(--ae-gris);color:var(--ae-gris-texte);border:2px dashed var(--ae-gris-texte)}
+/* Grande carte */
+.ae-ob .ae-piece{border-left:6px solid var(--ae-metier)}.ae-ob .ae-piece[data-etat=termine]{border-left-color:var(--ae-vert)}.ae-ob .ae-piece[data-etat=attente]{border-left-color:var(--ae-gris-texte)}
+.ae-carte-tete{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:calc(8px*var(--ae-ob-e));min-width:0}
+.ae-ob .ae-piece h3 .ae-code{margin:0 8px 0 0;vertical-align:baseline}
+.ae-ob .ae-piece .ae-chaine{margin-bottom:calc(6px*var(--ae-ob-e))}
+.ae-ob .ae-piece-actions .ae-done{flex:1;min-width:0;margin-left:0;overflow:hidden}.ae-ob .ae-piece-actions .ae-done svg{width:24px;height:24px;flex-shrink:0}
+@media(max-height:820px) and (min-width:701px){.ae-ob .ae-piece h3{-webkit-line-clamp:1}}
+/* Carte moyenne : texte au-dessus, bouton libellé pleine largeur en bas */
+.ae-ob-carte[data-attend]{border-left:1px solid var(--color-su-filet)}
+.ae-ob-carte{border-left:5px solid var(--ae-metier)}.ae-ob-carte[data-etat=termine]{border-left-color:var(--ae-vert);opacity:1}.ae-ob-carte[data-etat=attente]{border-left-color:var(--ae-gris-texte)}
+.ae-ob-moyenne{flex-direction:column;gap:4px}
+.ae-ob-moyenne .ae-ob-fiche{min-height:0;justify-content:flex-start}
+.ae-ob-moyenne .ae-ob-ligne{gap:8px}.ae-ob-moyenne .ae-ob-ligne .ae-metier-ligne{margin-left:auto}.ae-ob-moyenne .ae-badge{padding:1px 10px;flex-shrink:0}
+.ae-ob-moyenne .ae-done{flex:0 0 64px;width:100%;height:64px;min-height:64px;font-size:calc(18px*var(--ae-ob-e));overflow:hidden}
+.ae-ob-moyenne .ae-done svg{width:22px;height:22px;flex-shrink:0}
+.ae-ob-par{flex:0 0 auto;padding:4px 10px 6px;font-size:calc(18px*var(--ae-ob-e));color:var(--ae-vert);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ae-ob-attente{color:var(--ae-gris-texte);font-weight:600}
+/* Tuiles compactes : bouton libellé */
+.ae-ob-tuile .ae-done,.ae-ob-repere .ae-done{flex:0 0 calc(96px*var(--ae-ob-e));width:auto;min-width:72px;flex-direction:column;gap:0;font-size:calc(18px*var(--ae-ob-e));line-height:1.1}
+.ae-ob-tuile .ae-done svg,.ae-ob-repere .ae-done svg{width:26px;height:26px}
+.ae-ob-fait{flex:0 0 calc(96px*var(--ae-ob-e));min-width:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:6px;background:var(--ae-vert);color:var(--ae-vert-texte);font-size:calc(18px*var(--ae-ob-e));font-weight:700;line-height:1.1;align-self:stretch}
+.ae-ob-fait svg{width:26px;height:26px;stroke-width:3}
+/* Fiche */
+.ae-detail-etat{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.ae-detail-etat .ae-badge{font-size:20px;white-space:normal}.ae-detail-etat .ae-metier-ligne{font-size:20px}
+.ae-chain .ae-chaine{flex-wrap:wrap;font-size:20px;gap:4px}
+/* Téléphone : bandeau compact collé en haut, chantiers en liste déroulante, cartes pleine largeur */
+@media(max-width:700px){
+ .atelier-ecran .ae-header{height:auto;min-height:60px;flex-wrap:nowrap;padding:8px 14px;gap:10px}.ae-header>div:first-child{min-width:0;flex:1}
+ .ae-header h1{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ae-header time{font-size:20px;margin-left:0}.ae-header .ae-poste{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .ae-header .ae-state{min-width:0;flex:0 1 auto}.ae-header .ae-state span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:120px}.ae-header .ae-state svg{flex-shrink:0}.ae-header>button{display:none}
+ .ae-planning-active .ae-header{min-height:60px}
+ .ae-metiers{padding:6px 12px}.ae-metiers button{min-height:48px;font-size:16px;padding:0 12px}
+ .ae-chantiers{display:none}
+ .ae-toolbar{gap:10px}
+ .ae-chantier-select{display:block;flex:1 1 100%;min-width:0;min-height:52px;padding:0 12px;border-radius:8px;border:2px solid var(--ae-metier);background:var(--card);color:var(--foreground);font-size:17px;font-weight:600;text-overflow:ellipsis}
+ .ae-toolbar .ae-toolbar-chantier{display:none}
+ .ae-compteurs{margin-left:0;font-size:15px;gap:6px}.ae-compteurs span{padding:4px 10px}.ae-compteurs b{font-size:20px}
+ .ae-toolbar .ae-compteurs+.ae-filter{margin-left:auto}.ae-filter button{min-height:44px;font-size:15px;padding:0 12px}
+ .ae-ob .ae-work-title h2{display:none}.ae-ob .ae-work-title{min-height:0}
+ .ae-ob .ae-piece h3{-webkit-line-clamp:3}.ae-ob .ae-piece p{white-space:normal}
+ .ae-ob .ae-piece .ae-chaine{flex-wrap:wrap}
+ .ae-badge{white-space:normal}.ae-carte-tete{flex-wrap:wrap}
+ .ae-ob .ae-piece-actions .ae-done{min-height:56px;font-size:16px}
+}
+.ae-pastille+.ae-pastille::before{display:inline-block;white-space:pre;text-decoration:none}
+.ae-carte-tete{flex-wrap:wrap;gap:4px 10px}.ae-carte-tete .ae-metier-ligne{margin-left:auto}
+/* Thème sombre choisi pour un poste : les couleurs fixes de l'écran suivent, le bandeau garde son texte clair */
+.dark .atelier-ecran{--color-su-fond:var(--background);--color-su-carte:var(--card);--color-su-filet:var(--border);--color-su-texte:var(--foreground);--color-su-second:var(--muted-foreground);--ae-pointille:var(--border)}
+.dark .atelier-ecran .ae-header{background:color-mix(in oklch,var(--ae-metier) 45%,black);color:oklch(0.98 0.005 80)}
+.dark .atelier-ecran .ae-metiers button[aria-pressed=true],.dark .atelier-ecran .ae-metiers button b{color:oklch(0.16 0.01 280)}

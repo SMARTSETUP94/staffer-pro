@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { FIXTURE_SQL, SEED_SQL, ACTEUR } from './fixture';
 
-// Proposition exacte du réglage « Taille des cartes », sur PostgreSQL jetable ; chaque essai est annulé.
+// Proposition exacte des réglages de poste (taille des cartes, thème) et de la chaîne des métiers, sur PostgreSQL jetable ; chaque essai est annulé.
 let db: PGlite;
 let poste: string;
 const lien = '1'.repeat(64);
@@ -33,7 +33,7 @@ beforeAll(async () => {
  await db.exec(readFileSync('docs/propositions/ecran-lien-permanent-a-approuver.sql', 'utf8'));
  await db.exec(SEED_SQL); await admin();
  await db.query(`SELECT fabrication_ecran_poste_enregistrer(NULL,'Poste antérieur fictif',ARRAY[1])`);
- await db.exec(readFileSync('docs/propositions/ecran-taille-cartes-a-approuver.sql', 'utf8'));
+ await db.exec(readFileSync('docs/propositions/ecran-reglages-chaine-a-approuver.sql', 'utf8'));
 }, 30000);
 beforeEach(async () => {
  await db.exec('BEGIN'); await admin();
@@ -49,34 +49,43 @@ describe('Taille des cartes par poste — SQL proposé exact, données fictives'
   expect(await value<string>(`SELECT taille_cartes result FROM fabrication_ecran_postes WHERE libelle='Poste antérieur fictif'`)).toBe('automatique');
  });
  it('un nouveau poste est en automatique et l’écran lit ce réglage', async () => {
-  expect(await value('SELECT fabrication_ecran_reglages($1) result', [s1])).toEqual({ taille_cartes: 'automatique' });
+  expect(await value('SELECT fabrication_ecran_reglages($1) result', [s1])).toEqual({ taille_cartes: 'automatique', theme: 'clair' });
  });
  it('l’admin force « compacte » puis « grande » : l’écran le lit, sans session révoquée', async () => {
-  await admin(); await db.query('SELECT fabrication_ecran_poste_taille_cartes($1,$2)', [poste, 'compacte']); await service();
-  expect(await value('SELECT fabrication_ecran_reglages($1) result', [s1])).toEqual({ taille_cartes: 'compacte' });
-  await admin(); await db.query('SELECT fabrication_ecran_poste_taille_cartes($1,$2)', [poste, 'grande']); await service();
-  expect(await value('SELECT fabrication_ecran_reglages($1) result', [s1])).toEqual({ taille_cartes: 'grande' });
+  await admin(); await db.query('SELECT fabrication_ecran_poste_reglages($1,$2,\'clair\')', [poste, 'compacte']); await service();
+  expect(await value('SELECT fabrication_ecran_reglages($1) result', [s1])).toEqual({ taille_cartes: 'compacte', theme: 'clair' });
+  await admin(); await db.query('SELECT fabrication_ecran_poste_reglages($1,$2,\'clair\')', [poste, 'grande']); await service();
+  expect(await value('SELECT fabrication_ecran_reglages($1) result', [s1])).toEqual({ taille_cartes: 'grande', theme: 'clair' });
   expect(await value<number>('SELECT count(*)::int result FROM fabrication_ecran_sessions WHERE poste_id=$1 AND revoque_le IS NULL', [poste])).toBe(1);
   expect(await value('SELECT fabrication_ecran_session($1) result', [s1])).toEqual({ poste_id: poste, libelle: 'Menuiserie fictive', metier_ids: [3], vue: 'poste' });
  });
  it('valeur inconnue, poste inconnu et écran d’entrée refusés', async () => {
   await admin();
-  expect(await refuses('SELECT fabrication_ecran_poste_taille_cartes($1,$2)', [poste, 'minuscule'])).toBe(true);
-  expect(await refuses('SELECT fabrication_ecran_poste_taille_cartes($1,NULL)', [poste])).toBe(true);
-  expect(await refuses('SELECT fabrication_ecran_poste_taille_cartes($1,$2)', ['00000000-0000-0000-0000-000000000001', 'grande'])).toBe(true);
+  expect(await refuses('SELECT fabrication_ecran_poste_reglages($1,$2,\'clair\')', [poste, 'minuscule'])).toBe(true);
+  expect(await refuses('SELECT fabrication_ecran_poste_reglages($1,NULL,\'clair\')', [poste])).toBe(true);
+  expect(await refuses('SELECT fabrication_ecran_poste_reglages($1,$2,\'clair\')', ['00000000-0000-0000-0000-000000000001', 'grande'])).toBe(true);
   await db.query('SELECT fabrication_ecran_lien_generer(NULL,$1,true)', [lienEntree]);
   const entree = await value<string>('SELECT id result FROM fabrication_ecran_postes WHERE entree');
-  expect(await refuses('SELECT fabrication_ecran_poste_taille_cartes($1,$2)', [entree, 'grande'])).toBe(true);
+  expect(await refuses('SELECT fabrication_ecran_poste_reglages($1,$2,\'clair\')', [entree, 'grande'])).toBe(true);
   expect(await refuses(`UPDATE fabrication_ecran_postes SET taille_cartes='minuscule' WHERE id=$1`, [poste])).toBe(true);
  });
  it('réglage réservé aux admins ; lecture réservée au service', async () => {
-  await inconnu(); expect(await refuses('SELECT fabrication_ecran_poste_taille_cartes($1,$2)', [poste, 'grande'])).toBe(true);
-  await service(); expect(await refuses('SELECT fabrication_ecran_poste_taille_cartes($1,$2)', [poste, 'grande'])).toBe(true);
-  expect(await value<boolean>(`SELECT has_function_privilege('authenticated','fabrication_ecran_reglages(text)','EXECUTE') OR has_function_privilege('anon','fabrication_ecran_reglages(text)','EXECUTE') OR has_function_privilege('anon','fabrication_ecran_poste_taille_cartes(uuid,text)','EXECUTE') result`)).toBe(false);
+  await inconnu(); expect(await refuses('SELECT fabrication_ecran_poste_reglages($1,$2,\'clair\')', [poste, 'grande'])).toBe(true);
+  await service(); expect(await refuses('SELECT fabrication_ecran_poste_reglages($1,$2,\'clair\')', [poste, 'grande'])).toBe(true);
+  expect(await value<boolean>(`SELECT has_function_privilege('authenticated','fabrication_ecran_reglages(text)','EXECUTE') OR has_function_privilege('anon','fabrication_ecran_reglages(text)','EXECUTE') OR has_function_privilege('anon','fabrication_ecran_poste_reglages(uuid,text,text)','EXECUTE') result`)).toBe(false);
  });
  it('session inconnue ou révoquée : aucun réglage rendu', async () => {
   expect(await refuses('SELECT fabrication_ecran_reglages($1)', [s2])).toBe(true);
   await admin(); await db.query('SELECT fabrication_ecran_poste_revoquer($1,true)', [poste]); await service();
   expect(await refuses('SELECT fabrication_ecran_reglages($1)', [s1])).toBe(true);
+ });
+ it('thème : clair par défaut, « sombre » choisi par l’admin, valeur inconnue refusée, session conservée', async () => {
+  expect(await value<string>(`SELECT theme result FROM fabrication_ecran_postes WHERE libelle='Poste antérieur fictif'`)).toBe('clair');
+  await admin(); await db.query('SELECT fabrication_ecran_poste_reglages($1,$2,$3)', [poste, 'automatique', 'sombre']);
+  expect(await refuses('SELECT fabrication_ecran_poste_reglages($1,$2,$3)', [poste, 'automatique', 'rose'])).toBe(true);
+  expect(await refuses('SELECT fabrication_ecran_poste_reglages($1,$2,NULL)', [poste, 'automatique'])).toBe(true);
+  await service();
+  expect(await value('SELECT fabrication_ecran_reglages($1) result', [s1])).toEqual({ taille_cartes: 'automatique', theme: 'sombre' });
+  expect(await value<number>('SELECT count(*)::int result FROM fabrication_ecran_sessions WHERE poste_id=$1 AND revoque_le IS NULL', [poste])).toBe(1);
  });
 });

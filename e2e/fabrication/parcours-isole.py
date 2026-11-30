@@ -26,14 +26,14 @@ async def main():
    await page.get_by_role('textbox',name='Appairage').fill(fixture['postes'][i]['ticket'])
    await page.get_by_role('button',name='Connecter ce poste').click()
    await expect(page.get_by_role('button',name='Ouvrir 02A')).to_be_visible(timeout=30000)
-   await expect(page.get_by_role('button',name='Terminer 02A')).to_be_enabled()
+   await expect(page.get_by_role('button',name='Terminer – Peinture · 02A')).to_be_enabled()
    cookies=await contexts[i].cookies(BASE)
    cookie=next(c for c in cookies if c['name']=='setup_atelier_session')
    assert cookie['httpOnly'] and cookie['expires']>time.time()+29*86400
    print('Appairage confirmé',fixture['postes'][i]['libelle'],'cookie HttpOnly 30 jours')
   # Session persists after full page navigation, unlike a component-only mock.
   await b.reload(wait_until='domcontentloaded')
-  await expect(b.get_by_role('button',name='Terminer 02A')).to_be_enabled()
+  await expect(b.get_by_role('button',name='Terminer – Peinture · 02A')).to_be_enabled()
   assert await a.locator('.ae-chantier').count()==2
   assert await a.locator('.ae-piece').count()==5
   await a.screenshot(path=str(OUT/'liste-1920.png'))
@@ -55,7 +55,7 @@ async def main():
   await a.get_by_role('button',name='Pièces',exact=True).click()
   # Actual simultaneous browser requests gated on both arrivals at the local server.
   await post(a,'race',{})
-  await asyncio.gather(a.get_by_role('button',name='Terminer 02A').click(),b.get_by_role('button',name='Terminer 02A').click())
+  await asyncio.gather(a.get_by_role('button',name='Terminer – Peinture · 02A').click(),b.get_by_role('button',name='Terminer – Peinture · 02A').click())
   await expect(a.get_by_role('button',name='Ouvrir 02A')).to_have_count(0)
   await expect(b.get_by_role('button',name='Ouvrir 02A')).to_have_count(0)
   evidence=await post(a,'evidence',{})
@@ -72,13 +72,13 @@ async def main():
   await expect(b.get_by_role('button',name='Ouvrir 02A')).to_be_visible()
   print('Validation simultanée : gagnant',winner,'; perdant et relais local confirmés ; annulation dans 6 s relue sur les deux écrans')
   # Separate completion: undo disappears after the six-second window.
-  await a.get_by_role('button',name='Terminer 03A').click()
+  await a.get_by_role('button',name='Terminer – Peinture · 03A').click()
   await expect(b.get_by_text('En direct : 03A terminé sur Peinture 2',exact=True)).to_be_visible()
   await expect(a.get_by_role('button',name='Annuler')).to_be_visible()
   await expect(a.get_by_role('button',name='Annuler')).to_have_count(0,timeout=10000)
   await b.get_by_role('button',name='Tout',exact=True).click()
   await b.get_by_role('button',name='Ouvrir 03A').click()
-  await expect(b.get_by_text('Terminé ✓ · Peinture 2',exact=False)).to_be_visible()
+  await expect(b.get_by_text('par Peinture 2',exact=False).first).to_be_visible()
   print('Délai 6 s écoulé ; état terminé et auteur relus sur Peinture 1')
   # Real bureau components read the same disposable PostgreSQL via bureau RPCs.
   office=await browser.new_context(viewport={'width':1366,'height':1080})
@@ -102,7 +102,7 @@ async def main():
   elapsed=time.monotonic()-start
   assert elapsed<=15.5
   await a.screenshot(path=str(OUT/'revocation-preuve.png'))
-  await expect(b.get_by_text('Terminé ✓ · Peinture 2',exact=False)).to_be_visible()
+  await expect(b.get_by_text('par Peinture 2',exact=False).first).to_be_visible()
   print('Révocation observée après',round(elapsed,2),'s ; second poste toujours actif')
   evidence=await post(b,'evidence',{})
   done=[r for r in evidence['validations'] if r['piece_id']==fixture['piece'] and r['evenement']=='termine' and r['acteur_libelle'].startswith('Peinture')]
