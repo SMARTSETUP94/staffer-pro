@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { screenRequestSchema,ticketAppairage,type ScreenRequest } from './ecran-contracts';
+import { screenRequestSchema,ticketAppairage,jetonLien,etatLienSchema,type ScreenRequest } from './ecran-contracts';
 const metier=z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(9)]);
 const id=z.string().uuid();
 export const identifyScreen=createServerFn({method:'POST'}).handler(async()=>{
@@ -10,14 +10,20 @@ export const identifyScreen=createServerFn({method:'POST'}).handler(async()=>{
 });
 export const pairScreen=createServerFn({method:'POST'}).inputValidator((input:{ticket:string})=>{const ticket=typeof input?.ticket==='string'?ticketAppairage(input.ticket):null;if(!ticket)throw new Error('Appairage expiré, utilisé ou indisponible');return {ticket};}).handler(async({data})=>{
  const {screenWriteGuard,screenCookie}=await import('./ecran-runtime.server');screenWriteGuard();
- const {newScreenToken,hashScreenToken,createScreenGateway}=await import('./ecran-core.server');
+ const {newScreenToken,hashScreenToken,createScreenGateway,ScreenAccessError}=await import('./ecran-core.server');
  const {supabaseAdmin}=await import('@/integrations/supabase/client.server');
  const token=newScreenToken();const hash=await hashScreenToken(token);
- const gateway=createScreenGateway({rpc:async(name,args)=>{const {data,error}=await supabaseAdmin.rpc(name,args as never);if(error)throw new Error('Appairage expiré, utilisé ou indisponible');return data;}});
- await gateway.pair(await hashScreenToken(data.ticket),hash);const identity=await gateway.identity(hash);screenCookie(token);return {identity};
+ const gateway=createScreenGateway({rpc:async(name,args)=>{const {data,error}=await supabaseAdmin.rpc(name as never,args as never);if(error)throw new ScreenAccessError('Appairage expiré, utilisé ou indisponible',error.code);return data as unknown;}});
+ await gateway.pair(await hashScreenToken(data.ticket),hash);const {vue,...identity}=await gateway.session(hash);screenCookie(token);return {identity,vue};
+});
+// Lien permanent : le jeton est le seul secret ; une valeur mal formée n'atteint jamais la base et n'est jamais journalisée.
+export const openScreenLink=createServerFn({method:'POST'}).inputValidator((input:{jeton:string})=>({jeton:typeof input?.jeton==='string'?jetonLien(input.jeton):null})).handler(async({data})=>{
+ if(!data.jeton)return {identity:null,vue:'poste' as const,etat:'revoquee' as const};
+ const {screenOpenLink}=await import('./ecran-runtime.server');
+ return screenOpenLink(data.jeton);
 });
 export const readScreen=createServerFn({method:'POST'}).inputValidator((input:ScreenRequest)=>screenRequestSchema.parse(input)).handler(async({data})=>{
- const {screenContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenContext();
+ const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
  if(data.piece){const detail=await gateway.piece(hash,data.metier,data.piece);const documents=[];
   let total=0;for(let debut=0;debut===0||debut<total;debut+=100){const p=await gateway.documents(hash,data.metier,data.piece,debut);total=p.total;if(total>2000)throw new Error('Trop de documents');documents.push(...p.lignes.map(({storage_path:_,...doc})=>({...doc,url:`/api/public/atelier/document?piece=${data.piece}&metier=${data.metier}&document=${doc.id}`})));}
   return {kind:'piece' as const,detail,documents};
@@ -26,7 +32,7 @@ export const readScreen=createServerFn({method:'POST'}).inputValidator((input:Sc
  return {kind:'chantiers' as const,...await gateway.chantiers(hash,data.metier,data.debut)};
 });
 export const readScreenEvents=createServerFn({method:'POST'}).inputValidator((input:{metier:number;depuis:string})=>z.object({metier,depuis:z.string().datetime()}).parse(input)).handler(async({data})=>{
- const {screenContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenContext();
+ const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
  const events=[];let total=0;for(let debut=0;debut===0||debut<total;debut+=100){const page=await gateway.direct(hash,data.metier,data.depuis,debut);total=page.total;if(total>2000)throw new Error('Trop d’événements');events.push(...page.lignes);}return events;
 });
 export const readScreenPlanning=createServerFn({method:'POST'}).inputValidator((input:{metier:number})=>z.object({metier}).strict().parse(input)).handler(async({data})=>{
@@ -43,18 +49,18 @@ const mutation=z.discriminatedUnion('action',[
 ]);
 export type ScreenMutation=z.infer<typeof mutation>;
 export const mutateScreen=createServerFn({method:'POST'}).inputValidator((input:ScreenMutation)=>mutation.parse(input)).handler(async({data})=>{
- const {screenContext,screenWriteGuard}=await import('./ecran-runtime.server');screenWriteGuard();
- const {hash,gateway}=await screenContext();
+ const {screenPosteContext,screenWriteGuard}=await import('./ecran-runtime.server');screenWriteGuard();
+ const {hash,gateway}=await screenPosteContext();
  if(data.action==='terminer')return {done:await gateway.done(hash,data.metier,data.piece),serverNow:new Date().toISOString()};
  if(data.action==='annuler')await gateway.undo(hash,data.metier,data.piece,data.validation);
  else await gateway.problem(hash,data.metier,data.piece,data.motif,data.note,data.operation);
  return {done:null,serverNow:new Date().toISOString()};
 });
 export const uploadScreenPhoto=createServerFn({method:'POST'}).inputValidator((form:FormData)=>form).handler(async({data})=>{
- const {screenContext,screenWriteGuard}=await import('./ecran-runtime.server');screenWriteGuard();
+ const {screenPosteContext,screenWriteGuard}=await import('./ecran-runtime.server');screenWriteGuard();
  const {checkScreenPhoto}=await import('./ecran-core.server');const file=data.get('file');if(!(file instanceof File))throw new Error('Photo absente');
  const p=z.object({piece:id,affaire:id,metier}).parse({piece:data.get('piece'),affaire:data.get('affaire'),metier:Number(data.get('metier'))});
- const format=await checkScreenPhoto(file);const {hash,gateway,client}=await screenContext();await gateway.piece(hash,p.metier,p.piece);
+ const format=await checkScreenPhoto(file);const {hash,gateway,client}=await screenPosteContext();await gateway.piece(hash,p.metier,p.piece);
  // Verify the supplied affair through the same authorized screen list before deriving a storage path.
  let found=false,total=0;
  for(let debut=0;debut===0||debut<total;debut+=100){const page=await gateway.pieces(hash,p.metier,p.affaire,true,debut);total=page.total;if(total>10000)throw new Error('Liste trop longue');if(page.lignes.some(x=>x.id===p.piece)){found=true;break;}}
@@ -67,19 +73,27 @@ export const uploadScreenPhoto=createServerFn({method:'POST'}).inputValidator((f
 const posteSchema=z.object({id,libelle:z.string(),metier_ids:z.array(metier),actif:z.boolean(),cree_le:z.string(),modifie_le:z.string()});
 export const listScreenAccounts=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async({context})=>{
  const check=await context.supabase.rpc('has_role',{_user_id:context.userId,_role:'admin'});if(check.error||!check.data)throw new Error('Administrateur requis');
- const {data,error}=await context.supabase.from('fabrication_ecran_postes').select('id,libelle,metier_ids,actif,cree_le,modifie_le').order('libelle').order('id').limit(200);if(error)throw new Error('Lecture des postes impossible');return z.array(posteSchema).parse(data);
+ const {data,error}=await context.supabase.from('fabrication_ecran_postes').select('id,libelle,metier_ids,actif,cree_le,modifie_le').order('libelle').order('id').limit(200);if(error)throw new Error('Lecture des postes impossible');
+ // État des liens permanents ; null tant que la migration du lien permanent n'est pas appliquée.
+ const etat=await context.supabase.rpc('fabrication_ecran_liens_etat' as never);
+ const liens=etat.error?null:z.array(etatLienSchema).parse(etat.data);
+ return {postes:z.array(posteSchema).parse(data),liens};
 });
 const accountMutation=z.discriminatedUnion('action',[
  z.object({action:z.literal('enregistrer'),poste:id.nullable(),libelle:z.string().trim().min(1).max(80),metiers:z.array(metier).min(1).max(6)}),
  z.object({action:z.literal('revoquer'),poste:id,desactiver:z.boolean()}),
  z.object({action:z.literal('appairage'),poste:id}),
+ z.object({action:z.literal('lien'),poste:id.nullable()}),
 ]);
 export type AccountMutation=z.infer<typeof accountMutation>;
 export const editScreenAccount=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:AccountMutation)=>accountMutation.parse(input)).handler(async({context,data})=>{
- if(data.action==='enregistrer'){const res=await context.supabase.rpc('fabrication_ecran_poste_enregistrer',{_poste:data.poste,_libelle:data.libelle,_metiers:data.metiers} as never);if(res.error)throw new Error('Création/modification refusée');return {ticket:null,expire:null};}
- if(data.action==='revoquer'){const res=await context.supabase.rpc('fabrication_ecran_poste_revoquer',{_poste:data.poste,_desactiver:data.desactiver});if(res.error)throw new Error('Révocation refusée');return {ticket:null,expire:null};}
- const {newScreenToken,hashScreenToken}=await import('./ecran-core.server');const ticket=newScreenToken();
- const res=await context.supabase.rpc('fabrication_ecran_appairage_creer',{_poste:data.poste,_empreinte:await hashScreenToken(ticket)});if(res.error)throw new Error('Appairage refusé');return {ticket,expire:z.string().parse(res.data)};
+ if(data.action==='enregistrer'){const res=await context.supabase.rpc('fabrication_ecran_poste_enregistrer',{_poste:data.poste,_libelle:data.libelle,_metiers:data.metiers} as never);if(res.error)throw new Error('Création/modification refusée');return {ticket:null,expire:null,jeton:null};}
+ if(data.action==='revoquer'){const res=await context.supabase.rpc('fabrication_ecran_poste_revoquer',{_poste:data.poste,_desactiver:data.desactiver});if(res.error)throw new Error('Révocation refusée');return {ticket:null,expire:null,jeton:null};}
+ const {newScreenToken,hashScreenToken}=await import('./ecran-core.server');
+ // Lien permanent (poste null : écran d'entrée) : le jeton n'est renvoyé qu'ici, une fois ; la base n'en reçoit que l'empreinte.
+ if(data.action==='lien'){const jeton=newScreenToken();const res=await context.supabase.rpc('fabrication_ecran_lien_generer' as never,{_poste:data.poste,_empreinte:await hashScreenToken(jeton),_entree:data.poste===null} as never);if(res.error)throw new Error('Lien refusé');return {ticket:null,expire:null,jeton};}
+ const ticket=newScreenToken();
+ const res=await context.supabase.rpc('fabrication_ecran_appairage_creer',{_poste:data.poste,_empreinte:await hashScreenToken(ticket)});if(res.error)throw new Error('Appairage refusé');return {ticket,expire:z.string().parse(res.data),jeton:null};
 });
 export const saveScreenDescription=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:{piece:string;description:string})=>z.object({piece:id,description:z.string().max(1000)}).parse(input)).handler(async({context,data})=>{
  const res=await context.supabase.rpc('fabrication_description_enregistrer',{_piece:data.piece,_description:data.description});if(res.error)throw new Error('Description non enregistrée');return {saved:true};

@@ -1,34 +1,8 @@
-import { useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
-import { useQuery,useQueryClient } from '@tanstack/react-query';
-import { useServerFn } from '@tanstack/react-start';
-import { Monitor,Plus,Pencil,QrCode,ShieldOff,RefreshCw,Copy,Search } from 'lucide-react';
-import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription } from '@/components/ui/dialog';
-import { ATELIER_METIERS } from '@/lib/fabrication/contracts';
-import { MetierPicker } from '@/components/fabrication-bureau/MetierPicker';
-import { listScreenAccounts,editScreenAccount,type AccountMutation } from '@/lib/fabrication/ecran.functions';
+import { ComptesEcran } from '@/components/atelier-ecran/ComptesEcran';
 import { requireCapability } from '@/lib/capability-guard';
 export const Route=createFileRoute('/_app/parametres/comptes-ecran')({
  beforeLoad:()=>requireCapability('section.admin'),
- head:()=>({meta:[{title:'Comptes écran atelier — Paramètres Setup Paris'},{name:'description',content:'Gestion administrateur des postes écran atelier et de leur appairage.'},{property:'og:title',content:'Comptes écran atelier — Setup Paris'},{property:'og:description',content:'Postes, métiers et révocation des sessions écran atelier.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}]}),
- component:Accounts,
+ head:()=>({meta:[{title:'Comptes écran atelier — Paramètres Setup Paris'},{name:'description',content:'Gestion administrateur des postes écran atelier, de leur lien permanent et de leur appairage.'},{property:'og:title',content:'Comptes écran atelier — Setup Paris'},{property:'og:description',content:'Postes, métiers, liens permanents et révocation des sessions écran atelier.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}]}),
+ component:ComptesEcran,
 });
-function Accounts(){
- const read=useServerFn(listScreenAccounts);const edit=useServerFn(editScreenAccount);const qc=useQueryClient();
- const q=useQuery({queryKey:['fabrication-ecran-comptes'],queryFn:()=>read()});
- const [search,setSearch]=useState('');const [form,setForm]=useState<{id:string|null;libelle:string;metiers:(1|2|3|4|5|9)[]}|null>(null);const [busy,setBusy]=useState(false);
- const [confirmation,setConfirmation]=useState<{id:string;libelle:string;desactiver:boolean}|null>(null);const [link,setLink]=useState<{url:string;qr:string;expire:string}|null>(null);
- async function perform(data:AccountMutation){setBusy(true);try{const result=await edit({data});await qc.invalidateQueries({queryKey:['fabrication-ecran-comptes']});
- if(result.ticket&&result.expire){const url=`${window.location.origin}/atelier-ecran#appairage=${result.ticket}`;const QR=await import('qrcode');setLink({url,qr:await QR.toDataURL(url,{width:280,margin:2}),expire:result.expire});}
- else{setForm(null);setConfirmation(null);toast.success(data.action==='enregistrer'?'Poste enregistré':'Sessions révoquées');}
- }catch{toast.error('Opération refusée ou indisponible');}finally{setBusy(false);}}
- return <main className="p-4 md:p-6 space-y-6"><header className="flex flex-wrap items-center justify-between gap-4"><div><span className="text-xs font-semibold text-muted-foreground">PARAMÈTRES</span><h1 className="text-2xl font-semibold flex items-center gap-3"><Monitor/>Comptes écran atelier</h1></div><Button onClick={()=>setForm({id:null,libelle:'',metiers:[]})}><Plus/>Nouveau poste</Button></header><div className="relative max-w-md"><Search className="absolute left-3 top-3 size-4 text-muted-foreground"/><Input className="pl-9" placeholder="Rechercher un poste…" aria-label="Rechercher un poste" value={search} onChange={e=>setSearch(e.target.value)}/></div>
- <div className="divide-y border-y">{q.data?.filter(p=>p.libelle.toLowerCase().includes(search.toLowerCase())).map(p=><div key={p.id} className="flex flex-wrap items-center gap-4 py-5"><Monitor className="text-muted-foreground"/><div className="flex-1 min-w-48"><h2 className="font-semibold">{p.libelle}</h2><div className="flex flex-wrap gap-2 mt-2 text-sm">{p.metier_ids.map(m=><span key={m} className={ATELIER_METIERS.find(x=>x.id===m)?.couleur}>{ATELIER_METIERS.find(x=>x.id===m)?.nom}</span>)}<span className={p.actif?'text-success':'text-muted-foreground'}>· {p.actif?'Actif':'Désactivé'}</span></div></div><div className="flex gap-2"><Button variant="outline" size="icon" aria-label={`Modifier ${p.libelle}`} title="Modifier le poste" disabled={busy} onClick={()=>setForm({id:p.id,libelle:p.libelle,metiers:p.metier_ids})}><Pencil/></Button><Button variant="outline" disabled={busy||!p.actif} onClick={()=>{void perform({action:'appairage',poste:p.id});}}><QrCode/>Appairer</Button><Button variant="outline" size="icon" aria-label={`${p.actif?'Désactiver':'Réactiver'} ${p.libelle}`} title={p.actif?'Désactiver et révoquer les sessions':'Réactiver'} disabled={busy} onClick={()=>setConfirmation({id:p.id,libelle:p.libelle,desactiver:p.actif})}>{p.actif?<ShieldOff/>:<RefreshCw/>}</Button></div></div>)}{q.isPending&&<p className="py-8 text-muted-foreground">Chargement…</p>}{q.error&&<p role="alert" className="py-8 text-destructive">{q.error.message}</p>}{q.data?.length===0&&<p className="py-10 text-muted-foreground">Aucun poste créé.</p>}</div>
- <Dialog open={Boolean(form)} onOpenChange={open=>{if(!open&&!busy)setForm(null);}}><DialogContent><DialogHeader><DialogTitle>{form?.id?'Modifier le poste':'Nouveau poste écran'}</DialogTitle></DialogHeader>{form&&<><label className="text-sm">Nom du poste<Input value={form.libelle} onChange={e=>setForm({...form,libelle:e.target.value})} maxLength={80} aria-label="Nom du poste"/></label><div><h3 className="text-sm mb-3">Métiers du poste</h3><MetierPicker value={form.metiers} onChange={metiers=>setForm({...form,metiers})} disabled={busy}/></div><Button disabled={busy||!form.libelle.trim()||form.metiers.length===0} onClick={()=>{void perform({action:'enregistrer',poste:form.id,libelle:form.libelle,metiers:form.metiers});}}>Enregistrer</Button></>}</DialogContent></Dialog>
- <Dialog open={Boolean(confirmation)} onOpenChange={open=>{if(!open&&!busy)setConfirmation(null);}}><DialogContent><DialogHeader><DialogTitle>{confirmation?.desactiver?'Désactiver':'Réactiver'} {confirmation?.libelle} ?</DialogTitle><DialogDescription>{confirmation?.desactiver?'Toutes ses tablettes seront déconnectées.':'Un nouvel appairage sera nécessaire ; les anciennes sessions restent révoquées.'}</DialogDescription></DialogHeader><Button variant={confirmation?.desactiver?'destructive':'default'} disabled={busy} onClick={()=>{if(confirmation)void perform({action:'revoquer',poste:confirmation.id,desactiver:confirmation.desactiver});}}>{confirmation?.desactiver?'Désactiver et révoquer':'Réactiver'}</Button></DialogContent></Dialog>
- <Dialog open={Boolean(link)} onOpenChange={open=>{if(!open)setLink(null);}}><DialogContent><DialogHeader><DialogTitle>Appairage du poste</DialogTitle><DialogDescription>Usage unique · expire à {link?new Date(link.expire).toLocaleTimeString('fr-FR'):''}</DialogDescription></DialogHeader>{link&&<><img className="mx-auto" src={link.qr} alt="QR d’appairage du poste" width={280} height={280}/><Button variant="outline" onClick={()=>{void navigator.clipboard.writeText(link.url).then(()=>toast.success('Lien copié'));}}><Copy/>Copier le lien d’appairage</Button></>}</DialogContent></Dialog>
- </main>;
-}

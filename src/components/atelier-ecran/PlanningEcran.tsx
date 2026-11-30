@@ -7,14 +7,14 @@ import {
   PLANNING_BADGE_CHEF_ACTIF, PLANNING_PAGE_MS, PLANNING_PAUSE_MS, PLANNING_ROW_ATELIER_PX, type PersonneGrille,
 } from '@/lib/fabrication/ecran-planning-grille';
 
-type Props = { planning: ScreenPlanning | undefined; metier: number; today: string; loading: boolean; error: Error | null; tout: boolean; onToutChange: (tout: boolean) => void };
+type Props = { planning: ScreenPlanning | undefined; metier: number; today: string; loading: boolean; error: Error | null; tout: boolean; onToutChange: (tout: boolean) => void; /** Écran d'entrée : toujours « tout l'atelier », sans bascule. */ figee?: boolean };
 
 // Les dates du planning sont des jours civils de Paris (calculés par le serveur) : on les formate à midi UTC, sans dépendre du fuseau du navigateur.
 const jourNom = (date: string, court: boolean) => new Intl.DateTimeFormat('fr-FR', { weekday: court ? 'short' : 'long', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 const jourDate = (date: string, court: boolean) => new Intl.DateTimeFormat('fr-FR', court ? { day: 'numeric', timeZone: 'UTC' } : { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 const estWeekend = (date: string) => [0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay());
 
-export function PlanningEcran({ planning, metier, today, loading, error, tout, onToutChange }: Props) {
+export function PlanningEcran({ planning, metier, today, loading, error, tout, onToutChange, figee }: Props) {
   const [page, setPage] = useState(0);
   const [manuel, setManuel] = useState(false);
   const [touche, setTouche] = useState(false);
@@ -90,7 +90,7 @@ export function PlanningEcran({ planning, metier, today, loading, error, tout, o
       onPointerDownCapture={e => toucher(e.target)} onKeyDownCapture={e => toucher(e.target)}>
       <div className="ae-pl-bar">
         <h2>{tout ? 'Qui est où – Atelier' : `Planning · ${metierPlanning(metier).nom}`}</h2>
-        <Button variant={tout ? 'default' : 'outline'} aria-pressed={tout} onClick={() => onToutChange(!tout)}>{tout ? 'Ce métier' : 'Tout l’atelier'}</Button>
+        {!figee && <Button variant={tout ? 'default' : 'outline'} aria-pressed={tout} onClick={() => onToutChange(!tout)}>{tout ? 'Ce métier' : 'Tout l’atelier'}</Button>}
         {pages.length > 1 && (
           <div className="ae-pl-pages">
             <Button variant="ghost" size="icon" aria-label="Page précédente" onClick={() => aller(-1)}><ChevronLeft /></Button>

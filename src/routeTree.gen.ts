@@ -135,6 +135,7 @@ import { Route as AppParametresUtilisateursRouteImport } from './routes/_app.par
 import { Route as AppRhIndexRouteImport } from './routes/_app.rh.index'
 import { Route as AppRhContratsRouteImport } from './routes/_app.rh.contrats'
 import { Route as AppStaffingPlanIdRouteImport } from './routes/_app.staffing.$planId'
+import { Route as AtelierEcranLJetonRouteImport } from './routes/atelier-ecran_.l.$jeton'
 import { Route as AppAffairesAffaireIdIndexRouteImport } from './routes/_app.affaires.$affaireId.index'
 import { Route as AppAffairesAffaireIdCastingRouteImport } from './routes/_app.affaires.$affaireId.casting'
 import { Route as AppAffairesAffaireIdDevisRouteImport } from './routes/_app.affaires.$affaireId.devis'
@@ -814,6 +815,11 @@ const AppStaffingPlanIdRoute = AppStaffingPlanIdRouteImport.update({
   path: '/staffing/$planId',
   getParentRoute: () => AppRoute,
 } as any)
+const AtelierEcranLJetonRoute = AtelierEcranLJetonRouteImport.update({
+  id: '/atelier-ecran_/l/$jeton',
+  path: '/atelier-ecran/l/$jeton',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAffairesAffaireIdIndexRoute =
   AppAffairesAffaireIdIndexRouteImport.update({
     id: '/',
@@ -1093,6 +1099,7 @@ export interface FileRoutesByFullPath {
   '/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/rh/contrats': typeof AppRhContratsRoute
   '/staffing/$planId': typeof AppStaffingPlanIdRoute
+  '/atelier-ecran/l/$jeton': typeof AtelierEcranLJetonRoute
   '/affaires/': typeof AppAffairesIndexRoute
   '/devis-staffing/': typeof AppDevisStaffingIndexRoute
   '/devis/': typeof AppDevisIndexRoute
@@ -1244,6 +1251,7 @@ export interface FileRoutesByTo {
   '/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/rh/contrats': typeof AppRhContratsRoute
   '/staffing/$planId': typeof AppStaffingPlanIdRoute
+  '/atelier-ecran/l/$jeton': typeof AtelierEcranLJetonRoute
   '/affaires': typeof AppAffairesIndexRoute
   '/devis-staffing': typeof AppDevisStaffingIndexRoute
   '/devis': typeof AppDevisIndexRoute
@@ -1400,6 +1408,7 @@ export interface FileRoutesById {
   '/_app/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/_app/rh/contrats': typeof AppRhContratsRoute
   '/_app/staffing/$planId': typeof AppStaffingPlanIdRoute
+  '/atelier-ecran_/l/$jeton': typeof AtelierEcranLJetonRoute
   '/_app/affaires/': typeof AppAffairesIndexRoute
   '/_app/devis-staffing/': typeof AppDevisStaffingIndexRoute
   '/_app/devis/': typeof AppDevisIndexRoute
@@ -1556,6 +1565,7 @@ export interface FileRouteTypes {
     | '/parametres/utilisateurs'
     | '/rh/contrats'
     | '/staffing/$planId'
+    | '/atelier-ecran/l/$jeton'
     | '/affaires/'
     | '/devis-staffing/'
     | '/devis/'
@@ -1707,6 +1717,7 @@ export interface FileRouteTypes {
     | '/parametres/utilisateurs'
     | '/rh/contrats'
     | '/staffing/$planId'
+    | '/atelier-ecran/l/$jeton'
     | '/affaires'
     | '/devis-staffing'
     | '/devis'
@@ -1862,6 +1873,7 @@ export interface FileRouteTypes {
     | '/_app/parametres/utilisateurs'
     | '/_app/rh/contrats'
     | '/_app/staffing/$planId'
+    | '/atelier-ecran_/l/$jeton'
     | '/_app/affaires/'
     | '/_app/devis-staffing/'
     | '/_app/devis/'
@@ -1915,6 +1927,7 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthSetPasswordRoute: typeof AuthSetPasswordRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  AtelierEcranLJetonRoute: typeof AtelierEcranLJetonRoute
   ApiPublicAtelierDirectRoute: typeof ApiPublicAtelierDirectRoute
   ApiPublicAtelierDocumentRoute: typeof ApiPublicAtelierDocumentRoute
   ApiPublicHooksPollSharedInboxesRoute: typeof ApiPublicHooksPollSharedInboxesRoute
@@ -2806,6 +2819,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStaffingPlanIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/atelier-ecran_/l/$jeton': {
+      id: '/atelier-ecran_/l/$jeton'
+      path: '/atelier-ecran/l/$jeton'
+      fullPath: '/atelier-ecran/l/$jeton'
+      preLoaderRoute: typeof AtelierEcranLJetonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/affaires/$affaireId/': {
       id: '/_app/affaires/$affaireId/'
       path: '/'
@@ -3355,6 +3375,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSetPasswordRoute: AuthSetPasswordRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  AtelierEcranLJetonRoute: AtelierEcranLJetonRoute,
   ApiPublicAtelierDirectRoute: ApiPublicAtelierDirectRoute,
   ApiPublicAtelierDocumentRoute: ApiPublicAtelierDocumentRoute,
   ApiPublicHooksPollSharedInboxesRoute: ApiPublicHooksPollSharedInboxesRoute,

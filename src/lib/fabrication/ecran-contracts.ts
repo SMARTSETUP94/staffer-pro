@@ -44,3 +44,22 @@ export function ticketAppairage(saisie: string): string | null {
  const lien = /[#?&]appairage=([0-9a-f]{64})(?![0-9a-f])/i.exec(valeur);
  return lien?.[1]?.toLowerCase() ?? null;
 }
+/** Vue d'une session : « atelier » = écran d'entrée « Qui est où – Atelier », planning seul, aucune validation. */
+export const vueSessionSchema = z.enum(['poste','atelier']);
+export type VueSession = z.infer<typeof vueSessionSchema>;
+export const sessionSchema = identitySchema.extend({vue:vueSessionSchema}).strict();
+/** Jeton d'un lien permanent (256 bits en hexadécimal) ; null si la valeur n'en est pas un : rien n'est alors envoyé à la base. */
+export function jetonLien(valeur: string): string | null {
+ return /^[0-9a-f]{64}$/.test(valeur) ? valeur : null;
+}
+export const cheminLienEcran=(jeton:string)=>`/atelier-ecran/l/${jeton}`;
+/** Navigateur résumé pour le journal des ouvertures : famille et appareil seulement, jamais l'en-tête complet. */
+export function resumeNavigateur(agent: string | null | undefined): string {
+ const u=(agent??'').slice(0,400);
+ const nav=/Edg(e|A|iOS)?\//.test(u)?'Edge':/SamsungBrowser\//.test(u)?'Samsung Internet':/Firefox\/|FxiOS\//.test(u)?'Firefox':/OPR\//.test(u)?'Opera':/Chrome\/|CriOS\//.test(u)?'Chrome':/Safari\//.test(u)?'Safari':'Navigateur inconnu';
+ const appareil=/iPad/.test(u)?'iPad':/iPhone/.test(u)?'iPhone':/Tizen|Web0S|SMART-TV|SmartTV/i.test(u)?'Téléviseur':/Android/.test(u)?(/Mobile/.test(u)?'Android':'Tablette Android'):/Windows/.test(u)?'Windows':/CrOS/.test(u)?'ChromeOS':/Macintosh|Mac OS X/.test(u)?'Mac':/Linux/.test(u)?'Linux':'';
+ return appareil?`${nav} · ${appareil}`:nav;
+}
+export const etatLienSchema = z.object({poste_id:z.string().uuid(),libelle:z.string(),actif:z.boolean(),entree:z.boolean(),lien_cree_le:nullable,sessions_ouvertes:z.coerce.number(),ouvertures:z.array(z.object({le:z.string(),navigateur:nullable}).strict())}).strict();
+export type EtatLien = z.infer<typeof etatLienSchema>;
+export const AVERTISSEMENT_LIEN='Toute personne qui a ce lien voit l’écran et peut valider des pièces. Ne le partagez qu’avec l’atelier. Régénérez-le en cas de doute.';

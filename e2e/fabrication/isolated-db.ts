@@ -18,7 +18,7 @@ export async function createIsolatedDatabase(root: string) {
     CREATE TABLE realtime.test_events(topic text,event text,payload jsonb,private boolean);
     CREATE FUNCTION realtime.send(payload jsonb,event text,topic text,private boolean)
       RETURNS void LANGUAGE sql AS $$INSERT INTO realtime.test_events VALUES(topic,event,payload,private)$$;`);
-  for (const file of ['fabrication-etape-1-v2.sql','fabrication-etape-2.sql','fabrication-badges-sources.sql','fabrication-ecran-planning-additif.sql','fabrication-ecran-planning-couleur-chef-additif.sql','ecran-apercu-a-approuver.sql']) {
+  for (const file of ['fabrication-etape-1-v2.sql','fabrication-etape-2.sql','fabrication-badges-sources.sql','fabrication-ecran-planning-additif.sql','fabrication-ecran-planning-couleur-chef-additif.sql','ecran-apercu-a-approuver.sql','ecran-lien-permanent-a-approuver.sql']) {
     await db.exec(readFileSync(resolve(root, 'docs/propositions', file), 'utf8'));
   }
   // Migration 0168 exécutée telle quelle : les déclencheurs écrivent leurs signaux dans realtime.test_events.
@@ -38,7 +38,7 @@ export async function createIsolatedDatabase(root: string) {
       // Only a plain JSON DTO crosses the local HTTP boundary, never a PGlite result/stream.
       return JSON.parse(JSON.stringify(row.result)) as unknown;
     });
-    if (/terminer|annuler|signaler|revoquer|traiter/.test(name)) listeners.forEach(fn => fn());
+    if (/terminer|annuler|signaler|revoquer|traiter|lien_generer/.test(name)) listeners.forEach(fn => fn());
     return result;
   }
   const gateway = createScreenGateway({rpc: (name,args) => rpc(name,args)});

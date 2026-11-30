@@ -4,7 +4,7 @@ export const Route=createFileRoute('/api/public/atelier/document')({server:{hand
  try {
   const params=Object.fromEntries(new URL(request.url).searchParams);
   const input=z.object({piece:z.string().uuid(),document:z.string().uuid(),metier:z.coerce.number().int().refine(n=>[1,2,3,4,5,9].includes(n))}).parse(params);
-  const {screenContext}=await import('@/lib/fabrication/ecran-runtime.server');const {hash,gateway,client}=await screenContext();
+  const {screenPosteContext}=await import('@/lib/fabrication/ecran-runtime.server');const {hash,gateway,client}=await screenPosteContext();
   let document:Awaited<ReturnType<typeof gateway.documents>>['lignes'][number]|undefined,total=0;
   for(let debut=0;debut===0||debut<total;debut+=100){const p=await gateway.documents(hash,input.metier,input.piece,debut);total=p.total;if(total>2000)throw new Error('Trop de documents');document=p.lignes.find(d=>d.id===input.document);if(document)break;}
   if(!document)return new Response('Document non rattaché',{status:404,headers:{'Cache-Control':'no-store'}});

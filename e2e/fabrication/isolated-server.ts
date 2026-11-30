@@ -8,7 +8,7 @@ import { jsPDF } from 'jspdf';
 import { createIsolatedDatabase,AFFAIRE,DOCUMENT } from './isolated-db';
 import { hashScreenToken,newScreenToken } from '../../src/lib/fabrication/ecran-core.server';
 import { screenLiveStream } from '../../src/lib/fabrication/ecran-live.server';
-import { screenRequestSchema } from '../../src/lib/fabrication/ecran-contracts';
+import { screenRequestSchema,jetonLien,resumeNavigateur } from '../../src/lib/fabrication/ecran-contracts';
 import { createApercuGateway } from '../../src/lib/fabrication/apercu-gateway';
 import { fabricationSchema,heuresSchema,historiqueSchema,documentSchema,signalementSchema } from '../../src/lib/fabrication/contracts';
 import { z } from 'zod';
@@ -41,7 +41,9 @@ const server=await createServer({
       if(!url.pathname.startsWith('/__recette/')&&!url.pathname.startsWith('/api/public/atelier/'))return next();
       const json=(data:unknown,status=200)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(data));};
       const hash=async()=>{const token=(req.headers.cookie??'').split(';').map(x=>x.trim()).find(x=>x.startsWith('setup_atelier_session='))?.slice('setup_atelier_session='.length);if(!token)throw new Error('Session absente');return hashScreenToken(token);};
-      const context=async()=>{const h=await hash();return {h,identity:await bank.gateway.identity(h)};};
+      const context=async()=>{const h=await hash();const {vue,...identity}=await bank.gateway.session(h);return {h,identity,vue};};
+      // Comme screenPosteContext en production : l'écran d'entrée n'a accès qu'au planning.
+      const poste=async()=>{const c=await context();if(c.vue!=='poste')throw new Error('Écran d’entrée : planning uniquement');return c;};
       try{
         if(url.pathname==='/api/public/atelier/direct'){
           const {h,identity}=await context();const metier=Number(url.searchParams.get('metier'));
@@ -52,7 +54,7 @@ const server=await createServer({
           const reader=stream.getReader();while(true){const chunk=await reader.read();if(chunk.done)break;res.write(chunk.value);}res.end();return;
         }
         if(url.pathname==='/api/public/atelier/document'){
-          const {h}=await context();const piece=url.searchParams.get('piece')??'';const docs=await bank.gateway.documents(h,Number(url.searchParams.get('metier')),piece);
+          const {h}=await poste();const piece=url.searchParams.get('piece')??'';const docs=await bank.gateway.documents(h,Number(url.searchParams.get('metier')),piece);
           if(!docs.lignes.some(d=>d.id===url.searchParams.get('document')))throw new Error('Document refusé');
           res.setHeader('Content-Type','application/pdf');res.setHeader('Cache-Control','no-store');res.setHeader('Content-Disposition','inline; filename="02A-plan-fictif.pdf"');res.end(pdfBytes);return;
         }
@@ -76,10 +78,31 @@ const server=await createServer({
         if(name==='revoke'){await bank.rpc('fabrication_ecran_poste_revoquer',{_poste:d.poste,_desactiver:true},true);json({ok:true});return;}
         if(name==='evidence'){json({apercuLectures,ecritures:(await bank.db.query(`SELECT ((SELECT count(*) FROM fabrication_journal)+(SELECT count(*) FROM fabrication_ecran_sessions)+(SELECT count(*) FROM fabrication_signalements))::int n`)).rows[0],mutations,validations:(await bank.db.query(`SELECT piece_id,acteur_libelle,evenement,reference_operation FROM fabrication_journal WHERE evenement IN ('termine','annule','signalement') ORDER BY survenu_le`)).rows,signals:(await bank.db.query('SELECT id,piece_id,motif,note,traite_le FROM fabrication_signalements')).rows});return;}
         if(name==='pairScreen'){
-          const token=newScreenToken();const h=await hashScreenToken(token);await bank.gateway.pair(await hashScreenToken(d.ticket),h);const identity=await bank.gateway.identity(h);
-          res.setHeader('Set-Cookie',`setup_atelier_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`);json({identity});return;
+          const token=newScreenToken();const h=await hashScreenToken(token);await bank.gateway.pair(await hashScreenToken(d.ticket),h);const {vue,...identity}=await bank.gateway.session(h);
+          res.setHeader('Set-Cookie',`setup_atelier_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`);json({identity,vue});return;
         }
-        if(name==='identifyScreen'){try{json({identity:(await context()).identity,etat:'active'});}catch{json({identity:null,etat:(req.headers.cookie??'').includes('setup_atelier_session=')?'revoquee':'absente'});}return;}
+        // Lien permanent : même enchaînement que screenOpenLink (reprise de la session du lien, sinon nouvelle session journalisée).
+        if(name==='openScreenLink'){
+          const jeton=jetonLien(String(d.jeton??''));if(!jeton){json({identity:null,vue:'poste',etat:'revoquee'});return;}
+          const actuel=(req.headers.cookie??'').split(';').map(x=>x.trim()).find(x=>x.startsWith('setup_atelier_session='))?.slice('setup_atelier_session='.length)??null;
+          try{const nouveau=newScreenToken();const o=await bank.gateway.openLink(await hashScreenToken(jeton),actuel?await hashScreenToken(actuel):null,await hashScreenToken(nouveau),resumeNavigateur(req.headers['user-agent']));
+            const token=o.nouvelle||!actuel?nouveau:actuel;const {vue,...identity}=await bank.gateway.session(await hashScreenToken(token));
+            res.setHeader('Set-Cookie',`setup_atelier_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`);json({identity,vue,etat:'active'});
+          }catch{json({identity:null,vue:'poste',etat:'revoquee'});}
+          return;
+        }
+        if(name==='listScreenAccounts'){
+          const postes=(await bank.db.query('SELECT id,libelle,metier_ids,actif,cree_le,modifie_le FROM fabrication_ecran_postes ORDER BY libelle,id')).rows;
+          json(JSON.parse(JSON.stringify({postes,liens:await bank.rpc('fabrication_ecran_liens_etat',{},true)})));return;
+        }
+        if(name==='editScreenAccount'){
+          if(d.action==='lien'){const jeton=newScreenToken();await bank.rpc('fabrication_ecran_lien_generer',{_poste:d.poste,_empreinte:await hashScreenToken(jeton),_entree:d.poste===null},true);json({ticket:null,expire:null,jeton});return;}
+          if(d.action==='revoquer'){await bank.rpc('fabrication_ecran_poste_revoquer',{_poste:d.poste,_desactiver:d.desactiver},true);json({ticket:null,expire:null,jeton:null});return;}
+          if(d.action==='enregistrer'){await bank.rpc('fabrication_ecran_poste_enregistrer',{_poste:d.poste,_libelle:d.libelle,_metiers:d.metiers},true);json({ticket:null,expire:null,jeton:null});return;}
+          throw new Error('Action hors périmètre');
+        }
+        if(name==='journal-liens'){json((await bank.db.query(`SELECT p.libelle poste,s.navigateur,s.revoque_le IS NOT NULL revoquee,s.lien_id IS NOT NULL par_lien FROM fabrication_ecran_sessions s JOIN fabrication_ecran_postes p ON p.id=s.poste_id ORDER BY s.cree_le`)).rows);return;}
+        if(name==='identifyScreen'){try{const c=await context();json({identity:c.identity,vue:c.vue,etat:'active'});}catch{json({identity:null,vue:'poste',etat:(req.headers.cookie??'').includes('setup_atelier_session=')?'revoquee':'absente'});}return;}
         const admin=(rpc:string,args:Record<string,unknown>)=>bank.rpc(rpc,args,true);
         if(name==='lireFabrication'){
           const fab=fabricationSchema.parse(await admin('fabrication_lire',{_affaire:d.affaireId,_debut:0,_limite:200}));
@@ -114,7 +137,7 @@ const server=await createServer({
           if(data.affaire){json({kind:'pieces',...await apercu.pieces(data.metier,data.affaire,data.tout,data.debut)});return;}
           json({kind:'chantiers',...await apercu.chantiers(data.metier,data.debut)});return;
         }
-        const {h}=await context();
+        const {h}=name==='readScreenPlanning'?await context():await poste();
         if(name==='readScreen'){
           const data=screenRequestSchema.parse(d);
           if(data.piece){const detail=await bank.gateway.piece(h,data.metier,data.piece);const docs=await bank.gateway.documents(h,data.metier,data.piece);json({kind:'piece',detail,documents:docs.lignes.map(({storage_path:_,...doc})=>({...doc,url:`/api/public/atelier/document?piece=${data.piece}&metier=${data.metier}&document=${doc.id}`}))});return;}

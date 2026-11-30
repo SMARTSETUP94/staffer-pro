@@ -37,3 +37,6 @@ Le relais SSE de production est utilisé, mais ses abonnements Cloud sont rempla
 ## Aperçu des écrans et champ d'appairage
 
 `python3 e2e/fabrication/apercu-ecrans-isole.py` (banc redémarré) : la proposition `docs/propositions/ecran-apercu-a-approuver.sql` est exécutée telle quelle ; la page d'aperçu, son cadre 16:9 et l'écran en lecture seule sont les composants réels. Les liens signés des plans et l'identité Cloud ne sont pas exercés.
+## Lien permanent des écrans
+
+`python3 e2e/fabrication/lien-permanent-isole.py` (banc redémarré) : la proposition `docs/propositions/ecran-lien-permanent-a-approuver.sql` est exécutée telle quelle ; la page Comptes écran et l'écran sont les composants réels, l'ouverture par lien reprend l'enchaînement de `screenOpenLink`. Le cookie Secure de production, la route publiée et le signal Realtime Cloud ne sont pas exercés (ici le signal local coupe l'écran en moins d'une seconde ; en production le contrôle de session toutes les 15 s reste le filet).

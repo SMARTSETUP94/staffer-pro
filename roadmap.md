@@ -1,5 +1,10 @@
 # Roadmap
 
+## Lien permanent des écrans atelier — 30 novembre 14:29
+- [x] Construit et essayé sur banc fictif (1 366 et 390 px) : lien par poste, lien « Qui est où – Atelier », régénération, désactivation, journal des ouvertures, avertissement, QR code gardé en second.
+- [ ] Migration additive à approuver par Gabin avant application : docs/propositions/ecran-lien-permanent-a-approuver.sql. Sans elle, la page affiche « en attente de la mise à jour de la base » et l'appairage QR continue de fonctionner.
+- [ ] Après application et publication : constater sur une vraie tablette l'ouverture par lien et la coupure en moins de 15 s.
+
 ## Personnel aligné sur l'Excel de Gabin — 29 novembre 21:35
 - [x] Plan présenté ; SQL proposés dans docs/propositions/personnel-import-a-approuver.sql et charges-patronales-a-approuver.sql, rien appliqué.
 - [x] Décision de Gabin (21:48) : statut seul pour les intermittents ; Permanent → CDI et Auto-entrepreneur → Independant dès l'import.
