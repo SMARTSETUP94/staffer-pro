@@ -3727,6 +3727,63 @@ export type Database = {
           },
         ]
       }
+      devis_statuts_journal: {
+        Row: {
+          affaire_id: string | null
+          auteur: string
+          consequences: Json
+          cree_le: string
+          de: Database["public"]["Enums"]["devis_redaction_statut"]
+          devis_id: string
+          id: string
+          motif_code: string
+          motif_texte: string | null
+          nouvelle_version_id: string | null
+          vers: Database["public"]["Enums"]["devis_redaction_statut"]
+        }
+        Insert: {
+          affaire_id?: string | null
+          auteur: string
+          consequences?: Json
+          cree_le?: string
+          de: Database["public"]["Enums"]["devis_redaction_statut"]
+          devis_id: string
+          id?: string
+          motif_code: string
+          motif_texte?: string | null
+          nouvelle_version_id?: string | null
+          vers: Database["public"]["Enums"]["devis_redaction_statut"]
+        }
+        Update: {
+          affaire_id?: string | null
+          auteur?: string
+          consequences?: Json
+          cree_le?: string
+          de?: Database["public"]["Enums"]["devis_redaction_statut"]
+          devis_id?: string
+          id?: string
+          motif_code?: string
+          motif_texte?: string | null
+          nouvelle_version_id?: string | null
+          vers?: Database["public"]["Enums"]["devis_redaction_statut"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devis_statuts_journal_devis_id_fkey"
+            columns: ["devis_id"]
+            isOneToOne: false
+            referencedRelation: "devis"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devis_statuts_journal_devis_id_fkey"
+            columns: ["devis_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["devis_id"]
+          },
+        ]
+      }
       devis_taux: {
         Row: {
           cout_revient: number | null
@@ -10680,6 +10737,14 @@ export type Database = {
         Returns: string
       }
       devis_progbat_donnees: { Args: { _devis_id: string }; Returns: Json }
+      devis_refus_signe_consequences: {
+        Args: { _devis_id: string }
+        Returns: Json
+      }
+      devis_refus_signe_consequences_interne: {
+        Args: { _devis_id: string }
+        Returns: Json
+      }
       devis_remise_modifier: {
         Args: { _devis_id: string; _mode: string; _valeur: number }
         Returns: Json
@@ -10707,6 +10772,15 @@ export type Database = {
           version: number
         }[]
       }
+      devis_signe_refuser: {
+        Args: {
+          _devis_id: string
+          _motif: string
+          _motif_texte?: string
+          _nouvelle_version?: boolean
+        }
+        Returns: Json
+      }
       devis_signer_vers_fabrication: {
         Args: { _devis_id: string }
         Returns: Json
@@ -10733,6 +10807,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      devis_statuts_historique: { Args: { _devis_id: string }; Returns: Json }
       devis_supprimer: { Args: { _devis_id: string }; Returns: undefined }
       devis_supprimes_lister: {
         Args: never
@@ -10911,6 +10986,10 @@ export type Database = {
       fabrication_description_enregistrer: {
         Args: { _description: string; _piece: string }
         Returns: undefined
+      }
+      fabrication_devis_non_signes_lire: {
+        Args: { _affaire: string }
+        Returns: Json
       }
       fabrication_document_rattacher: {
         Args: {

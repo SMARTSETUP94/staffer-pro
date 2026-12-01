@@ -12,7 +12,7 @@ import { STATUT_DEVIS_LABEL, type StatutDevisVisible } from '../../src/lib/devis
 import { post } from './banc-client';
 import '../../src/styles.css';
 type Devis = { id: string; numero: string; version: number; statut: StatutDevisVisible; pennylane: string | null };
-type Chantier = { affaire_id: string; chantier: string; nom: string; phase: string; pieces: number; validations: number; devis: Devis[] | null };
+type Chantier = { affaire_id: string; chantier: string; nom: string; phase: string; ca_signe: number; pieces: number; validations: number; devis: Devis[] | null };
 const moi = new URLSearchParams(location.search).get('moi') ?? 'chargee';
 function Fabrication({ affaireId, cle }: { affaireId: string; cle: string }) {
   const q = useQuery({ queryKey: ['non-signes', affaireId, cle], queryFn: () => post('rpc/fabrication_devis_non_signes_lire', { _affaire: affaireId }) as Promise<DevisNonSigne[]> });
@@ -30,6 +30,7 @@ function Banc() {
     {cree && <p role="status" className="rounded-md border border-border p-2 text-sm">Nouvelle version ouverte : {q.data?.flatMap((c) => c.devis ?? []).find((d) => d.id === cree)?.numero ?? '…'}</p>}
     {q.data?.map((c) => <section key={c.affaire_id} aria-label={`Chantier ${c.chantier}`} className="space-y-2 rounded-md border border-border p-3">
       <h2 className="text-base font-semibold">{c.chantier} · {c.nom}</h2>
+      <p className="text-sm" data-etat-chantier>Phase du chantier : <strong>{c.phase === 'signe' ? 'Signé' : c.phase}</strong> · Chiffre signé : <strong>{c.ca_signe.toLocaleString('fr-FR')} € HT</strong></p>
       <p className="text-xs text-muted-foreground">Fabrication : {c.pieces} pièces · {c.validations} validation(s) atelier</p>
       {moi === 'admin' && <Fabrication affaireId={c.affaire_id} cle={cle} />}
       {(c.devis ?? []).map((d) => <div key={d.id} data-devis={d.numero} className="space-y-2 border-t border-border pt-2">

@@ -1240,6 +1240,13 @@
       "when": 1796093559731,
       "tag": "0176_fabrication_ecran_tous_metiers",
       "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1796095014388,
+      "tag": "0177_devis_signe_refuse",
+      "breakpoints": true
     }
   ]
 }

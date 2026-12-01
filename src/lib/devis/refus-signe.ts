@@ -41,7 +41,7 @@ export function consequencesAffichees(c: ConsequencesRefus): ConsequenceAffichee
       : { cle: "pennylane", niveau: "info", texte: "Devis non transféré à Pennylane." });
   const chantier = c.affaire.numero ? `du chantier ${c.affaire.numero}` : "du chantier";
   out.push(c.autres_signes === 0
-    ? { cle: "affaire", niveau: "alerte", texte: `C’était le seul devis signé ${chantier}. Le chantier garde son code et reste ouvert, mais sans devis signé.` }
+    ? { cle: "affaire", niveau: "alerte", texte: `C’était le seul devis signé ${chantier}. Le chantier reste signé : phase, planning, écrans atelier et fabrication inchangés. Seuls le chiffre signé et les totaux baissent.` }
     : { cle: "affaire", niveau: "info", texte: `${pl(c.autres_signes, "autre devis signé reste", "autres devis signés restent")} sur ce chantier.` });
   const f = c.fabrication;
   out.push(f.pieces > 0 || f.objets_historiques > 0

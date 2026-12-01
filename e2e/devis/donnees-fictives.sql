@@ -24,6 +24,12 @@ INSERT INTO public.profiles(id,email,full_name) VALUES
 INSERT INTO public.user_roles(user_id,role) VALUES ('00000000-0000-0000-0000-0000000000a1','admin'),
  ('00000000-0000-0000-0000-0000000000c1','commercial'),('00000000-0000-0000-0000-0000000000c2','commercial') ON CONFLICT DO NOTHING;
 INSERT INTO public.devis_postes_ref(id,code,libelle,metier_id) VALUES ('00000000-0000-0000-0000-00000000f001','MEN-FICTIF','Menuiserie fictive',1) ON CONFLICT DO NOTHING;
+-- Taux de vente fictif : 50 € de l'heure, porté par chaque ligne d'heures.
+-- Chiffre signé d'un chantier : somme du net HT des devis au statut « signé » (règle des listes de devis filtrées sur « Signé »).
+CREATE OR REPLACE FUNCTION pg_temp.ca_signe(_a uuid) RETURNS numeric LANGUAGE sql AS $$
+  SELECT coalesce(sum((public.devis_calculer_interne(d.id)->>'net_ht')::numeric),0)::numeric(12,2) FROM public.devis d
+  WHERE d.affaire_id=_a AND d.redige_dans_staffing AND NOT d.est_modele AND d.supprime_le IS NULL AND d.statut_redaction='signe' $$;
+CREATE OR REPLACE FUNCTION pg_temp.phase(_a uuid) RETURNS text LANGUAGE sql AS $$ SELECT phase::text||'/'||statut::text FROM public.affaires WHERE id=_a $$;
 
 -- Fabrique un chantier signé fictif avec un devis signé de deux objets, puis reprend la fabrication comme l'application.
 CREATE OR REPLACE FUNCTION pg_temp.chantier(_n int, _nb_devis int DEFAULT 1) RETURNS uuid LANGUAGE plpgsql AS $$
@@ -37,7 +43,7 @@ BEGIN
     VALUES (d,a,'DS-FICTIF-'||_n||'-'||i,'Devis fictif',true,i,'transfere',current_date,'00000000-0000-0000-0000-0000000000a1');
     FOR j IN 1..2 LOOP
       INSERT INTO public.devis_lignes(devis_id,type,ordre,libelle,quantite) VALUES (d,'objet',j,'Objet fictif '||i||'.'||j,1) RETURNING id INTO l;
-      INSERT INTO public.devis_heures(ligne_id,poste_id,niveau,heures,par_unite) VALUES (l,'00000000-0000-0000-0000-00000000f001','standard',4,true);
+      INSERT INTO public.devis_heures(ligne_id,poste_id,niveau,heures,par_unite,taux_vente) VALUES (l,'00000000-0000-0000-0000-00000000f001','standard',4,true,50);
     END LOOP;
     UPDATE public.devis SET statut_redaction='signe', date_signature=current_date WHERE id=d;  -- déclenche la reprise réelle
   END LOOP;
@@ -66,6 +72,8 @@ SELECT pg_temp.chantier(5) AS a5 \gset
 -- Chantier 2 : second devis signé indépendant (supplément, autre famille).
 SELECT set_config('app.devis_rpc','on',false);
 INSERT INTO public.devis(id,affaire_id,numero,libelle,redige_dans_staffing,version,statut_redaction,auteur_id) VALUES (:'d2b',:'a2','DS-FICTIF-2-SUP','Supplément fictif',true,2,'signe','00000000-0000-0000-0000-0000000000a1');
+WITH l AS (INSERT INTO public.devis_lignes(devis_id,type,ordre,libelle,quantite) VALUES (:'d2b','objet',1,'Supplément fictif',1) RETURNING id)
+INSERT INTO public.devis_heures(ligne_id,poste_id,niveau,heures,par_unite,taux_vente) SELECT id,'00000000-0000-0000-0000-00000000f001','standard',12,true,50 FROM l;
 -- Chantier 3 : devis transféré à Pennylane (identifiants fictifs).
 UPDATE public.devis SET pennylane_quote_id='PL-FICTIF-1', pennylane_numero='D-FICTIF-0001', pennylane_lien='https://exemple.test/pl/1', pennylane_etat='transfere' WHERE id=:'d3';
 SELECT pg_temp.valider_une_piece(:'d4');

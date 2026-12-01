@@ -37,6 +37,8 @@ describe("devis signé → refusé", () => {
   it("seul devis signé du chantier, ou supplément restant", () => {
     expect(texte(base, "affaire")).toMatchObject({ niveau: "alerte" });
     expect(texte(base, "affaire").texte).toContain("seul devis signé du chantier 6001");
+    expect(texte(base, "affaire").texte).toContain("Le chantier reste signé");
+    expect(texte({ ...base, autres_signes: 1 }, "affaire").texte).not.toContain("Le chantier reste signé");
     expect(texte({ ...base, autres_signes: 1 }, "affaire").texte).toBe("1 autre devis signé reste sur ce chantier.");
     expect(texte({ ...base, autres_signes: 2 }, "affaire").texte).toBe("2 autres devis signés restent sur ce chantier.");
   });

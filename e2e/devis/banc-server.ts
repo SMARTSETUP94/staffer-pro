@@ -20,6 +20,7 @@ async function traiter(chemin: string, moi: string, d: Record<string, unknown>, 
     await t`SELECT set_config('request.jwt.claim.sub', ${uid}, true), set_config('request.jwt.claims', '{}', true), set_config('app.devis_rpc', '', true)`;
     if (chemin === 'etat') return (await t`
       SELECT a.id affaire_id, a.numero chantier, a.nom, a.phase::text,
+        (SELECT coalesce(sum((public.devis_calculer_interne(d.id)->>'net_ht')::numeric),0)::float8 FROM public.devis d WHERE d.affaire_id=a.id AND d.redige_dans_staffing AND NOT d.est_modele AND d.supprime_le IS NULL AND d.statut_redaction='signe') ca_signe,
         (SELECT count(*)::int FROM public.fabrication_pieces p WHERE p.affaire_id=a.id AND p.supprime_le IS NULL) pieces,
         (SELECT count(*)::int FROM public.fabrication_piece_metiers m JOIN public.fabrication_pieces p ON p.id=m.piece_id WHERE p.affaire_id=a.id AND m.statut='termine') validations,
         (SELECT jsonb_agg(jsonb_build_object('id',d.id,'numero',d.numero,'version',d.version,'statut',d.statut_redaction,'pennylane',d.pennylane_numero) ORDER BY d.version,d.numero)
