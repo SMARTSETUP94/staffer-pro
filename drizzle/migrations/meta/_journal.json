@@ -1233,6 +1233,13 @@
       "when": 1796050554928,
       "tag": "0175_fabrication_ecran_lien_permanent",
       "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796093559731,
+      "tag": "0176_fabrication_ecran_tous_metiers",
+      "breakpoints": true
     }
   ]
 }

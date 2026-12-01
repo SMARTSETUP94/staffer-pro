@@ -4726,8 +4726,11 @@ export type Database = {
           entree: boolean
           id: string
           libelle: string
+          metier_defaut: number | null
           metier_ids: number[]
           modifie_le: string
+          taille_cartes: string
+          theme: string
         }
         Insert: {
           actif?: boolean
@@ -4736,8 +4739,11 @@ export type Database = {
           entree?: boolean
           id?: string
           libelle: string
+          metier_defaut?: number | null
           metier_ids: number[]
           modifie_le?: string
+          taille_cartes?: string
+          theme?: string
         }
         Update: {
           actif?: boolean
@@ -4746,8 +4752,11 @@ export type Database = {
           entree?: boolean
           id?: string
           libelle?: string
+          metier_defaut?: number | null
           metier_ids?: number[]
           modifie_le?: string
+          taille_cartes?: string
+          theme?: string
         }
         Relationships: []
       }
@@ -10955,6 +10964,15 @@ export type Database = {
         }
         Returns: Json
       }
+      fabrication_ecran_apercu_chaines: {
+        Args: {
+          _affaire: string
+          _debut?: number
+          _limite?: number
+          _metier: number
+        }
+        Returns: Json
+      }
       fabrication_ecran_appairage_creer: {
         Args: { _empreinte: string; _poste: string }
         Returns: string
@@ -10982,6 +11000,16 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      fabrication_ecran_chaines: {
+        Args: {
+          _affaire: string
+          _debut?: number
+          _empreinte: string
+          _limite?: number
+          _metier: number
+        }
+        Returns: Json
       }
       fabrication_ecran_chantiers: {
         Args: {
@@ -11083,9 +11111,22 @@ export type Database = {
         Args: { _libelle: string; _metiers: number[]; _poste: string }
         Returns: string
       }
+      fabrication_ecran_poste_reglages: {
+        Args: {
+          _metier_defaut: number
+          _poste: string
+          _taille: string
+          _theme: string
+        }
+        Returns: undefined
+      }
       fabrication_ecran_poste_revoquer: {
         Args: { _desactiver?: boolean; _poste: string }
         Returns: undefined
+      }
+      fabrication_ecran_reglages: {
+        Args: { _empreinte: string }
+        Returns: Json
       }
       fabrication_ecran_service_assert: { Args: never; Returns: undefined }
       fabrication_ecran_session: { Args: { _empreinte: string }; Returns: Json }

@@ -105,18 +105,18 @@ async def main():
   # 5. Aperçu du bureau : sélecteur collé, flèches ‹ ›, mêmes cartes en lecture seule.
   for largeur,hauteur in ((1366,500),(390,500)):
    ctx=await browser.new_context(viewport={'width':largeur,'height':hauteur}); page=await ctx.new_page(); await page.goto(BASE+'/apercu-ecrans?ecran=peinture')
-   choix=page.get_by_role('combobox',name='Écran à afficher'); await expect(choix).to_contain_text('Peinture')
+   choix=page.get_by_role('group',name='Écran à afficher'); pieces=choix.get_by_role('button',name='Écran des pièces',exact=True); await expect(pieces).to_have_attribute('aria-pressed','true'); await expect(choix.get_by_role('button')).to_have_count(2)
    cadre=page.frame_locator('iframe[title="Aperçu de l’écran Peinture"]')
    await expect(cadre.locator('.ae-badge[data-etat=a_faire]').first).to_be_visible(); await expect(cadre.locator('.ae-chaine').first).to_be_visible()
    t=cadre.get_by_role('button',name=re.compile('^Terminer – Peinture')).first; await expect(t).to_be_disabled()
    await page.evaluate("(()=>{let e=document.querySelector('iframe');while(e&&e.scrollHeight<=e.clientHeight+1)e=e.parentElement;(e||document.scrollingElement).scrollTop=1e5;window.scrollTo(0,1e5)})()")
-   await expect(choix).to_be_in_viewport(); await expect(page.get_by_role('button',name=re.compile('^Écran suivant'))).to_be_in_viewport()
+   await expect(choix).to_be_in_viewport(); await expect(page.get_by_role('button',name=re.compile('^Écran (suivant|précédent)'))).to_have_count(0); await expect(page.get_by_role('combobox')).to_have_count(0)
    await page.screenshot(path=str(OUT/f'{largeur}-apercu-selecteur-colle.png'))
-   await page.get_by_role('button',name='Écran suivant : Impression UV').click(); await expect(choix).to_contain_text('Impression UV')
-   await page.get_by_role('button',name='Écran précédent : Peinture').click(); await page.get_by_role('button',name='Écran précédent : Menuiserie').click(); await expect(choix).to_contain_text('Menuiserie')
+   await choix.get_by_role('button',name='Qui est où',exact=True).click(); await expect(page.frame_locator('iframe[title="Aperçu de l’écran Qui est où – Atelier"]').get_by_role('heading',name='Qui est où – Atelier',exact=True,level=1)).to_be_visible(); await expect(pieces).to_have_attribute('aria-pressed','false')
+   await pieces.click(); await expect(pieces).to_have_attribute('aria-pressed','true')
    await expect(page.frame_locator('iframe[title="Aperçu de l’écran Menuiserie"]').get_by_role('heading',name='Menuiserie',exact=True)).to_be_visible()
    assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth'); await ctx.close()
-  print('check 7 ok: aperçu à 1366 et 390 px — sélecteur et flèches ‹ › collés en haut après défilement ; mêmes badges et chaîne ; bouton « Terminer – Peinture » désactivé mais lisible')
+  print('check 7 ok: aperçu à 1366 et 390 px — sélecteur à deux choix (« Écran des pièces / Qui est où ») collé en haut après défilement, sans liste ni flèches ; mêmes badges et chaîne ; bouton « Terminer – Peinture » désactivé mais lisible')
 
   # 6. Réglage contraire par poste : thème sombre choisi dans Comptes écran.
   ctx=await browser.new_context(viewport={'width':1280,'height':800}); page=await ctx.new_page(); await page.clock.install(); await page.goto(lien['Peinture 1'])

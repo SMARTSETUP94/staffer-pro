@@ -7,8 +7,9 @@
 
 ## Tous les métiers sur chaque tablette — 30 novembre 18:40
 - [x] Onglets de métiers (six + « Tous ») collés en haut, choix mémorisé par tablette, validation par pastille avec confirmation dans « Tous », aperçu identique, réglage « Métier par défaut ». Essayé sur banc fictif (deux tablettes sur le même lien, journal relu) à 1920, 1280×800 et 390 px.
-- [ ] Migration à approuver par Gabin : docs/propositions/ecran-tous-metiers-a-approuver.sql (non appliquée). Tant qu'elle ne l'est pas, une tablette réelle ne voit que les métiers de son poste, sans onglet « Tous ».
-- [ ] Sélecteur d'écran de la page Aperçu : fait doublon avec les onglets ; à simplifier si Gabin le souhaite.
+- [x] Migration appliquée le 1/12 après accord de Gabin : 0176, identique à la proposition (SHA-256 532997e1…). Poste existant : métier par défaut repris ; pièces, validations, journal et session inchangés.
+- [x] Aperçu : sélecteur réduit à « Écran des pièces / Qui est où », essayé à 1 366 et 390 px.
+- [ ] Après publication : constater sur une vraie tablette les onglets des six métiers et « Tous ».
 
 ## Lien permanent des écrans atelier — 30 novembre 14:29
 - [x] Construit et essayé sur banc fictif (1 366 et 390 px) : lien par poste, lien « Qui est où – Atelier », régénération, désactivation, journal des ouvertures, avertissement, QR code gardé en second.
