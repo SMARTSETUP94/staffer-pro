@@ -14,7 +14,7 @@ const RPC: Record<string, string[]> = {
   devis_refus_signe_consequences: ['_devis_id'], devis_signe_refuser: ['_devis_id', '_motif', '_motif_texte', '_nouvelle_version'],
   devis_statuts_historique: ['_devis_id'], fabrication_devis_non_signes_lire: ['_affaire'],
 };
-async function traiter(chemin: string, moi: string, d: Record<string, unknown>): Promise<unknown> {
+async function traiter(chemin: string, moi: string, d: Record<string, unknown>, fonctionAbsente: boolean): Promise<unknown> {
   const uid = UID[moi]; if (!uid) throw new Error('Identité fictive inconnue');
   return sql.begin(async (t) => {
     await t`SELECT set_config('request.jwt.claim.sub', ${uid}, true), set_config('request.jwt.claims', '{}', true), set_config('app.devis_rpc', '', true)`;
@@ -26,7 +26,9 @@ async function traiter(chemin: string, moi: string, d: Record<string, unknown>):
            FROM public.devis d WHERE d.affaire_id=a.id AND d.supprime_le IS NULL) devis
       FROM public.affaires a ORDER BY a.numero`);
     if (chemin.startsWith('rpc/')) {
-      const nom = chemin.slice(4); const params = RPC[nom]; if (!params) throw Object.assign(new Error('Fonction absente du banc'), { code: 'PGRST202' });
+      const nom = chemin.slice(4);
+      if (fonctionAbsente && (nom === 'devis_refus_signe_consequences' || nom === 'devis_signe_refuser')) throw Object.assign(new Error('Fonction absente du banc'), { code: 'PGRST202' });
+      const params = RPC[nom]; if (!params) throw Object.assign(new Error('Fonction absente du banc'), { code: 'PGRST202' });
       const valeurs = params.map((p) => (d[p] === undefined ? null : d[p])) as (string | boolean | null)[];
       const lignes = await t.unsafe(`SELECT public.${nom}(${params.map((p, i) => `${p} => $${i + 1}`).join(', ')}) AS r`, valeurs);
       return lignes[0]?.['r'] ?? null;
@@ -40,7 +42,7 @@ const server = await createServer({
   plugins: [react(), tailwind(), { name: 'banc-devis-refus', configureServer(vite) { vite.middlewares.use(async (req, res, next) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1:8084'); if (!url.pathname.startsWith('/__devis/')) return next();
     const json = (data: unknown, status = 200) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)); };
-    try { const chunks: Buffer[] = []; for await (const c of req) chunks.push(Buffer.from(c)); json({ result: await traiter(url.pathname.slice('/__devis/'.length), url.searchParams.get('moi') ?? '', JSON.parse(Buffer.concat(chunks).toString() || '{}')) }); }
+    try { const chunks: Buffer[] = []; for await (const c of req) chunks.push(Buffer.from(c)); json({ result: await traiter(url.pathname.slice('/__devis/'.length), url.searchParams.get('moi') ?? '', JSON.parse(Buffer.concat(chunks).toString() || '{}'), url.searchParams.get('fonction') === 'absente') }); }
     catch (e) { json({ error: e instanceof Error ? e.message : 'Refusé', code: (e as { code?: string }).code }, 400); }
   }); } }],
   resolve: { alias: [

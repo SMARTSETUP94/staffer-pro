@@ -380,6 +380,7 @@
 
 ## Devis signé → refusé (30/11)
 - [x] Proposition SQL additive (docs/propositions/devis-signe-refuse-a-approuver.sql), 37 contrôles sur base jetable, fenêtre de confirmation, historique, bandeau Fabrication, banc navigateur 1 366 / 390 px.
+- [x] Avant publication : « Refusé (après signature)… » masqué dans la liste et l'éditeur tant que les fonctions du lot sont absentes ; cas absent/présent vérifiés au navigateur sur le banc fictif à 1 366 et 390 px, 13 tests ciblés.
 - [ ] En attente de l'accord de Gabin : appliquer la migration (l'action reste indisponible d'ici là).
 - [ ] En attente de la décision de Gabin : chantier sans plus aucun devis signé — garder la phase « signé » (état actuel) ou prévoir un retour en opportunité.
 - [ ] Après application : recette dans l'éditeur et la liste des devis avec un vrai compte (non exercés sur le banc).

@@ -19,6 +19,22 @@ const rpc = supabase.rpc.bind(supabase) as unknown as Rpc;
 const INDISPONIBLE = "Cette action n’est pas encore disponible (mise à jour de la base en attente).";
 const message = (e: { message: string; code?: string }) => (e.code === "PGRST202" ? INDISPONIBLE : e.message);
 
+function useConsequencesRefusSigne(devisId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["devis-refus-signe-consequences", devisId], enabled, retry: false, staleTime: 0, gcTime: 0,
+    queryFn: async () => {
+      const { data, error } = await rpc<ConsequencesRefus>("devis_refus_signe_consequences", { _devis_id: devisId });
+      if (error || !data) throw new Error(error ? message(error) : "Lecture impossible");
+      return data;
+    },
+  });
+}
+
+/** La migration livre la lecture et l'écriture ensemble : tant que la lecture est absente, ne proposer aucune action. */
+export function useRefusSigneDisponible(devisId: string, enabled: boolean) {
+  return useConsequencesRefusSigne(devisId, enabled).data != null;
+}
+
 /** Fenêtre de confirmation « signé → refusé » : motif obligatoire, conséquences détectées, raccourci nouvelle version. */
 export function RefuserDevisSigneDialog({ devisId, numero, open, onOpenChange, onDone }: {
   devisId: string; numero: string; open: boolean; onOpenChange: (o: boolean) => void;
@@ -28,14 +44,7 @@ export function RefuserDevisSigneDialog({ devisId, numero, open, onOpenChange, o
   const [texte, setTexte] = useState("");
   const [busy, setBusy] = useState<"refus" | "version" | null>(null);
   useEffect(() => { if (open) { setMotif(""); setTexte(""); setBusy(null); } }, [open, devisId]);
-  const cons = useQuery({
-    queryKey: ["devis-refus-signe-consequences", devisId], enabled: open, retry: false, staleTime: 0, gcTime: 0,
-    queryFn: async () => {
-      const { data, error } = await rpc<ConsequencesRefus>("devis_refus_signe_consequences", { _devis_id: devisId });
-      if (error || !data) throw new Error(error ? message(error) : "Lecture impossible");
-      return data;
-    },
-  });
+  const cons = useConsequencesRefusSigne(devisId, open);
   const lignes = cons.data ? consequencesAffichees(cons.data) : [];
   const possible = !!cons.data && refusPossible(cons.data);
   const erreur = erreurMotif(motif, texte);

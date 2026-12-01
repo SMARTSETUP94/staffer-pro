@@ -21,11 +21,12 @@ describe("devis signé → refusé", () => {
     expect(erreurMotif("erreur_saisie", "")).toBeNull();
     expect(erreurMotif("renegociation", "x".repeat(1001))).toMatch(/trop long/);
   });
-  it("la transition n'est proposée que sur un devis signé, à qui peut valider", () => {
-    expect(actionsStatutListe("signe", true, true, null, null)).toEqual(["refuse_signe", "revision"]);
-    expect(actionsStatutListe("signe", true, false, null, null)).toEqual(["revision"]);
-    expect(actionsStatutListe("valide", true, true, null, null)).not.toContain("refuse_signe");
-    expect(actionsStatutListe("refuse", true, true, null, null)).not.toContain("refuse_signe");
+  it("la transition n'est proposée que sur un devis signé disponible, à qui peut valider", () => {
+    expect(actionsStatutListe("signe", true, true, null, null, true)).toEqual(["refuse_signe", "revision"]);
+    expect(actionsStatutListe("signe", true, true, null, null)).toEqual(["revision"]);
+    expect(actionsStatutListe("signe", true, false, null, null, true)).toEqual(["revision"]);
+    expect(actionsStatutListe("valide", true, true, null, null, true)).not.toContain("refuse_signe");
+    expect(actionsStatutListe("refuse", true, true, null, null, true)).not.toContain("refuse_signe");
   });
   it("devis transféré à Pennylane : avertissement, sans action automatique", () => {
     const c = { ...base, pennylane: { transfere: true, en_cours: false, numero: "D-FICTIF-0001", lien: null } };

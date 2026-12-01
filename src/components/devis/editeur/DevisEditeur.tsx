@@ -30,7 +30,7 @@ import { ExportEquipeDialog } from "@/components/devis/ExportEquipeDialog";
 import { libelleNumeroProgbat, libelleStatutDevis, NUMERO_PROGBAT_PROVISOIRE_RE } from "@/lib/devis/progbat-export";
 import { BibliothequeDialog } from "./BibliothequeDialog";
 import { AvantValiderDialog } from "./AvantValiderDialog";
-import { RefuserDevisSigneDialog, HistoriqueStatutsDevis } from "@/components/devis/RefuserDevisSigne";
+import { RefuserDevisSigneDialog, HistoriqueStatutsDevis, useRefusSigneDisponible } from "@/components/devis/RefuserDevisSigne";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ChevronDown, MoreHorizontal } from "lucide-react";
 import { SupprimerDevisDialog, SUPPRESSION_REFUSEE, devisSupprimable } from "@/components/devis/SupprimerDevis";
@@ -101,6 +101,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
 
   const [histComm, setHistComm] = useState<string | null>(null);
   const d = q.data;
+  const refusSigneDisponible = useRefusSigneDisponible(devisId, !!d && !d.devis.est_modele && d.devis.statut_redaction === "signe" && d.droits.valider && !!d.devis.affaire_id);
   const claude = useDevisClaude([devisId]);
   const infoClaude = claude.data?.get(devisId);
   const peutSupprimer = useQuery({
@@ -280,7 +281,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
                 {valideOuEnvoye && v && aff && nonSigne && <DropdownMenuItem onClick={() => void clientSigne()}>Signé</DropdownMenuItem>}
                 {["valide", "transfere", "signe"].includes(st) && v && nonSigne && <DropdownMenuItem onClick={() => void signer()}>Devis signé → créer la fabrication</DropdownMenuItem>}
                 {["a_valider", "valide", "transfere"].includes(st) && v && <DropdownMenuItem className="text-destructive" onClick={() => void changerStatut("refuse")}>Refusé</DropdownMenuItem>}
-                {st === "signe" && v && aff && <DropdownMenuItem className="text-destructive" onClick={() => setRefusSigne(true)}>Refusé (après signature)…</DropdownMenuItem>}
+                {st === "signe" && v && aff && refusSigneDisponible && <DropdownMenuItem className="text-destructive" onClick={() => setRefusSigne(true)}>Refusé (après signature)…</DropdownMenuItem>}
                 {st !== "brouillon" && e && <><DropdownMenuSeparator /><DropdownMenuItem onClick={() => void nouvelleVersion()}>Réviser (nouvelle version en brouillon)</DropdownMenuItem></>}
                 {st === "transfere" && d.devis.date_envoi && <p className="px-2 py-1 text-xs text-muted-foreground">Envoyé le {new Date(d.devis.date_envoi).toLocaleDateString("fr-FR")}</p>}
               </DropdownMenuContent>

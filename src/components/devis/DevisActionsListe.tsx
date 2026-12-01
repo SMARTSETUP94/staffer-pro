@@ -10,7 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DevisStatutBadge } from "./DevisStatutBadge";
 import { AvantValiderDialog } from "./editeur/AvantValiderDialog";
-import { RefuserDevisSigneDialog } from "./RefuserDevisSigne";
+import { RefuserDevisSigneDialog, useRefusSigneDisponible } from "./RefuserDevisSigne";
 import { SignerOpportuniteDialog } from "@/components/opportunites/SignerOpportuniteDialog";
 import type { TypologieFuture } from "@/lib/typologie-future";
 import { EnregistrerTransfertDialog } from "./ProgbatTransfert";
@@ -57,7 +57,8 @@ export function DevisStatutListe({ row }: { row: DevisLigneAction }) {
       return { ecrire: d.droits.ecrire, valider: d.droits.valider };
     },
   });
-  const actions = actionsStatutListe(row.statut_redaction, droits.data?.ecrire ?? false, droits.data?.valider ?? false, row.numero_progbat, row.date_envoi);
+  const refusSigneDisponible = useRefusSigneDisponible(row.id, open && row.statut_redaction === "signe" && droits.data?.valider === true);
+  const actions = actionsStatutListe(row.statut_redaction, droits.data?.ecrire ?? false, droits.data?.valider ?? false, row.numero_progbat, row.date_envoi, refusSigneDisponible);
   const avantFinal = row.statut_redaction === "brouillon" || row.statut_redaction === "a_valider";
   const label = (a: ActionStatut) => avantFinal && a === "envoye" ? "Finaliser puis marquer envoyé…" : avantFinal && a === "signe" ? "Finaliser puis signé…" : a === "envoye" ? "Marquer envoyé…" : a === "refuse_signe" ? "Refusé (après signature)…" : a === "revision" ? "Réviser · nouvelle version…" : `${STATUT_LABEL[a]}${["a_valider", "valide", "transfere"].includes(a) ? "…" : ""}`;
   const enregistrer = async () => {

@@ -1,7 +1,9 @@
 // Banc fictif « devis signé → refusé » : remplace, uniquement dans ce serveur local, le client de base.
-const moi = new URLSearchParams(location.search).get('moi') ?? 'chargee';
+const parametres = new URLSearchParams(location.search);
+const moi = parametres.get('moi') ?? 'chargee';
+const fonction = parametres.get('fonction') ?? 'presente';
 export async function post(path: string, body: unknown) {
-  const r = await fetch(`/__devis/${path}?moi=${moi}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+  const r = await fetch(`/__devis/${path}?moi=${moi}&fonction=${fonction}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
   const dto = await r.json(); if (!r.ok) throw Object.assign(new Error(dto.error ?? 'Refusé'), { code: dto.code }); return dto.result;
 }
 export const supabase = {

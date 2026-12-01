@@ -7,13 +7,13 @@ async def main():
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
         erreurs = []
-        async def ouvrir(largeur, hauteur, moi):
+        async def ouvrir(largeur, hauteur, moi, fonction='presente'):
             ctx = await browser.new_context(viewport={'width': largeur, 'height': hauteur})
             page = await ctx.new_page()
             page.on('pageerror', lambda e: erreurs.append(str(e)))
-            page.on('console', lambda m: erreurs.append(m.text) if m.type == 'error' else None)
+            page.on('console', lambda m: erreurs.append(m.text) if m.type == 'error' and fonction != 'absente' else None)
             await ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) else r.abort())
-            await page.goto(f'{BASE}?moi={moi}')
+            await page.goto(f'{BASE}?moi={moi}&fonction={fonction}')
             await expect(page.get_by_role('heading', name='6001 · Chantier fictif 1')).to_be_visible()
             return page
         async def fenetre(page, numero):
@@ -26,8 +26,20 @@ async def main():
             await page.get_by_role('option', name=libelle, exact=True).click()
         page = None
         try:
-            # --- 1 366 px, chargée d'affaires ---
+            # --- Fonction absente : aucun bouton, à 1 366 et 390 px ---
+            for l, h in ((1366, 768), (390, 844)):
+                page = await ouvrir(l, h, 'chargee', 'absente')
+                await expect(page.locator('main')).to_have_attribute('data-refus-disponible', 'false')
+                await expect(page.get_by_role('button', name='Refusé (après signature)…')).to_have_count(0)
+                await page.screenshot(path=OUT / f'{l}-fonction-absente-bouton-masque.png')
+                await page.context.close()
+            print('0 ok : fonction absente, bouton masqué à 1 366 et 390 px')
+            # --- 1 366 px, chargée d'affaires : fonction présente, bouton visible ---
             page = await ouvrir(1366, 768, 'chargee')
+            await expect(page.locator('main')).to_have_attribute('data-refus-disponible', 'true')
+            await expect(page.locator('[data-devis="DS-FICTIF-1-1"]').get_by_role('button', name='Refusé (après signature)…')).to_be_visible()
+            await page.screenshot(path=OUT / '1366-fonction-presente-bouton-visible.png')
+            print('0 bis ok : fonction présente, bouton visible')
             dlg = await fenetre(page, 'DS-FICTIF-1-1')
             await expect(dlg.get_by_text('C’était le seul devis signé du chantier 6001')).to_be_visible()
             await expect(dlg.get_by_text('2 pièces de fabrication reprises de ce devis, dont 0 validation atelier. Rien n’est supprimé ni modifié.')).to_be_visible()
