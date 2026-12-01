@@ -1247,6 +1247,13 @@
       "when": 1796095014388,
       "tag": "0177_devis_signe_refuse",
       "breakpoints": true
+    },
+    {
+      "idx": 178,
+      "version": "7",
+      "when": 1796096683651,
+      "tag": "0178_devis_journal_droits_ecriture",
+      "breakpoints": true
     }
   ]
 }
