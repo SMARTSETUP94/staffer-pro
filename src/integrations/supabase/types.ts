@@ -2420,6 +2420,7 @@ export type Database = {
       }
       devis: {
         Row: {
+          a_relire_le: string | null
           affaire_id: string | null
           archive: boolean
           auteur_id: string | null
@@ -2505,6 +2506,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          a_relire_le?: string | null
           affaire_id?: string | null
           archive?: boolean
           auteur_id?: string | null
@@ -2589,6 +2591,7 @@ export type Database = {
           version_precedente_id?: string | null
         }
         Update: {
+          a_relire_le?: string | null
           affaire_id?: string | null
           archive?: boolean
           auteur_id?: string | null
@@ -11025,6 +11028,10 @@ export type Database = {
             Args: { _devis_id: string; _lignes: Json; _ops: Json }
             Returns: Json
           }
+      devis_repasser_brouillon: {
+        Args: { _devis_id: string; _motif: string }
+        Returns: Json
+      }
       devis_restaurer: { Args: { _devis_id: string }; Returns: undefined }
       devis_retenu_pipeline: {
         Args: { _affaire_ids: string[] }
