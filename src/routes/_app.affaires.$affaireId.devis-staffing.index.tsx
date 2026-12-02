@@ -2,21 +2,15 @@ import { DevisSigneBandeau } from "@/components/opportunites/DevisPipeline";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Plus, FileText } from "lucide-react";
 import { toast } from "sonner";
-import { useDevisClaude, BadgeClaude } from "@/components/devis/RedactionClaude";
-import { DevisStatutBadge } from "@/components/devis/DevisStatutBadge";
-import { BadgeARelire, BadgesReferencesDevis, useInfosStatutDevis } from "@/components/devis/StatutsDevis";
-import { DevisMenuDeplacer, useDeplacementDisponible } from "@/components/devis/DeplacerDevis";
+import { useDeplacementDisponible } from "@/components/devis/DeplacerDevis";
+import { DevisAffaireListe, type LigneDevisAffaire } from "@/components/devis/DevisAffaireListe";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
 import { useCapability } from "@/hooks/use-capability";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { STATUT_LABEL, eur, type DevisStatut } from "@/components/devis/editeur/api";
-import { libelleStatutDevis } from "@/lib/devis/progbat-export";
 
 export const Route = createFileRoute("/_app/affaires/$affaireId/devis-staffing/")({
   head: () => ({ meta: [{ title: "Versions des devis de l’affaire — Staffing Setup Paris" }, { name: "description", content: "Historique des versions et états des devis de cette affaire." }, { property: "og:title", content: "Versions des devis de l’affaire — Staffing Setup Paris" }, { property: "og:description", content: "Consultation des devis et de leurs versions conservées." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -40,8 +34,6 @@ function DevisListe() {
       return data ?? [];
     },
   });
-  const claude = useDevisClaude(((liste.data ?? []) as { id: string }[]).map((r) => r.id));
-  const infos = useInfosStatutDevis(((liste.data ?? []) as { id: string }[]).map((r) => r.id), ((liste.data ?? []) as { statut_redaction: string; numero_progbat: string | null }[]).map((r) => `${r.statut_redaction}${r.numero_progbat ?? ""}`).join("|"));
   // Le droit de déplacer dépend de l'affaire : une seule vérification pour toute la liste ; rien n'apparaît tant que la base ne le confirme pas.
   const premierDevisId = liste.data?.[0]?.id ?? "";
   const deplacement = useDeplacementDisponible(premierDevisId, !!premierDevisId);
@@ -67,37 +59,9 @@ function DevisListe() {
   return (
     <div className="space-y-4">
       <DevisSigneBandeau affaireId={affaireId} />
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Devis</h2>
-        {canWrite && <Button onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" />Nouveau devis</Button>}
-      </div>
-      <Table>
-        <TableHeader><TableRow>
-          <TableHead>Numéro</TableHead><TableHead>Version</TableHead><TableHead>Statut</TableHead><TableHead className="text-right">Total HT</TableHead>
-          <TableHead>Date du devis</TableHead><TableHead>Auteur</TableHead><TableHead>Modèle d'origine</TableHead>{deplacement && <TableHead><span className="sr-only">Actions</span></TableHead>}
-        </TableRow></TableHeader>
-        <TableBody>
-          {(liste.data ?? []).length === 0 && (
-            <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">Aucun devis pour l'instant.</TableCell></TableRow>
-          )}
-          {(liste.data ?? []).map((d) => (
-            <TableRow key={d.id} className="cursor-pointer" onClick={() => navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId, devisId: d.id } })}>
-              <TableCell className="font-medium"><FileText className="mr-1 inline h-4 w-4" />{d.numero}{claude.data?.has(d.id) && <BadgeClaude />}{infos.data?.get(d.id)?.aRelire && <BadgeARelire />}</TableCell>
-              <TableCell>R{d.version}</TableCell>
-              <TableCell><div className="flex flex-wrap items-center gap-1"><DevisStatutBadge statut={d.statut_redaction} label={libelleStatutDevis(d.statut_redaction, d.numero_progbat, d.date_envoi, STATUT_LABEL)} /><BadgesReferencesDevis references={infos.data?.get(d.id)?.references ?? []} /></div></TableCell>
-              <TableCell className="text-right">{eur(d.total_ht)}</TableCell>
-              <TableCell>{d.date_devis ? new Date(d.date_devis).toLocaleDateString("fr-FR") : "—"}</TableCell>
-              <TableCell>{d.auteur ?? "—"}</TableCell>
-              <TableCell>{d.modele_origine ?? "—"}</TableCell>
-              {deplacement && <TableCell className="text-right"><DevisMenuDeplacer devisId={d.id} numero={d.numero} onDone={async ({ origineArchivee }) => {
-                window.dispatchEvent(new Event("affaire-updated"));
-                await liste.refetch();
-                if (origineArchivee) toast.info("Cette affaire n’a plus de devis : elle a été archivée (réversible depuis la liste des chantiers).");
-              }} /></TableCell>}
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+      <DevisAffaireListe affaireId={affaireId} lignes={(liste.data ?? []) as LigneDevisAffaire[]} canWrite={canWrite} deplacement={deplacement}
+        onOuvrir={(devisId) => navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId, devisId } })}
+        onNouveau={() => setOpen(true)} onRecharger={() => liste.refetch()} />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

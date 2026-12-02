@@ -384,3 +384,9 @@
 - [ ] En attente de l'accord de Gabin : appliquer la migration (l'action reste indisponible d'ici là).
 - [ ] En attente de la décision de Gabin : chantier sans plus aucun devis signé — garder la phase « signé » (état actuel) ou prévoir un retour en opportunité.
 - [ ] Après application : recette dans l'éditeur et la liste des devis avec un vrai compte (non exercés sur le banc).
+
+## Devis séparés sur une même affaire — 2 décembre 15:20
+- [x] Migration écrite et essayée sur base jetable : docs/propositions/devis-separes-a-approuver.sql (non appliquée).
+- [x] Écrans et outils Claude préparés, masqués tant que la migration n'est pas appliquée.
+- [ ] Accord de Gabin sur la migration, puis application et publication.
+- [ ] À arbitrer : planning prévisionnel des opportunités et suivi des écarts ne lisent qu'un devis par affaire ; note « autres versions » lors d'un déplacement avec avenants.

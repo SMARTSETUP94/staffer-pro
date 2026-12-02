@@ -129,8 +129,17 @@ Non touchées : `devis_statut_changer`, `devis_soumettre`, `devis_enregistrer_tr
   non-régressions 0177 (50) et 0179 (74).
 - Banc navigateur fictif à 1 366 et 390 px.
 
-## 4. Points à arbitrer par Gabin avant d'écrire la migration
-1. Numérotation : suite 9XXX partagée avec les opportunités (recommandé) ou suite distincte.
-2. Total potentiel d'un groupe d'options : valeur basse (recommandé) avec fourchette affichée.
-3. Libellé « Non retenue » (recommandé) ou « Remplacé ».
-4. Déplacement d'un devis de référence : emmener ses avenants et options (recommandé) ou refuser.
+## 4. Décisions de Gabin (02/12/2026) et migration écrite
+1. Numérotation : suite 9XXX partagée avec les opportunités (trous acceptés), révisions propres.
+2. Groupe d'options : valeur basse comptée, fourchette affichée.
+3. Option écartée : affichée « Non retenue », enregistrée `remplace` avec une ligne au journal des statuts.
+4. Déplacement : avenants et options suivent leur référence ; un lot se déplace seul.
+
+Migration proposée, non appliquée : `docs/propositions/devis-separes-a-approuver.sql` (additif en partie A, non additif en partie B).
+Écarts avec le § 3, pour redéfinir moins de fonctions :
+- `devis_lister`, `devis_lister_global`, `devis_lire`, `devis_mcp_existants` ne sont PAS redéfinies ; deux lecteurs nouveaux
+  (`devis_familles_infos`, `devis_affaire_totaux`) donnent type, intitulé, référence, révision et totaux.
+- `devis_creer` EST redéfinie (le principal suit la révision de sa famille, sinon il sauterait un numéro après un devis séparé).
+- `devis_deplacer` n'est pas redéfinie : un déclencheur fait suivre la famille.
+- Colonne `devis.non_retenue_le` ajoutée pour distinguer « Non retenue » de « Remplacé ».
+Essais : `e2e/devis/README.md`, section « Devis séparés ».

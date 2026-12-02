@@ -27,6 +27,8 @@ export type ConsequencesDeplacement = {
   signe: boolean;
   reprise_fabrication: boolean;
   versions: { id: string; numero: string; de: number; vers: number }[];
+  /** Devis séparés : avenants et options qui suivent leur devis de référence (absent avant la mise à jour de la base). */
+  lies?: { type: string; intitule: string | null; numero: string }[];
   blocages: string[];
 };
 export type AffaireCible = { id: string; numero: string | null; code_opportunite: string | null; nom: string | null; client_nom: string | null; phase: string };
@@ -67,6 +69,8 @@ export function consequencesDeplacement(c: ConsequencesDeplacement): Consequence
   const contenu = [pl(c.contenu.lignes, "ligne", "lignes"), c.contenu.images > 0 ? pl(c.contenu.images, "image", "images") : null,
     c.contenu.pieces_jointes > 0 ? pl(c.contenu.pieces_jointes, "pièce jointe", "pièces jointes") : null].filter(Boolean).join(", ");
   out.push({ cle: "famille", niveau: "info", texte: `${versions} avec ses options, notes et ${contenu}. Le numéro est conservé.` });
+  if (c.lies?.length) out.push({ cle: "lies", niveau: "info",
+    texte: `Suivent ce devis : ${c.lies.map((l) => `${l.type === "avenant" ? "l’avenant" : "l’option"} ${l.numero}${l.intitule ? ` « ${l.intitule} »` : ""}`).join(", ")}. Un lot ne suit pas : il se déplace seul.` });
   if (c.versions.length > 0) out.push({ cle: "versions", niveau: "info",
     texte: `L’affaire cible a déjà des devis à ces rangs : ${c.versions.map((v) => `${v.numero} passe du rang R${v.de} au rang R${v.vers}`).join(" ; ")}. Les numéros ne changent pas.` });
   if (c.client.different) out.push({ cle: "client", niveau: "alerte",

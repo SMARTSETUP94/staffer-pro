@@ -1737,7 +1737,7 @@
       {
         "name": "devis_lister",
         "title": "Lister les devis",
-        "description": "Devis Staffing d'une affaire ou de toutes les affaires : numéro, version, statut (brouillon, valide = Finalisé, transfere = Envoyé, signe, refuse, remplace en lecture seule ; statut_libelle donne le libellé affiché), net HT, date d'envoi, numéros ProGBat et Pennylane (informations, pas des statuts), rédigé par Claude, a_relire (mention « À relire ») et retenu_pipeline (version retenue du pipeline actif).",
+        "description": "Devis Staffing d'une affaire ou de toutes les affaires : numéro, version, type (principal, avenant, option, lot), intitule et reference_numero (devis de référence), revision, non_retenue (option écartée, affichée « Non retenue »), statut (brouillon, valide = Finalisé, transfere = Envoyé, signe, refuse, remplace en lecture seule ; statut_libelle donne le libellé affiché), net HT, date d'envoi, numéros ProGBat et Pennylane (informations, pas des statuts), rédigé par Claude, a_relire (mention « À relire ») et retenu_pipeline (version retenue du pipeline actif).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1791,7 +1791,7 @@
       {
         "name": "devis_lire",
         "title": "Lire un devis",
-        "description": "Lire un devis. Par défaut vue résumée : en-tête (dont charge_affaires : nom du chargé d'affaires seulement), totaux et arbre des lignes (id, type, libellé, quantité, total, nombre d'heures / matériaux / lignes libres / photos). ligne_ids : détail complet de 20 objets au plus. vue = complet : tout le devis (volumineux). Coûts, prix d'achat et marge seulement avec le droit coûts.",
+        "description": "Lire un devis. Par défaut vue résumée : en-tête (dont charge_affaires : nom du chargé d'affaires seulement), totaux et arbre des lignes (id, type, libellé, quantité, total, nombre d'heures / matériaux / lignes libres / photos). ligne_ids : détail complet de 20 objets au plus. vue = complet : tout le devis (volumineux). famille : type (principal, avenant, option, lot), intitulé, numéro du devis de référence et révision. Coûts, prix d'achat et marge seulement avec le droit coûts.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -2039,7 +2039,7 @@
       {
         "name": "devis_creer_brouillon",
         "title": "Créer un brouillon de devis",
-        "description": "Créer le brouillon de devis d'une opportunité depuis un modèle (défaut : modèle par défaut). Refusé si l'affaire a déjà un devis (renvoie son id). Idempotent par cle_externe. Brouillon uniquement. Premier appel : aperçu avant / après sans écriture (l'id du devis est attribué à la confirmation) ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
+        "description": "Créer un brouillon de devis depuis un modèle (défaut : modèle par défaut). type = principal (défaut) : le devis de l'affaire, refusé si elle a déjà un devis (utiliser alors devis_nouvelle_version, ou un devis séparé). type = avenant, option ou lot : devis séparé sur une affaire qui a déjà un devis, avec son propre numéro et ses propres révisions ; intitule obligatoire, devis_reference_id obligatoire pour avenant (référence signée) et option. Idempotent par cle_externe. Brouillon uniquement. Premier appel : aperçu avant / après sans écriture (l'id du devis est attribué à la confirmation) ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -2074,6 +2074,31 @@
               "type": "string",
               "maxLength": 8000,
               "description": "Hypothèses à confirmer, affichées en tête de l'éditeur."
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "principal",
+                "avenant",
+                "option",
+                "lot"
+              ],
+              "default": "principal",
+              "description": "principal (défaut) : le devis de l'affaire, refusé si elle en a déjà un. avenant : complément à un devis signé. option : variante concurrente, une seule sera signée. lot : partie distincte. Un devis séparé reçoit un nouveau numéro et ses propres révisions."
+            },
+            "devis_reference_id": {
+              "$ref": "#/properties/affaire_id",
+              "description": "Devis principal ou lot de la même affaire auquel le devis séparé se rattache. Obligatoire pour avenant et option, facultatif pour lot."
+            },
+            "intitule": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 80,
+              "description": "Intitulé court, obligatoire pour avenant, option et lot (ex. « Estrade supplémentaire »)."
+            },
+            "reference_dans_groupe": {
+              "type": "boolean",
+              "description": "Option seulement : true si le devis de référence fait lui-même partie du choix (il sortira si l'option est signée)."
             },
             "mode": {
               "type": "string",

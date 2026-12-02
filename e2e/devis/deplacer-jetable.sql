@@ -110,7 +110,9 @@ SELECT pg_temp.egal('2. origine vidée : archivée, toujours « signée »', (SE
 SELECT pg_temp.egal('2. historique visible depuis l''autre version', jsonb_array_length(public.devis_deplacements_historique(:'d5')), 1);
 SELECT pg_temp.egal('2. note « et ses autres versions »', (SELECT count(*)::int FROM public.opportunite_actions WHERE affaire_id=:'a3' AND texte LIKE 'Devis DS-FICTIF-5-1-R2 et ses 1 autres versions reçu depuis%'), 1);
 SELECT public.devis_nouvelle_version(:'n5') AS n5b \gset
-SELECT pg_temp.egal('2. une nouvelle version reste possible après déplacement', pg_temp.ou(:'n5b'), '6003 / DS-FICTIF-5-1-R4 / R4 / brouillon');
+-- Avant les devis séparés (0179 seule), le numéro suivait le rang interne décalé : « -R4 ». Avec les devis séparés, il suit la révision de la famille : « -R3 », rang interne R4.
+SELECT pg_temp.egal('2. une nouvelle version reste possible après déplacement', pg_temp.ou(:'n5b'),
+  CASE WHEN to_regclass('public.devis_familles') IS NULL THEN '6003 / DS-FICTIF-5-1-R4 / R4 / brouillon' ELSE '6003 / DS-FICTIF-5-1-R3 / R4 / brouillon' END);
 
 -- ===== Cas 3 : devis avec objets de fabrication (1 validation, 1 signalement, 2 objets de l'ancienne fabrication) =====
 SELECT pg_temp.moi(:'admin');

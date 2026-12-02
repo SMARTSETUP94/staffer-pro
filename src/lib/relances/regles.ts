@@ -102,4 +102,10 @@ export type LigneRelance = {
   motifs: Motif[]; derniere_action: { type: string; date: string; texte: string } | null;
   jours_attente: number | null; prochaine_action_due_le: string | null;
 };
-export type ReponseRelances = { date: string; parametres: Delais; nb_actives: number; nb: number; lignes: LigneRelance[] };
+/** Avenant, lot ou option envoyé et non signé sur un chantier signé (devis séparés) ; liste à part des opportunités. */
+export type RelanceDevisSepare = {
+  affaire_id: string; numero: string; titre: string; client: string | null; charge_affaires_nom: string | null;
+  devis_id: string; devis_numero: string; type: string; intitule: string | null; reference_numero: string | null;
+  date_envoi: string | null; validite_le: string | null; montant_ht: number | null; jours_attente: number | null; en_retard: boolean; validite_proche: boolean;
+};
+export type ReponseRelances = { date: string; parametres: Delais; nb_actives: number; nb: number; lignes: LigneRelance[]; separes?: RelanceDevisSepare[]; nb_separes?: number };

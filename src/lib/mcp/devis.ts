@@ -95,7 +95,12 @@ export const devisSchemas = {
     regenerer: z.boolean().default(false).describe("true : générer un nouveau PDF même si un export de la version en cours existe.") },
   devis_exporter_progbat: { devis_id: uuid.describe("Devis finalisé (ou déjà envoyé) par un humain dans Staffing, sans numéro ProGBat."),
     mode: z.enum(["autonomie", "conversation"]).describe("conversation obligatoire : transfert ProGBat uniquement en session avec l'utilisateur ; autonomie refusée.") },
-  devis_creer_brouillon: { affaire_id: uuid, modele_id: z.union([uuid, z.literal("vierge")]).optional().describe("Omettre = modèle par défaut ; « vierge » = sans modèle."), cle_externe: z.string().min(1).max(255).optional(), note: z.string().max(8000).optional().describe("Hypothèses à confirmer, affichées en tête de l'éditeur."), mode, ...confirmationSchema },
+  devis_creer_brouillon: { affaire_id: uuid, modele_id: z.union([uuid, z.literal("vierge")]).optional().describe("Omettre = modèle par défaut ; « vierge » = sans modèle."), cle_externe: z.string().min(1).max(255).optional(), note: z.string().max(8000).optional().describe("Hypothèses à confirmer, affichées en tête de l'éditeur."),
+    type: z.enum(["principal", "avenant", "option", "lot"]).default("principal").describe("principal (défaut) : le devis de l'affaire, refusé si elle en a déjà un. avenant : complément à un devis signé. option : variante concurrente, une seule sera signée. lot : partie distincte. Un devis séparé reçoit un nouveau numéro et ses propres révisions."),
+    devis_reference_id: uuid.optional().describe("Devis principal ou lot de la même affaire auquel le devis séparé se rattache. Obligatoire pour avenant et option, facultatif pour lot."),
+    intitule: z.string().min(3).max(80).optional().describe("Intitulé court, obligatoire pour avenant, option et lot (ex. « Estrade supplémentaire »)."),
+    reference_dans_groupe: z.boolean().optional().describe("Option seulement : true si le devis de référence fait lui-même partie du choix (il sortira si l'option est signée)."),
+    mode, ...confirmationSchema },
   devis_remplir: { devis_id: uuid,
     lignes: z.array(element).max(LOT_MAX).refine(l => tailleLot(l) <= LOT_MAX, `${LOT_MAX} lignes maximum par appel (heures, matériaux et lignes libres comprises) : découper en plusieurs appels`).optional().describe("Ajouts ; avec ligne_id, complète la ligne existante (libellé, quantité, dimensions, descriptif appliqués)."),
     modifications: z.array(modification).max(LOT_MAX).optional().describe("Modifier des éléments existants du brouillon (id lus avec devis_lire)."),
@@ -214,7 +219,11 @@ export async function readDevis(context: McpAppContext, name: DevisReadName, arg
       const active = affaireIds.length ? await context.db.from("affaires").select("id").in("id", affaireIds).eq("phase", "opportunite").is("archived_at", null).in("statut_opportunite", ["a_faire", "envoye", "a_l_etude", "presque_gagne"]) : { data: [], error: null };
       if (active.error) throw new ToolError("Pipeline indisponible");
       const activeIds = new Set((active.data ?? []).map(a => a.id));
-      data = { rows: rows.map(d => ({ ...d, ...(byId.get(d.id) ?? {}), statut_libelle: libelleStatut(d.statut_redaction), retenu_pipeline: retainedIds.has(d.id) && activeIds.has(byId.get(d.id)?.affaire_id) })) };
+      // Devis séparés : type, intitulé et référence ; lecture tolérante tant que la base ne fournit pas la fonction.
+      const fam = ids.length ? await (context.db.rpc as any)("devis_familles_infos", { _devis_ids: ids }) : { data: [], error: null };
+      const famById = new Map<string, any>(fam.error ? [] : ((fam.data ?? []) as any[]).map((f) => [f.devis_id, f]));
+      const separe = (id: string) => { const f = famById.get(id); return f ? { type: f.type, intitule: f.intitule, reference_numero: f.reference_numero, revision: f.revision, non_retenue: f.non_retenue } : {}; };
+      data = { rows: rows.map(d => ({ ...d, ...(byId.get(d.id) ?? {}), ...separe(d.id), statut_libelle: famById.get(d.id)?.non_retenue ? "Non retenue" : libelleStatut(d.statut_redaction), retenu_pipeline: retainedIds.has(d.id) && activeIds.has(byId.get(d.id)?.affaire_id) })) };
     } else if (name === "devis_lire") {
       const r = await context.db.rpc("devis_lire", { _devis_id: args.devis_id });
       if (r.error || !r.data) throw new ToolError("Devis introuvable ou accès refusé");
@@ -227,7 +236,10 @@ export async function readDevis(context: McpAppContext, name: DevisReadName, arg
       const ca = await context.db.rpc("devis_charge_affaires_actuel", { _devis_id: args.devis_id });
       const caRow = (ca.data as { prenom: string | null; nom: string | null }[] | null)?.[0];
       const charge_affaires = caRow ? [caRow.prenom, caRow.nom].filter(Boolean).join(" ") || null : null;
-      data = { rows: [1], ...corps, charge_affaires: charge_affaires as never, redaction_claude: (meta.data ?? null) as never, note_historique, note_historique_consigne: "Extraits seulement : texte complet d'une version avec devis_note_version." };
+      const famLu = await (context.db.rpc as any)("devis_familles_infos", { _devis_ids: [args.devis_id] });
+      const f0 = famLu.error ? null : ((famLu.data ?? []) as any[])[0] ?? null;
+      const famille = f0 ? { type: f0.type, intitule: f0.intitule, reference_numero: f0.reference_numero, revision: f0.revision, non_retenue: f0.non_retenue } : null;
+      data = { rows: [1], ...corps, famille: famille as never, charge_affaires: charge_affaires as never, redaction_claude: (meta.data ?? null) as never, note_historique, note_historique_consigne: "Extraits seulement : texte complet d'une version avec devis_note_version." };
     } else if (name === "devis_note_version") {
       const r = await context.db.from("devis_textes_historique").select("id,cible,source,cree_le,avant,apres").eq("id", args.version_id).eq("devis_id", args.devis_id).eq("cible", "note").maybeSingle();
       if (r.error || !r.data) throw new ToolError("Version introuvable ou accès refusé");

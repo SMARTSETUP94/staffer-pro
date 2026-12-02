@@ -1,3 +1,4 @@
+import { fourchette } from "@/lib/devis/separes";
 import { createContext, useContext, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -65,6 +66,7 @@ export function DevisMontantLigne({ affaireId }: { affaireId: string }) {
           {eurEntier(ind.net_ht)}<span className="text-xs font-semibold text-muted-foreground">{ind.source_montant === "version_precedente" ? ` · montant de R${ind.montant_version}, R${ind.version} en cours` : ` · R${ind.version}${statut ? ` · ${statut}` : ""}`}</span>
         </button>
         {ind.numero_progbat && <span className="rounded border border-primary/40 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary" title={libelleNumeroProgbat(ind.numero_progbat)}>ProGBat</span>}
+        {ind.total_ht != null && <span className="basis-full text-xs text-muted-foreground" title="Devis principal, lots et avenants en cours ; une seule valeur (la plus basse) par choix d’options.">Total des {ind.nb_devis} devis : {fourchette(ind.total_ht, ind.total_haut)}</span>}
       </div>
     );
   }

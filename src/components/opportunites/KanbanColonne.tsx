@@ -39,7 +39,7 @@ export function KanbanColonne({ statut, items, chargesById, onSign, onClore, onD
   const parAffaire = useContext(IndicateursCtx);
   const displayItems = useMemo(() => trierCartes(items, tri, (id) => {
     const a = parAffaire.get(id);
-    return a ? Number(a.net_ht ?? a.estime ?? 0) : null;
+    return a ? Number(a.total_ht ?? a.net_ht ?? a.estime ?? 0) : null;
   }), [items, tri, parAffaire]);
   const tot = useMemo(() => totauxColonne(items.map((i) => i.id), parAffaire), [items, parAffaire]);
   const enRetard = useMemo(() => items.filter((i) => estEnRetard(i)).length, [items]);

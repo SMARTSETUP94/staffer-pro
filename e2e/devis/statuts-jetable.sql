@@ -57,7 +57,14 @@ SELECT pg_temp.comptes() AS avant, pg_temp.empreinte() AS emp_avant \gset
 
 -- ===================== La proposition, telle quelle =====================
 SELECT pg_temp.moi(NULL);
+-- Sur une structure qui contient déjà 0180 (base jetable montée après son application), seule sa reprise de données est rejouée.
+SELECT (to_regprocedure('public.devis_repasser_brouillon(uuid,text)') IS NOT NULL) AS deja_0180 \gset
+\if :deja_0180
+\! sed -n '/^-- 6\. Données/,$p' docs/propositions/devis-statuts-simplification-a-approuver.sql > /tmp/jet/0180-donnees.sql
+\i /tmp/jet/0180-donnees.sql
+\else
 \ir ../../docs/propositions/devis-statuts-simplification-a-approuver.sql
+\endif
 SET client_min_messages = warning;
 
 SELECT pg_temp.comptes() AS apres \gset

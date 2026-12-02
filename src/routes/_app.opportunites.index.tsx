@@ -376,7 +376,7 @@ function OpportunitesPage() {
     const m = new Map<string, { statut_redaction: string | null; montant: number | null }>();
     (tousIndicateurs.data?.affaires ?? []).forEach((a) => m.set(a.affaire_id, {
       statut_redaction: a.devis_id ? a.statut_redaction ?? null : null,
-      montant: a.net_ht != null ? Number(a.net_ht) : a.estime != null ? Number(a.estime) : null,
+      montant: a.total_ht != null ? Number(a.total_ht) : a.net_ht != null ? Number(a.net_ht) : a.estime != null ? Number(a.estime) : null,
     }));
     return m;
   }, [tousIndicateurs.data, devisStatut]);

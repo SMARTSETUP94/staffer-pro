@@ -1,3 +1,4 @@
+import { mentionComplete } from "./separes";
 import { ligneInterlocuteur } from "./entete-verrou";
 /**
  * PDF client d'un devis Staffing (format Set Up Paris), construit uniquement depuis devis_lire_client :
@@ -24,6 +25,8 @@ export type DevisClient = {
   dates: Record<string, string | null> | null; lignes: LigneClient[];
   photos: { ligne_id: string; storage_path: string; thumb_path: string | null; legende: string | null; mime: string | null }[];
   total_ht: number; remise?: number; net_ht?: number; tva: number; tva_pct: number; ttc: number; options_ht?: number;
+  /** Devis séparé (avenant, option, lot) : mention sous le numéro. Absent pour un devis principal. */
+  separe?: { type: string; intitule: string | null; reference_numero: string | null } | null;
   /** Champs du modèle ProGBat, affichés seulement s'ils sont fournis par le lecteur client. */
   chantier?: { adresse?: string | null; travaux?: string | null; debut?: string | null; duree_jours?: number | null } | null;
   signataire?: { nom: string; email: string | null; telephone?: string | null } | null;
@@ -317,7 +320,9 @@ export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: R
   font("h", 14, C.bleu); doc.text(opts.equipe ? `Version équipe · ${ref}` : `Devis n° ${ref}`, X, 20, { align: "right" });
   font("t", 9, C.gris); doc.text(`du ${datePdf(vc.date_devis) || "—"}`, X, 25, { align: "right" });
   const debut = vc.chantier?.debut ?? null;
+  const mention = mentionComplete(vc.separe);
   const lignesD: [string, string][] = [
+    ...(mention ? [["Objet", mention] as [string, string]] : []),
     ["Chantier", `${codeChantier(vc.numero)} ${nomPropreChantier(vc.libelle)}`.trim()],
     ...(vc.chantier?.adresse ? [["Lieu", vc.chantier.adresse] as [string, string]] : []),
     ["Travaux", vc.chantier?.travaux || "Fabrication décor"],

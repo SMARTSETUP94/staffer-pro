@@ -19,8 +19,14 @@ const RPC: Record<string, string[]> = {
   devis_lire: ['_devis_id'], devis_controles_lire: ['_devis_id'], devis_finaliser: ['_devis_id', '_confirmer_avertissements', '_empreinte_controles'],
   devis_marquer_envoye: ['_devis_id', '_date'], devis_enregistrer_transfert: ['_devis_id', '_numero', '_total_progbat', '_motif'],
   devis_repasser_brouillon: ['_devis_id', '_motif'], devis_statut_changer: ['_devis_id', '_statut'], devis_soumettre: ['_devis_id', '_note'],
+  // Banc « devis séparés »
+  devis_lister: ['_affaire_id'], devis_familles_infos: ['_devis_ids'], devis_affaire_totaux: ['_affaire_id'], devis_modeles_lister: ['_actifs_seulement'],
+  devis_creer_separe: ['_affaire_id', '_type', '_reference_devis_id', '_intitule', '_reference_dans_groupe', '_modele_id'], devis_signer_version: ['_devis_id', '_date'],
 };
-const TYPES: Record<string, string> = { _date: 'date', _total_progbat: 'numeric', _statut: 'public.devis_redaction_statut', _confirmer_avertissements: 'boolean' };
+// Fonctions qui renvoient des lignes (et non une valeur) ; fonctions des devis séparés, absentes avant leur migration.
+const LIGNES = new Set(['devis_lister', 'devis_familles_infos', 'devis_modeles_lister']);
+const SEPARES = new Set(['devis_familles_infos', 'devis_affaire_totaux', 'devis_creer_separe']);
+const TYPES: Record<string, string> = { _date: 'date', _total_progbat: 'numeric', _statut: 'public.devis_redaction_statut', _confirmer_avertissements: 'boolean', _devis_ids: 'uuid[]', _reference_dans_groupe: 'boolean', _actifs_seulement: 'boolean' };
 async function traiter(chemin: string, moi: string, d: Record<string, unknown>, fonctionAbsente: boolean): Promise<unknown> {
   const uid = UID[moi]; if (!uid) throw new Error('Identité fictive inconnue');
   return sql.begin(async (t) => {
@@ -47,11 +53,13 @@ async function traiter(chemin: string, moi: string, d: Record<string, unknown>, 
     if (chemin.startsWith('rpc/')) {
       const nom = chemin.slice(4);
       if (fonctionAbsente && (nom === 'devis_refus_signe_consequences' || nom === 'devis_signe_refuser' || nom === 'devis_repasser_brouillon')) throw Object.assign(new Error('Fonction absente du banc'), { code: 'PGRST202' });
+      if (fonctionAbsente && SEPARES.has(nom)) throw Object.assign(new Error('Fonction absente du banc'), { code: 'PGRST202' });
       const params = RPC[nom]; if (!params) throw Object.assign(new Error('Fonction absente du banc'), { code: 'PGRST202' });
       const presents = params.filter((p) => d[p] !== undefined || !['devis_marquer_envoye', 'devis_enregistrer_transfert', 'devis_soumettre'].includes(nom) || p === '_devis_id');
-      const valeurs = presents.map((p) => (d[p] === undefined || d[p] === null ? null : String(d[p]))) as (string | null)[];
-      const lignes = await t.unsafe(`SELECT public.${nom}(${presents.map((p, i) => `${p} => $${i + 1}::${TYPES[p] ?? (p.endsWith('_id') || p === '_cible' ? 'uuid' : p === '_nouvelle_version' || p === '_archiver_origine' ? 'boolean' : 'text')}`).join(', ')}) AS r`, valeurs);
-      return lignes[0]?.['r'] ?? null;
+      const valeurs = presents.map((p) => (d[p] === undefined || d[p] === null ? null : Array.isArray(d[p]) ? `{${(d[p] as string[]).join(',')}}` : String(d[p]))) as (string | null)[];
+      const appel = (corps: string) => (LIGNES.has(nom) ? `SELECT to_jsonb(x) AS r FROM public.${nom}(${corps}) x` : `SELECT public.${nom}(${corps}) AS r`);
+      const lignes = await t.unsafe(appel(presents.map((p, i) => `${p} => $${i + 1}::${TYPES[p] ?? (p.endsWith('_id') || p === '_cible' ? 'uuid' : p === '_nouvelle_version' || p === '_archiver_origine' ? 'boolean' : 'text')}`).join(', ')), valeurs);
+      return LIGNES.has(nom) ? lignes.map((l) => l['r']) : lignes[0]?.['r'] ?? null;
     }
     throw new Error(`Action inconnue : ${chemin}`);
   });

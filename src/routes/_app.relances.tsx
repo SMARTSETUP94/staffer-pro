@@ -1,3 +1,4 @@
+import { mentionComplete } from "@/lib/devis/separes";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -118,6 +119,18 @@ function RelancesPage() {
               <Button size="sm" className="mt-3 w-full" onClick={() => setOuverte(l)}>Préparer la relance</Button>
             </div>))}</div>
         </>}
+      {(q.data?.separes?.length ?? 0) > 0 && <section aria-label="Devis séparés envoyés sur chantiers signés" className="mt-6 space-y-2">
+        <h2 className="text-sm font-semibold">Avenants, lots et options envoyés · chantiers signés ({q.data!.separes!.length})</h2>
+        <p className="text-xs text-muted-foreground">En attente de signature. Ce n’est pas une anomalie : le chantier reste signé.</p>
+        <ul className="divide-y rounded-lg border bg-card">{q.data!.separes!.map((s) => (
+          <li key={s.devis_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 p-3 text-sm">
+            <div className="min-w-0"><Link to="/affaires/$affaireId/devis-staffing/$devisId" params={{ affaireId: s.affaire_id, devisId: s.devis_id }} className="font-semibold hover:underline">{s.devis_numero}</Link>
+              <span className="ml-1">{mentionComplete(s)}</span>
+              <p className="truncate text-xs text-muted-foreground">{s.numero} · {s.titre}{s.client ? ` · ${s.client}` : ""}</p>
+              <p className="text-xs text-muted-foreground">{s.date_envoi ? `Envoyé le ${dateFr(s.date_envoi)}${s.jours_attente != null ? ` · ${s.jours_attente} j` : ""}` : "Envoyé"}{s.en_retard ? " · sans réponse" : ""}{s.validite_proche ? " · validité proche" : ""}</p></div>
+            <p className="shrink-0 font-semibold tabular-nums">{eur(s.montant_ht)}</p>
+          </li>))}</ul>
+      </section>}
       <PanneauRelance ligne={ouverte} chargeId={chargeId} tous={tous} onClose={() => setOuverte(null)} />
     </div>
   );

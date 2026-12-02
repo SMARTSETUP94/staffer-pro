@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { useDevisClaude, BadgeClaude } from "@/components/devis/RedactionClaude";
 import { NoteDevis, HistoriqueTextes, STATUTS_TEXTE_EDITABLES } from "./NoteDevis";
 import { DevisStatutBadge } from "@/components/devis/DevisStatutBadge";
+import { MentionDevisSepare } from "@/components/devis/DevisSepares";
+import { libelleNonRetenue } from "@/lib/devis/separes";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -266,7 +268,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
         {affaireId && !pleinEcran && <Link to="/affaires/$affaireId/devis-staffing" params={{ affaireId }} className="flex items-center text-xs text-muted-foreground hover:underline"><ArrowLeft className="mr-1 h-3 w-3" />Devis</Link>}
         <span className="font-mono text-base font-bold text-foreground">{d.devis.est_modele ? `Modèle — ${d.devis.modele_nom ?? ""}` : d.devis.numero}</span>
         {d.client && <span className="max-w-64 truncate text-sm text-foreground" title={d.client.nom}>{d.client.nom}</span>}
-        <DevisStatutBadge statut={st} label={libelleStatutDevis(st, d.devis.numero_progbat, d.devis.date_envoi, STATUT_LABEL)} />{infoClaude && <BadgeClaude />}{infosStatut?.aRelire && <BadgeARelire />}
+        <DevisStatutBadge statut={st} label={libelleNonRetenue(st, !!(d.devis as { non_retenue_le?: string | null }).non_retenue_le, libelleStatutDevis(st, d.devis.numero_progbat, d.devis.date_envoi, STATUT_LABEL))} />{infoClaude && <BadgeClaude />}{infosStatut?.aRelire && <BadgeARelire />}{!d.devis.est_modele && <MentionDevisSepare devisId={devisId} />}
         <BadgesReferencesDevis references={infosStatut?.references ?? []} />
         <span className="ml-auto text-sm text-muted-foreground">Total HT <strong className="text-base tabular-nums text-foreground">{eur(calc.remise !== 0 ? calc.net_ht : calc.total_ht)}</strong>{calc.remise !== 0 && <span className="text-xs"> (net)</span>}</span>
         {!d.devis.est_modele && (() => {

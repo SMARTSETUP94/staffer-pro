@@ -6,6 +6,8 @@ export type IndicateurAffaire = {
   affaire_id: string; statut: string; devis_id: string | null; version: number | null; numero_progbat: string | null;
   net_ht: number | null; estime: number | null; a_relancer: boolean; heures: number; heures_be: number;
   statut_redaction?: string | null; devis_numero?: string | null; montant_version?: number | null; source_montant?: string | null;
+  /** Devis séparés : potentiel de tous les devis ouverts de l'opportunité (valeur basse par groupe d'options), haut de la fourchette, nombre de devis. */
+  total_ht?: number | null; total_haut?: number | null; nb_devis?: number | null;
 };
 export type PipelineIndicateurs = {
   probabilites: Record<string, number>; heures_par_jour_be: number;
@@ -32,7 +34,8 @@ export function totauxColonne(ids: string[], parAffaire: Map<string, IndicateurA
   for (const id of ids) {
     const a = parAffaire.get(id);
     if (!a) continue;
-    if (a.net_ht != null) chiffre += Number(a.net_ht);
+    if (a.total_ht != null) chiffre += Number(a.total_ht);
+    else if (a.net_ht != null) chiffre += Number(a.net_ht);
     else if (a.estime != null) estime += Number(a.estime);
   }
   return { nb: ids.length, chiffre: Math.round(chiffre * 100) / 100, estime: Math.round(estime * 100) / 100 };

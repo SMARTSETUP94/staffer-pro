@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { useDevisClaude, BadgeClaude } from "@/components/devis/RedactionClaude";
 import { DevisStatutListe, DevisChargeListe } from "@/components/devis/DevisActionsListe";
 import { BadgeARelire, BadgesReferencesDevis, useInfosStatutDevis } from "@/components/devis/StatutsDevis";
+import { BadgeTypeDevis, useFamillesDevis } from "@/components/devis/DevisSepares";
+import { mentionComplete } from "@/lib/devis/separes";
 import { supabase } from "@/integrations/supabase/client";
 import { requireCapability } from "@/lib/capability-guard";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
@@ -87,6 +89,7 @@ function DevisGlobal() {
   }, [liste.data, rows]);
   const libelleTotal = statuts.length === 1 ? STATUT_LABEL[statuts[0]] : statuts.length > 1 ? `${statuts.length} statuts` : "Tous les devis";
   const claude = useDevisClaude((liste.data ?? []).map((r) => r.id));
+  const familles = useFamillesDevis((liste.data ?? []).map((r) => r.id), (liste.data ?? []).map((r) => r.statut_redaction).join("|"));
   const infos = useInfosStatutDevis((liste.data ?? []).map((r) => r.id), (liste.data ?? []).map((r) => `${r.statut_redaction}${r.numero_progbat ?? ""}`).join("|"));
   const cas = useMemo(() => [...new Map((liste.data ?? []).filter((r) => r.charge_affaires_id).map((r) => [r.charge_affaires_id!, r.charge_affaires_nom ?? "—"])).entries()], [liste.data]);
 
@@ -137,7 +140,7 @@ function DevisGlobal() {
             <TableBody>
               {rows.map((r) => (
                 <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId: r.affaire_id, devisId: r.id } })}>
-                  <TableCell className="font-medium">{r.numero} <span className="text-xs text-muted-foreground">R{r.version}</span>{claude.data?.has(r.id) && <BadgeClaude />}{infos.data?.get(r.id)?.aRelire && <BadgeARelire />}{estChantierSigne6xxx(r.affaire_numero) && !["signe", "refuse"].includes(r.statut_redaction) && <span className="ml-1 align-middle"><IconeSupplement /></span>}</TableCell>
+                  <TableCell className="font-medium">{r.numero} <span className="text-xs text-muted-foreground">R{familles.data?.get(r.id)?.revision ?? r.version}</span>{familles.data?.get(r.id) && familles.data.get(r.id)!.type !== "principal" && <span className="ml-1 inline-flex items-center gap-1 align-middle" title={mentionComplete(familles.data.get(r.id)) ?? undefined}><BadgeTypeDevis type={familles.data.get(r.id)!.type} /></span>}{claude.data?.has(r.id) && <BadgeClaude />}{infos.data?.get(r.id)?.aRelire && <BadgeARelire />}{estChantierSigne6xxx(r.affaire_numero) && !["signe", "refuse"].includes(r.statut_redaction) && <span className="ml-1 align-middle"><IconeSupplement /></span>}</TableCell>
                   <TableCell>{[r.affaire_numero, r.affaire_nom].filter(Boolean).join(" · ")}</TableCell>
                   <TableCell>{r.client_nom ?? "—"}</TableCell>
                   <TableCell><div className="flex flex-wrap items-center gap-1"><DevisStatutListe row={r} /><BadgesReferencesDevis references={infos.data?.get(r.id)?.references ?? []} /></div></TableCell>
