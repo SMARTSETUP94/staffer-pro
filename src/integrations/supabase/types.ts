@@ -2444,6 +2444,7 @@ export type Database = {
           dates_snapshot: Json | null
           ecart_progbat_motif: string | null
           est_modele: boolean
+          famille_id: string | null
           fichier_source: string | null
           heures_be_fige: number | null
           id: string
@@ -2460,6 +2461,7 @@ export type Database = {
           modifie_par_humain_id: string | null
           modifie_par_humain_le: string | null
           montant_ht: number | null
+          non_retenue_le: string | null
           note_mcp: string | null
           note_mcp_coches: NonNullable<Json>
           numero: string
@@ -2478,6 +2480,7 @@ export type Database = {
           redige_dans_staffing: boolean
           remise_mode: string
           remise_valeur: number | null
+          revision: number | null
           signataire_email: string | null
           signataire_nom: string | null
           signataire_prenom: string | null
@@ -2530,6 +2533,7 @@ export type Database = {
           dates_snapshot?: Json | null
           ecart_progbat_motif?: string | null
           est_modele?: boolean
+          famille_id?: string | null
           fichier_source?: string | null
           heures_be_fige?: number | null
           id?: string
@@ -2546,6 +2550,7 @@ export type Database = {
           modifie_par_humain_id?: string | null
           modifie_par_humain_le?: string | null
           montant_ht?: number | null
+          non_retenue_le?: string | null
           note_mcp?: string | null
           note_mcp_coches?: NonNullable<Json>
           numero: string
@@ -2564,6 +2569,7 @@ export type Database = {
           redige_dans_staffing?: boolean
           remise_mode?: string
           remise_valeur?: number | null
+          revision?: number | null
           signataire_email?: string | null
           signataire_nom?: string | null
           signataire_prenom?: string | null
@@ -2615,6 +2621,7 @@ export type Database = {
           dates_snapshot?: Json | null
           ecart_progbat_motif?: string | null
           est_modele?: boolean
+          famille_id?: string | null
           fichier_source?: string | null
           heures_be_fige?: number | null
           id?: string
@@ -2631,6 +2638,7 @@ export type Database = {
           modifie_par_humain_id?: string | null
           modifie_par_humain_le?: string | null
           montant_ht?: number | null
+          non_retenue_le?: string | null
           note_mcp?: string | null
           note_mcp_coches?: NonNullable<Json>
           numero?: string
@@ -2649,6 +2657,7 @@ export type Database = {
           redige_dans_staffing?: boolean
           remise_mode?: string
           remise_valeur?: number | null
+          revision?: number | null
           signataire_email?: string | null
           signataire_nom?: string | null
           signataire_prenom?: string | null
@@ -2716,6 +2725,13 @@ export type Database = {
             columns: ["contact_id"]
             isOneToOne: false
             referencedRelation: "client_contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devis_famille_id_fkey"
+            columns: ["famille_id"]
+            isOneToOne: false
+            referencedRelation: "devis_familles"
             referencedColumns: ["id"]
           },
           {
@@ -3030,6 +3046,72 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_devis_consommation"
             referencedColumns: ["devis_id"]
+          },
+        ]
+      }
+      devis_familles: {
+        Row: {
+          affaire_id: string
+          cree_le: string
+          cree_par: string | null
+          groupe_options_id: string | null
+          id: string
+          intitule: string | null
+          numero_base: string
+          reference_famille_id: string | null
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          cree_le?: string
+          cree_par?: string | null
+          groupe_options_id?: string | null
+          id?: string
+          intitule?: string | null
+          numero_base: string
+          reference_famille_id?: string | null
+          type?: string
+        }
+        Update: {
+          affaire_id?: string
+          cree_le?: string
+          cree_par?: string | null
+          groupe_options_id?: string | null
+          id?: string
+          intitule?: string | null
+          numero_base?: string
+          reference_famille_id?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devis_familles_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devis_familles_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "devis_familles_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devis_familles_reference_famille_id_fkey"
+            columns: ["reference_famille_id"]
+            isOneToOne: false
+            referencedRelation: "devis_familles"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -10508,6 +10590,7 @@ export type Database = {
         }[]
       }
       detect_equipe_overrides: { Args: { p_plan_id: string }; Returns: Json }
+      devis_affaire_totaux: { Args: { _affaire_id: string }; Returns: Json }
       devis_assert_brouillon: {
         Args: { _devis_id: string }
         Returns: undefined
@@ -10654,6 +10737,17 @@ export type Database = {
         Args: { _affaire_id: string; _modele_id?: string }
         Returns: Json
       }
+      devis_creer_separe: {
+        Args: {
+          _affaire_id: string
+          _intitule?: string
+          _modele_id?: string
+          _reference_dans_groupe?: boolean
+          _reference_devis_id?: string
+          _type: string
+        }
+        Returns: string
+      }
       devis_dates_modifier: {
         Args: { _devis_id: string; _patch: Json }
         Returns: undefined
@@ -10746,6 +10840,21 @@ export type Database = {
         Returns: Json
       }
       devis_exports_lister: { Args: { _devis_id: string }; Returns: Json }
+      devis_familles_infos: {
+        Args: { _devis_ids: string[] }
+        Returns: {
+          devis_id: string
+          famille_id: string
+          groupe_options_id: string
+          intitule: string
+          non_retenue: boolean
+          numero_base: string
+          reference_famille_id: string
+          reference_numero: string
+          revision: number
+          type: string
+        }[]
+      }
       devis_finaliser: {
         Args: {
           _confirmer_avertissements: boolean
@@ -10933,6 +11042,10 @@ export type Database = {
       }
       devis_note_separateur: { Args: { _auteur: string }; Returns: string }
       devis_nouvelle_version: { Args: { _devis_id: string }; Returns: string }
+      devis_numero_separe_interne: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       devis_objet_inserer: {
         Args: {
           _devis_id: string
@@ -10952,6 +11065,10 @@ export type Database = {
       devis_option_inclure: {
         Args: { _incluse: boolean; _ligne_id: string }
         Returns: undefined
+      }
+      devis_options_exclure_interne: {
+        Args: { _devis_id: string }
+        Returns: number
       }
       devis_parametre_ajouter: {
         Args: {
@@ -11047,6 +11164,27 @@ export type Database = {
           source_montant: string
           statut_redaction: Database["public"]["Enums"]["devis_redaction_statut"]
           version: number
+        }[]
+      }
+      devis_retenus_affaire: {
+        Args: { _affaire_ids: string[] }
+        Returns: {
+          affaire_id: string
+          date_envoi: string
+          date_validite: string
+          devis_id: string
+          famille_id: string
+          groupe_options_id: string
+          groupe_signe: boolean
+          intitule: string
+          net_ht: number
+          numero: string
+          reference_famille_id: string
+          reference_numero: string
+          revision: number
+          source_montant: string
+          statut_redaction: Database["public"]["Enums"]["devis_redaction_statut"]
+          type: string
         }[]
       }
       devis_signe_refuser: {

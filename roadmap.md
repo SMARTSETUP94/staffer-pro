@@ -388,5 +388,6 @@
 ## Devis séparés sur une même affaire — 2 décembre 15:20
 - [x] Migration écrite et essayée sur base jetable : docs/propositions/devis-separes-a-approuver.sql (non appliquée).
 - [x] Écrans et outils Claude préparés, masqués tant que la migration n'est pas appliquée.
-- [ ] Accord de Gabin sur la migration, puis application et publication.
-- [ ] À arbitrer : planning prévisionnel des opportunités et suivi des écarts ne lisent qu'un devis par affaire ; note « autres versions » lors d'un déplacement avec avenants.
+- [x] Accord de Gabin : migration appliquée telle quelle le 02/12 (0181, même SHA-256) ; 206 devis, 157 familles « Principal », empreinte inchangée.
+- [ ] Publication par Gabin, puis recette des écrans réels avec un vrai compte.
+- [ ] Lot suivant (accepté en l'état par Gabin) : planning prévisionnel des opportunités et suivi des écarts ne lisent qu'un devis par affaire ; note « autres versions » lors d'un déplacement avec avenants.

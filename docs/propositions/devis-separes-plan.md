@@ -135,7 +135,7 @@ Non touchées : `devis_statut_changer`, `devis_soumettre`, `devis_enregistrer_tr
 3. Option écartée : affichée « Non retenue », enregistrée `remplace` avec une ligne au journal des statuts.
 4. Déplacement : avenants et options suivent leur référence ; un lot se déplace seul.
 
-Migration proposée, non appliquée : `docs/propositions/devis-separes-a-approuver.sql` (additif en partie A, non additif en partie B).
+Migration appliquée telle quelle en 0181 le 02/12/2026 : `docs/propositions/devis-separes-a-approuver.sql` (additif en partie A, non additif en partie B).
 Écarts avec le § 3, pour redéfinir moins de fonctions :
 - `devis_lister`, `devis_lister_global`, `devis_lire`, `devis_mcp_existants` ne sont PAS redéfinies ; deux lecteurs nouveaux
   (`devis_familles_infos`, `devis_affaire_totaux`) donnent type, intitulé, référence, révision et totaux.
