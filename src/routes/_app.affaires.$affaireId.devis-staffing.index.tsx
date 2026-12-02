@@ -6,6 +6,7 @@ import { Plus, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { useDevisClaude, BadgeClaude } from "@/components/devis/RedactionClaude";
 import { DevisStatutBadge } from "@/components/devis/DevisStatutBadge";
+import { BadgeARelire, BadgesReferencesDevis, useInfosStatutDevis } from "@/components/devis/StatutsDevis";
 import { DevisMenuDeplacer, useDeplacementDisponible } from "@/components/devis/DeplacerDevis";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
@@ -15,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { STATUT_LABEL, eur, type DevisStatut } from "@/components/devis/editeur/api";
-import { libelleNumeroProgbat, libelleStatutDevis } from "@/lib/devis/progbat-export";
+import { libelleStatutDevis } from "@/lib/devis/progbat-export";
 
 export const Route = createFileRoute("/_app/affaires/$affaireId/devis-staffing/")({
   head: () => ({ meta: [{ title: "Versions des devis de l’affaire — Staffing Setup Paris" }, { name: "description", content: "Historique des versions et états des devis de cette affaire." }, { property: "og:title", content: "Versions des devis de l’affaire — Staffing Setup Paris" }, { property: "og:description", content: "Consultation des devis et de leurs versions conservées." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -40,6 +41,7 @@ function DevisListe() {
     },
   });
   const claude = useDevisClaude(((liste.data ?? []) as { id: string }[]).map((r) => r.id));
+  const infos = useInfosStatutDevis(((liste.data ?? []) as { id: string }[]).map((r) => r.id), ((liste.data ?? []) as { statut_redaction: string; numero_progbat: string | null }[]).map((r) => `${r.statut_redaction}${r.numero_progbat ?? ""}`).join("|"));
   // Le droit de déplacer dépend de l'affaire : une seule vérification pour toute la liste ; rien n'apparaît tant que la base ne le confirme pas.
   const premierDevisId = liste.data?.[0]?.id ?? "";
   const deplacement = useDeplacementDisponible(premierDevisId, !!premierDevisId);
@@ -80,9 +82,9 @@ function DevisListe() {
           )}
           {(liste.data ?? []).map((d) => (
             <TableRow key={d.id} className="cursor-pointer" onClick={() => navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId, devisId: d.id } })}>
-              <TableCell className="font-medium"><FileText className="mr-1 inline h-4 w-4" />{d.numero}{claude.data?.has(d.id) && <BadgeClaude />}{d.numero_progbat && <span className="block text-xs text-muted-foreground">{libelleNumeroProgbat(d.numero_progbat)}</span>}</TableCell>
+              <TableCell className="font-medium"><FileText className="mr-1 inline h-4 w-4" />{d.numero}{claude.data?.has(d.id) && <BadgeClaude />}{infos.data?.get(d.id)?.aRelire && <BadgeARelire />}</TableCell>
               <TableCell>R{d.version}</TableCell>
-              <TableCell><DevisStatutBadge statut={d.statut_redaction} label={libelleStatutDevis(d.statut_redaction, d.numero_progbat, d.date_envoi, STATUT_LABEL)} /></TableCell>
+              <TableCell><div className="flex flex-wrap items-center gap-1"><DevisStatutBadge statut={d.statut_redaction} label={libelleStatutDevis(d.statut_redaction, d.numero_progbat, d.date_envoi, STATUT_LABEL)} /><BadgesReferencesDevis references={infos.data?.get(d.id)?.references ?? []} /></div></TableCell>
               <TableCell className="text-right">{eur(d.total_ht)}</TableCell>
               <TableCell>{d.date_devis ? new Date(d.date_devis).toLocaleDateString("fr-FR") : "—"}</TableCell>
               <TableCell>{d.auteur ?? "—"}</TableCell>

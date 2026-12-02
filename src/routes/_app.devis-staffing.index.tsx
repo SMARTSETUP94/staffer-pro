@@ -6,6 +6,7 @@ import { MoreHorizontal, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useDevisClaude, BadgeClaude } from "@/components/devis/RedactionClaude";
 import { DevisStatutListe, DevisChargeListe } from "@/components/devis/DevisActionsListe";
+import { BadgeARelire, BadgesReferencesDevis, useInfosStatutDevis } from "@/components/devis/StatutsDevis";
 import { supabase } from "@/integrations/supabase/client";
 import { requireCapability } from "@/lib/capability-guard";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
@@ -17,7 +18,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { STATUT_LABEL, eur, type DevisStatut } from "@/components/devis/editeur/api";
-import { libelleNumeroProgbat } from "@/lib/devis/progbat-export";
 import { SupprimerDevisDialog, SUPPRESSION_REFUSEE, devisSupprimable } from "@/components/devis/SupprimerDevis";
 import { useModelesDevis } from "@/components/devis/useModelesDevis";
 import { ExportPdfDialog } from "@/components/devis/DevisPdfEnvoi";
@@ -87,6 +87,7 @@ function DevisGlobal() {
   }, [liste.data, rows]);
   const libelleTotal = statuts.length === 1 ? STATUT_LABEL[statuts[0]] : statuts.length > 1 ? `${statuts.length} statuts` : "Tous les devis";
   const claude = useDevisClaude((liste.data ?? []).map((r) => r.id));
+  const infos = useInfosStatutDevis((liste.data ?? []).map((r) => r.id), (liste.data ?? []).map((r) => `${r.statut_redaction}${r.numero_progbat ?? ""}`).join("|"));
   const cas = useMemo(() => [...new Map((liste.data ?? []).filter((r) => r.charge_affaires_id).map((r) => [r.charge_affaires_id!, r.charge_affaires_nom ?? "—"])).entries()], [liste.data]);
 
   if (!on) return <p className="p-6 text-sm text-muted-foreground">Le module Devis n'est pas activé pour votre compte.</p>;
@@ -136,10 +137,10 @@ function DevisGlobal() {
             <TableBody>
               {rows.map((r) => (
                 <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId: r.affaire_id, devisId: r.id } })}>
-                  <TableCell className="font-medium">{r.numero} <span className="text-xs text-muted-foreground">R{r.version}</span>{claude.data?.has(r.id) && <BadgeClaude />}{estChantierSigne6xxx(r.affaire_numero) && !["signe", "refuse"].includes(r.statut_redaction) && <span className="ml-1 align-middle"><IconeSupplement /></span>}{r.numero_progbat && <span className="block text-xs text-muted-foreground">{libelleNumeroProgbat(r.numero_progbat)}</span>}</TableCell>
+                  <TableCell className="font-medium">{r.numero} <span className="text-xs text-muted-foreground">R{r.version}</span>{claude.data?.has(r.id) && <BadgeClaude />}{infos.data?.get(r.id)?.aRelire && <BadgeARelire />}{estChantierSigne6xxx(r.affaire_numero) && !["signe", "refuse"].includes(r.statut_redaction) && <span className="ml-1 align-middle"><IconeSupplement /></span>}</TableCell>
                   <TableCell>{[r.affaire_numero, r.affaire_nom].filter(Boolean).join(" · ")}</TableCell>
                   <TableCell>{r.client_nom ?? "—"}</TableCell>
-                  <TableCell><DevisStatutListe row={r} /></TableCell>
+                  <TableCell><div className="flex flex-wrap items-center gap-1"><DevisStatutListe row={r} /><BadgesReferencesDevis references={infos.data?.get(r.id)?.references ?? []} /></div></TableCell>
                   <TableCell className="text-right tabular-nums">{r.net_ht == null ? "—" : eur(Number(r.net_ht))}</TableCell>
                   <TableCell>{r.date_devis ? new Date(r.date_devis).toLocaleDateString("fr-FR") : "—"}</TableCell>
                   <TableCell><DevisChargeListe row={r} /></TableCell>

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { type DevisHeures } from "@/lib/planning-devis-heures.functions";
 
-const STATUTS: Record<string, string> = { brouillon: "brouillon", a_valider: "à valider", valide: "validé", transfere: "transféré", signe: "signé", refuse: "refusé" };
+const STATUTS: Record<string, string> = { brouillon: "brouillon", a_valider: "brouillon", valide: "finalisé", transfere: "envoyé", signe: "signé", refuse: "refusé" };
 
 /** Devis du chantier avec leurs heures : sert à remplir « Heures prévues » (global ou métier). */
 export function DevisHeuresChantier({ affaireId, metierId, metiers, disabled, current, onUse }: {

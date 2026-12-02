@@ -10,7 +10,7 @@ export function droitsEntete(statut: string | null | undefined, peutEcrire: bool
     charge: peutModifierAffaire,
     message: st === "brouillon" ? null
       : ouvertFiches ? "Client facturé, contact et signataire figés : faire une nouvelle version pour les changer."
-      : "Devis transféré, signé ou remplacé : lecture seule (sauf chargé d'affaires).",
+      : "Devis envoyé, signé ou remplacé : lecture seule (sauf chargé d'affaires).",
   };
 }
 

@@ -1,22 +1,25 @@
 import type { DevisStatut } from "@/components/devis/editeur/api";
+import { estBrouillon } from "@/lib/devis/statuts";
 
-export type ActionStatut = DevisStatut | "envoye" | "revision" | "refuse_signe";
+export type ActionStatut = DevisStatut | "envoye" | "revision" | "refuse_signe" | "progbat" | "retour_brouillon";
 
-/** Depuis brouillon/à valider, « envoyé » et « signé » enchaînent la finalisation (contrôles compris).
+const PROVISOIRE = /^S\d{6}$/;
+/** Depuis un brouillon, « envoyé » et « signé » enchaînent la finalisation (contrôles compris).
+ * « À valider » n'est plus proposé ; le numéro ProGBat s'enregistre sans changer le statut.
  * Transitions proposées par la liste ; les RPC restent la frontière d'autorisation. */
-export function actionsStatutListe(st: DevisStatut, ecrire: boolean, valider: boolean, numeroProgbat: string | null, dateEnvoi: string | null, refusSigneDisponible = false): ActionStatut[] {
+export function actionsStatutListe(st: DevisStatut, ecrire: boolean, valider: boolean, numeroProgbat: string | null, dateEnvoi: string | null, refusSigneDisponible = false, retourBrouillonDisponible = false): ActionStatut[] {
   const actions: ActionStatut[] = [];
-  if (ecrire && st === "a_valider") actions.push("brouillon");
-  if (ecrire && st === "brouillon") actions.push("a_valider");
-  if (ecrire && valider && (st === "brouillon" || st === "a_valider")) actions.push("valide", "envoye", "signe");
+  if (ecrire && valider && estBrouillon(st)) actions.push("valide", "envoye", "signe");
   if (ecrire && valider && (st === "valide" || st === "transfere")) {
-    if (st === "valide" || (numeroProgbat && !dateEnvoi)) actions.push("envoye");
-    if (st === "valide") actions.push("transfere");
+    if (st === "valide" || !dateEnvoi) actions.push("envoye");
+    if (!numeroProgbat || PROVISOIRE.test(numeroProgbat)) actions.push("progbat");
     actions.push("signe");
   }
-  if (ecrire && valider && ["brouillon", "a_valider", "valide", "transfere"].includes(st)) actions.push("refuse", "remplace");
+  // Finalisé → brouillon : ne jamais afficher l'action avant la migration qui fournit sa fonction.
+  if (retourBrouillonDisponible && valider && st === "valide") actions.push("retour_brouillon");
+  if (ecrire && valider && (estBrouillon(st) || st === "valide" || st === "transfere")) actions.push("refuse", "remplace");
   // Signé → refusé : ne jamais afficher l'action avant la migration qui fournit ses fonctions.
   if (refusSigneDisponible && valider && st === "signe") actions.push("refuse_signe");
-  if (ecrire && st !== "brouillon") actions.push("revision");
+  if (ecrire && st !== "brouillon" && st !== "a_valider") actions.push("revision");
   return actions;
 }

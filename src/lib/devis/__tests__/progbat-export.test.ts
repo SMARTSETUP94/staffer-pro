@@ -116,9 +116,9 @@ describe("Transfert ProGBat", () => {
     expect(ecartTransfert(9510.99, 9510.99)).toBe(0);
     expect(ecartTransfert(9510.99, 9511)).toBe(0.01);
   });
-  it("le statut transféré garde un seul libellé ; envoi et numéro restent à part", () => {
-    expect(libelleStatutDevis("transfere", null, "2026-11-03")).toBe("Transféré");
-    expect(libelleStatutDevis("transfere", "D-202611-0012", "2026-11-03")).toBe("Transféré");
+  it("le statut enregistré « transfere » s'affiche « Envoyé », avec sa date d'envoi ; le numéro reste à part", () => {
+    expect(libelleStatutDevis("transfere", null, "2026-11-03")).toBe("Envoyé le 03/11/2026");
+    expect(libelleStatutDevis("transfere", "D-202611-0012", "2026-11-03")).toBe("Envoyé le 03/11/2026");
   });
 
 });
@@ -132,7 +132,7 @@ describe("transfert ProGBat en deux temps", () => {
   it("affiche ProGBat S003800 (brouillon) puis ProGBat D-202611-0012", () => {
     expect(libelleNumeroProgbat("S003800")).toBe("ProGBat S003800 (brouillon)");
     expect(libelleNumeroProgbat("D-202611-0012")).toBe("ProGBat D-202611-0012");
-    expect(libelleStatutDevis("transfere", "S003800", null)).toBe("Transféré");
+    expect(libelleStatutDevis("transfere", "S003800", null)).toBe("Envoyé");
   });
   it("consignes : case des titres cochée, devis ProGBat neuf et vide", () => {
     const t = CONSIGNES_PROGBAT.join(" ");

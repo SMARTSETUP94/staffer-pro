@@ -32,6 +32,8 @@ import { BibliothequeDialog } from "./BibliothequeDialog";
 import { AvantValiderDialog } from "./AvantValiderDialog";
 import { RefuserDevisSigneDialog, HistoriqueStatutsDevis, useRefusSigneDisponible } from "@/components/devis/RefuserDevisSigne";
 import { DeplacerDevisDialog, HistoriqueDeplacementsDevis, useDeplacementDisponible } from "@/components/devis/DeplacerDevis";
+import { BadgeARelire, BadgesReferencesDevis, RepasserBrouillonDialog, useInfosStatutDevis, useRetourBrouillonDisponible } from "@/components/devis/StatutsDevis";
+import { estBrouillon } from "@/lib/devis/statuts";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ArrowRightLeft, ChevronDown, MoreHorizontal } from "lucide-react";
 import { SupprimerDevisDialog, SUPPRESSION_REFUSEE, devisSupprimable } from "@/components/devis/SupprimerDevis";
@@ -71,7 +73,8 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
   const [modele, setModele] = useState({ nom: "", categorie: "", description: "" });
   const [envoiDlg, setEnvoiDlg] = useState(false);
   const [pdfDlg, setPdfDlg] = useState(false);
-  const [avantValider, setAvantValider] = useState<null | "valide" | "a_valider">(null);
+  const [avantValider, setAvantValider] = useState<null | "valide">(null);
+  const [retourBrouillon, setRetourBrouillon] = useState(false);
   const [pgDlg, setPgDlg] = useState(false);
   const [eqDlg, setEqDlg] = useState(false);
   const [trDlg, setTrDlg] = useState(false);
@@ -108,6 +111,8 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
   const deplacementDisponible = useDeplacementDisponible(devisId, !!d && !d.devis.est_modele && !!d.devis.affaire_id);
   const claude = useDevisClaude([devisId]);
   const infoClaude = claude.data?.get(devisId);
+  const infosStatut = useInfosStatutDevis(d && !d.devis.est_modele ? [devisId] : [], d ? `${d.devis.statut_redaction}${d.devis.numero_progbat ?? ""}` : "").data?.get(devisId);
+  const retourBrouillonDisponible = useRetourBrouillonDisponible(!!d && !d.devis.est_modele && d.devis.statut_redaction === "valide" && d.droits.valider);
   const peutSupprimer = useQuery({
     queryKey: ["devis-peut-supprimer", devisId, d?.devis.statut_redaction],
     enabled: !!d && !d.devis.est_modele && d.droits.ecrire,
@@ -261,14 +266,16 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
         {affaireId && !pleinEcran && <Link to="/affaires/$affaireId/devis-staffing" params={{ affaireId }} className="flex items-center text-xs text-muted-foreground hover:underline"><ArrowLeft className="mr-1 h-3 w-3" />Devis</Link>}
         <span className="font-mono text-base font-bold text-foreground">{d.devis.est_modele ? `Modèle — ${d.devis.modele_nom ?? ""}` : d.devis.numero}</span>
         {d.client && <span className="max-w-64 truncate text-sm text-foreground" title={d.client.nom}>{d.client.nom}</span>}
-        <DevisStatutBadge statut={st} label={libelleStatutDevis(st, d.devis.numero_progbat, d.devis.date_envoi, STATUT_LABEL)} />{infoClaude && <BadgeClaude />}
+        <DevisStatutBadge statut={st} label={libelleStatutDevis(st, d.devis.numero_progbat, d.devis.date_envoi, STATUT_LABEL)} />{infoClaude && <BadgeClaude />}{infosStatut?.aRelire && <BadgeARelire />}
+        <BadgesReferencesDevis references={infosStatut?.references ?? []} />
         <span className="ml-auto text-sm text-muted-foreground">Total HT <strong className="text-base tabular-nums text-foreground">{eur(calc.remise !== 0 ? calc.net_ht : calc.total_ht)}</strong>{calc.remise !== 0 && <span className="text-xs"> (net)</span>}</span>
         {!d.devis.est_modele && (() => {
           const v = d.droits.valider && st !== "remplace", e = d.droits.ecrire, aff = !!d.devis.affaire_id, nonSigne = !d.devis.signe_vers_fabrication_le;
           const valideOuEnvoye = ["valide", "transfere", "signe"].includes(st);
-          const peutEnvoyer = (st === "valide" || (st === "transfere" && !!d.devis.numero_progbat && !d.devis.date_envoi)) && v && aff;
+          const peutEnvoyer = (st === "valide" || (st === "transfere" && !d.devis.date_envoi)) && v && aff;
           const ouvrirEnvoi = () => { setEnvoiDate(new Date().toISOString().slice(0, 10)); setEnvoiDlg(true); };
-          const cta = (st === "brouillon" || st === "a_valider") && v ? <Button size="sm" onClick={() => setAvantValider("valide")}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Finaliser le devis</Button>
+          const numeroDefinitif = !!d.devis.numero_progbat && !NUMERO_PROGBAT_PROVISOIRE_RE.test(d.devis.numero_progbat);
+          const cta = estBrouillon(st) && v ? <Button size="sm" onClick={() => setAvantValider("valide")}><CheckCircle2 className="mr-1 h-3.5 w-3.5" />Finaliser le devis</Button>
             : peutEnvoyer ? <Button size="sm" onClick={ouvrirEnvoi}><Mail className="mr-1 h-3.5 w-3.5" />Marquer envoyé</Button>
             : valideOuEnvoye && v && aff && nonSigne ? <Button size="sm" onClick={() => void clientSigne()}><PenLine className="mr-1 h-3.5 w-3.5" />Client signé</Button>
             : null;
@@ -277,17 +284,16 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
               <DropdownMenuTrigger asChild><Button size="sm" variant="outline">Statut<ChevronDown className="ml-1 h-3.5 w-3.5" /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
                 <DropdownMenuLabel>Changer le statut</DropdownMenuLabel>
-                {st === "a_valider" && e && <DropdownMenuItem onClick={() => void changerStatut("brouillon")}>Brouillon</DropdownMenuItem>}
-                {st === "brouillon" && e && <DropdownMenuItem onClick={() => setAvantValider("a_valider")}>À valider…</DropdownMenuItem>}
-                {(st === "brouillon" || st === "a_valider") && v && <DropdownMenuItem onClick={() => setAvantValider("valide")}>Finalisé…</DropdownMenuItem>}
+                {estBrouillon(st) && v && <DropdownMenuItem onClick={() => setAvantValider("valide")}>Finalisé…</DropdownMenuItem>}
+                {st === "valide" && v && retourBrouillonDisponible && <DropdownMenuItem onClick={() => setRetourBrouillon(true)}>Repasser en brouillon…</DropdownMenuItem>}
                 {peutEnvoyer && <DropdownMenuItem onClick={ouvrirEnvoi}>Envoyé…</DropdownMenuItem>}
-                {st === "transfere" && NUMERO_PROGBAT_PROVISOIRE_RE.test(d.devis.numero_progbat ?? "") && v && <DropdownMenuItem onClick={() => setTrDlg(true)}>Numéro définitif ProGBat…</DropdownMenuItem>}
+                {(st === "valide" || st === "transfere") && !numeroDefinitif && v && aff && <DropdownMenuItem onClick={() => setTrDlg(true)}>{d.devis.numero_progbat ? "Numéro définitif ProGBat…" : "Numéro ProGBat…"}</DropdownMenuItem>}
                 {valideOuEnvoye && v && aff && nonSigne && <DropdownMenuItem onClick={() => void clientSigne()}>Signé</DropdownMenuItem>}
                 {["valide", "transfere", "signe"].includes(st) && v && nonSigne && <DropdownMenuItem onClick={() => void signer()}>Devis signé → créer la fabrication</DropdownMenuItem>}
-                {["a_valider", "valide", "transfere"].includes(st) && v && <DropdownMenuItem className="text-destructive" onClick={() => void changerStatut("refuse")}>Refusé</DropdownMenuItem>}
+                {["valide", "transfere"].includes(st) && v && <DropdownMenuItem className="text-destructive" onClick={() => void changerStatut("refuse")}>Refusé</DropdownMenuItem>}
                 {st === "signe" && v && aff && refusSigneDisponible && <DropdownMenuItem className="text-destructive" onClick={() => setRefusSigne(true)}>Refusé (après signature)…</DropdownMenuItem>}
                 {st !== "brouillon" && e && <><DropdownMenuSeparator /><DropdownMenuItem onClick={() => void nouvelleVersion()}>Réviser (nouvelle version en brouillon)</DropdownMenuItem></>}
-                {st === "transfere" && d.devis.date_envoi && <p className="px-2 py-1 text-xs text-muted-foreground">Envoyé le {new Date(d.devis.date_envoi).toLocaleDateString("fr-FR")}</p>}
+                {st === "transfere" && !d.devis.date_envoi && <p className="px-2 py-1 text-xs text-muted-foreground">Date d’envoi non renseignée.</p>}
               </DropdownMenuContent>
             </DropdownMenu>
             {cta}
@@ -633,8 +639,11 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
 
       <DevisVueClient open={vueClient} onOpenChange={setVueClient} devisId={devisId} />
       <ExportPdfDialog open={pdfDlg} onOpenChange={setPdfDlg} devisId={devisId} />
-      <ProgbatExportDialog open={pgDlg} onOpenChange={setPgDlg} devisId={devisId} peutTransferer={st === "valide" && d.droits.valider} onTransfert={() => setTrDlg(true)} />
+      <ProgbatExportDialog open={pgDlg} onOpenChange={setPgDlg} devisId={devisId} peutTransferer={(st === "valide" || st === "transfere") && d.droits.valider && !(d.devis.numero_progbat && !NUMERO_PROGBAT_PROVISOIRE_RE.test(d.devis.numero_progbat))} onTransfert={() => setTrDlg(true)} />
       <ExportEquipeDialog open={eqDlg} onOpenChange={setEqDlg} devisId={devisId} />
+      <RepasserBrouillonDialog devisId={devisId} numero={d.devis.numero} statut={st} dateEnvoi={d.devis.date_envoi ?? null} numeroProgbat={d.devis.numero_progbat ?? null}
+        open={retourBrouillon} onOpenChange={setRetourBrouillon} onNouvelleVersion={() => void nouvelleVersion()}
+        onDone={async () => { await q.refetch(); window.dispatchEvent(new Event("affaire-updated")); }} />
       <EnregistrerTransfertDialog open={trDlg} onOpenChange={setTrDlg} devisId={devisId} netHt={calc?.net_ht ?? 0} numeroActuel={d.devis.numero_progbat ?? null}
         onDone={() => { void q.refetch(); window.dispatchEvent(new Event("affaire-updated")); }} />
       <EnvoiEmailDialog open={mailDlg} onOpenChange={setMailDlg} devisId={devisId} onSent={() => void q.refetch()} />

@@ -1,4 +1,4 @@
-import { libelleStatut } from "./statuts";
+import { libellePastille } from "./statuts";
 /**
  * Export ProGBat d'un devis Staffing (module pur, testable sans base).
  * Construit uniquement depuis devis_progbat_donnees (vue client + heures par ligne) : aucun taux, coût,
@@ -189,9 +189,9 @@ export function ecartTransfert(netStaffing: number, totalProgbat: number) {
   return (cents(totalProgbat) - cents(netStaffing)) / 100;
 }
 
-/** Un seul libellé par statut ; numéro ProGBat et date d'envoi restent affichés à part. */
-export function libelleStatutDevis(st: string, _numeroProgbat?: string | null, _dateEnvoi?: string | null, base: Record<string, string> = {}) {
-  return base[st] ?? libelleStatut(st);
+/** Libellé de la pastille : « Envoyé le … » avec la date d'envoi ; le numéro ProGBat est affiché à part (ce n'est plus un statut). */
+export function libelleStatutDevis(st: string, _numeroProgbat?: string | null, dateEnvoi?: string | null, _base: Record<string, string> = {}) {
+  return libellePastille(st, dateEnvoi);
 }
 
 /** Référence affichée : « ProGBat S003800 (brouillon) » puis « ProGBat D-202611-0012 ». */

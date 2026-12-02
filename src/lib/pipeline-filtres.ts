@@ -1,4 +1,4 @@
-import { STATUT_DEVIS_LABEL, type StatutDevisVisible } from "@/lib/devis/statuts";
+import { STATUT_DEVIS_LABEL, STATUTS_DEVIS_VISIBLES, type StatutDevisVisible } from "@/lib/devis/statuts";
 /**
  * Filtres avancés du pipeline opportunités (module pur, testable).
  * Tous les filtres sont regroupés dans la fenêtre « Filtres » ; mémorisés par utilisateur.
@@ -6,7 +6,8 @@ import { STATUT_DEVIS_LABEL, type StatutDevisVisible } from "@/lib/devis/statuts
 import { dateUtile, estEnRetard } from "@/lib/pipeline-kanban";
 
 export type StatutDevisFiltre = "sans_devis" | StatutDevisVisible;
-export const STATUT_DEVIS_FILTRE_LABEL: Record<StatutDevisFiltre, string> = { sans_devis: "Sans devis", ...STATUT_DEVIS_LABEL };
+/** Un libellé par statut proposé : « à valider » n'existe plus (un ancien devis à ce statut se range en brouillon). */
+export const STATUT_DEVIS_FILTRE_LABEL = Object.fromEntries([["sans_devis", "Sans devis"], ...STATUTS_DEVIS_VISIBLES.map((s) => [s, STATUT_DEVIS_LABEL[s]])]) as Record<StatutDevisFiltre, string>;
 export type PeriodeFiltre = "" | "ce_mois" | "mois_prochain" | "3_mois" | "libre";
 export const PERIODE_LABEL: Record<Exclude<PeriodeFiltre, "">, string> = {
   ce_mois: "Ce mois-ci", mois_prochain: "Mois prochain", "3_mois": "3 prochains mois", libre: "Dates libres",
@@ -85,7 +86,7 @@ export function nbFiltresAvances(f: FiltresAvances): number {
 
 export function lireFiltres(v: unknown): FiltresAvances {
   const o = (v && typeof v === "object" ? v : {}) as Partial<FiltresAvances>;
-  return { ...FILTRES_VIDES, ...o, statutsDevis: Array.isArray(o.statutsDevis) ? o.statutsDevis : [], typologies: Array.isArray(o.typologies) ? o.typologies : [], tailles: Array.isArray(o.tailles) ? o.tailles : [] };
+  return { ...FILTRES_VIDES, ...o, statutsDevis: Array.isArray(o.statutsDevis) ? o.statutsDevis.filter((s: string) => s in STATUT_DEVIS_FILTRE_LABEL) : [], typologies: Array.isArray(o.typologies) ? o.typologies : [], tailles: Array.isArray(o.tailles) ? o.tailles : [] };
 }
 
 export { dateUtile };

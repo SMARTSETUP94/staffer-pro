@@ -13,8 +13,8 @@ type Point = { code: string; niveau: "bloquant" | "avertissement"; cible: CibleC
 type Controles = { points: Point[]; bloquants: number; avertissements: number; empreinte: string };
 
 /** Liste « Avant de valider » lue en base ; la base refait les mêmes contrôles au passage de statut. */
-export function AvantValiderDialog({ devisId, cible, open, onOpenChange, onAller, onDone }: {
-  devisId: string; cible: "valide" | "a_valider"; open: boolean; onOpenChange: (o: boolean) => void;
+export function AvantValiderDialog({ devisId, open, onOpenChange, onAller, onDone }: {
+  devisId: string; cible?: "valide"; open: boolean; onOpenChange: (o: boolean) => void;
   onAller: (p: { cible: CibleControle; ligneId?: string }) => void;
   onDone?: () => void;
 }) {
@@ -34,13 +34,11 @@ export function AvantValiderDialog({ devisId, cible, open, onOpenChange, onAller
   const valider = async () => {
     if (!c) return;
     setEnvoi(true);
-    const r = cible === "valide"
-      ? await supabase.rpc("devis_finaliser", { _devis_id: devisId, _confirmer_avertissements: confirme, _empreinte_controles: c.empreinte })
-      : await supabase.rpc("devis_soumettre", { _devis_id: devisId, _note: confirme ? "Avertissements avant validation : je confirme." : "", _confirmer_avertissements: confirme, _empreinte_controles: c.empreinte });
+    const r = await supabase.rpc("devis_finaliser", { _devis_id: devisId, _confirmer_avertissements: confirme, _empreinte_controles: c.empreinte });
     setEnvoi(false);
     await qc.invalidateQueries({ queryKey: devisKey(devisId) });
     if (r.error) { toast.error(r.error.message); void lire(); return; }
-    toast.success(cible === "valide" ? "Devis finalisé" : "Devis passé « à valider »");
+    toast.success("Devis finalisé");
     onDone?.();
     onOpenChange(false);
   };
@@ -51,7 +49,7 @@ export function AvantValiderDialog({ devisId, cible, open, onOpenChange, onAller
       <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Avant de valider</DialogTitle>
-          <DialogDescription>{cible === "valide" ? "Contrôles avant de finaliser le devis." : "Contrôles avant de passer le devis « à valider »."} Cliquez un point pour aller à l'endroit concerné.</DialogDescription>
+          <DialogDescription>Contrôles avant de finaliser le devis. Cliquez un point pour aller à l'endroit concerné.</DialogDescription>
         </DialogHeader>
         {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
         {!c && !err && <p className="text-sm text-muted-foreground">Contrôle en cours…</p>}
@@ -78,7 +76,7 @@ export function AvantValiderDialog({ devisId, cible, open, onOpenChange, onAller
         )}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Annuler</Button>
-          <Button disabled={!ok || envoi} onClick={() => void valider()}>{cible === "valide" ? "Finaliser le devis" : "Passer à valider"}</Button>
+          <Button disabled={!ok || envoi} onClick={() => void valider()}>Finaliser le devis</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -1,0 +1,193 @@
+# Parcours navigateur du banc fictif « statuts des devis » (127.0.0.1:8084, base jetable locale banc5, données 100 % fictives).
+import asyncio, re, sys
+from datetime import date, timedelta
+from pathlib import Path
+from playwright.async_api import async_playwright, expect
+OUT = Path('/dev-server/captures-devis-statuts'); BASE = 'http://127.0.0.1:8084/'
+expect.set_options(timeout=15_000)
+fr = lambda d: d.strftime('%d/%m/%Y')
+async def main():
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(headless=True)
+        erreurs = []
+        async def ouvrir(largeur, hauteur, moi='chargee', extra=''):
+            ctx = await browser.new_context(viewport={'width': largeur, 'height': hauteur})
+            page = await ctx.new_page()
+            page.on('pageerror', lambda e: erreurs.append(str(e)))
+            page.on('console', lambda m: erreurs.append(m.text) if m.type == 'error' and 'status of 400' not in m.text else None)
+            await ctx.route('**/*', lambda r: r.continue_() if r.request.url.startswith(BASE) else r.abort())
+            await page.goto(f'{BASE}?moi={moi}{extra}')
+            await expect(page.get_by_role('heading', name='9909 · Opportunité fictive 9')).to_be_visible()
+            await expect(page.get_by_role('button', name='Changer le statut de 9909-R6', exact=True)).to_be_visible()
+            return page
+        def devis(page, n): return page.locator(f'section[aria-label="Devis 9909-R{n}"]')
+        async def menu(page, n):
+            await page.get_by_role('button', name=f'Changer le statut de 9909-R{n}', exact=True).click()
+            await expect(page.get_by_text(f'Statut · 9909-R{n}')).to_be_visible()
+            await expect(page.get_by_text('Chargement…')).to_have_count(0)
+        page = None
+        try:
+            for (l, h, tag) in [(1366, 768, '1366'), (390, 844, '390')]:
+                page = await ouvrir(l, h)
+                # --- Affichage : plus de « À valider » ni de « Transféré » ; « Envoyé » avec sa date ; numéros à côté du statut ---
+                await expect(page.get_by_text('À valider')).to_have_count(0)
+                await expect(page.get_by_text('Transféré')).to_have_count(0)
+                await expect(page.get_by_label('Filtre par statut')).to_have_text('BrouillonFinaliséEnvoyéSignéRefuséRemplacé')
+                await expect(devis(page, 1).get_by_text('Rédigé par Claude')).to_be_visible()
+                await expect(devis(page, 1).get_by_text('À relire', exact=True)).to_be_visible()
+                await expect(devis(page, 2).get_by_text('Rédigé par Claude')).to_be_visible()
+                await expect(devis(page, 2).get_by_text('À relire', exact=True)).to_have_count(0)
+                await expect(devis(page, 4).get_by_role('button', name='Changer le statut de 9909-R4')).to_have_text('Finalisé')
+                await expect(devis(page, 4).get_by_text('ProGBat n° S000004 (brouillon)')).to_be_visible()
+                await expect(devis(page, 5).get_by_role('button', name='Changer le statut de 9909-R5')).to_have_text(f'Envoyé le {fr(date.today() - timedelta(days=12))}')
+                await expect(devis(page, 5).get_by_text('ProGBat n° D-202611-0005')).to_be_visible()
+                await expect(devis(page, 5).get_by_role('link', name='Pennylane n° D-FICTIF-0005 — ouvrir')).to_have_attribute('href', 'https://exemple.test/pl/5')
+                await expect(devis(page, 6).get_by_role('button', name='Changer le statut de 9909-R6')).to_have_text('Envoyé')
+                await expect(devis(page, 6).get_by_text('ProGBat n° S000006 (brouillon)')).to_be_visible()
+                await page.screenshot(path=str(OUT / f'{tag}-1-liste.png'), animations='disabled')
+                print(f'{tag} ok affichage')
+                # --- Menu d'un brouillon : plus d'entrée « À valider » ---
+                await menu(page, 2)
+                await expect(page.get_by_role('button', name='Finalisé…', exact=True)).to_be_visible()
+                await expect(page.get_by_role('button', name=re.compile('valider', re.I))).to_have_count(0)
+                await page.screenshot(path=str(OUT / f'{tag}-2-menu-brouillon.png'), animations='disabled')
+                await page.keyboard.press('Escape')
+                # --- Menu d'un devis finalisé : « Repasser en brouillon… » et « Numéro ProGBat… » ---
+                await menu(page, 3)
+                await expect(page.get_by_role('button', name='Repasser en brouillon…', exact=True)).to_be_visible()
+                await expect(page.get_by_role('button', name='Numéro ProGBat…', exact=True)).to_be_visible()
+                await expect(page.get_by_role('button', name='Marquer envoyé…', exact=True)).to_be_visible()
+                await page.screenshot(path=str(OUT / f'{tag}-3-menu-finalise.png'), animations='disabled')
+                await page.keyboard.press('Escape')
+                # --- Devis envoyé : pas de retour en brouillon proposé ---
+                await menu(page, 5)
+                await expect(page.get_by_role('button', name='Repasser en brouillon…')).to_have_count(0)
+                await page.keyboard.press('Escape')
+                # --- Finalisé avec numéro ProGBat : message clair, aucune écriture ---
+                await menu(page, 4)
+                await page.get_by_role('button', name='Repasser en brouillon…', exact=True).click()
+                dlg = page.get_by_role('dialog')
+                await expect(dlg.get_by_role('alert')).to_have_text('Déjà envoyé au client : faites une nouvelle version')
+                await expect(dlg.get_by_role('button', name='Repasser en brouillon')).to_have_count(0)
+                await expect(dlg.get_by_role('button', name='Fermer').first).to_be_visible()
+                await page.evaluate("Promise.all(document.getAnimations().map(a => a.finished.catch(() => null)))")
+                await page.screenshot(path=str(OUT / f'{tag}-4-deja-envoye.png'), animations='disabled')
+                await dlg.get_by_role('button', name='Fermer').first.click()
+                await expect(devis(page, 4).get_by_role('button', name='Changer le statut de 9909-R4')).to_have_text('Finalisé')
+                print(f'{tag} ok menus et refus « déjà envoyé »')
+                await page.context.close()
+
+            # ====== Parcours complet à 1 366 px ======
+            page = await ouvrir(1366, 768)
+            # 1. Finalisation d'un brouillon « À relire » : contrôles joués, mention effacée
+            await menu(page, 1)
+            await page.get_by_role('button', name='Finalisé…', exact=True).click()
+            dlg = page.get_by_role('dialog')
+            await expect(dlg.get_by_role('heading', name='Avant de valider')).to_be_visible()
+            await expect(dlg.get_by_text('Contrôle en cours…')).to_have_count(0)
+            await page.screenshot(path=str(OUT / '1366-5-controles-avant-finalisation.png'), animations='disabled')
+            case = dlg.get_by_role('checkbox', name='je confirme')
+            if await case.count(): await case.check()
+            await dlg.get_by_role('button', name='Finaliser le devis').click()
+            await expect(devis(page, 1).get_by_role('button', name='Changer le statut de 9909-R1')).to_have_text('Finalisé')
+            await expect(devis(page, 1).get_by_text('À relire', exact=True)).to_have_count(0)
+            await expect(devis(page, 1).get_by_text('Rédigé par Claude')).to_be_visible()
+            print('ok 1 finalisation : contrôles joués, « À relire » effacée')
+            # 2. Numéro ProGBat sur un devis finalisé : le statut ne change pas
+            await menu(page, 1)
+            await page.get_by_role('button', name='Numéro ProGBat…', exact=True).click()
+            dlg = page.get_by_role('dialog')
+            await expect(dlg.get_by_text('Le statut du devis ne change pas')).to_be_visible()
+            await dlg.get_by_label('Numéro ProGBat (S000000 provisoire ou D-AAAAMM-NNNN définitif)').fill('S000777')
+            await dlg.get_by_label('Total net HT lu dans ProGBat (€)').fill('200')
+            await expect(dlg.get_by_text('Totaux identiques au centime')).to_be_visible()
+            await page.screenshot(path=str(OUT / '1366-6-numero-progbat.png'), animations='disabled')
+            await dlg.get_by_role('button', name='Enregistrer le numéro').click()
+            await expect(devis(page, 1).get_by_text('ProGBat n° S000777 (brouillon)')).to_be_visible()
+            await expect(devis(page, 1).get_by_role('button', name='Changer le statut de 9909-R1')).to_have_text('Finalisé')
+            print('ok 2 numéro ProGBat enregistré, statut toujours « Finalisé »')
+            # 3. Marquer envoyé : « Envoyé le … », numéro conservé
+            await menu(page, 1)
+            await page.get_by_role('button', name='Marquer envoyé…', exact=True).click()
+            dlg = page.get_by_role('dialog')
+            await expect(dlg.get_by_label('Date d’envoi')).to_have_value(date.today().isoformat())
+            await dlg.get_by_role('button', name='Confirmer').click()
+            await expect(devis(page, 1).get_by_role('button', name='Changer le statut de 9909-R1')).to_have_text(f'Envoyé le {fr(date.today())}')
+            await expect(devis(page, 1).get_by_text('ProGBat n° S000777 (brouillon)')).to_be_visible()
+            print('ok 3 marqué envoyé : date affichée, numéro ProGBat conservé')
+            # 4. Repasser un devis finalisé en brouillon : motif obligatoire, journal
+            montant = await devis(page, 3).locator('[data-montant]').inner_text()
+            await menu(page, 3)
+            await page.get_by_role('button', name='Repasser en brouillon…', exact=True).click()
+            dlg = page.get_by_role('dialog')
+            confirmer = dlg.get_by_role('button', name='Repasser en brouillon', exact=True)
+            await expect(confirmer).to_be_disabled()
+            await dlg.get_by_label('Motif (obligatoire)').fill('ab')
+            await expect(dlg.get_by_text('Motif obligatoire')).to_be_visible()
+            await expect(confirmer).to_be_disabled()
+            await dlg.get_by_label('Motif (obligatoire)').fill('Erreur de quantité fictive repérée avant l’envoi')
+            await page.screenshot(path=str(OUT / '1366-7-repasser-brouillon.png'), animations='disabled')
+            await confirmer.click()
+            await expect(devis(page, 3).get_by_role('button', name='Changer le statut de 9909-R3')).to_have_text('Brouillon')
+            await expect(devis(page, 3).get_by_label('Historique du statut')).to_contain_text('Finalisé → Brouillon')
+            await expect(devis(page, 3).get_by_label('Historique du statut')).to_contain_text('par Chloé Exemple · motif : Erreur de quantité fictive repérée avant l’envoi')
+            await expect(devis(page, 3).locator('[data-montant]')).to_have_text(montant)
+            await devis(page, 3).screenshot(path=str(OUT / '1366-8-historique.png'))
+            print('ok 4 retour en brouillon : motif au journal, montant inchangé')
+            # 5. Finalisation suivante : contrôles rejoués
+            await menu(page, 3)
+            await page.get_by_role('button', name='Finalisé…', exact=True).click()
+            dlg = page.get_by_role('dialog')
+            await expect(dlg.get_by_role('heading', name='Avant de valider')).to_be_visible()
+            await expect(dlg.get_by_text('Contrôle en cours…')).to_have_count(0)
+            case = dlg.get_by_role('checkbox', name='je confirme')
+            if await case.count(): await case.check()
+            await dlg.get_by_role('button', name='Finaliser le devis').click()
+            await expect(devis(page, 3).get_by_role('button', name='Changer le statut de 9909-R3')).to_have_text('Finalisé')
+            print('ok 5 refinalisé après contrôles')
+            await page.screenshot(path=str(OUT / '1366-9-fin.png'), animations='disabled')
+            await page.context.close()
+
+            # ====== Même fenêtre à 390 px ======
+            page = await ouvrir(390, 844)
+            await menu(page, 3)
+            await page.get_by_role('button', name='Repasser en brouillon…', exact=True).click()
+            dlg = page.get_by_role('dialog')
+            await dlg.get_by_label('Motif (obligatoire)').fill('Erreur fictive')
+            await expect(dlg.get_by_role('button', name='Repasser en brouillon', exact=True)).to_be_enabled()
+            await page.evaluate("Promise.all(document.getAnimations().map(a => a.finished.catch(() => null)))")
+            await page.screenshot(path=str(OUT / '390-5-repasser-brouillon.png'), animations='disabled')
+            await dlg.get_by_role('button', name='Annuler').click()
+            await expect(devis(page, 3).get_by_role('button', name='Changer le statut de 9909-R3')).to_have_text('Finalisé')
+            await page.screenshot(path=str(OUT / '390-6-fin.png'), animations='disabled')
+            print('ok 390 fenêtre « Repasser en brouillon », annulation sans écriture')
+            await page.context.close()
+
+            # ====== Droits : un commercial qui n'est pas chargé de l'affaire ne peut ni finaliser ni repasser en brouillon ======
+            page = await ouvrir(1366, 768, 'autre')
+            await menu(page, 3)
+            await expect(page.get_by_role('button', name='Repasser en brouillon…')).to_have_count(0)
+            await expect(page.get_by_role('button', name='Finalisé…')).to_have_count(0)
+            print('ok droits : aucune action de statut réservée pour un autre commercial')
+            await page.context.close()
+
+            # ====== Avant la migration (colonne et fonction absentes) : rien ne casse, l'action reste masquée ======
+            page = await ouvrir(1366, 768, 'chargee', '&fonction=absente')
+            await expect(devis(page, 2).get_by_text('Rédigé par Claude')).to_be_visible()
+            await expect(page.get_by_text('À relire', exact=True)).to_have_count(0)
+            await expect(devis(page, 5).get_by_text('ProGBat n° D-202611-0005')).to_be_visible()
+            await menu(page, 3)
+            await expect(page.get_by_role('button', name='Finalisé…')).to_have_count(0)
+            await expect(page.get_by_role('button', name='Marquer envoyé…', exact=True)).to_be_visible()
+            await expect(page.get_by_role('button', name='Repasser en brouillon…')).to_have_count(0)
+            print('ok avant migration : action masquée, affichage intact')
+            await page.context.close()
+            graves = [e for e in erreurs if 'a_relire_le does not exist' not in e]
+            if graves: raise AssertionError(f'Erreurs navigateur : {graves[:5]}')
+            print('PARCOURS « STATUTS » RÉUSSI')
+        except Exception:
+            if page:
+                print('ÉCHEC à', page.url); print(await page.locator('body').aria_snapshot()); await page.screenshot(path='/tmp/browser/statuts-devis/failure.png')
+            print(erreurs[:5]); raise
+        await browser.close()
+asyncio.run(main())

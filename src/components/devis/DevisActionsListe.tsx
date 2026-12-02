@@ -14,6 +14,8 @@ import { RefuserDevisSigneDialog, useRefusSigneDisponible } from "./RefuserDevis
 import { SignerOpportuniteDialog } from "@/components/opportunites/SignerOpportuniteDialog";
 import type { TypologieFuture } from "@/lib/typologie-future";
 import { EnregistrerTransfertDialog } from "./ProgbatTransfert";
+import { RepasserBrouillonDialog, useRetourBrouillonDisponible } from "./StatutsDevis";
+import { estBrouillon } from "@/lib/devis/statuts";
 import { STATUT_LABEL, devisKey, type DevisStatut, type DevisData } from "./editeur/api";
 import { libelleStatutDevis } from "@/lib/devis/progbat-export";
 import { grouperCharges, type ChoixCharge } from "@/lib/devis/entete-verrou";
@@ -33,6 +35,7 @@ function useRafraichirListe(id: string) {
       qc.invalidateQueries({ queryKey: devisKey(id) }),
       qc.invalidateQueries({ queryKey: ["devis-charge"] }),
       qc.invalidateQueries({ queryKey: ["devis-charge-choix"] }),
+      qc.invalidateQueries({ queryKey: ["devis-infos-statut"] }),
     ]);
     window.dispatchEvent(new Event("affaire-updated"));
   };
@@ -58,9 +61,10 @@ export function DevisStatutListe({ row }: { row: DevisLigneAction }) {
     },
   });
   const refusSigneDisponible = useRefusSigneDisponible(row.id, open && row.statut_redaction === "signe" && droits.data?.valider === true);
-  const actions = actionsStatutListe(row.statut_redaction, droits.data?.ecrire ?? false, droits.data?.valider ?? false, row.numero_progbat, row.date_envoi, refusSigneDisponible);
-  const avantFinal = row.statut_redaction === "brouillon" || row.statut_redaction === "a_valider";
-  const label = (a: ActionStatut) => avantFinal && a === "envoye" ? "Finaliser puis marquer envoyé…" : avantFinal && a === "signe" ? "Finaliser puis signé…" : a === "envoye" ? "Marquer envoyé…" : a === "refuse_signe" ? "Refusé (après signature)…" : a === "revision" ? "Réviser · nouvelle version…" : `${STATUT_LABEL[a]}${["a_valider", "valide", "transfere"].includes(a) ? "…" : ""}`;
+  const retourBrouillonDisponible = useRetourBrouillonDisponible(open && row.statut_redaction === "valide");
+  const actions = actionsStatutListe(row.statut_redaction, droits.data?.ecrire ?? false, droits.data?.valider ?? false, row.numero_progbat, row.date_envoi, refusSigneDisponible, retourBrouillonDisponible);
+  const avantFinal = estBrouillon(row.statut_redaction);
+  const label = (a: ActionStatut) => avantFinal && a === "envoye" ? "Finaliser puis marquer envoyé…" : avantFinal && a === "signe" ? "Finaliser puis signé…" : a === "envoye" ? "Marquer envoyé…" : a === "refuse_signe" ? "Refusé (après signature)…" : a === "revision" ? "Réviser · nouvelle version…" : a === "progbat" ? (row.numero_progbat ? "Numéro définitif ProGBat…" : "Numéro ProGBat…") : a === "retour_brouillon" ? "Repasser en brouillon…" : `${STATUT_LABEL[a]}${a === "valide" ? "…" : ""}`;
   const enregistrer = async () => {
     if (!action || busy) return;
     setBusy(true);
@@ -105,9 +109,11 @@ export function DevisStatutListe({ row }: { row: DevisLigneAction }) {
         </>}
       </PopoverContent>
     </Popover>
-    {(action === "valide" || action === "a_valider") && <AvantValiderDialog devisId={row.id} cible={action} open onOpenChange={(o) => { if (!o) { const ok = valideOk.current; valideOk.current = false; setAction(ok && suite ? suite : null); setSuite(null); } }} onDone={() => { valideOk.current = true; void refresh(); }}
+    {action === "valide" && <AvantValiderDialog devisId={row.id} cible="valide" open onOpenChange={(o) => { if (!o) { const ok = valideOk.current; valideOk.current = false; setAction(ok && suite ? suite : null); setSuite(null); } }} onDone={() => { valideOk.current = true; void refresh(); }}
       onAller={({ ligneId }) => void navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId: row.affaire_id, devisId: row.id }, ...(ligneId ? { hash: `ligne-${ligneId}` } : {}) })} />}
-    {action === "transfere" && <EnregistrerTransfertDialog devisId={row.id} netHt={Number(row.net_ht ?? 0)} numeroActuel={row.numero_progbat} open onOpenChange={(o) => { if (!o) setAction(null); }} onDone={() => void refresh()} />}
+    <RepasserBrouillonDialog devisId={row.id} numero={row.numero} statut={row.statut_redaction} dateEnvoi={row.date_envoi} numeroProgbat={row.numero_progbat}
+      open={action === "retour_brouillon"} onOpenChange={(o) => { if (!o) setAction(null); }} onDone={() => refresh()} />
+    {action === "progbat" && <EnregistrerTransfertDialog devisId={row.id} netHt={Number(row.net_ht ?? 0)} numeroActuel={row.numero_progbat} open onOpenChange={(o) => { if (!o) setAction(null); }} onDone={() => void refresh()} />}
     {signOpp && <SignerOpportuniteDialog open onOpenChange={(o) => { if (!o) setSignOpp(null); }} affaireId={row.affaire_id} oldCode={signOpp.code} clientLabel={signOpp.client} typologieFuture={signOpp.typologie}
       onSigned={() => { setSignOpp(null); void refresh(); toast.success("Opportunité convertie en chantier. La fabrication reste à créer depuis l’affaire."); }} />}
     <RefuserDevisSigneDialog devisId={row.id} numero={row.numero} open={action === "refuse_signe"} onOpenChange={(o) => { if (!o) setAction(null); }}
@@ -115,7 +121,7 @@ export function DevisStatutListe({ row }: { row: DevisLigneAction }) {
         await refresh();
         if (nouvelleVersionId) void navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId: row.affaire_id, devisId: nouvelleVersionId } });
       }} />
-    <Dialog open={!!action && !["a_valider", "valide", "transfere", "refuse_signe"].includes(action)} onOpenChange={(o) => { if (!o && !busy) setAction(null); }}>
+    <Dialog open={!!action && !["valide", "progbat", "retour_brouillon", "refuse_signe"].includes(action)} onOpenChange={(o) => { if (!o && !busy) setAction(null); }}>
       <DialogContent><DialogHeader><DialogTitle>{action ? label(action) : "Changer le statut"} · {row.numero}</DialogTitle>
         <DialogDescription>{action === "signe" ? "Confirmez que le client a signé ce devis. L’opportunité passe en « Gagné », cette version devient signée et les autres versions ouvertes sont refusées. La conversion en chantier et la création de fabrication restent à effectuer dans l’affaire."
           : action === "revision" ? "Une nouvelle version en brouillon sera créée. La version actuelle sera remplacée, sauf si elle est signée."

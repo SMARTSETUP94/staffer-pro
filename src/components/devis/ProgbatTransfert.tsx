@@ -111,7 +111,7 @@ export function ProgbatExportDialog({ devisId, open, onOpenChange, peutTransfere
         </div>
         <DialogFooter className="gap-2">
           <Button variant="outline" disabled={busy} onClick={() => void generer()}><FileSpreadsheet className="mr-1 h-4 w-4" />Regénérer</Button>
-          {peutTransferer && <Button disabled={!fiche} onClick={() => { onOpenChange(false); onTransfert(); }}>Enregistrer le transfert…</Button>}
+          {peutTransferer && <Button disabled={!fiche} onClick={() => { onOpenChange(false); onTransfert(); }}>Enregistrer le numéro ProGBat…</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -143,10 +143,10 @@ export function EnregistrerTransfertDialog({ devisId, netHt, numeroActuel = null
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{finalisation ? "Numéro définitif ProGBat" : "Enregistrer le transfert ProGBat"}</DialogTitle>
+          <DialogTitle>{finalisation ? "Numéro définitif ProGBat" : "Enregistrer le numéro ProGBat"}</DialogTitle>
           <DialogDescription>{finalisation
             ? `Import enregistré sous le numéro provisoire ${numeroActuel}. Saisir le numéro D-AAAAMM-NNNN attribué par ProGBat à la finalisation.`
-            : "Juste après l'import : numéro provisoire S… du brouillon ProGBat. Si le devis ProGBat est déjà finalisé : numéro définitif D-AAAAMM-NNNN. Le devis Staffing sera figé : toute correction passera par une nouvelle version."}</DialogDescription>
+            : "Juste après l'import : numéro provisoire S… du brouillon ProGBat. Si le devis ProGBat est déjà finalisé : numéro définitif D-AAAAMM-NNNN. Le statut du devis ne change pas : le numéro s’affiche à côté du statut."}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
@@ -169,7 +169,7 @@ export function EnregistrerTransfertDialog({ devisId, netHt, numeroActuel = null
             </div>
           )}
         </div>
-        <DialogFooter><Button disabled={!ok || busy} onClick={() => void enregistrer()}>{busy ? "Enregistrement…" : "Enregistrer le transfert"}</Button></DialogFooter>
+        <DialogFooter><Button disabled={!ok || busy} onClick={() => void enregistrer()}>{busy ? "Enregistrement…" : "Enregistrer le numéro"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );

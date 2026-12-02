@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Ban, Info } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { libelleStatut } from "@/lib/devis/statuts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -114,8 +115,8 @@ export function HistoriqueStatutsDevis({ devisId, statut }: { devisId: string; s
   if (!q.data?.length) return null;
   return <ul aria-label="Historique du statut" className="space-y-1 rounded-md border border-border bg-muted/40 p-3 text-sm">
     {q.data.map((h) => <li key={h.id}>
-      <strong>Signé → Refusé</strong> le {new Date(h.cree_le).toLocaleDateString("fr-FR")} à {new Date(h.cree_le).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} par {h.auteur_nom}
-      {" · "}motif : {MOTIF_REFUS_SIGNE_LABEL[h.motif_code as MotifRefusSigne] ?? h.motif_code}{h.motif_texte ? ` — ${h.motif_texte}` : ""}
+      <strong>{h.de === "a_valider" ? "À valider" : libelleStatut(h.de)} → {libelleStatut(h.vers)}</strong> le {new Date(h.cree_le).toLocaleDateString("fr-FR")} à {new Date(h.cree_le).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} par {h.auteur_nom}
+      {" · "}motif : {h.vers === "refuse" ? `${MOTIF_REFUS_SIGNE_LABEL[h.motif_code as MotifRefusSigne] ?? h.motif_code}${h.motif_texte ? ` — ${h.motif_texte}` : ""}` : h.motif_texte ?? "—"}
       {h.nouvelle_version_id ? " · nouvelle version créée" : ""}
     </li>)}
   </ul>;

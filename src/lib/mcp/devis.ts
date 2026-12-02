@@ -1,4 +1,4 @@
-import { libelleStatut } from "@/lib/devis/statuts";
+import { estARelire, libelleStatut } from "@/lib/devis/statuts";
 import { ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { compactResult, safeAuditArguments, type McpAppContext } from "./policy";
@@ -82,7 +82,7 @@ const modification = z.discriminatedUnion("cible", [
 const suppression = z.object({ cible: z.enum(["ligne", "heure", "materiau", "libre"]), id: uuid }).strict();
 
 export const devisSchemas = {
-  devis_lister: { affaire_id: uuid.optional(), recherche: z.string().max(120).optional(), statuts: z.array(z.enum(["brouillon", "a_valider", "valide", "transfere", "signe", "refuse", "remplace"])).max(7).optional(), limit: z.number().int().min(1).max(100).default(25), offset: z.number().int().min(0).default(0) },
+  devis_lister: { affaire_id: uuid.optional(), recherche: z.string().max(120).optional(), statuts: z.array(z.enum(["brouillon", "valide", "transfere", "signe", "refuse", "remplace"])).max(6).optional().describe("Valeurs enregistrées : brouillon, valide (affiché « Finalisé »), transfere (affiché « Envoyé »), signe, refuse, remplace. « À valider » n'existe plus."), limit: z.number().int().min(1).max(100).default(25), offset: z.number().int().min(0).default(0) },
   devis_lire: { devis_id: uuid,
     vue: z.enum(["resume", "complet"]).default("resume").describe("resume (défaut) : en-tête, totaux et arbre des lignes avec id, type, libellé, quantité, total et nombre d'heures / matériaux / lignes libres. complet : tout le détail (volumineux)."),
     ligne_ids: z.array(uuid).max(20).optional().describe("Détail complet (heures, matériaux, lignes libres, photos) de ces lignes seulement, en plus du résumé.") },
@@ -93,7 +93,7 @@ export const devisSchemas = {
   devis_charge_be: { affaire_ids: z.array(uuid).min(1).max(50) },
   devis_exporter_pdf: { devis_id: uuid, niveau: z.enum(["detaille", "synthetique"]).default("detaille").describe("detaille : prix par objet ; synthetique : total par zone et chapitre."),
     regenerer: z.boolean().default(false).describe("true : générer un nouveau PDF même si un export de la version en cours existe.") },
-  devis_exporter_progbat: { devis_id: uuid.describe("Devis validé par un humain dans Staffing, pas encore transféré."),
+  devis_exporter_progbat: { devis_id: uuid.describe("Devis finalisé (ou déjà envoyé) par un humain dans Staffing, sans numéro ProGBat."),
     mode: z.enum(["autonomie", "conversation"]).describe("conversation obligatoire : transfert ProGBat uniquement en session avec l'utilisateur ; autonomie refusée.") },
   devis_creer_brouillon: { affaire_id: uuid, modele_id: z.union([uuid, z.literal("vierge")]).optional().describe("Omettre = modèle par défaut ; « vierge » = sans modèle."), cle_externe: z.string().min(1).max(255).optional(), note: z.string().max(8000).optional().describe("Hypothèses à confirmer, affichées en tête de l'éditeur."), mode, ...confirmationSchema },
   devis_remplir: { devis_id: uuid,
@@ -121,8 +121,7 @@ export const devisSchemas = {
     total_progbat: num.min(0).describe("Total net HT relu dans ProGBat, en euros."),
     motif: z.string().trim().min(1).max(1000).optional().describe("Obligatoire si le total ProGBat diffère du net HT Staffing au centime."),
     mode: z.enum(["autonomie", "conversation"]).describe("conversation obligatoire, avec l'accord explicite de l'utilisateur ; autonomie refusée."), ...confirmationSchema },
-  devis_soumettre: { devis_id: uuid, note: z.string().max(8000).describe("Ce qui reste à confirmer par le chargé d'affaires. Si des avertissements sont confirmés, la note doit contenir « je confirme »."), mode,
-    confirmer_avertissements: z.boolean().optional().describe("true seulement après accord explicite de l'utilisateur, en mode conversation, sur la liste « Avant de valider » renvoyée par l'aperçu."), ...confirmationSchema },
+  devis_soumettre: { devis_id: uuid, note: z.string().max(8000).describe("Note d'hypothèses : ce qui reste à confirmer par le chargé d'affaires avant qu'il finalise."), mode, ...confirmationSchema },
 } as const;
 
 export function devisReadEnabled(context: McpAppContext, name: DevisReadName) { return context.caps.has(DEVIS_READ_CAPS[name]); }
@@ -202,9 +201,12 @@ export async function readDevis(context: McpAppContext, name: DevisReadName, arg
         rows = (r.data ?? []) as any[];
       }
       const ids = rows.map(d => d.id);
-      const extra = ids.length ? await context.db.from("devis").select("id,affaire_id,date_envoi,cree_par_mcp,modifie_par_humain_le").in("id", ids) : { data: [], error: null };
+      const extra = ids.length ? await context.db.from("devis").select("id,affaire_id,date_envoi,cree_par_mcp,modifie_par_humain_le,numero_progbat,pennylane_numero").in("id", ids) : { data: [], error: null };
       if (extra.error) throw new ToolError("Liste des devis indisponible");
-      const byId = new Map((extra.data ?? []).map((e: any) => [e.id, e]));
+      // Mention « À relire » : colonne livrée avec la migration des statuts ; lecture tolérante tant qu'elle est absente.
+      const relire = ids.length ? await (context.db.from("devis") as any).select("id,a_relire_le").in("id", ids).not("a_relire_le", "is", null) : { data: [], error: null };
+      const aRelire = new Set<string>(relire.error ? [] : (relire.data ?? []).map((e: any) => e.id as string));
+      const byId = new Map((extra.data ?? []).map((e: any) => [e.id, { ...e, a_relire: estARelire({ cree_par_mcp: e.cree_par_mcp, statut_redaction: rows.find(d => d.id === e.id)?.statut_redaction, a_relire_le: aRelire.has(e.id) ? "oui" : null }) }]));
       const affaireIds = [...new Set((extra.data ?? []).flatMap(e => e.affaire_id ? [e.affaire_id] : []))];
       const retenus = affaireIds.length ? await context.db.rpc("devis_retenu_pipeline", { _affaire_ids: affaireIds }) : { data: [], error: null };
       if (retenus.error) throw new ToolError("Version retenue indisponible");
@@ -426,16 +428,12 @@ export async function runDevisWrite(context: McpAppContext, name: DevisWriteName
     const depots = fichiers ?? (fichier ? [fichier] : []);
     mesure.taille_octets = depots.reduce((n, f) => n + f.bytes.length, 0) || undefined;
     const hash = await argumentsHash(hashArgs);
+    // « À relire » : aucun contrôle bloquant ici ; la liste « Avant de valider » est seulement montrée, elle sera rejouée à la finalisation humaine.
+    let pointsAvantFinalisation: string[] | null = null;
     if (name === "devis_soumettre") {
-      etape = "contrôles avant validation";
       const ctl = await context.db.rpc("devis_controles_lire", { _devis_id: args.devis_id });
-      if (ctl.error) throw echec("Contrôles indisponibles", ctl.error);
-      const c = ctl.data as { points: { niveau: string; message: string }[]; bloquants: number; avertissements: number; empreinte: string };
-      const liste = c.points.map((p) => `${p.niveau === "bloquant" ? "BLOQUANT" : "avertissement"} : ${p.message}`).join(" ; ");
-      if (c.bloquants > 0) throw new ToolError(`Avant de valider — à corriger : ${liste}`);
-      if (c.avertissements > 0 && args.confirmer_avertissements !== true)
-        throw new ToolError(`Avant de valider — ${c.avertissements} avertissement(s) : ${liste}. Montrez cette liste à l'utilisateur ; s'il accepte explicitement, renvoyez en mode conversation avec confirmer_avertissements = true et « je confirme » dans la note.`);
-      (payload as Record<string, unknown>).empreinte_controles = c.empreinte;
+      const c = ctl.data as { points?: { niveau: string; message: string }[] } | null;
+      if (!ctl.error && c?.points) pointsAvantFinalisation = c.points.map((p) => `${p.niveau === "bloquant" ? "BLOQUANT" : "avertissement"} : ${p.message}`);
     }
     etape = "simulation";
     const sim = await context.db.rpc("devis_mcp_simuler", { _tool: dbTool, _payload: payload as never, _affaire_id: affaireId });
@@ -443,6 +441,7 @@ export async function runDevisWrite(context: McpAppContext, name: DevisWriteName
     const s = sim.data as Record<string, any>;
     if (s?.error) throw new ToolError(String(s.error));
     let vue: Record<string, unknown> = apercu(s);
+    if (pointsAvantFinalisation) vue = { ...vue, effet: "Le statut reste « Brouillon » ; la mention « À relire » est posée et la note enregistrée.", points_a_signaler_avant_finalisation: pointsAvantFinalisation };
     if (name === "devis_creer_brouillon" && vue.resultat && typeof vue.resultat === "object") {
       const { devis_id: _id, ...reste } = vue.resultat as Record<string, unknown>;
       vue = { ...vue, resultat: { ...reste, devis_id: "attribué à la confirmation" } };
@@ -524,8 +523,8 @@ async function exporterPdfMcp(context: McpAppContext, devisId: string, niveau: "
 async function exporterProgbatMcp(context: McpAppContext, devisId: string) {
   const lu = await context.db.from("devis").select("numero,version,statut_redaction,numero_progbat").eq("id", devisId).maybeSingle();
   if (lu.error || !lu.data) throw new ToolError("Devis introuvable ou accès refusé");
-  if (lu.data.statut_redaction !== "valide" || lu.data.numero_progbat) {
-    throw new ToolError(lu.data.numero_progbat ? `Devis déjà transféré dans ProGBat (${lu.data.numero_progbat})` : "Seul un devis validé par un humain dans Staffing peut être exporté vers ProGBat");
+  if (!["valide", "transfere"].includes(lu.data.statut_redaction ?? "") || lu.data.numero_progbat) {
+    throw new ToolError(lu.data.numero_progbat ? `Devis déjà transféré dans ProGBat (${lu.data.numero_progbat})` : "Seul un devis finalisé par un humain dans Staffing peut être exporté vers ProGBat");
   }
   const { exporterDevisProgbat } = await import("@/lib/devis/progbat-io");
   let r: Awaited<ReturnType<typeof exporterDevisProgbat>>;

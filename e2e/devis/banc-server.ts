@@ -15,7 +15,12 @@ const RPC: Record<string, string[]> = {
   devis_statuts_historique: ['_devis_id'], fabrication_devis_non_signes_lire: ['_affaire'],
   devis_deplacement_consequences: ['_devis_id', '_cible'], devis_deplacement_cibles: ['_devis_id', '_recherche'], devis_deplacements_historique: ['_devis_id'],
   devis_deplacer: ['_devis_id', '_cible', '_motif', '_motif_texte', '_client', '_archiver_origine'],
+  // Banc « statuts des devis »
+  devis_lire: ['_devis_id'], devis_controles_lire: ['_devis_id'], devis_finaliser: ['_devis_id', '_confirmer_avertissements', '_empreinte_controles'],
+  devis_marquer_envoye: ['_devis_id', '_date'], devis_enregistrer_transfert: ['_devis_id', '_numero', '_total_progbat', '_motif'],
+  devis_repasser_brouillon: ['_devis_id', '_motif'], devis_statut_changer: ['_devis_id', '_statut'], devis_soumettre: ['_devis_id', '_note'],
 };
+const TYPES: Record<string, string> = { _date: 'date', _total_progbat: 'numeric', _statut: 'public.devis_redaction_statut', _confirmer_avertissements: 'boolean' };
 async function traiter(chemin: string, moi: string, d: Record<string, unknown>, fonctionAbsente: boolean): Promise<unknown> {
   const uid = UID[moi]; if (!uid) throw new Error('Identité fictive inconnue');
   return sql.begin(async (t) => {
@@ -28,12 +33,24 @@ async function traiter(chemin: string, moi: string, d: Record<string, unknown>, 
         (SELECT jsonb_agg(jsonb_build_object('id',d.id,'numero',d.numero,'version',d.version,'statut',d.statut_redaction,'pennylane',d.pennylane_numero) ORDER BY d.version,d.numero)
            FROM public.devis d WHERE d.affaire_id=a.id AND d.supprime_le IS NULL) devis
       FROM public.affaires a ORDER BY a.numero`);
+    if (chemin === 'etat-statuts') return (await t`
+      SELECT d.id, d.numero, d.version, d.affaire_id, a.numero affaire_numero, d.statut_redaction::text statut_redaction, d.numero_progbat, d.date_envoi::text date_envoi,
+        (public.devis_calculer_interne(d.id)->>'net_ht')::float8 net_ht, a.charge_affaires_id, p.full_name charge_affaires_nom, d.cree_par_mcp
+      FROM public.devis d JOIN public.affaires a ON a.id=d.affaire_id LEFT JOIN public.profiles p ON p.id=a.charge_affaires_id
+      WHERE a.numero='9909' AND d.supprime_le IS NULL ORDER BY d.version`);
+    if (chemin === 'table/devis') {
+      const ids = Array.isArray(d['ids']) ? (d['ids'] as string[]) : null;
+      if (d['colonnes'] && String(d['colonnes']).includes('a_relire_le') && fonctionAbsente) throw Object.assign(new Error('column devis.a_relire_le does not exist'), { code: '42703' });
+      return (await t`SELECT id, cree_par_mcp, statut_redaction::text statut_redaction, numero_progbat, pennylane_numero, pennylane_lien, pennylane_quote_id,
+        to_jsonb(d)->>'a_relire_le' a_relire_le, note_mcp, modifie_par_humain_le, note_mcp_coches FROM public.devis d WHERE ${ids ? t`d.id = ANY(${ids}::uuid[])` : t`true`} LIMIT 200`);
+    }
     if (chemin.startsWith('rpc/')) {
       const nom = chemin.slice(4);
-      if (fonctionAbsente && (nom === 'devis_refus_signe_consequences' || nom === 'devis_signe_refuser')) throw Object.assign(new Error('Fonction absente du banc'), { code: 'PGRST202' });
+      if (fonctionAbsente && (nom === 'devis_refus_signe_consequences' || nom === 'devis_signe_refuser' || nom === 'devis_repasser_brouillon')) throw Object.assign(new Error('Fonction absente du banc'), { code: 'PGRST202' });
       const params = RPC[nom]; if (!params) throw Object.assign(new Error('Fonction absente du banc'), { code: 'PGRST202' });
-      const valeurs = params.map((p) => (d[p] === undefined ? null : d[p])) as (string | boolean | null)[];
-      const lignes = await t.unsafe(`SELECT public.${nom}(${params.map((p, i) => `${p} => $${i + 1}`).join(', ')}) AS r`, valeurs);
+      const presents = params.filter((p) => d[p] !== undefined || !['devis_marquer_envoye', 'devis_enregistrer_transfert', 'devis_soumettre'].includes(nom) || p === '_devis_id');
+      const valeurs = presents.map((p) => (d[p] === undefined || d[p] === null ? null : String(d[p]))) as (string | null)[];
+      const lignes = await t.unsafe(`SELECT public.${nom}(${presents.map((p, i) => `${p} => $${i + 1}::${TYPES[p] ?? (p.endsWith('_id') || p === '_cible' ? 'uuid' : p === '_nouvelle_version' || p === '_archiver_origine' ? 'boolean' : 'text')}`).join(', ')}) AS r`, valeurs);
       return lignes[0]?.['r'] ?? null;
     }
     throw new Error(`Action inconnue : ${chemin}`);
@@ -49,7 +66,7 @@ const server = await createServer({
     catch (e) { json({ error: e instanceof Error ? e.message : 'Refusé', code: (e as { code?: string }).code }, 400); }
   }); } }],
   resolve: { alias: [
-    { find: '@/integrations/supabase/client', replacement: resolve(project, 'e2e/devis/banc-client.ts') },
+    { find: '@/integrations/supabase/client', replacement: resolve(project, `e2e/devis/${process.env['BANC_CLIENT'] ?? 'banc-client.ts'}`) },
     { find: '@', replacement: resolve(project, 'src') },
   ] },
   server: { host: '127.0.0.1', port: 8084, strictPort: true, fs: { allow: [project, temp] } }, optimizeDeps: { include: [] },

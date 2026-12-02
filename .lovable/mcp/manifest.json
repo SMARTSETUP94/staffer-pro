@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.4.0",
+      "version": "2.5.0",
       "title": "Project Shift"
     },
     "tools": [
@@ -1737,7 +1737,7 @@
       {
         "name": "devis_lister",
         "title": "Lister les devis",
-        "description": "Devis Staffing d'une affaire ou de toutes les affaires : numéro, version, statut (y compris remplace, lecture seule), net HT, date d'envoi, rédigé par Claude et retenu_pipeline (version retenue du pipeline actif).",
+        "description": "Devis Staffing d'une affaire ou de toutes les affaires : numéro, version, statut (brouillon, valide = Finalisé, transfere = Envoyé, signe, refuse, remplace en lecture seule ; statut_libelle donne le libellé affiché), net HT, date d'envoi, numéros ProGBat et Pennylane (informations, pas des statuts), rédigé par Claude, a_relire (mention « À relire ») et retenu_pipeline (version retenue du pipeline actif).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1760,7 +1760,6 @@
                 "type": "string",
                 "enum": [
                   "brouillon",
-                  "a_valider",
                   "valide",
                   "transfere",
                   "signe",
@@ -1768,7 +1767,8 @@
                   "remplace"
                 ]
               },
-              "maxItems": 7
+              "maxItems": 6,
+              "description": "Valeurs enregistrées : brouillon, valide (affiché « Finalisé »), transfere (affiché « Envoyé »), signe, refuse, remplace. « À valider » n'existe plus."
             },
             "limit": {
               "type": "integer",
@@ -3023,8 +3023,8 @@
       },
       {
         "name": "devis_soumettre",
-        "title": "Soumettre un brouillon",
-        "description": "Passer un brouillon à « à valider » avec une note des points à confirmer. Seule transition permise à Claude. Brouillon uniquement. Premier appel : aperçu avant / après sans écriture ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
+        "title": "Demander une relecture",
+        "description": "Poser la mention « À relire » sur un brouillon et enregistrer la note d'hypothèses (points à confirmer). Ne change PAS le statut : le devis reste en brouillon, et seul un humain le finalise dans Staffing (contrôles « Avant de valider » joués à ce moment-là). Le statut « à valider » n'existe plus. Brouillon uniquement. Premier appel : aperçu avant / après sans écriture ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -3041,7 +3041,7 @@
             "note": {
               "type": "string",
               "maxLength": 8000,
-              "description": "Ce qui reste à confirmer par le chargé d'affaires. Si des avertissements sont confirmés, la note doit contenir « je confirme »."
+              "description": "Note d'hypothèses : ce qui reste à confirmer par le chargé d'affaires avant qu'il finalise."
             },
             "mode": {
               "type": "string",
@@ -3050,10 +3050,6 @@
                 "conversation"
               ],
               "description": "autonomie = tâche planifiée ou initiative de Claude : refusé si un humain a repris le brouillon. conversation = l'utilisateur demande explicitement dans la conversation de compléter ce devis."
-            },
-            "confirmer_avertissements": {
-              "type": "boolean",
-              "description": "true seulement après accord explicite de l'utilisateur, en mode conversation, sur la liste « Avant de valider » renvoyée par l'aperçu."
             },
             "confirmation_id": {
               "type": "string",
@@ -3087,7 +3083,7 @@
             "devis_id": {
               "type": "string",
               "format": "uuid",
-              "description": "Devis validé par un humain dans Staffing, pas encore transféré."
+              "description": "Devis finalisé (ou déjà envoyé) par un humain dans Staffing, sans numéro ProGBat."
             },
             "mode": {
               "type": "string",
@@ -3110,8 +3106,8 @@
       },
       {
         "name": "devis_enregistrer_transfert",
-        "title": "Enregistrer le transfert ProGBat",
-        "description": "Après l'import dans ProGBat : enregistrer le numéro provisoire S… (devis Staffing figé), puis plus tard le numéro définitif D-AAAAMM-NNNN, avec le total HT relu comparé au centime (motif obligatoire si écart). Mode conversation et accord explicite obligatoires. Premier appel : aperçu sans écriture ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
+        "title": "Enregistrer le numéro ProGBat",
+        "description": "Après l'import dans ProGBat : enregistrer le numéro provisoire S…, puis plus tard le numéro définitif D-AAAAMM-NNNN, avec le total HT relu comparé au centime (motif obligatoire si écart). N'enregistre que le numéro : le statut du devis ne change pas (il reste « Finalisé » ou « Envoyé ») ; « Envoyé » est posé par un humain avec la date d'envoi. Devis finalisé ou envoyé uniquement. Mode conversation et accord explicite obligatoires. Premier appel : aperçu sans écriture ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
