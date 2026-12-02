@@ -6,6 +6,7 @@ import { Plus, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { useDevisClaude, BadgeClaude } from "@/components/devis/RedactionClaude";
 import { DevisStatutBadge } from "@/components/devis/DevisStatutBadge";
+import { DevisMenuDeplacer, useDeplacementDisponible } from "@/components/devis/DeplacerDevis";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
 import { useCapability } from "@/hooks/use-capability";
@@ -39,6 +40,9 @@ function DevisListe() {
     },
   });
   const claude = useDevisClaude(((liste.data ?? []) as { id: string }[]).map((r) => r.id));
+  // Le droit de déplacer dépend de l'affaire : une seule vérification pour toute la liste ; rien n'apparaît tant que la base ne le confirme pas.
+  const premierDevisId = liste.data?.[0]?.id ?? "";
+  const deplacement = useDeplacementDisponible(premierDevisId, !!premierDevisId);
   const modeles = useQuery({
     queryKey: ["devis-modeles-actifs"],
     enabled: open,
@@ -68,11 +72,11 @@ function DevisListe() {
       <Table>
         <TableHeader><TableRow>
           <TableHead>Numéro</TableHead><TableHead>Version</TableHead><TableHead>Statut</TableHead><TableHead className="text-right">Total HT</TableHead>
-          <TableHead>Date du devis</TableHead><TableHead>Auteur</TableHead><TableHead>Modèle d'origine</TableHead>
+          <TableHead>Date du devis</TableHead><TableHead>Auteur</TableHead><TableHead>Modèle d'origine</TableHead>{deplacement && <TableHead><span className="sr-only">Actions</span></TableHead>}
         </TableRow></TableHeader>
         <TableBody>
           {(liste.data ?? []).length === 0 && (
-            <TableRow><TableCell colSpan={7} className="text-center text-sm text-muted-foreground">Aucun devis pour l'instant.</TableCell></TableRow>
+            <TableRow><TableCell colSpan={8} className="text-center text-sm text-muted-foreground">Aucun devis pour l'instant.</TableCell></TableRow>
           )}
           {(liste.data ?? []).map((d) => (
             <TableRow key={d.id} className="cursor-pointer" onClick={() => navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId, devisId: d.id } })}>
@@ -83,6 +87,11 @@ function DevisListe() {
               <TableCell>{d.date_devis ? new Date(d.date_devis).toLocaleDateString("fr-FR") : "—"}</TableCell>
               <TableCell>{d.auteur ?? "—"}</TableCell>
               <TableCell>{d.modele_origine ?? "—"}</TableCell>
+              {deplacement && <TableCell className="text-right"><DevisMenuDeplacer devisId={d.id} numero={d.numero} onDone={async ({ origineArchivee }) => {
+                window.dispatchEvent(new Event("affaire-updated"));
+                await liste.refetch();
+                if (origineArchivee) toast.info("Cette affaire n’a plus de devis : elle a été archivée (réversible depuis la liste des chantiers).");
+              }} /></TableCell>}
             </TableRow>
           ))}
         </TableBody>

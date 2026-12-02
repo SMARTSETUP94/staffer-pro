@@ -31,8 +31,9 @@ import { libelleNumeroProgbat, libelleStatutDevis, NUMERO_PROGBAT_PROVISOIRE_RE 
 import { BibliothequeDialog } from "./BibliothequeDialog";
 import { AvantValiderDialog } from "./AvantValiderDialog";
 import { RefuserDevisSigneDialog, HistoriqueStatutsDevis, useRefusSigneDisponible } from "@/components/devis/RefuserDevisSigne";
+import { DeplacerDevisDialog, HistoriqueDeplacementsDevis, useDeplacementDisponible } from "@/components/devis/DeplacerDevis";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ChevronDown, MoreHorizontal } from "lucide-react";
+import { ArrowRightLeft, ChevronDown, MoreHorizontal } from "lucide-react";
 import { SupprimerDevisDialog, SUPPRESSION_REFUSEE, devisSupprimable } from "@/components/devis/SupprimerDevis";
 import { useAutosave } from "./useAutosave";
 import { ancrePoste as ancreDe } from "@/lib/devis/editeur-lisibilite";
@@ -63,6 +64,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
   const [corbeille, setCorbeille] = useState(false);
   const [vueClient, setVueClient] = useState(false);
   const [refusSigne, setRefusSigne] = useState(false);
+  const [deplacer, setDeplacer] = useState(false);
   const [biblio, setBiblio] = useState(false);
   const [askMajClient, setAskMajClient] = useState<{ id: string | null } | null>(null);
   const [modeleDlg, setModeleDlg] = useState(false);
@@ -102,6 +104,8 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
   const [histComm, setHistComm] = useState<string | null>(null);
   const d = q.data;
   const refusSigneDisponible = useRefusSigneDisponible(devisId, !!d && !d.devis.est_modele && d.devis.statut_redaction === "signe" && d.droits.valider && !!d.devis.affaire_id);
+  // Déplacement : proposé seulement si la base confirme la fonction et le droit (admin ou chargé d'affaires de l'affaire).
+  const deplacementDisponible = useDeplacementDisponible(devisId, !!d && !d.devis.est_modele && !!d.devis.affaire_id);
   const claude = useDevisClaude([devisId]);
   const infoClaude = claude.data?.get(devisId);
   const peutSupprimer = useQuery({
@@ -302,6 +306,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
                 {aff && <DropdownMenuItem disabled={!valideOuEnvoye} onClick={() => setPgDlg(true)}><FileDown className="mr-2 h-4 w-4" />Vers ProGBat{!valideOuEnvoye && " (après finalisation)"}</DropdownMenuItem>}
                 <DropdownMenuSeparator />
                 {st !== "brouillon" && e && <DropdownMenuItem onClick={() => void nouvelleVersion()}>Nouvelle version</DropdownMenuItem>}
+                {aff && deplacementDisponible && <DropdownMenuItem onClick={() => setDeplacer(true)}><ArrowRightLeft className="mr-2 h-4 w-4" />Déplacer vers une autre affaire…</DropdownMenuItem>}
                 {d.droits.parametres && st !== "remplace" && <DropdownMenuItem onClick={() => { setModele({ nom: d.devis.libelle ?? "", categorie: "", description: "" }); setModeleDlg(true); }}>Enregistrer comme modèle</DropdownMenuItem>}
                 {e && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" disabled={!devisSupprimable(st) || !peutSupprimer.data} onClick={() => setSupprDlg(true)}><Trash2 className="mr-2 h-4 w-4" />Supprimer le devis</DropdownMenuItem>
                   {!devisSupprimable(st) && <p className="px-2 py-1 text-xs text-muted-foreground">{SUPPRESSION_REFUSEE}</p>}</>}
@@ -315,6 +320,13 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
       </div>
       {st === "remplace" && <p className="text-sm text-muted-foreground">Version remplacée · lecture seule</p>}
       {!d.devis.est_modele && <HistoriqueStatutsDevis devisId={devisId} statut={st} />}
+      {!d.devis.est_modele && <HistoriqueDeplacementsDevis devisId={devisId} cle={d.devis.affaire_id ?? ""} />}
+      {!d.devis.est_modele && <DeplacerDevisDialog devisId={devisId} numero={d.devis.numero} open={deplacer} onOpenChange={setDeplacer}
+        onDone={async ({ affaireCibleId }) => {
+          window.dispatchEvent(new Event("affaire-updated"));
+          await navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId: affaireCibleId, devisId } });
+          await q.refetch();
+        }} />}
       {!d.devis.est_modele && <RefuserDevisSigneDialog devisId={devisId} numero={d.devis.numero} open={refusSigne} onOpenChange={setRefusSigne}
         onDone={async ({ nouvelleVersionId }) => {
           await q.refetch();
