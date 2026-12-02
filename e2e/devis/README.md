@@ -21,6 +21,6 @@ Limites : les droits d'accès par table (RLS) ne sont pas exercés ; l'identité
 
 ## Déplacer un devis vers une autre affaire (02/12)
 
-- Proposition `docs/propositions/devis-deplacer-affaire-a-approuver.sql` (non appliquée à la base réelle), chargée telle quelle dans une base jetable, puis `psql -d essai -f e2e/devis/deplacer-jetable.sql` : 74 contrôles (droits sur les deux affaires, motif, brouillon, signé avec 2 versions, objets de fabrication, Pennylane et client différent, origine vidée et archivée, blocages). Les 50 contrôles « signé → refusé » repassent ensuite.
+- Proposition `docs/propositions/devis-deplacer-affaire-a-approuver.sql` (appliquée telle quelle en 0179 le 02/12, même SHA-256), chargée telle quelle dans une base jetable, puis `psql -d essai -f e2e/devis/deplacer-jetable.sql` : 74 contrôles (droits sur les deux affaires, motif, brouillon, signé avec 2 versions, objets de fabrication, Pennylane et client différent, origine vidée et archivée, blocages). Les 50 contrôles « signé → refusé » repassent ensuite.
 - Banc navigateur : `psql -d banc4 -f e2e/devis/deplacer-banc-donnees.sql`, puis `BANC_BASE=banc4 BANC_PAGE=banc-deplacer-app.tsx bun e2e/devis/banc-server.ts` et `python3 e2e/devis/parcours-deplacer.py` (1 366 et 390 px). La fenêtre, le menu de ligne et l'historique sont les composants réels ; l'éditeur et la liste réels ne sont pas chargés dans ce banc.
 - Limites : les droits d'accès par table (RLS) ne sont pas exercés ; identité simulée.

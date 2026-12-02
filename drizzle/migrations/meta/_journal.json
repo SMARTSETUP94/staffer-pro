@@ -1254,6 +1254,13 @@
       "when": 1796096683651,
       "tag": "0178_devis_journal_droits_ecriture",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1796212879753,
+      "tag": "0179_devis_deplacer_affaire",
+      "breakpoints": true
     }
   ]
 }
