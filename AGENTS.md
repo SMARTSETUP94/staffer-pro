@@ -71,5 +71,3 @@
 - Fabrication uses guarded physical-piece RPCs; quote budgets remain isolated.
 
 - Screen grids: src/lib/fabrication/AGENTS.md.
-
-- Separate quotes per affair: type, title, reference and option group live on devis_familles (no policies, guarded RPCs only); devis.version stays the per-affair rank and devis.revision is the displayed -R number, so existing numbers never change and signing only replaces versions of the same family.

@@ -1,1 +1,2 @@
 - New public SECURITY DEFINER functions: REVOKE EXECUTE FROM PUBLIC, anon; only dispos_public_* and planning_public_lire (hashed shared key, current+next week, safe fields) keep anon (demande_log_public_* are service_role only), so the public key cannot reach internal data.
+- Separate quotes per affair: type, title, reference and option group live on devis_familles (no policies, guarded RPCs only); devis.version stays the per-affair rank and devis.revision is the displayed -R number, so existing numbers never change and signing only replaces versions of the same family.
