@@ -6,6 +6,7 @@ import { ligneInterlocuteur } from "./entete-verrou";
  * Module pur (navigateur et serveur) : les images sont passées en octets.
  */
 import { prixLignes } from "./calcul";
+import { retirerMontants } from "./fournitures-equipe";
 import { enfants as enfantsArbre, trierRacines, sansNumeroSaisi, ordreArbre } from "./arbre";
 import { jsPDF } from "jspdf";
 import autoTable, { type RowInput } from "jspdf-autotable";
@@ -269,7 +270,9 @@ export const CHARTE = {
 };
 export type PolicesPdf = { interRegular: string; interBold: string; interItalic: string; soraBold: string };
 /** Version équipe : même lecture que le PDF client, sans aucun montant ; la colonne de droite porte les heures. */
-export type EquipePdf = { heuresParLigne: Record<string, number>; synthese: [string, string][] };
+export type EquipePdf = { heuresParLigne: Record<string, number>; synthese: [string, string][];
+  /** Fournitures par objet (catégorie, désignation, dimensions, fournisseur, unité, quantité) — jamais de prix. */
+  fournitures?: { objet: string; hors_total: boolean; lignes: string[][] }[] };
 export type OptionsPdf = { polices?: PolicesPdf; logo?: ImagePdf | null; equipe?: EquipePdf };
 
 export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: Record<string, ImagePdf> = {}, opts: OptionsPdf = {}): ArrayBuffer {
@@ -480,7 +483,11 @@ export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: R
     for (const row of rows) {
       row.forEach((c: any, i: number) => {
         const txt = c && typeof c === "object" ? c.content : c;
-        if (i >= 2 && typeof txt === "string" && /€/.test(txt)) { if (c && typeof c === "object") c.content = ""; else row[i] = ""; }
+        if (typeof txt !== "string") return;
+        if (i >= 2 && /€/.test(txt)) { if (c && typeof c === "object") c.content = ""; else row[i] = ""; return; }
+        // Désignations, descriptifs et commentaires : un montant tapé dans le texte ne sort pas non plus.
+        const net = retirerMontants(txt);
+        if (net !== txt) { if (c && typeof c === "object") c.content = net; else row[i] = net; }
       });
       if (row.ligneId && row.length >= 3) { const last = row[row.length - 1]; const h = heuresTxt(row.ligneId); if (last && typeof last === "object") last.content = h; else row[row.length - 1] = h; }
     }
@@ -517,6 +524,24 @@ export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: R
       }
     });
     autoTable(doc, { startY: y, margin: { left: M, right: M, bottom: 300 - BAS }, body: grouper(sansPrix(corpsO)), rowPageBreak: "avoid", styles: tableStyles, columnStyles: colonnes });
+    y = (doc as any).lastAutoTable.finalY + 6;
+  }
+
+  // ── Version équipe : fournitures par objet (matériaux, achats, sous-traitance, location), sans prix
+  if (eq?.fournitures?.length) {
+    place(30); font("h", 10, C.bleu); doc.text("Fournitures par objet", M, y); y += 2;
+    const entete = { fillColor: C.bleuClair, fontStyle: "bold" as const };
+    const corpsF: any[] = [];
+    for (const g of eq.fournitures) {
+      corpsF.push([{ content: `${g.objet}${g.hors_total ? "  · option non comprise" : ""}`, colSpan: 6, styles: entete }]);
+      for (const l of g.lignes) corpsF.push(l.map((c, i) => (i === 0 ? { content: c, styles: { textColor: C.gris } } : c)));
+    }
+    autoTable(doc, {
+      startY: y, margin: { left: M, right: M, bottom: 300 - BAS }, rowPageBreak: "avoid",
+      head: [["Catégorie", "Désignation", "Dimensions", "Fournisseur", "U", "Qté"]], body: corpsF,
+      styles: tableStyles, headStyles: { fillColor: C.bleu, textColor: [255, 255, 255], font: T, fontStyle: "bold", lineWidth: 0 },
+      columnStyles: { 0: { cellWidth: 26 }, 2: { cellWidth: 34 }, 3: { cellWidth: 26 }, 4: { cellWidth: 14, halign: "center" }, 5: { cellWidth: 14, halign: "right" } },
+    });
     y = (doc as any).lastAutoTable.finalY + 6;
   }
 

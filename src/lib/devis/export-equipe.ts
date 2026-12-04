@@ -1,5 +1,5 @@
 /**
- * Version équipe d'un devis : heures par objet et matériaux, sans AUCUN coût.
+ * Version équipe d'un devis : heures par objet et fournitures (matériaux, achats, sous-traitance, location), sans AUCUN coût.
  * Module pur (testable sans base) : il ne connaît ni xlsx, ni Supabase, ni React.
  *
  * Règles :
@@ -7,10 +7,12 @@
  *  - les heures d'une ligne sont ses heures propres (× quantité si « par unité ») ;
  *  - une option non incluse reste visible mais est marquée « hors total » et ne compte
  *    pas dans la ligne de total (même règle que le KPI « heures par métier » de l'éditeur) ;
- *  - aucun champ de coût, de taux, de coefficient ou de marge n'est écrit dans les feuilles.
+ *  - aucun champ de coût, de taux, de coefficient ou de marge n'est écrit dans les feuilles ;
+ *  - les fournitures suivent les règles de fournitures-equipe.ts (tri par catégorie, exclusions, montants retirés des textes).
  */
 import { ordreArbre } from "./arbre";
-import { colonnesDimensions } from "./materiaux-dimensions";
+import { colonnesDimensions, ligneDimensions } from "./materiaux-dimensions";
+import { ORDRE_CATEGORIES, classerLibre, classerMateriau, contientMontant, designationSansPrix, retirerMontants, type CategorieFourniture, type MotifExclusion } from "./fournitures-equipe";
 
 export type LigneEquipe = {
   id: string; parent_id: string | null; type: string; ordre: number;
@@ -33,10 +35,21 @@ export type MateriauEquipe = {
   unite: string | null; quantite: number;
   /** Dimensions conservées sur la ligne (mm) ; absentes des anciennes lectures. */
   epaisseur_mm?: number | null; longueur_mm?: number | null; largeur_mm?: number | null;
+  /** Ligne de régularisation (montant négatif) : écartée. Le montant lui-même n'entre jamais dans ce module. */
+  negatif?: boolean | null;
+};
+/** Une fourniture à prévoir pour un objet : jamais de prix. */
+export type FournitureEquipe = {
+  ligne_id: string; numero: string; objet: string; categorie: CategorieFourniture; designation: string;
+  fournisseur: string | null; ref: string | null; unite: string | null;
+  epaisseur_mm: number | null; longueur_mm: number | null; largeur_mm: number | null;
+  quantite: number; hors_total: boolean;
 };
 export type LibreEquipe = {
   ligne_id: string; designation: string; unite: string | null; quantite: number;
   par_unite: boolean; heures_info: number | null; metier_id: number | null;
+  /** achat, sous_traitance, location ou forfait ; absent des anciennes lectures (la ligne n'est alors pas listée). */
+  categorie?: string | null; forfait_cle?: string | null; negatif?: boolean | null;
 };
 export type DonneesEquipe = {
   numero: string; version: number | null; libelle: string | null;
@@ -51,6 +64,9 @@ export type Cellule = string | number | null;
 export type FicheEquipe = {
   numero: string; version: number | null; client: string | null; affaire: string | null;
   nb_lignes: number; nb_objets: number; nb_materiaux: number; nb_heures: number;
+  /** Fournitures listées, par catégorie, et lignes laissées de côté avec leur motif. */
+  nb_fournitures: number; fournitures_par_categorie: { categorie: CategorieFourniture; nombre: number }[];
+  fournitures_exclues: { motif: MotifExclusion; nombre: number }[];
   total_heures: number; heures_par_metier: { metier: string; heures: number }[];
   options_hors_total: { libelle: string; heures: number }[];
   total_ht: number; net_ht: number; nb_ignores: number;
@@ -59,7 +75,9 @@ export type ResultatEquipe = {
   synthese: Cellule[][];
   objets: Cellule[][];
   detail: Cellule[][];
-  materiaux: Cellule[][];
+  /** Feuille « Fournitures » : matériaux du catalogue, achats, sous-traitance et location, par objet. */
+  fournitures: Cellule[][];
+  liste_fournitures: FournitureEquipe[];
   descriptions: Cellule[][];
   /** Heures par ligne (ligne + enfants), options non incluses comprises pour leur propre sous-arbre. */
   heures_par_ligne: Record<string, number>;
@@ -69,7 +87,7 @@ export type ResultatEquipe = {
 
 export const COLONNES_OBJETS = ["N°", "Désignation", "Type", "Qté", "Inclus"] as const;
 export const COLONNES_DETAIL = ["N°", "Objet", "Poste", "Niveau", "Heures", "Par unité", "Total h"] as const;
-export const COLONNES_MATERIAUX = ["N°", "Objet", "Désignation", "Fournisseur", "Réf", "Unité", "Épaisseur (mm)", "Longueur (mm)", "Largeur (mm)", "Quantité"] as const;
+export const COLONNES_FOURNITURES = ["N°", "Objet", "Catégorie", "Désignation", "Fournisseur", "Réf", "Unité", "Épaisseur (mm)", "Longueur (mm)", "Largeur (mm)", "Quantité", "Inclus"] as const;
 
 /** Champs qui ne doivent JAMAIS apparaître dans la version équipe. */
 export const MOTS_INTERDITS = ["prix", "coût", "cout", "taux", "coefficient", "coef", "marge", "achat", "vente"] as const;
@@ -152,7 +170,7 @@ export function construireExportEquipe(d: DonneesEquipe): ResultatEquipe {
   const compteurs: number[] = [];
   const lignesObjets: Cellule[][] = [[...COLONNES_OBJETS, ...cles.map(libelleMetier), "Total h", "Total avec enfants"]];
   const lignesDetail: Cellule[][] = [[...COLONNES_DETAIL]];
-  const lignesMat: Cellule[][] = [[...COLONNES_MATERIAUX]];
+  const lignesMat: Cellule[][] = [[...COLONNES_FOURNITURES]];
   const numeros = new Map<string, string>();
   const totalParMetier = new Map<string, number>();
   const optionsHors: { libelle: string; heures: number }[] = [];
@@ -212,15 +230,40 @@ export function construireExportEquipe(d: DonneesEquipe): ResultatEquipe {
   for (const f of libres) {
     if (!f.heures_info) continue;
     const l = parId.get(f.ligne_id);
-    lignesDetail.push([numeros.get(f.ligne_id) ?? "", objetDe(f.ligne_id), f.designation || "Ligne libre", "Forfait",
+    lignesDetail.push([numeros.get(f.ligne_id) ?? "", objetDe(f.ligne_id), designationSansPrix(f.designation) || "Ligne libre", "Forfait",
       r2(Number(f.heures_info)), f.par_unite ? "oui" : "non", r2(Number(f.heures_info) * (f.par_unite && l ? qte(l) : 1))]);
   }
 
-  // Matériaux : désignation, fournisseur, réf, unité, épaisseur, longueur, largeur, quantité — jamais de prix.
-  const matsOrdonnes = [...materiaux].sort((a, b) => (numeros.get(a.ligne_id) ?? "").localeCompare(numeros.get(b.ligne_id) ?? "") || a.designation.localeCompare(b.designation));
-  for (const m of matsOrdonnes) {
-    lignesMat.push([numeros.get(m.ligne_id) ?? "", objetDe(m.ligne_id), m.designation, m.fournisseur ?? "—", m.ref ?? "—", m.unite ?? "—", ...colonnesDimensions(m), r2(Number(m.quantite))]);
+  // Fournitures : matériaux du catalogue + achats, sous-traitance et location — jamais de prix.
+  const rang = new Map(visibles.map((l, i) => [l.id, i]));
+  const exclus = new Map<MotifExclusion, number>();
+  const ecarter = (m: MotifExclusion) => exclus.set(m, (exclus.get(m) ?? 0) + 1);
+  const liste: (FournitureEquipe & { ordre: number })[] = [];
+  const pousser = (ligneId: string, categorie: CategorieFourniture, x: Omit<FournitureEquipe, "ligne_id" | "numero" | "objet" | "categorie" | "hors_total">) => {
+    const l = parId.get(ligneId);
+    liste.push({ ligne_id: ligneId, numero: numeros.get(ligneId) ?? "", objet: objetDe(ligneId), categorie, hors_total: l ? horsTotal(l) : false, ordre: liste.length, ...x });
+  };
+  for (const m of materiaux) {
+    const c = classerMateriau(m);
+    if (!c.categorie) { ecarter(c.motif); continue; }
+    pousser(m.ligne_id, c.categorie, { designation: designationSansPrix(m.designation), fournisseur: m.fournisseur?.trim() || null, ref: m.ref?.trim() || null, unite: m.unite?.trim() || null,
+      epaisseur_mm: m.epaisseur_mm ?? null, longueur_mm: m.longueur_mm ?? null, largeur_mm: m.largeur_mm ?? null, quantite: r2(Number(m.quantite)) });
   }
+  for (const f of libres) {
+    const c = classerLibre({ categorie: f.categorie ?? null, forfait_cle: f.forfait_cle ?? null, designation: f.designation, quantite: f.quantite, negatif: f.negatif });
+    if (!c.categorie) { ecarter(c.motif); continue; }
+    // Une désignation qui n'était qu'un prix (« 150 €/ml ») ne laisse rien à commander.
+    const designation = designationSansPrix(f.designation);
+    if (!designation) { ecarter("sans_designation"); continue; }
+    pousser(f.ligne_id, c.categorie, { designation, fournisseur: null, ref: null, unite: f.unite?.trim() || null, epaisseur_mm: null, longueur_mm: null, largeur_mm: null,
+      quantite: r2(Number(f.quantite) * (f.par_unite ? qte(parId.get(f.ligne_id)) : 1)) });
+  }
+  liste.sort((a, b) => (rang.get(a.ligne_id) ?? 0) - (rang.get(b.ligne_id) ?? 0) || ORDRE_CATEGORIES.indexOf(a.categorie) - ORDRE_CATEGORIES.indexOf(b.categorie) || a.ordre - b.ordre);
+  const fournitures: FournitureEquipe[] = liste.map(({ ordre: _o, ...f }) => f);
+  for (const f of fournitures) {
+    lignesMat.push([f.numero, f.objet, f.categorie, f.designation, f.fournisseur ?? "—", f.ref ?? "—", f.unite ?? "—", ...colonnesDimensions(f), f.quantite, f.hors_total ? "non (option)" : "oui"]);
+  }
+  const parCategorie = ORDRE_CATEGORIES.map((categorie) => ({ categorie, nombre: fournitures.filter((f) => f.categorie === categorie).length })).filter((x) => x.nombre > 0);
 
   const totalHeures = r2([...totalParMetier.values()].reduce((s, h) => s + h, 0));
   const heuresParMetier = cles.map((c) => ({ metier: libelleMetier(c), heures: r2(totalParMetier.get(c) ?? 0) })).filter((x) => x.heures > 0);
@@ -242,23 +285,34 @@ export function construireExportEquipe(d: DonneesEquipe): ResultatEquipe {
     ["Options hors total", "Heures"],
     ...(optionsHors.length ? optionsHors.map((o) => [o.libelle, o.heures] as Cellule[]) : [["Aucune", null] as Cellule[]]),
     ["", ""],
-    ["Contient", "Descriptions et commentaires des objets, heures par objet, détail des heures, matériaux (désignation, fournisseur, réf, unité, quantité)"],
-    ["Ne contient pas", "Taux, coûts de revient, prix d'achat, coefficients, marges"],
+    ["Fournitures", "Lignes"],
+    ...(parCategorie.length ? parCategorie.map((x) => [x.categorie, x.nombre] as Cellule[]) : [["Aucune", null] as Cellule[]]),
+    ...(exclus.size ? [["Lignes non reprises", [...exclus.values()].reduce((s, n) => s + n, 0)] as Cellule[]] : []),
+    ["", ""],
+    ["Contient", "Descriptions et commentaires des objets, heures par objet, détail des heures, fournitures par objet : matériaux, achats, sous-traitance et location (désignation, fournisseur, réf, unité, dimensions, quantité)"],
+    ["Ne contient pas", "Taux, coûts de revient, prix d'achat, coefficients, marges, montants ; repas, frais, transport (hors location), remises et régularisations"],
   ];
+  // Dernier filet : aucun montant tapé dans un libellé, une description ou un commentaire ne sort dans une feuille.
+  const sansMontants = (f: Cellule[][]) => f.map((l) => l.map((c) => (typeof c === "string" ? retirerMontants(c) : c)));
+  for (const f of fichesObjets) { f.libelle = retirerMontants(f.libelle); f.descriptif = f.descriptif ? retirerMontants(f.descriptif) : null; f.commentaires = f.commentaires.map(retirerMontants).filter(Boolean); }
+  for (const o of optionsHors) o.libelle = retirerMontants(o.libelle);
 
   return {
-    synthese,
-    objets: lignesObjets,
-    detail: lignesDetail,
-    materiaux: lignesMat,
-    descriptions: lignesDesc,
+    synthese: sansMontants(synthese),
+    objets: sansMontants(lignesObjets),
+    detail: sansMontants(lignesDetail),
+    fournitures: sansMontants(lignesMat),
+    liste_fournitures: fournitures,
+    descriptions: sansMontants(lignesDesc),
     heures_par_ligne: heuresParLigne,
     fiches_objets: fichesObjets,
     fiche: {
       numero: d.numero, version: d.version, client: d.client, affaire: d.affaire,
       nb_lignes: visibles.length,
       nb_objets: visibles.filter((l) => l.type === "objet").length,
-      nb_materiaux: materiaux.length,
+      nb_materiaux: fournitures.filter((f) => f.categorie === "Matériau").length,
+      nb_fournitures: fournitures.length, fournitures_par_categorie: parCategorie,
+      fournitures_exclues: [...exclus].map(([motif, nombre]) => ({ motif, nombre })),
       nb_heures: heures.length + libres.filter((f) => f.heures_info).length,
       nb_ignores: ignores,
       total_heures: totalHeures, heures_par_metier: heuresParMetier, options_hors_total: optionsHors,
@@ -269,18 +323,40 @@ export function construireExportEquipe(d: DonneesEquipe): ResultatEquipe {
 
 /** Contrôle de non-régression : aucune cellule de donnée ne doit mentionner un champ de coût. */
 export function cellulesInterdites(res: ResultatEquipe): string[] {
-  const feuilles: Cellule[][][] = [res.synthese, res.objets, res.detail, res.materiaux];
+  const feuilles: Cellule[][][] = [res.synthese, res.objets, res.detail, res.fournitures];
   const fautes: string[] = [];
   for (const f of feuilles) for (const ligne of f) {
     // La ligne de mention « Ne contient pas : … » nomme volontairement les champs exclus.
-    if (String(ligne[0] ?? "") === "Ne contient pas") continue;
+    if (["Ne contient pas", "Contient"].includes(String(ligne[0] ?? ""))) continue;
     for (const c of ligne) {
-      if (typeof c !== "string") continue;
+      // « Achat » est ici une catégorie de fourniture, pas un prix d'achat.
+      if (typeof c !== "string" || c === "Achat") continue;
       const t = c.toLowerCase();
       for (const mot of MOTS_INTERDITS) if (t.includes(mot)) fautes.push(c);
     }
   }
   return fautes;
+}
+
+/** Contrôle des fichiers produits : cellules de toutes les feuilles qui portent encore un montant (€, £, $, « 12 euros »). */
+export function cellulesAvecMontant(res: ResultatEquipe): string[] {
+  const fautes: string[] = [];
+  for (const f of [res.synthese, res.descriptions, res.objets, res.detail, res.fournitures]) for (const l of f) for (const c of l) if (typeof c === "string" && contientMontant(c)) fautes.push(c);
+  return fautes;
+}
+
+/** Fournitures groupées par objet pour le PDF : catégorie, désignation, dimensions, fournisseur, unité, quantité. */
+export type GroupeFournituresPdf = { objet: string; hors_total: boolean; lignes: [string, string, string, string, string, string][] };
+export function fournituresPdf(r: ResultatEquipe): GroupeFournituresPdf[] {
+  const fr = (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 2 }).replace(/[\u202f\u00a0]/g, " ");
+  const groupes: GroupeFournituresPdf[] = [];
+  let cle = "";
+  for (const f of r.liste_fournitures) {
+    if (f.ligne_id !== cle || !groupes.length) { groupes.push({ objet: f.objet, hors_total: f.hors_total, lignes: [] }); cle = f.ligne_id; }
+    const dims = ligneDimensions({ epaisseur_mm: f.epaisseur_mm, longueur_mm: f.longueur_mm, largeur_mm: f.largeur_mm });
+    groupes[groupes.length - 1]!.lignes.push([f.categorie, f.designation, dims ?? "—", [f.fournisseur, f.ref].filter(Boolean).join(" · ") || "—", f.unite ?? "—", fr(f.quantite)]);
+  }
+  return groupes;
 }
 
 /** Synthèse imprimée en tête de la version équipe PDF : jamais de montant. */
@@ -290,7 +366,7 @@ export function syntheseEquipePdf(r: ResultatEquipe): [string, string][] {
     ["Objets", String(r.fiche.nb_objets)],
     ...r.fiche.heures_par_metier.map((m) => [`Heures ${m.metier}`, h(m.heures)] as [string, string]),
     ["Total heures (hors options)", h(r.fiche.total_heures)],
-    ["Matériaux", `${r.fiche.nb_materiaux} ligne${r.fiche.nb_materiaux > 1 ? "s" : ""} (voir export Excel)`],
+    ["Fournitures", r.fiche.nb_fournitures ? `${r.fiche.nb_fournitures} ligne${r.fiche.nb_fournitures > 1 ? "s" : ""} : ${r.fiche.fournitures_par_categorie.map((x) => `${x.nombre} ${x.categorie.toLowerCase()}`).join(", ")} (liste par objet en fin de document)` : "Aucune"],
     ...r.fiche.options_hors_total.map((o) => [`Option non comprise ${o.libelle}`, h(o.heures)] as [string, string]),
   ];
 }

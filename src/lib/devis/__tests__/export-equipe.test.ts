@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { construireExportEquipe, cellulesInterdites, nomFichierEquipe, COLONNES_MATERIAUX, type DonneesEquipe } from "../export-equipe";
+import { construireExportEquipe, cellulesInterdites, nomFichierEquipe, COLONNES_FOURNITURES, type DonneesEquipe } from "../export-equipe";
 
 /** Devis fictif : une zone, un objet de 18 unités, une option non incluse, un chapitre suivi, une ligne libre à heures. */
 const d: DonneesEquipe = {
@@ -53,7 +53,7 @@ describe("Version équipe : heures par objet", () => {
   it("les éléments rattachés à une ligne mise à la corbeille sont écartés et annoncés", () => {
     expect(res.fiche.nb_ignores).toBe(2); // 1 heure + 1 matériau sur une ligne absente des lignes du devis
     expect(res.detail.some((l) => l.includes("Corbeille"))).toBe(false);
-    expect(res.materiaux.some((l) => l.includes("Vis à l'unité"))).toBe(false);
+    expect(res.fournitures.some((l) => l.includes("Vis à l'unité"))).toBe(false);
     expect(res.synthese.some((l) => String(l[0]) === "Éléments ignorés")).toBe(true);
   });
 
@@ -78,15 +78,15 @@ describe("Version équipe : détail et matériaux", () => {
   });
 
   it("les matériaux sortent avec désignation, fournisseur, réf, unité, quantité — jamais de prix", () => {
-    expect(res.materiaux[0]).toEqual([...COLONNES_MATERIAUX]);
-    expect(res.materiaux[1]).toEqual(["1.1", "1.1 Lame", "Contreplaqué 18 mm", "X", "CP18", "plaque", "—", "—", "—", 4]);
-    expect(res.materiaux.flat().some((c) => typeof c === "number" && c > 100)).toBe(false);
+    expect(res.fournitures[0]).toEqual([...COLONNES_FOURNITURES]);
+    expect(res.fournitures[1]).toEqual(["1.1", "1.1 Lame", "Matériau", "Contreplaqué 18 mm", "X", "CP18", "plaque", "—", "—", "—", 4, "oui"]);
+    expect(res.fournitures.flat().some((c) => typeof c === "number" && c > 100)).toBe(false);
   });
 
   it("épaisseur, longueur et largeur de la ligne sortent en trois colonnes (mm), à côté de l'unité", () => {
     const r = construireExportEquipe({ ...d, materiaux: [{ ligne_id: "o1", designation: "Panneau fictif 19 mm — 2800×2070", fournisseur: "X", ref: "PF-19", unite: "m²", quantite: 4, epaisseur_mm: 19, longueur_mm: 2800, largeur_mm: 2070 }] });
-    expect(r.materiaux[0]?.slice(5, 9)).toEqual(["Unité", "Épaisseur (mm)", "Longueur (mm)", "Largeur (mm)"]);
-    expect(r.materiaux[1]).toEqual(["1.1", "1.1 Lame", "Panneau fictif 19 mm — 2800×2070", "X", "PF-19", "m²", 19, 2800, 2070, 4]);
+    expect(r.fournitures[0]?.slice(6, 10)).toEqual(["Unité", "Épaisseur (mm)", "Longueur (mm)", "Largeur (mm)"]);
+    expect(r.fournitures[1]).toEqual(["1.1", "1.1 Lame", "Matériau", "Panneau fictif 19 mm — 2800×2070", "X", "PF-19", "m²", 19, 2800, 2070, 4, "oui"]);
     expect(cellulesInterdites(r)).toEqual([]);
   });
 });

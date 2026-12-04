@@ -415,3 +415,11 @@
 - [x] Proposition écrite et essayée sur base jetable : docs/propositions/mcp-fabrication-piece-modifier-a-approuver.sql (non appliquée) ; l'outil reste fermé tant qu'elle ne l'est pas.
 - [ ] En attente de l'accord de Gabin sur la migration, puis application à l'identique, publication et premier essai réel depuis Claude.
 
+
+## Export équipes : achats, sous-traitance et location — 4 décembre 18:59
+- [x] Feuille « Fournitures » (Excel) et section « Fournitures par objet » du PDF équipe : matériaux + achats + sous-traitance + location, sans aucun montant. Règles A, B et C de Gabin testées une à une. Aucune migration.
+- [x] Contrôle en lecture seule sur 9505-R1, 9472-R1 et 9591-R2 (Excel et PDF relus : aucun montant) ; fenêtre essayée à 1 366 et 390 px sur banc fictif.
+- [ ] Après publication : ouvrir la fenêtre avec un vrai compte sur un devis réel. Impression de l'Excel non vérifiée.
+
+## Numérotation XXXX-YY-RN des devis d'une affaire — 4 décembre 18:29
+- [ ] Plan rédigé (.lovable/plan.md), cinq décisions à valider par Gabin avant tout code.

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { construireExportEquipe, nomFichierEquipe, refEquipe, type FicheEquipe, type ResultatEquipe } from "@/lib/devis/export-equipe";
 import { classeurEquipe, lireDonneesEquipe } from "@/lib/devis/export-equipe-io";
+import { LIBELLE_MOTIF } from "@/lib/devis/fournitures-equipe";
 import { eur } from "@/components/devis/editeur/api";
 
 function telecharger(bytes: Uint8Array | ArrayBuffer, nom: string, type: string) {
@@ -45,8 +46,8 @@ export function ExportEquipeDialog({ devisId, open, onOpenChange }: { devisId: s
         const bytes = await classeurEquipe(r);
         telecharger(bytes, nomFichierEquipe({ numero: r.fiche.numero, version: r.fiche.version }), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       } else {
-        const [{ construirePdfEquipeClient }, { syntheseEquipePdf }] = await Promise.all([import("@/lib/devis/pdf-export"), import("@/lib/devis/export-equipe")]);
-        telecharger(await construirePdfEquipeClient(supabase, devisId, { heuresParLigne: r.heures_par_ligne, synthese: syntheseEquipePdf(r) }), nomFichierEquipe({ numero: r.fiche.numero, version: r.fiche.version }).replace(/\.xlsx$/, ".pdf"), "application/pdf");
+        const [{ construirePdfEquipeClient }, { syntheseEquipePdf, fournituresPdf }] = await Promise.all([import("@/lib/devis/pdf-export"), import("@/lib/devis/export-equipe")]);
+        telecharger(await construirePdfEquipeClient(supabase, devisId, { heuresParLigne: r.heures_par_ligne, synthese: syntheseEquipePdf(r), fournitures: fournituresPdf(r) }), nomFichierEquipe({ numero: r.fiche.numero, version: r.fiche.version }).replace(/\.xlsx$/, ".pdf"), "application/pdf");
       }
       toast.success(format === "excel" ? "Excel équipe téléchargé" : "PDF équipe téléchargé");
     } catch (e) { toast.error(e instanceof Error ? e.message : "Export impossible"); } finally { setBusy(null); }
@@ -58,8 +59,8 @@ export function ExportEquipeDialog({ devisId, open, onOpenChange }: { devisId: s
         <DialogHeader>
           <DialogTitle>Version équipe</DialogTitle>
           <DialogDescription>
-            Heures par objet, détail des heures et matériaux, avec une synthèse. En Excel ou en PDF.
-            Document interne : ni taux, ni coût de revient, ni prix d'achat, ni marge.
+            Heures par objet, détail des heures et fournitures par objet (matériaux, achats, sous-traitance, location),
+            avec une synthèse. En Excel ou en PDF. Document interne : ni taux, ni coût de revient, ni prix d'achat, ni marge.
           </DialogDescription>
         </DialogHeader>
         {erreur && <p className="rounded-md border border-destructive bg-destructive/10 px-3 py-2 text-sm text-destructive">{erreur}</p>}
@@ -72,7 +73,11 @@ export function ExportEquipeDialog({ devisId, open, onOpenChange }: { devisId: s
               <dt className="text-muted-foreground">Affaire</dt><dd>{fiche.affaire ?? "—"}</dd>
               <dt className="text-muted-foreground">Lignes</dt><dd className="tabular-nums">{fiche.nb_lignes} dont {fiche.nb_objets} objets</dd>
               <dt className="text-muted-foreground">Heures</dt><dd className="tabular-nums">{String(fiche.total_heures).replace(".", ",")} h ({fiche.nb_heures} saisies)</dd>
-              <dt className="text-muted-foreground">Matériaux</dt><dd className="tabular-nums">{fiche.nb_materiaux} lignes</dd>
+              <dt className="text-muted-foreground">Fournitures</dt>
+              <dd className="tabular-nums">
+                {fiche.nb_fournitures} ligne{fiche.nb_fournitures > 1 ? "s" : ""}
+                {fiche.fournitures_par_categorie.length > 0 && <span className="text-muted-foreground"> · {fiche.fournitures_par_categorie.map((c) => `${c.nombre} ${c.categorie.toLowerCase()}`).join(", ")}</span>}
+              </dd>
             </dl>
             {fiche.heures_par_metier.length > 0 && (
               <div>
@@ -90,9 +95,15 @@ export function ExportEquipeDialog({ devisId, open, onOpenChange }: { devisId: s
                 {" "}{fiche.options_hors_total.map((o) => o.libelle).join(", ")}.
               </p>
             )}
+            {fiche.fournitures_exclues.length > 0 && (
+              <p className="rounded-md border border-dashed px-3 py-2 text-xs" data-testid="fournitures-exclues">
+                {fiche.fournitures_exclues.reduce((s, x) => s + x.nombre, 0)} ligne(s) non reprise(s) dans les fournitures :
+                {" "}{fiche.fournitures_exclues.map((x) => `${x.nombre} ${LIBELLE_MOTIF[x.motif]}`).join(", ")}.
+              </p>
+            )}
             <p className="flex items-start gap-2 rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-xs">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              Aucun coût, taux, prix d'achat, coefficient ni marge dans le fichier. Total HT rappelé en synthèse :
+              Aucun coût, taux, prix d'achat, coefficient, marge ni montant dans les fichiers. Total HT du devis, affiché ici seulement :
               {" "}<strong className="tabular-nums">{eur(fiche.total_ht)}</strong>
             </p>
           </div>

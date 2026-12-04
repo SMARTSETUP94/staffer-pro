@@ -8,6 +8,8 @@ import type { Database } from "@/integrations/supabase/types";
 import { construireExportEquipe, nomFichierEquipe, type Cellule, type DonneesEquipe, type ResultatEquipe } from "./export-equipe";
 
 type Json = Record<string, unknown>;
+/** Régularisation : seul le SIGNE du montant est lu, pour écarter la ligne ; le montant n'est jamais conservé. */
+const negatif = (x: Json) => [x.prix_vente, x.prix_vente_unitaire, x.prix_forfait].some((v) => v != null && Number(v) < 0);
 
 /** Lit le devis (lecteur déjà autorisé) + les libellés de métiers et de postes, puis normalise. */
 export async function lireDonneesEquipe(sb: SupabaseClient<Database>, devisId: string): Promise<DonneesEquipe> {
@@ -50,12 +52,14 @@ export async function lireDonneesEquipe(sb: SupabaseClient<Database>, devisId: s
       fournisseur: (m.fournisseur as string | null) ?? null, ref: (m.ref as string | null) ?? null,
       unite: (m.unite as string | null) ?? null, quantite: Number(m.quantite ?? 0),
       epaisseur_mm: m.epaisseur_mm == null ? null : Number(m.epaisseur_mm), longueur_mm: m.longueur_mm == null ? null : Number(m.longueur_mm), largeur_mm: m.largeur_mm == null ? null : Number(m.largeur_mm),
+      negatif: negatif(m),
     })),
     libres: ((d.libres ?? []) as Json[]).map((f) => ({
       ligne_id: String(f.ligne_id), designation: String(f.designation ?? ""),
       unite: (f.unite as string | null) ?? null, quantite: Number(f.quantite ?? 0),
       par_unite: !!f.par_unite, heures_info: f.heures_info == null ? null : Number(f.heures_info),
       metier_id: f.poste_info_id ? metierDePoste.get(String(f.poste_info_id)) ?? null : null,
+      categorie: (f.categorie as string | null) ?? null, forfait_cle: (f.forfait_cle as string | null) ?? null, negatif: negatif(f),
     })),
     photos: ((d.photos ?? []) as Json[]).map((p) => ({
       ligne_id: String(p.ligne_id), chemin: String(p.thumb_path ?? p.storage_path ?? ""),
@@ -67,7 +71,7 @@ export async function lireDonneesEquipe(sb: SupabaseClient<Database>, devisId: s
 
 const LARGEURS: Record<string, number[]> = {
   Synthèse: [26, 60], "Descriptions objets": [8, 36, 12, 6, 18, 18, 60, 60, 8], "Heures par objet": [8, 46, 14, 8, 14, 12, 12, 12, 14], "Détail heures": [8, 40, 26, 12, 10, 10, 10],
-  Matériaux: [8, 36, 44, 22, 16, 10, 14, 14, 14, 12],
+  Fournitures: [8, 36, 16, 50, 22, 16, 10, 14, 14, 14, 12, 12],
 };
 
 /** Classeur xlsx à partir des feuilles déjà calculées. */
@@ -75,7 +79,7 @@ export async function classeurEquipe(res: ResultatEquipe): Promise<Uint8Array> {
   const XLSX = await import("xlsx-js-style");
   const wb = XLSX.utils.book_new();
   const feuilles: [string, Cellule[][]][] = [
-    ["Synthèse", res.synthese], ["Descriptions objets", res.descriptions], ["Heures par objet", res.objets], ["Détail heures", res.detail], ["Matériaux", res.materiaux],
+    ["Synthèse", res.synthese], ["Descriptions objets", res.descriptions], ["Heures par objet", res.objets], ["Détail heures", res.detail], ["Fournitures", res.fournitures],
   ];
   for (const [nom, cellules] of feuilles) {
     const ws = XLSX.utils.aoa_to_sheet(cellules);

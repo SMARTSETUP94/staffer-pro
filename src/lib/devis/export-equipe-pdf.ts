@@ -55,8 +55,7 @@ export async function construirePdfEquipe(res: ResultatEquipe, images: Record<st
   const finGauche = (doc as any).lastAutoTable.finalY as number;
   const droite: Cellule[][] = [["Élément", "Valeur"],
     ["Lignes du devis", res.fiche.nb_lignes], ["Objets", res.fiche.nb_objets],
-    ["Saisies d'heures", res.fiche.nb_heures], ["Matériaux", res.fiche.nb_materiaux],
-    ["Total HT", res.fiche.total_ht], ["Net HT", res.fiche.net_ht]];
+    ["Saisies d'heures", res.fiche.nb_heures], ["Fournitures", res.fiche.nb_fournitures]];
   autoTable(doc, {
     startY: y, margin: { left: W / 2 + 4, right: M },
     head: [droite[0] as string[]], body: droite.slice(1).map((l) => [texte(l[0]), texte(l[1])]),
@@ -154,8 +153,8 @@ export async function construirePdfEquipe(res: ResultatEquipe, images: Record<st
   table(res.objets);
   titre("Détail des heures");
   table(res.detail);
-  titre("Matériaux (sans prix)");
-  table(res.materiaux);
+  titre("Fournitures par objet (sans prix)");
+  table(res.fournitures);
 
   return doc.output("arraybuffer");
 }

@@ -26,6 +26,8 @@ const RPC: Record<string, string[]> = {
   devis_materiau_enregistrer: ['_ligne_id', '_m'], devis_materiau_epaisseur_verifier: ['_devis_materiau_id'], devis_element_supprimer: ['_kind', '_id', '_restaurer'],
   materiaux_rechercher: ['_q', '_familles', '_fournisseurs', '_epaisseur', '_recent_seulement', '_tri', '_limit'], materiaux_acces_rapides: ['_devis_id'],
   materiaux_epaisseurs_disponibles: ['_ids'], devis_materiaux_ecarts: ['_devis_id'], devis_materiaux_propositions_etat: ['_devis_id'], devis_taux_lister: [],
+  // Banc « export équipe »
+  devis_lire_client: ['_devis_id'],
 };
 // Fonctions qui renvoient des lignes (et non une valeur) ; fonctions des devis séparés, absentes avant leur migration.
 const LIGNES = new Set(['devis_lister', 'devis_familles_infos', 'devis_modeles_lister', 'materiaux_rechercher', 'materiaux_epaisseurs_disponibles', 'devis_materiaux_ecarts', 'devis_materiaux_propositions_etat', 'devis_taux_lister']);
