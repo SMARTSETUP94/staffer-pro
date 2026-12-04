@@ -11431,6 +11431,10 @@ export type Database = {
         Args: { _action: string; _affaire_id: string }
         Returns: boolean
       }
+      fabrication_droit_interne: {
+        Args: { _action: string; _affaire_id: string }
+        Returns: boolean
+      }
       fabrication_dupliquer: {
         Args: { _nom: string; _piece: string }
         Returns: string
@@ -12238,6 +12242,15 @@ export type Database = {
           _payload: Json
           _tool: string
         }
+        Returns: Json
+      }
+      mcp_fabrication_apercu_assert: {
+        Args: { _affaire: string }
+        Returns: undefined
+      }
+      mcp_fabrication_ouvert: { Args: { _action: string }; Returns: boolean }
+      mcp_fabrication_plan_rattacher: {
+        Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }
       mcp_preview_assert_affaire: {
