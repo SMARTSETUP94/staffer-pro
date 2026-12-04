@@ -49,6 +49,7 @@ export async function lireDonneesEquipe(sb: SupabaseClient<Database>, devisId: s
       ligne_id: String(m.ligne_id), designation: String(m.designation ?? ""),
       fournisseur: (m.fournisseur as string | null) ?? null, ref: (m.ref as string | null) ?? null,
       unite: (m.unite as string | null) ?? null, quantite: Number(m.quantite ?? 0),
+      epaisseur_mm: m.epaisseur_mm == null ? null : Number(m.epaisseur_mm), longueur_mm: m.longueur_mm == null ? null : Number(m.longueur_mm), largeur_mm: m.largeur_mm == null ? null : Number(m.largeur_mm),
     })),
     libres: ((d.libres ?? []) as Json[]).map((f) => ({
       ligne_id: String(f.ligne_id), designation: String(f.designation ?? ""),
@@ -66,7 +67,7 @@ export async function lireDonneesEquipe(sb: SupabaseClient<Database>, devisId: s
 
 const LARGEURS: Record<string, number[]> = {
   Synthèse: [26, 60], "Descriptions objets": [8, 36, 12, 6, 18, 18, 60, 60, 8], "Heures par objet": [8, 46, 14, 8, 14, 12, 12, 12, 14], "Détail heures": [8, 40, 26, 12, 10, 10, 10],
-  Matériaux: [8, 36, 44, 22, 16, 10, 12],
+  Matériaux: [8, 36, 44, 22, 16, 10, 14, 14, 14, 12],
 };
 
 /** Classeur xlsx à partir des feuilles déjà calculées. */

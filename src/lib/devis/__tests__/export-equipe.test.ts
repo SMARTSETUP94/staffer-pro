@@ -79,8 +79,15 @@ describe("Version équipe : détail et matériaux", () => {
 
   it("les matériaux sortent avec désignation, fournisseur, réf, unité, quantité — jamais de prix", () => {
     expect(res.materiaux[0]).toEqual([...COLONNES_MATERIAUX]);
-    expect(res.materiaux[1]).toEqual(["1.1", "1.1 Lame", "Contreplaqué 18 mm", "X", "CP18", "plaque", 4]);
+    expect(res.materiaux[1]).toEqual(["1.1", "1.1 Lame", "Contreplaqué 18 mm", "X", "CP18", "plaque", "—", "—", "—", 4]);
     expect(res.materiaux.flat().some((c) => typeof c === "number" && c > 100)).toBe(false);
+  });
+
+  it("épaisseur, longueur et largeur de la ligne sortent en trois colonnes (mm), à côté de l'unité", () => {
+    const r = construireExportEquipe({ ...d, materiaux: [{ ligne_id: "o1", designation: "Panneau fictif 19 mm — 2800×2070", fournisseur: "X", ref: "PF-19", unite: "m²", quantite: 4, epaisseur_mm: 19, longueur_mm: 2800, largeur_mm: 2070 }] });
+    expect(r.materiaux[0]?.slice(5, 9)).toEqual(["Unité", "Épaisseur (mm)", "Longueur (mm)", "Largeur (mm)"]);
+    expect(r.materiaux[1]).toEqual(["1.1", "1.1 Lame", "Panneau fictif 19 mm — 2800×2070", "X", "PF-19", "m²", 19, 2800, 2070, 4]);
+    expect(cellulesInterdites(r)).toEqual([]);
   });
 });
 

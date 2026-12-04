@@ -83,3 +83,15 @@ Le dernier renforcement (cible/snapshot obligatoires, rattachement étape verrou
 Ajout de la limite : 6 tests Vitest supplémentaires (27 tests dans les deux fichiers MCP exécutés), migration et fonction vérifiées en base. Parcours OAuth réel localhost puis 60 requêtes ping acceptées et 61e refusée HTTP 429 JSON-RPC avec Retry-After 52 s ; statut rate_limited relu dans le journal à l'écran. Consentements temporaires révoqués. L'adaptation de l'origine OAuth concerne uniquement le script localhost, pas la configuration fournisseur. Manifeste toujours à 9 outils ; révision non publiée.
 
 52 tests Vitest : protocole, pagination, 9 lecteurs avec données simulées, refus métier, audit, taille et helpers existants. OAuth réel via client de vérification : inscription dynamique, consentement, PKCE S256 et échange JWT ES256, lecture profil et chantier 6067, pipeline, échéances et demandes clients, audit visible, blocage après révocation. Sur localhost seulement, l'origine OAuth a été adaptée par le script de test à l'origine canonique autorisée ; aucun réglage fournisseur n'a été élargi. Cela ne vérifie pas Claude ni la révision publiée. Les sources assignations/atelier_planning/heures_saisies sont vides en base : les calculs et anomalies n'ont été testés qu'avec fixtures, pas avec de vraies données de planning.
+
+## Matériaux : épaisseur attendue (04/12/2026)
+
+- `materiaux_rechercher` renvoie pour chaque article épaisseur, longueur, largeur (mm) et unité, plus `epaisseurs_disponibles_mm` (épaisseurs du même produit, même format, tous fournisseurs) et `epaisseur_a_preciser` (vrai dès deux épaisseurs).
+- `devis_remplir` : chaque matériau du catalogue accepte `epaisseur_mm` (épaisseur attendue) et `epaisseur_supposee`. Refus dès l'aperçu, rien n'est écrit :
+  - produit vendu en plusieurs épaisseurs sans `epaisseur_mm` → « … existe en 12, 19, 30 mm : précise l'épaisseur attendue » ;
+  - épaisseur différente de celle de l'article choisi → « L'article choisi (…) fait 19 mm, tu as demandé 12 mm ».
+  Même règle pour un remplacement (`modifications` avec un autre `materiau_id`). Les ajouts faits par une personne dans l'éditeur ne sont pas concernés.
+- `epaisseur_supposee: true` : la ligne porte « épaisseur à vérifier » dans l'éditeur (brouillon) jusqu'au clic « Vérifié » d'une personne, et la phrase « Épaisseur supposée : … (objet « … ») » est ajoutée à la note.
+- L'aperçu liste chaque matériau ajouté ou remplacé avec l'épaisseur retenue (`materiaux_epaisseurs`), sans prix.
+- Exemple : `{ "devis_id": "…", "mode": "conversation", "lignes": [{ "ligne_id": "…", "materiaux": [{ "materiau_id": "…", "quantite": 3, "epaisseur_mm": 19 }] }] }`.
+- Ces refus dépendent de la migration `docs/propositions/devis-materiaux-dimensions-a-approuver.sql` ; tant qu'elle n'est pas appliquée, les deux nouveaux champs sont acceptés mais sans effet, et la recherche ne renvoie pas `epaisseurs_disponibles_mm`.

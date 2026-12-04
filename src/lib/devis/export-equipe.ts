@@ -10,6 +10,7 @@
  *  - aucun champ de coût, de taux, de coefficient ou de marge n'est écrit dans les feuilles.
  */
 import { ordreArbre } from "./arbre";
+import { colonnesDimensions } from "./materiaux-dimensions";
 
 export type LigneEquipe = {
   id: string; parent_id: string | null; type: string; ordre: number;
@@ -30,6 +31,8 @@ export type HeureEquipe = {
 export type MateriauEquipe = {
   ligne_id: string; designation: string; fournisseur: string | null; ref: string | null;
   unite: string | null; quantite: number;
+  /** Dimensions conservées sur la ligne (mm) ; absentes des anciennes lectures. */
+  epaisseur_mm?: number | null; longueur_mm?: number | null; largeur_mm?: number | null;
 };
 export type LibreEquipe = {
   ligne_id: string; designation: string; unite: string | null; quantite: number;
@@ -66,7 +69,7 @@ export type ResultatEquipe = {
 
 export const COLONNES_OBJETS = ["N°", "Désignation", "Type", "Qté", "Inclus"] as const;
 export const COLONNES_DETAIL = ["N°", "Objet", "Poste", "Niveau", "Heures", "Par unité", "Total h"] as const;
-export const COLONNES_MATERIAUX = ["N°", "Objet", "Désignation", "Fournisseur", "Réf", "Unité", "Quantité"] as const;
+export const COLONNES_MATERIAUX = ["N°", "Objet", "Désignation", "Fournisseur", "Réf", "Unité", "Épaisseur (mm)", "Longueur (mm)", "Largeur (mm)", "Quantité"] as const;
 
 /** Champs qui ne doivent JAMAIS apparaître dans la version équipe. */
 export const MOTS_INTERDITS = ["prix", "coût", "cout", "taux", "coefficient", "coef", "marge", "achat", "vente"] as const;
@@ -213,10 +216,10 @@ export function construireExportEquipe(d: DonneesEquipe): ResultatEquipe {
       r2(Number(f.heures_info)), f.par_unite ? "oui" : "non", r2(Number(f.heures_info) * (f.par_unite && l ? qte(l) : 1))]);
   }
 
-  // Matériaux : désignation, fournisseur, réf, unité, quantité — jamais de prix.
+  // Matériaux : désignation, fournisseur, réf, unité, épaisseur, longueur, largeur, quantité — jamais de prix.
   const matsOrdonnes = [...materiaux].sort((a, b) => (numeros.get(a.ligne_id) ?? "").localeCompare(numeros.get(b.ligne_id) ?? "") || a.designation.localeCompare(b.designation));
   for (const m of matsOrdonnes) {
-    lignesMat.push([numeros.get(m.ligne_id) ?? "", objetDe(m.ligne_id), m.designation, m.fournisseur ?? "—", m.ref ?? "—", m.unite ?? "—", r2(Number(m.quantite))]);
+    lignesMat.push([numeros.get(m.ligne_id) ?? "", objetDe(m.ligne_id), m.designation, m.fournisseur ?? "—", m.ref ?? "—", m.unite ?? "—", ...colonnesDimensions(m), r2(Number(m.quantite))]);
   }
 
   const totalHeures = r2([...totalParMetier.values()].reduce((s, h) => s + h, 0));

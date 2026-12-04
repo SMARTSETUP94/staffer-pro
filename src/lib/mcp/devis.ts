@@ -7,6 +7,7 @@ import { confirmationSchema } from "./write-schemas";
 import { dateSchema } from "./schemas";
 import { extrait, noteApres } from "@/lib/devis/note";
 import { prixLignes } from "@/lib/devis/calcul";
+import { epaisseursTriees, ligneDimensions } from "@/lib/devis/materiaux-dimensions";
 import { causeJournal, controlerFichier, controlerOctets, detecterType, PHOTO_MAX_OCTETS, PHOTO_MIMES, sansSourceFichier, sha256, trop, type Mime } from "./fichiers";
 export { controlerFichier, detecterType, PHOTO_MAX_OCTETS, PHOTO_MIMES };
 
@@ -34,6 +35,8 @@ const sourcesFichier = {
 };
 const num = z.number().finite();
 const mode = z.enum(["autonomie", "conversation"]).describe("autonomie = tâche planifiée ou initiative de Claude : refusé si un humain a repris le brouillon. conversation = l'utilisateur demande explicitement dans la conversation de compléter ce devis.");
+const EPAISSEUR_ATTENDUE = "Épaisseur attendue en mm. Obligatoire quand le produit existe en plusieurs épaisseurs (epaisseurs_disponibles_mm de materiaux_rechercher) ; elle doit être celle de l'article choisi, sinon l'aperçu est refusé.";
+const EPAISSEUR_SUPPOSEE = "true quand l'épaisseur est une hypothèse (ni le client ni l'utilisateur ne l'ont donnée) : la ligne porte « épaisseur à vérifier » dans l'éditeur et une phrase est ajoutée à la note.";
 const heure = z.object({
   id: uuid.optional().describe("Ligne d'heures existante de cette ligne à mettre à jour (sinon : même poste + niveau déjà présent = mise à jour, pas de doublon)."),
   poste: z.string().min(1).max(40).optional().describe("Code poste : suivi_projet, plans_bem, construction, metallerie, peinture, cnc, laser, impression_uv, impressions_souples, tapisserie, montage, logistique."),
@@ -45,7 +48,10 @@ const materiau = z.object({
   materiau_id: uuid.optional().describe("Id catalogue (materiaux_rechercher). Sinon designation + prix_achat."),
   designation: z.string().max(255).optional(), fournisseur: z.string().max(255).optional(), ref: z.string().max(120).optional(), unite: z.string().max(40).optional(),
   quantite: num.min(0), prix_achat: num.min(0).optional(), coefficient: num.min(0).max(20).optional(),
-}).strict().refine(m => m.materiau_id || m.designation, "materiau_id ou designation obligatoire");
+  epaisseur_mm: num.positive().max(10000).optional().describe(EPAISSEUR_ATTENDUE),
+  epaisseur_supposee: z.boolean().optional().describe(EPAISSEUR_SUPPOSEE),
+}).strict().refine(m => m.materiau_id || m.designation, "materiau_id ou designation obligatoire")
+  .refine(m => m.materiau_id || (m.epaisseur_mm === undefined && m.epaisseur_supposee === undefined), "epaisseur_mm et epaisseur_supposee ne s'emploient qu'avec materiau_id (pour une ligne hors catalogue, écrire l'épaisseur dans la désignation)");
 const libre = z.object({
   categorie: z.enum(["achat", "sous_traitance", "location", "forfait"]).optional(), forfait_cle: z.string().max(60).optional(),
   designation: z.string().max(255).optional(), unite: z.string().max(40).optional(), quantite: num.optional(),
@@ -70,7 +76,9 @@ const champsLigne = z.object({
   texte: z.string().max(5000).nullable().optional(), interne: z.boolean().optional(), incluse: z.boolean().optional().describe("Option incluse dans le total."),
 }).strict();
 const champsHeure = z.object({ heures: num.min(0).max(100000).optional(), niveau: z.string().max(40).optional(), taux_vente: num.min(0).optional(), montant_force: num.nullable().optional(), par_unite: z.boolean().optional() }).strict();
-const champsMateriau = z.object({ quantite: num.min(0).optional(), coefficient: num.min(0).max(20).optional(), materiau_id: uuid.optional().describe("Autre référence catalogue : l'ancienne ligne part à la corbeille.") }).strict();
+const champsMateriau = z.object({ quantite: num.min(0).optional(), coefficient: num.min(0).max(20).optional(), materiau_id: uuid.optional().describe("Autre référence catalogue : l'ancienne ligne part à la corbeille."),
+  epaisseur_mm: num.positive().max(10000).optional().describe(EPAISSEUR_ATTENDUE + " Seulement avec materiau_id."), epaisseur_supposee: z.boolean().optional().describe(EPAISSEUR_SUPPOSEE),
+}).strict().refine(c => c.materiau_id || (c.epaisseur_mm === undefined && c.epaisseur_supposee === undefined), "epaisseur_mm et epaisseur_supposee ne s'emploient qu'avec un changement de materiau_id");
 const champsLibre = z.object({ quantite: num.optional(), prix_forfait: num.nullable().optional(), prix_achat: num.nullable().optional(), designation: z.string().max(255).optional(), coefficient: num.min(0).max(20).optional(), unite: z.string().max(40).optional(), heures_info: num.nullable().optional() }).strict();
 const nonVide = (c: object) => Object.keys(c).length > 0;
 const modification = z.discriminatedUnion("cible", [
@@ -259,7 +267,8 @@ export async function readDevis(context: McpAppContext, name: DevisReadName, arg
     } else if (name === "materiaux_rechercher") {
       const r = await context.db.rpc("materiaux_rechercher", { _q: args.q, _familles: args.familles ?? null, _fournisseurs: args.fournisseurs ?? null, _epaisseur: args.epaisseur ?? null, _recent_seulement: args.recent_seulement ?? false, _tri: "pertinence", _limit: args.limit ?? 20 });
       if (r.error) throw new ToolError("Recherche matériaux indisponible");
-      data = { rows: ((r.data ?? []) as any[]).map(m => sansCouts(m, couts)) };
+      const trouves = ((r.data ?? []) as any[]).map(m => sansCouts(m, couts));
+      data = { rows: avecEpaisseurs(trouves, await lireEpaisseurs(context.db, trouves.map(m => String(m.id)))) };
     } else if (name === "devis_exporter_progbat") {
       if (args.mode !== "conversation") { status = "refuse"; throw new ToolError("Export ProGBat refusé en autonomie : uniquement en conversation avec l'utilisateur"); }
       data = { rows: [1], ...(await exporterProgbatMcp(context, args.devis_id)) };
@@ -392,10 +401,47 @@ function apercu(sim: Record<string, any>) {
   return { totaux_avant: resumeTotaux(sim.avant), totaux_apres: resumeTotaux(sim.apres), variation_nombre: ajouts, ecarts_taux: sim.ecarts_taux ?? [], resultat: sim.resultat ?? null };
 }
 
+export type InfoEpaisseur = { id: string; produit?: string | null; format_texte?: string | null; unite?: string | null; epaisseur_mm?: number | null; longueur_mm?: number | null; largeur_mm?: number | null; epaisseurs?: number[] | null };
+/** Dimensions et autres épaisseurs d'articles du catalogue (aucun prix). Avant la migration « dimensions », la fonction n'existe pas : liste vide. */
+export async function lireEpaisseurs(db: McpAppContext["db"], ids: string[]): Promise<InfoEpaisseur[]> {
+  const uniques = [...new Set(ids)].slice(0, 300);
+  if (!uniques.length) return [];
+  const r = await (db.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: InfoEpaisseur[] | null; error: unknown }>)("materiaux_epaisseurs_disponibles", { _ids: uniques });
+  return r.error ? [] : (r.data ?? []);
+}
+/** Résultats de recherche : chaque article indique les épaisseurs dans lesquelles le même produit existe, et si l'épaisseur doit être précisée. */
+export function avecEpaisseurs<T extends { id?: unknown }>(rows: T[], infos: InfoEpaisseur[]) {
+  const par = new Map(infos.map(i => [i.id, epaisseursTriees(i.epaisseurs)]));
+  return rows.map(m => {
+    const eps = par.get(String(m.id));
+    return eps ? { ...m, epaisseurs_disponibles_mm: eps, epaisseur_a_preciser: eps.length >= 2 } : m;
+  });
+}
+/** Aperçu de devis_remplir : chaque matériau du catalogue ajouté ou remplacé, avec l'épaisseur retenue. */
+export function apercuEpaisseurs(args: Record<string, any>, infos: InfoEpaisseur[]) {
+  const par = new Map(infos.map(i => [i.id, i]));
+  const un = (action: "ajout" | "remplacement", m: Record<string, any>) => {
+    const i = par.get(String(m.materiau_id));
+    if (!i) return null;
+    const eps = epaisseursTriees(i.epaisseurs);
+    return { action, materiau_id: i.id, article: [i.produit, i.format_texte].filter(Boolean).join(" — "), dimensions: ligneDimensions(i),
+      epaisseur_retenue_mm: i.epaisseur_mm ?? null, epaisseur_demandee_mm: m.epaisseur_mm ?? null, epaisseur_supposee: m.epaisseur_supposee === true,
+      ...(eps.length >= 2 ? { epaisseurs_disponibles_mm: eps } : {}) };
+  };
+  return [
+    ...((args.lignes ?? []) as any[]).flatMap(e => ((e.materiaux ?? []) as any[]).filter(m => m.materiau_id).map(m => un("ajout", m))),
+    ...((args.modifications ?? []) as any[]).filter(m => m.cible === "materiau" && m.champs?.materiau_id).map(m => un("remplacement", m.champs)),
+  ].filter(x => x !== null);
+}
+export const idsMateriaux = (args: Record<string, any>): string[] => [
+  ...((args.lignes ?? []) as any[]).flatMap(e => ((e.materiaux ?? []) as any[]).map(m => m.materiau_id)),
+  ...((args.modifications ?? []) as any[]).filter(m => m.cible === "materiau").map(m => m.champs?.materiau_id),
+].filter((x): x is string => typeof x === "string");
+
 const CHAMPS_AVANT: Record<string, string[]> = {
   ligne: ["type", "libelle", "quantite", "descriptif_client", "longueur_mm", "largeur_mm", "hauteur_mm", "finition", "texte", "interne", "option_incluse"],
   heure: ["ligne_id", "poste_libelle", "niveau", "heures", "taux_vente", "montant_force", "par_unite"],
-  materiau: ["ligne_id", "designation", "quantite", "coefficient", "prix_vente"],
+  materiau: ["ligne_id", "designation", "epaisseur_mm", "longueur_mm", "largeur_mm", "unite", "quantite", "coefficient", "prix_vente"],
   libre: ["ligne_id", "designation", "quantite", "prix_forfait", "prix_achat", "prix_vente"],
 };
 const COLLECTION: Record<string, string> = { ligne: "lignes", heure: "heures", materiau: "materiaux", libre: "libres" };
@@ -468,6 +514,10 @@ export async function runDevisWrite(context: McpAppContext, name: DevisWriteName
     if (name === "devis_remplir" && (args.modifications?.length || args.suppressions?.length || (args.lignes ?? []).some((e: any) => e.ligne_id))) {
       const lu = await context.db.rpc("devis_lire", { _devis_id: args.devis_id });
       vue = { ...vue, elements_vises: elementsVises((lu.data ?? null) as Record<string, any> | null, args) };
+    }
+    if (name === "devis_remplir") {
+      const eps = apercuEpaisseurs(args, await lireEpaisseurs(context.db, idsMateriaux(args)));
+      if (eps.length) vue = { ...vue, materiaux_epaisseurs: eps };
     }
     if (typeof args.confirmation_id === "string") {
       etape = "dépôt du fichier";

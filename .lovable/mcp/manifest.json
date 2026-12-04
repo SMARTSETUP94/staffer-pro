@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.7.0",
+      "version": "2.8.0",
       "title": "Project Shift"
     },
     "tools": [
@@ -1920,7 +1920,7 @@
       {
         "name": "materiaux_rechercher",
         "title": "Rechercher des matériaux",
-        "description": "Recherche tolérante dans le catalogue matériaux (mots-clés, famille, épaisseur, fournisseur). Prix d'achat seulement avec le droit coûts.",
+        "description": "Recherche tolérante dans le catalogue matériaux (mots-clés, famille, épaisseur, fournisseur). Chaque résultat donne épaisseur, longueur, largeur (mm) et unité, plus epaisseurs_disponibles_mm : les épaisseurs dans lesquelles le même produit existe ; quand epaisseur_a_preciser est vrai, choisir l'article de la bonne épaisseur et la passer à devis_remplir (epaisseur_mm). Prix d'achat seulement avec le droit coûts.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -2136,7 +2136,7 @@
       {
         "name": "devis_remplir",
         "title": "Remplir un brouillon de devis",
-        "description": "Remplir ou corriger un brouillon en une fois, tout ou rien (300 éléments maximum par appel) : lignes ajoute zones, objets, commentaires, chapitres, options, heures (poste + niveau), matériaux et lignes libres ; avec ligne_id, complète une ligne existante (libellé, quantité, dimensions, descriptif appliqués ; une heure de même poste + niveau met à jour la ligne existante au lieu d'en créer une seconde) ; modifications corrige des lignes, heures, matériaux ou lignes libres existants ; suppressions les met à la corbeille (restaurable par un humain). En autonomie, modifier ou supprimer n'est permis que sur un brouillon créé par Claude et non repris. Renvoie les totaux recalculés et marge_fiable. Premier appel : aperçu avant / après sans écriture ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
+        "description": "Remplir ou corriger un brouillon en une fois, tout ou rien (300 éléments maximum par appel) : lignes ajoute zones, objets, commentaires, chapitres, options, heures (poste + niveau), matériaux et lignes libres ; avec ligne_id, complète une ligne existante (libellé, quantité, dimensions, descriptif appliqués ; une heure de même poste + niveau met à jour la ligne existante au lieu d'en créer une seconde) ; modifications corrige des lignes, heures, matériaux ou lignes libres existants ; suppressions les met à la corbeille (restaurable par un humain). En autonomie, modifier ou supprimer n'est permis que sur un brouillon créé par Claude et non repris. Matériau du catalogue vendu en plusieurs épaisseurs : epaisseur_mm obligatoire et égale à celle de l'article choisi, sinon refus dès l'aperçu ; epaisseur_supposee = true si l'épaisseur est une hypothèse (pastille « épaisseur à vérifier » et phrase dans la note). L'aperçu liste chaque matériau avec l'épaisseur retenue (materiaux_epaisseurs). Renvoie les totaux recalculés et marge_fiable. Premier appel : aperçu avant / après sans écriture ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -2305,6 +2305,16 @@
                           "type": "number",
                           "minimum": 0,
                           "maximum": 20
+                        },
+                        "epaisseur_mm": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 10000,
+                          "description": "Épaisseur attendue en mm. Obligatoire quand le produit existe en plusieurs épaisseurs (epaisseurs_disponibles_mm de materiaux_rechercher) ; elle doit être celle de l'article choisi, sinon l'aperçu est refusé."
+                        },
+                        "epaisseur_supposee": {
+                          "type": "boolean",
+                          "description": "true quand l'épaisseur est une hypothèse (ni le client ni l'utilisateur ne l'ont donnée) : la ligne porte « épaisseur à vérifier » dans l'éditeur et une phrase est ajoutée à la note."
                         }
                       },
                       "required": [
@@ -2558,6 +2568,16 @@
                           "materiau_id": {
                             "$ref": "#/properties/devis_id",
                             "description": "Autre référence catalogue : l'ancienne ligne part à la corbeille."
+                          },
+                          "epaisseur_mm": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 10000,
+                            "description": "Épaisseur attendue en mm. Obligatoire quand le produit existe en plusieurs épaisseurs (epaisseurs_disponibles_mm de materiaux_rechercher) ; elle doit être celle de l'article choisi, sinon l'aperçu est refusé. Seulement avec materiau_id."
+                          },
+                          "epaisseur_supposee": {
+                            "type": "boolean",
+                            "description": "true quand l'épaisseur est une hypothèse (ni le client ni l'utilisateur ne l'ont donnée) : la ligne porte « épaisseur à vérifier » dans l'éditeur et une phrase est ajoutée à la note."
                           }
                         },
                         "additionalProperties": false

@@ -394,7 +394,10 @@
 
 ## Matériaux de devis : épaisseur et dimensions visibles — 4 décembre
 - [x] État des lieux et plan rédigés (.lovable/plan.md).
-- [ ] En attente de l'accord de Gabin sur le plan et ses deux points à trancher, puis migration montrée avant application.
+- [x] Accord de Gabin sur le plan (pastille en brouillon seulement, désignations existantes non réécrites).
+- [x] Migration écrite et essayée sur base jetable : docs/propositions/devis-materiaux-dimensions-a-approuver.sql (non appliquée).
+- [x] Écran, export interne et outils Claude préparés ; sans effet visible tant que la migration n'est pas appliquée.
+- [ ] En attente de l'accord de Gabin sur la migration, puis application à l'identique, relevé avant / après et publication par Gabin.
 
 ## Connecteur Claude : passage en « perdu » — 4 décembre
 - [x] Outil mettre_a_jour_opportunite : statut perdu avec motif obligatoire, aperçu puis confirmation, refus si devis signé, hors phase opportunité ou hors conversation ; gagné reste réservé à l'application.

@@ -4,6 +4,7 @@ import { AlertTriangle, Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { MentionEpaisseurs, PastilleEpaisseur, useEpaisseursProduit } from "@/components/devis/epaisseurs";
 
 export type MateriauResult = {
   id: string; fournisseur: string; fournisseur_etat: string; prix_public: boolean; famille: string | null;
@@ -48,6 +49,7 @@ export function MateriauxRecherche({ onPick, autoFocus }: { onPick?: (m: Materia
   });
   const data = fournisseur ? raw.filter((d) => d.fournisseur === fournisseur) : raw;
   useEffect(() => setSel(0), [raw, fournisseur]);
+  const epaisseurs = useEpaisseursProduit(raw.map((d) => d.id));
 
   const familles = [...new Set(data.map((d) => d.famille).filter(Boolean))] as string[];
   const fournisseurs = [...new Set(raw.map((d) => d.fournisseur))];
@@ -62,7 +64,7 @@ export function MateriauxRecherche({ onPick, autoFocus }: { onPick?: (m: Materia
   }, [sel]);
 
   const chip = (active: boolean, label: string, onClick: () => void) => (
-    <button type="button" onClick={onClick} className={`rounded-full border px-2 py-0.5 text-xs ${active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{label}</button>
+    <button type="button" key={label} onClick={onClick} className={`rounded-full border px-2 py-0.5 text-xs ${active ? "border-primary bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{label}</button>
   );
 
   return (
@@ -89,11 +91,13 @@ export function MateriauxRecherche({ onPick, autoFocus }: { onPick?: (m: Materia
             <div className="min-w-0">
               <div className="flex items-center gap-1 font-medium">
                 <span className="truncate">{m.produit}</span>
+                <PastilleEpaisseur epaisseur={m.epaisseur_mm} />
                 {m.moins_cher_du_groupe && <Badge className="h-4 px-1 text-[10px]">moins cher</Badge>}
                 {m.remarque && <AlertTriangle className="h-3.5 w-3.5 text-destructive" aria-label={m.remarque} />}
               </div>
-              <div className="truncate text-xs text-muted-foreground">
-                {[m.format_texte ?? (m.longueur_mm ? `${m.longueur_mm}×${m.largeur_mm ?? ""}` : null), m.epaisseur_mm != null ? `ép. ${m.epaisseur_mm} mm` : null, m.fournisseur, m.unite].filter(Boolean).join(" · ")}
+              <div className="text-xs text-muted-foreground">
+                {[m.format_texte ?? (m.longueur_mm ? `${m.longueur_mm}×${m.largeur_mm ?? ""}` : null), m.fournisseur, m.unite].filter(Boolean).join(" · ")}
+                <MentionEpaisseurs separateur epaisseurs={epaisseurs.get(m.id)} />
                 {m.fournisseur_etat === "ancien" && (
                   <Badge variant="outline" className="ml-1 h-4 border-destructive px-1 text-[10px] text-destructive">tarif {m.date_tarif ? new Date(m.date_tarif).getFullYear() : "ancien"}</Badge>
                 )}

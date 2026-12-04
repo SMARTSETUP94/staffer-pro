@@ -15,6 +15,7 @@ import { ecartTauxPct, sousArbre, venteUnitaireLibre, venteUnitaireMateriau, typ
 import { CoutsBloc } from "./CoutsBloc";
 import { TYPE_LABEL, eur, type DevisData, type Ligne, type Heure, type Materiau, type Libre } from "./api";
 import { MateriauAjoutDialog } from "./MateriauAjoutDialog";
+import { LIBELLE_A_VERIFIER, dimensionsDisponibles, epaisseurAVerifier, ligneDimensions } from "@/lib/devis/materiaux-dimensions";
 import { PropositionCatalogueDialog } from "./PropositionCatalogueDialog";
 import { STATUT_LABEL, peutProposer, type PropositionStatut } from "@/lib/devis/materiaux-propositions";
 
@@ -378,7 +379,23 @@ export function ObjetPanel({ data, ligne, montants, calc, readOnly, call, patch,
                     <tr key={m.id}>
                       <td className="max-w-64">
                         <div className="truncate">{m.designation}</div>
-                        <div className="text-xs text-muted-foreground">{[m.fournisseur, m.ref, m.unite, m.date_tarif && `tarif ${new Date(m.date_tarif).toLocaleDateString("fr-FR")}`].filter(Boolean).join(" · ")}
+                        {(() => {
+                          // Dimensions conservées sur la ligne ; avant la migration, l'unité reste sur la ligne fournisseur.
+                          if (!dimensionsDisponibles(m)) return null;
+                          const dims = ligneDimensions(m);
+                          const aVerifier = epaisseurAVerifier(m, data.devis.statut_redaction);
+                          if (!dims && !aVerifier) return null;
+                          return (
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" data-testid="materiau-dimensions">
+                              {dims && <span className="font-medium text-foreground">{dims}</span>}
+                              {aVerifier && <Badge variant="outline" className="border-warning bg-warning/15 text-[10px] text-warning-foreground">{LIBELLE_A_VERIFIER}</Badge>}
+                              {aVerifier && !readOnly && (
+                                <button type="button" className="text-[11px] text-primary underline" onClick={() => void call("devis_materiau_epaisseur_verifier", { _devis_materiau_id: m.id })}>Vérifié</button>
+                              )}
+                            </div>
+                          );
+                        })()}
+                        <div className="text-xs text-muted-foreground">{[m.fournisseur, m.ref, dimensionsDisponibles(m) ? null : m.unite, m.date_tarif && `tarif ${new Date(m.date_tarif).toLocaleDateString("fr-FR")}`].filter(Boolean).join(" · ")}
                           {(() => { const st = propositions.data?.get(m.id); return st
                             ? <Badge variant={st === "refuse" ? "destructive" : st === "valide" ? "secondary" : "outline"} className="ml-1 text-[10px]">{STATUT_LABEL[st]}</Badge>
                             : peutProposer(m, st, readOnly) && propositions.isSuccess && <button type="button" className="ml-1 text-[11px] text-primary underline" onClick={() => setAProposer(m)}>Proposer au catalogue</button>; })()}</div>

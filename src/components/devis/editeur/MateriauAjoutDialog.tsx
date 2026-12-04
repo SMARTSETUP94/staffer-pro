@@ -10,6 +10,7 @@ import { PropositionChamps, champsVides, propositionPayload, type PropositionCha
 import { Input } from "@/components/ui/input";
 import { MateriauxRecherche, type MateriauResult } from "@/components/devis/MateriauxRecherche";
 import { quantiteDepuisAide } from "@/lib/devis/calcul";
+import { MentionEpaisseurs, PastilleEpaisseur, useEpaisseursProduit } from "@/components/devis/epaisseurs";
 import { eur } from "./api";
 
 type Rapide = { id: string; produit: string; format_texte: string | null; epaisseur_mm: number | null; unite: string; fournisseur: string; prix_achat_net: number | null; prix_m2: number | null };
@@ -35,6 +36,7 @@ export function MateriauAjoutDialog({ open, onOpenChange, devisId, onAdd }: {
     },
   });
 
+  const epaisseurs = useEpaisseursProduit([...Object.values(rapides.data ?? {}).flat().map((m) => m.id), ...(pick?.id ? [pick.id] : [])]);
   const reset = () => { setPick(null); setQte("1"); setMode("direct"); setM2(""); setMl(""); setPieces(""); };
   const conv = (() => {
     if (!pick || mode === "direct") return null;
@@ -65,8 +67,12 @@ export function MateriauAjoutDialog({ open, onOpenChange, devisId, onAdd }: {
       {(items ?? []).length === 0 && <p className="p-3 text-sm text-muted-foreground">Rien pour l'instant.</p>}
       {(items ?? []).map((m) => (
         <button type="button" key={m.id} onClick={() => setPick(m as unknown as MateriauResult)} className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-muted">
-          <span>{m.produit} <span className="text-xs text-muted-foreground">{[m.format_texte, m.epaisseur_mm ? `ép. ${m.epaisseur_mm}` : null, m.fournisseur, m.unite].filter(Boolean).join(" · ")}</span></span>
-          <span className="text-xs">{eur(m.prix_achat_net)}</span>
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-1">{m.produit} <PastilleEpaisseur epaisseur={m.epaisseur_mm} /></span>
+            <span className="block text-xs text-muted-foreground">{[m.format_texte, m.fournisseur, m.unite].filter(Boolean).join(" · ")}
+              <MentionEpaisseurs separateur epaisseurs={epaisseurs.get(m.id)} /></span>
+          </span>
+          <span className="shrink-0 pl-2 text-xs">{eur(m.prix_achat_net)}</span>
         </button>
       ))}
     </div>
@@ -77,8 +83,8 @@ export function MateriauAjoutDialog({ open, onOpenChange, devisId, onAdd }: {
       <DialogContent className="max-w-3xl">
         <DialogHeader><DialogTitle>Ajouter un matériau</DialogTitle></DialogHeader>
         {!pick ? (
-          <Tabs defaultValue="recherche">
-            <TabsList>
+          <Tabs defaultValue="recherche" className="min-w-0">
+            <TabsList className="h-auto max-w-full flex-wrap justify-start">
               <TabsTrigger value="recherche">Recherche</TabsTrigger>
               <TabsTrigger value="ce_devis">Dans ce devis</TabsTrigger>
               <TabsTrigger value="recents">Récents</TabsTrigger>
@@ -111,8 +117,9 @@ export function MateriauAjoutDialog({ open, onOpenChange, devisId, onAdd }: {
           <div className="space-y-3">
             <div className="flex items-start justify-between rounded-md border p-3">
               <div>
-                <p className="font-medium">{pick.produit}</p>
-                <p className="text-xs text-muted-foreground">{[pick.format_texte, pick.epaisseur_mm ? `ép. ${pick.epaisseur_mm} mm` : null, pick.fournisseur, pick.unite].filter(Boolean).join(" · ")}</p>
+                <div className="flex flex-wrap items-center gap-1 font-medium">{pick.produit} <PastilleEpaisseur epaisseur={pick.epaisseur_mm} /></div>
+                <p className="text-xs text-muted-foreground">{[pick.format_texte, pick.fournisseur, pick.unite].filter(Boolean).join(" · ")}
+                  <MentionEpaisseurs separateur epaisseurs={pick.id ? epaisseurs.get(pick.id) : undefined} /></p>
                 {pick.prix_achat_net !== undefined && <p className="text-sm">{eur(pick.prix_achat_net ?? null)} / {pick.unite}</p>}
               </div>
               <Button variant="ghost" size="sm" onClick={() => pick.id && favori(pick.id)}><Star className="mr-1 h-4 w-4" />Favori</Button>
