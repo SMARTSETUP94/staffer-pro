@@ -4,7 +4,7 @@ import { TOOL_CAPS } from "../config";
 import { readTool } from "../policy";
 import { argumentsHash } from "../write-policy";
 import { sha256 } from "../fichiers";
-import { argumentsInternes, chantierMcp, documentsMcp, fabricationPiecesSchema, fabricationPlanSchema, fabricationWriteEnabled, lireFabricationMcp, nomFichierPlan, piecesMcp, runFabricationPlan } from "../fabrication";
+import { argumentsInternes, chantierMcp, documentsMcp, fabricationPiecesSchema, fabricationPlanSchema, fabricationWriteEnabled, lireFabricationMcp, nomFichierPlan, piecesMcp, runFabricationPlan, apercuPieceMcp, fabricationPieceSchema, runFabricationPiece } from "../fabrication";
 import server from "../index";
 
 // Données fictives uniquement.
@@ -27,7 +27,8 @@ describe("fabrication_pieces : mise en forme", () => {
     expect(r.map(p => p.id)).toEqual([P1]);
     expect(r[0]).toMatchObject({ source: { devis_ligne_id: D, devis_numero: "9999-R1", devis_statut: "signe" }, metier_reference: 1, prete: true, attend_metier_ids: [] });
     expect(r[0]!.metiers.map(m => [m.metier_id, m.nom, m.statut])).toEqual([[4, "Numérique", "termine"], [1, "Menuiserie", "a_faire"], [3, "Peinture", "a_faire"]]);
-    expect(JSON.stringify(r)).not.toMatch(/note_atelier|heures|prix|cout|storage_path/);
+    expect(r[0]!.note_atelier).toBe("note interne");
+    expect(JSON.stringify(r)).not.toMatch(/heures|prix|cout|storage_path|lien_3d|version_liste/);
   });
   it("tout=true : pièces terminées incluses, dans l'ordre de la liste", () => {
     const r = piecesMcp(pieces, etats, [], { tout: true });
@@ -91,7 +92,8 @@ describe("fabrication_pieces : lecture sous les droits de l'appelant", () => {
     expect(r).toMatchObject({ affaire: { id: A, numero: "6094" }, total: 1, avancement: [{ metier_id: 1, total: 2, terminees: 1, a_faire: 1 }] });
     expect((r.rows as any[])[0]).toMatchObject({ id: P1, source: { devis_numero: "9999-R1" } });
     expect(r.documents).toEqual([{ document_id: D, filename: "plan.pdf", mime_type: "application/pdf", usage: "plan", piece_id: P1 }]);
-    expect(JSON.stringify(r)).not.toMatch(/storage_path|a\/b\.pdf|note interne|signed|heures/);
+    expect((r.rows as any[])[0].note_atelier).toBe("note interne");
+    expect(JSON.stringify(r)).not.toMatch(/storage_path|a\/b\.pdf|signed|heures/);
   });
   it("accès fabrication refusé par la base : message clair ; affaire_id et numero ensemble refusés", async () => {
     const db = lectureDb({ fabrication_lire: { data: null, error: { code: "42501", message: "x" } } });
@@ -228,5 +230,133 @@ describe("fabrication_plan_rattacher : aperçu puis confirmation", () => {
     const d = ecritureDb(); d.context.canWrite = false;
     expect(lu(await runFabricationPlan(d.context, { affaire_id: A, piece_id: null, usage: "plan", document_id: D }, { temp: null })).error).toMatch(/périmètre global/);
     expect(d.appels).toHaveLength(0);
+  });
+});
+
+describe("fabrication_piece_modifier : règles pures", () => {
+  const p = (extra: Record<string, unknown> = {}) => ({ id: P1, code: "02A", nom: "Totem fictif", quantite: 2, dimensions: "1000 × 500", finition: null, emplacement: "Travée 3", note_atelier: null, est_groupe: false, groupe_id: null, devis_ligne_id: null, version_liste: 4, ...extra });
+  const m = (metier_id: number, statut: string, actif = true) => ({ metier_id, statut, actif, ordre: metier_id });
+  it("schéma : cinq champs seulement, au moins un, métiers d'atelier sans doublon", () => {
+    const s = z.object(fabricationPieceSchema);
+    const base = { affaire_id: A, piece_id: P1 };
+    expect(s.safeParse({ ...base, valeurs: { finition: "Laque noire" } }).success).toBe(true);
+    expect(s.safeParse({ ...base, valeurs: { note_atelier: null }, metiers: [1, 3, 9] }).success).toBe(true);
+    expect(s.safeParse({ ...base, valeurs: {} }).success).toBe(false);
+    expect(s.safeParse({ ...base }).success).toBe(false);
+    for (const interdit of [{ nom: "Autre" }, { code: "X" }, { lien_3d: "https://exemple.test/x" }, { quantite: 0 }, { quantite: "2" }, { finition: "x", prix: 1 }])
+      expect(s.safeParse({ ...base, valeurs: interdit }).success).toBe(false);
+    expect(s.safeParse({ ...base, valeurs: { finition: "x" }, metiers: [6] }).success).toBe(false);
+    expect(s.safeParse({ ...base, valeurs: { finition: "x" }, metiers: [1, 1] }).success).toBe(false);
+    expect(s.safeParse({ ...base, valeurs: { finition: "x" }, version_liste: 4 }).success).toBe(true); // clé inconnue retirée par z.object ; le serveur ferme le schéma
+  });
+  it("aperçu : avant → après pour chaque champ envoyé, et seulement ceux-là", () => {
+    const v = apercuPieceMcp(p(), [], { finition: "Laque noire", emplacement: "Travée 3", quantite: 3 }, undefined);
+    expect(v.modifications).toEqual([
+      { champ: "quantite", avant: 2, apres: 3, inchange: false },
+      { champ: "finition", avant: null, apres: "Laque noire", inchange: false },
+      { champ: "emplacement", avant: "Travée 3", apres: "Travée 3", inchange: true }]);
+    expect(v.metiers).toBeNull(); expect(v.groupe).toBeNull(); expect(v.aucunChangement).toBe(false);
+    expect(apercuPieceMcp(p(), [], { emplacement: "Travée 3" }, undefined).aucunChangement).toBe(true);
+  });
+  it("métiers : ajoutés et retirés nommés ; retrait d'un métier terminé refusé comme au bureau", () => {
+    const v = apercuPieceMcp(p(), [m(1, "a_faire"), m(3, "a_faire"), m(5, "a_faire", false)], { finition: "x" }, [1, 9]);
+    expect(v.metiers).toMatchObject({ ajoutes: ["Impression UV"], retires: ["Peinture"], avant: [{ metier_id: 1 }, { metier_id: 3 }], apres: [{ metier_id: 1 }, { metier_id: 9 }] });
+    expect(() => apercuPieceMcp(p(), [m(1, "termine"), m(3, "a_faire")], { finition: "x" }, [3])).toThrow(/déjà terminé.*Menuiserie/);
+    expect(apercuPieceMcp(p(), [m(1, "termine"), m(3, "a_faire")], { finition: "x" }, [1]).metiers?.retires).toEqual(["Peinture"]);
+    expect(apercuPieceMcp(p(), [m(1, "a_faire")], { finition: null }, [1]).aucunChangement).toBe(true);
+  });
+  it("groupe signalé ; quantité liée au devis ou aux repères et métiers d'un groupe refusés", () => {
+    expect(apercuPieceMcp(p({ est_groupe: true }), [], { finition: "x" }, undefined).groupe).toMatch(/groupe/);
+    for (const lie of [{ devis_ligne_id: D }, { est_groupe: true }, { groupe_id: G }])
+      expect(() => apercuPieceMcp(p(lie), [], { quantite: 5 }, undefined)).toThrow(/Quantité liée/);
+    expect(() => apercuPieceMcp(p({ est_groupe: true }), [], { finition: "x" }, [1])).toThrow(/repères, pas le groupe/);
+  });
+  it("serveur : outil déclaré, décrit en une phrase dans les instructions, jamais en autonomie", () => {
+    const text = JSON.stringify(server);
+    expect(text).toContain("fabrication_piece_modifier");
+    expect(String((server as any).instructions ?? text)).toMatch(/fabrication_piece_modifier[^.]*jamais en autonomie/);
+  });
+});
+
+function pieceDb(o: { piece?: any; etats?: any[]; droit?: any; execute?: any; conf?: any } = {}) {
+  const appels: { nom: string; args: any }[] = []; const audits: any[] = [];
+  const lue = { id: P1, code: "02A", nom: "Totem fictif", quantite: 2, dimensions: null, finition: null, emplacement: null, note_atelier: null, est_groupe: false, groupe_id: null, devis_ligne_id: null, version_liste: 4 };
+  const table = (t: string) => { const q: any = {}; for (const k of ["select", "is"]) q[k] = () => q;
+    q.eq = () => t === "fabrication_piece_metiers" ? Object.assign(Promise.resolve({ data: o.etats ?? [], error: null }), q) : q;
+    q.maybeSingle = async () => t === "affaires" ? { data: { id: A, numero: "6094", nom: "Cyclo fictif", updated_at: "2026-12-04T10:00:00Z" }, error: null }
+      : t === "mcp_write_confirmations" ? { data: o.conf ?? null, error: null }
+      : { data: o.piece === null ? null : { ...lue, ...(o.piece ?? {}) }, error: null };
+    q.insert = async (row: any) => { audits.push(row); return { error: null }; };
+    return q; };
+  const db = { from: vi.fn(table), rpc: vi.fn(async (nom: string, args: any) => { appels.push({ nom, args });
+    if (nom === "mcp_fabrication_apercu_assert") return o.droit ?? { data: null, error: null };
+    if (nom === "mcp_write_preview") return { data: { confirmation_id: C, expires_at: "2026-12-04T10:10:00Z" }, error: null };
+    if (nom === "mcp_execute_write_locked") return { data: o.execute ?? { piece_id: P1, code: "02A", nom: "Totem fictif", version_liste: 5, champs_modifies: ["finition"], statut: "executed" }, error: null };
+    return { data: "section.affaires", error: null }; }) };
+  const context: any = { db, userId: "u", clientId: "c", canWrite: true, caps: new Set(["api.mcp.write", "section.affaires"]), writeScopes: new Set(["section.affaires"]) };
+  return { context, appels, audits };
+}
+describe("fabrication_piece_modifier : aperçu puis confirmation", () => {
+  const args = { affaire_id: A, piece_id: P1, valeurs: { finition: "Laque noire" } };
+  it("aperçu sans écriture, puis confirmation avec le même hash, la même charge et la version relevée", async () => {
+    const b = pieceDb();
+    const apercu = lu(await runFabricationPiece(b.context, args));
+    expect(apercu).toMatchObject({ statut: "preview", confirmation_id: C, piece: { id: P1, code: "02A", nom: "Totem fictif", est_groupe: false },
+      modifications: [{ champ: "finition", avant: null, apres: "Laque noire" }], metiers: null });
+    expect(apercu.consigne).toMatch(/accord explicite/);
+    expect(b.appels.some(a => a.nom === "mcp_execute_write_locked")).toBe(false);
+    const p = b.appels.find(a => a.nom === "mcp_write_preview")!.args;
+    expect(p).toMatchObject({ _tool: "fabrication_piece_modifier", _affaire_id: A, _snapshot: "2026-12-04T10:00:00Z", _diff: { finition: true },
+      _payload: { piece_id: P1, version_liste: 4, valeurs: { finition: "Laque noire" } } });
+    expect("metiers" in p._payload).toBe(false);
+    const fin = await runFabricationPiece(b.context, { ...args, confirmation_id: C });
+    expect(lu(fin)).toMatchObject({ piece_id: P1, version_liste: 5, statut: "executed" }); expect("isError" in fin).toBe(false);
+    const e = b.appels.find(a => a.nom === "mcp_execute_write_locked")!.args;
+    expect(e._arguments_hash).toBe(p._arguments_hash); expect(e._payload).toEqual(p._payload); expect(e._confirmation_id).toBe(C);
+    expect(b.appels.filter(a => a.nom === "mcp_assert_write").every(a => a.args._tool === "fabrication_piece_modifier")).toBe(true);
+    expect(JSON.stringify(b.appels.map(a => a.args._diff))).not.toContain("Laque");
+  });
+  it("métiers fournis : transmis triés, ordre des métiers sans effet sur le hash", async () => {
+    const etats = [{ metier_id: 1, statut: "a_faire", actif: true, ordre: 1 }];
+    const a = pieceDb({ etats }), b = pieceDb({ etats });
+    const v = lu(await runFabricationPiece(a.context, { ...args, metiers: [3, 1] }));
+    expect(v.metiers).toMatchObject({ ajoutes: ["Peinture"], retires: [] });
+    await runFabricationPiece(b.context, { ...args, metiers: [1, 3] });
+    const pa = a.appels.find(x => x.nom === "mcp_write_preview")!.args, pb = b.appels.find(x => x.nom === "mcp_write_preview")!.args;
+    expect(pa._payload.metiers).toEqual([1, 3]); expect(pa._arguments_hash).toBe(pb._arguments_hash); expect(pa._diff).toEqual({ finition: true, metiers: true });
+  });
+  it("pièce modifiée depuis l'aperçu : confirmation refusée avec la demande d'un nouvel aperçu", async () => {
+    const hash = await argumentsHash(args);
+    const b = pieceDb({ piece: { version_liste: 5 }, conf: { arguments_hash: hash, executed_at: null, result: null }, execute: { error: "Confirmation invalide ou arguments modifiés", statut: "refused" } });
+    const r = await runFabricationPiece(b.context, { ...args, confirmation_id: C });
+    expect(r.isError).toBe(true); expect(lu(r).error).toMatch(/a changé depuis l'aperçu.*nouvel aperçu/);
+    const c = pieceDb({ conf: { arguments_hash: hash, executed_at: null, result: null }, execute: { error: "Pièce modifiée depuis l'aperçu : demander un nouvel aperçu", statut: "refused" } });
+    expect(lu(await runFabricationPiece(c.context, { ...args, confirmation_id: C })).error).toMatch(/nouvel aperçu/);
+    // arguments réellement différents : le message de la base est conservé
+    const d = pieceDb({ conf: { arguments_hash: "autre", executed_at: null, result: null }, execute: { error: "Confirmation invalide ou arguments modifiés", statut: "refused" } });
+    expect(lu(await runFabricationPiece(d.context, { ...args, confirmation_id: C })).error).toBe("Confirmation invalide ou arguments modifiés");
+  });
+  it("confirmation rejouée : même réponse, aucune nouvelle écriture", async () => {
+    const b = pieceDb({ piece: { finition: "Laque noire", version_liste: 5 }, conf: { arguments_hash: await argumentsHash(args), executed_at: "2026-12-04T10:02:00Z", result: { piece_id: P1, version_liste: 5 } } });
+    const r = await runFabricationPiece(b.context, { ...args, confirmation_id: C });
+    expect(lu(r)).toMatchObject({ piece_id: P1, statut: "executed", idempotent: true });
+    expect(b.appels.some(a => a.nom === "mcp_execute_write_locked" || a.nom === "mcp_write_preview")).toBe(false);
+  });
+  it("refus journalisés : pièce d'un autre chantier, droit refusé, métier terminé retiré, rien à changer, périmètre", async () => {
+    const a = pieceDb({ piece: null });
+    const r1 = await runFabricationPiece(a.context, args);
+    expect(r1.isError).toBe(true); expect(lu(r1).error).toMatch(/absente de ce chantier/);
+    expect(a.audits[0]).toMatchObject({ tool: "fabrication_piece_modifier", statut: "refused", arguments: { etape: "lecture de la pièce" } });
+    expect(a.appels.some(x => x.nom === "mcp_write_preview")).toBe(false);
+    const b = pieceDb({ droit: { data: null, error: { code: "42501", message: "x" } } });
+    expect(lu(await runFabricationPiece(b.context, args)).error).toMatch(/modification refusée/);
+    const c = pieceDb({ etats: [{ metier_id: 1, statut: "termine", actif: true, ordre: 1 }] });
+    expect(lu(await runFabricationPiece(c.context, { ...args, metiers: [3] })).error).toMatch(/déjà terminé/);
+    expect(c.audits[0]).toMatchObject({ arguments: { etape: "contrôle de la modification" } });
+    const d = pieceDb({ piece: { finition: "Laque noire" } });
+    expect(lu(await runFabricationPiece(d.context, args)).error).toMatch(/Aucune différence/);
+    const e = pieceDb(); e.context.writeScopes = new Set();
+    expect(lu(await runFabricationPiece(e.context, args)).error).toMatch(/périmètre global/);
+    expect(JSON.stringify([a.audits, c.audits, d.audits])).not.toContain("Laque");
   });
 });

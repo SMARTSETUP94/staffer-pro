@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.8.0",
+      "version": "2.9.0",
       "title": "Project Shift"
     },
     "tools": [
@@ -3509,7 +3509,7 @@
       {
         "name": "fabrication_pieces",
         "title": "Pièces de fabrication (écran atelier)",
-        "description": "Lecture seule. Sans affaire_id ni numero : chantiers de l'écran atelier (à venir ou non terminés) avec le nombre de pièces et, par métier, total, terminées et à faire. Avec affaire_id ou numero : pièces de fabrication du chantier comme sur la tablette (repère, nom, quantité, dimensions, finition, emplacement, ligne de devis d'origine, état de chaque métier, prête ou en attente de métiers précédents) et documents déjà rattachés (nom, type, usage, pièce). metier filtre un métier d'atelier ; tout=true inclut les pièces terminées. Aucun coût, aucune heure, aucun lien de téléchargement.",
+        "description": "Lecture seule. Sans affaire_id ni numero : chantiers de l'écran atelier (à venir ou non terminés) avec le nombre de pièces et, par métier, total, terminées et à faire. Avec affaire_id ou numero : pièces de fabrication du chantier comme sur la tablette (repère, nom, quantité, dimensions, finition, emplacement, note atelier, ligne de devis d'origine, état de chaque métier, prête ou en attente de métiers précédents) et documents déjà rattachés (nom, type, usage, pièce). metier filtre un métier d'atelier ; tout=true inclut les pièces terminées. Aucun coût, aucune heure, aucun lien de téléchargement.",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -3642,6 +3642,116 @@
           },
           "required": [
             "affaire_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null,
+        "conditional": true
+      },
+      {
+        "name": "fabrication_piece_modifier",
+        "title": "Modifier une pièce de fabrication",
+        "description": "Modifier une pièce de fabrication existante : quantité, dimensions, finition, emplacement et note atelier (au moins un champ dans valeurs ; null vide un texte), et, seulement si metiers est fourni, la liste complète de ses métiers d'atelier ; les tablettes d'atelier voient le changement aussitôt. Premier appel : aperçu sans écriture (pièce visée, avant → après pour chaque champ, métiers ajoutés et retirés, signalement si la pièce est un groupe) avec confirmation_id ; après accord explicite de l'utilisateur, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Jamais en autonomie. Refusé : retrait d'un métier déjà terminé (à rouvrir d'abord au bureau), quantité d'une pièce liée au devis ou à des repères, métiers d'un groupe, pièce modifiée depuis l'aperçu (refaire un aperçu). Ne crée, ne supprime et ne renomme aucune pièce ; ne valide ni ne rouvre aucun métier. Droit Affaires (périmètre global) et droit de modifier la fabrication du chantier requis.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "affaire_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "piece_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Pièce visée (id donné par fabrication_pieces)."
+            },
+            "valeurs": {
+              "type": "object",
+              "properties": {
+                "quantite": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "dimensions": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "finition": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "emplacement": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "note_atelier": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 3000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false,
+              "description": "Champs à modifier, au moins un : quantite (nombre > 0), dimensions, finition, emplacement, note_atelier (texte, ou null pour vider)."
+            },
+            "metiers": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "enum": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  9
+                ]
+              },
+              "maxItems": 6,
+              "description": "Facultatif : liste complète des métiers de la pièce après modification (1 Menuiserie, 2 Métallerie, 3 Peinture, 4 Numérique, 5 Tapisserie, 9 Impression UV). Omettre pour ne pas toucher aux métiers."
+            },
+            "confirmation_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Omettre pour obtenir l’aperçu ; renvoyer les mêmes arguments avec cet identifiant après accord humain, sous 10 minutes."
+            }
+          },
+          "required": [
+            "affaire_id",
+            "piece_id",
+            "valeurs"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"

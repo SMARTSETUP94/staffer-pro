@@ -42,6 +42,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("src/lib/mcp/__tests__/sql/banc-fabrication.sql", "utf8"));
   await db.exec(SEED_SQL);
   await db.exec(readFileSync("docs/propositions/mcp-fabrication-a-approuver.sql", "utf8"));
+  await db.exec(readFileSync("docs/propositions/mcp-fabrication-piece-modifier-a-approuver.sql", "utf8"));
   await db.exec(`UPDATE affaires SET phase='signe' WHERE id='${AFFAIRE}';
    INSERT INTO affaires(id,numero,nom,phase) VALUES ('${AUTRE}','TEST-001','Autre chantier fictif','signe');
    INSERT INTO mcp_connections VALUES ('${ACTEUR}','claude',NULL);`);
@@ -198,5 +199,128 @@ describe("Rattachement : uniquement pendant une confirmation", () => {
   it("les autres outils d'écriture restent répartis comme avant (outil inconnu refusé)", async () => {
     await claude();
     expect(await refuses("SELECT mcp_dispatch_write('outil_inconnu','{}'::jsonb,$1,NULL)", [AFFAIRE])).toBe(true);
+  });
+});
+
+// Proposition exacte docs/propositions/mcp-fabrication-piece-modifier-a-approuver.sql, chargée après la précédente.
+describe("fabrication_piece_modifier : écriture confirmée, mêmes fonctions que le bureau", () => {
+  const OUTIL = "fabrication_piece_modifier";
+  async function modifier(p: Record<string, unknown>, affaire = AFFAIRE) {
+    await db.query("INSERT INTO mcp_write_dispatch_context(txid,tool,user_id,client_id) VALUES(txid_current(),$1,$2,'claude')", [OUTIL, ACTEUR]);
+    const out = await value<Record<string, any>>("SELECT mcp_dispatch_write($1,$2::jsonb,$3,NULL) result", [OUTIL, JSON.stringify(p), affaire]);
+    await db.exec("DELETE FROM mcp_write_dispatch_context WHERE txid=txid_current()");
+    return out;
+  }
+  async function refuse(p: Record<string, unknown>, affaire = AFFAIRE) {
+    await db.exec("SAVEPOINT essai");
+    try { await modifier(p, affaire); return null; } catch (e) { return e instanceof Error ? e.message : String(e); }
+    finally { await db.exec("ROLLBACK TO SAVEPOINT essai"); await db.exec("RELEASE SAVEPOINT essai"); }
+  }
+  const version = () => value<number>("SELECT version_liste result FROM fabrication_pieces WHERE id=$1", [piece]);
+  const actifs = () => value<number[]>("SELECT coalesce(array_agg(metier_id ORDER BY metier_id),'{}') result FROM fabrication_piece_metiers WHERE piece_id=$1 AND actif", [piece]);
+
+  it("outil connu de mcp_assert_write ; les autres inchangés", async () => {
+    await claude();
+    expect(await value<string>("SELECT mcp_assert_write('fabrication_piece_modifier') result")).toBe("section.affaires");
+    expect(await value<string>("SELECT mcp_assert_write('fabrication_plan_rattacher') result")).toBe("section.affaires");
+    expect(await value<string>("SELECT mcp_assert_write('creer_etape_logistique') result")).toBe("logistique.etape.edit");
+    expect(await refuses("SELECT mcp_assert_write('outil_inconnu')")).toBe(true);
+  });
+  it("hors confirmation : refusé pour le bureau comme pour le connecteur, rien n'est écrit", async () => {
+    const p = JSON.stringify({ piece_id: piece, version_liste: await version(), valeurs: { finition: "Laque fictive" } });
+    expect(await refuses("SELECT mcp_fabrication_piece_modifier($1,$2::jsonb)", [AFFAIRE, p])).toBe(true);
+    await claude();
+    expect(await refuses("SELECT mcp_fabrication_piece_modifier($1,$2::jsonb)", [AFFAIRE, p])).toBe(true);
+    expect(await refuses("SELECT fabrication_piece_enregistrer($1,$2,$3,'{\"finition\":\"x\"}'::jsonb)", [AFFAIRE, piece, await version()])).toBe(true);
+    expect(await refuses("SELECT fabrication_metiers_enregistrer($1,ARRAY[1])", [piece])).toBe(true);
+    expect(await value<string | null>("SELECT finition result FROM fabrication_pieces WHERE id=$1", [piece])).toBeNull();
+  });
+  it("champs modifiés : valeur écrite, version augmentée, journal « modifie », signal aux tablettes", async () => {
+    await claude();
+    const v = await version();
+    const avant = await value<number>("SELECT count(*)::int result FROM realtime.test_events WHERE topic IN ('fabrication:metier:1','fabrication:metier:3')");
+    const out = await modifier({ piece_id: piece, version_liste: v, valeurs: { finition: "Laque fictive", emplacement: "Travée 3", note_atelier: "Chant visible à soigner", dimensions: "1000 × 500", quantite: 4 } });
+    expect(out).toMatchObject({ piece_id: piece, nom: "Totem fictif", version_liste: v + 1, champs_modifies: ["dimensions", "emplacement", "finition", "note_atelier", "quantite"], metiers: null, affaire_id: AFFAIRE });
+    expect(await value<any>("SELECT jsonb_build_object('f',finition,'e',emplacement,'n',note_atelier,'d',dimensions,'q',quantite,'nom',nom) result FROM fabrication_pieces WHERE id=$1", [piece]))
+      .toEqual({ f: "Laque fictive", e: "Travée 3", n: "Chant visible à soigner", d: "1000 × 500", q: 4, nom: "Totem fictif" });
+    expect(await value<number>("SELECT count(*)::int result FROM fabrication_journal WHERE piece_id=$1 AND evenement='modifie' AND acteur_id=$2", [piece, ACTEUR])).toBe(1);
+    expect(await value<number>("SELECT count(*)::int result FROM realtime.test_events WHERE topic IN ('fabrication:metier:1','fabrication:metier:3')")).toBeGreaterThan(avant);
+    expect(await actifs()).toEqual([1, 3]);
+  });
+  it("null vide un texte ; métiers appliqués seulement s'ils sont fournis", async () => {
+    await claude();
+    const journal = () => value<number>("SELECT count(*)::int result FROM fabrication_journal WHERE piece_id=$1 AND evenement='metiers'", [piece]);
+    const avant = await journal();
+    await modifier({ piece_id: piece, version_liste: await version(), valeurs: { note_atelier: "Note fictive" } });
+    expect(await actifs()).toEqual([1, 3]); expect(await journal()).toBe(avant);
+    const out = await modifier({ piece_id: piece, version_liste: await version(), valeurs: { note_atelier: null }, metiers: [1, 9] });
+    expect(out.metiers).toEqual([1, 9]); expect(await actifs()).toEqual([1, 9]);
+    expect(await value<string | null>("SELECT note_atelier result FROM fabrication_pieces WHERE id=$1", [piece])).toBeNull();
+    expect(await journal()).toBe(avant + 1);
+  });
+  it("pièce modifiée depuis l'aperçu : refusée, rien n'est écrit", async () => {
+    const v = await version();
+    await db.query("SELECT fabrication_piece_enregistrer($1,$2,$3,'{\"emplacement\":\"Bureau fictif\"}'::jsonb)", [AFFAIRE, piece, v]);
+    await claude();
+    expect(await refuse({ piece_id: piece, version_liste: v, valeurs: { finition: "Laque fictive" } })).toMatch(/modifiée depuis l'aperçu/);
+    expect(await value<string | null>("SELECT finition result FROM fabrication_pieces WHERE id=$1", [piece])).toBeNull();
+    expect(await version()).toBe(v + 1);
+  });
+  it("retrait d'un métier déjà terminé : refusé, et la modification des champs est annulée avec lui", async () => {
+    await db.query("SELECT fabrication_terminer($1,1)", [piece]);
+    await claude();
+    const v = await version();
+    expect(await refuse({ piece_id: piece, version_liste: v, valeurs: { finition: "Laque fictive" }, metiers: [3] })).toMatch(/déjà terminé/);
+    expect(await value<string | null>("SELECT finition result FROM fabrication_pieces WHERE id=$1", [piece])).toBeNull();
+    expect(await version()).toBe(v); expect(await actifs()).toEqual([1, 3]);
+    expect((await modifier({ piece_id: piece, version_liste: v, valeurs: { finition: "Laque fictive" }, metiers: [1] })).metiers).toEqual([1]);
+  });
+  it("champs et arguments hors liste, valeurs vides, quantité invalide : refusés", async () => {
+    await claude();
+    const v = await version();
+    for (const valeurs of [{ nom: "Autre nom" }, { code: "X1" }, { lien_3d: "https://exemple.test/x" }, {}, { quantite: 0 }, { quantite: "3" }, { finition: "x", prix: 1 }])
+      expect(await refuse({ piece_id: piece, version_liste: v, valeurs })).not.toBeNull();
+    expect(await refuse({ piece_id: piece, version_liste: v })).toMatch(/Au moins un champ/);
+    expect(await refuse({ piece_id: piece, version_liste: v, valeurs: { finition: "x" }, supprimer: true })).toMatch(/Argument refusé/);
+    expect(await refuse({ piece_id: piece, valeurs: { finition: "x" } })).toMatch(/version/);
+    expect(await refuse({ piece_id: piece, version_liste: v, valeurs: { finition: "x" }, metiers: [6] })).toMatch(/Métiers atelier attendus/);
+    expect(await version()).toBe(v);
+  });
+  it("pièce d'un autre chantier, supprimée, ou chantier archivé : refusés", async () => {
+    await claude();
+    expect(await refuse({ piece_id: pieceAutre, version_liste: 1, valeurs: { finition: "x" } })).toMatch(/absente de ce chantier/);
+    await db.query("UPDATE fabrication_pieces SET supprime_le=now() WHERE id=$1", [piece]);
+    expect(await refuse({ piece_id: piece, version_liste: await version(), valeurs: { finition: "x" } })).toMatch(/absente de ce chantier/);
+    await db.query("UPDATE affaires SET archived_at=now() WHERE id=$1", [AUTRE]);
+    expect(await refuse({ piece_id: pieceAutre, version_liste: 1, valeurs: { finition: "x" } }, AUTRE)).toMatch(/archivé/);
+  });
+  it("droits : personne sans droit refusée même en confirmation ; le contexte d'un autre outil n'ouvre rien", async () => {
+    const v = await version();
+    await db.query("INSERT INTO mcp_connections VALUES ($1,'claude',NULL)", [INCONNU]);
+    await jeton(INCONNU, "claude");
+    await db.query("INSERT INTO mcp_write_dispatch_context(txid,tool,user_id,client_id) VALUES(txid_current(),$1,$2,'claude')", [OUTIL, INCONNU]);
+    expect(await refuses("SELECT mcp_dispatch_write($1,$2::jsonb,$3,NULL)", [OUTIL, JSON.stringify({ piece_id: piece, version_liste: v, valeurs: { finition: "x" } }), AFFAIRE])).toBe(true);
+    await db.exec("DELETE FROM mcp_write_dispatch_context");
+    await claude();
+    await db.query("INSERT INTO mcp_write_dispatch_context(txid,tool,user_id,client_id) VALUES(txid_current(),'modifier_chantier',$1,'claude')", [ACTEUR]);
+    expect(await droit("modifier")).toBe(false);
+    await db.query("UPDATE mcp_write_dispatch_context SET tool=$1", [OUTIL]);
+    expect(await droit("modifier")).toBe(true);
+    for (const a of ["heures", "affichage", "historique"]) expect(await droit(a)).toBe(false);
+    await db.exec("DELETE FROM mcp_write_dispatch_context");
+    expect(await droit("modifier")).toBe(false);
+    expect(await refuses("SELECT fabrication_terminer($1,1)", [piece])).toBe(true);
+    expect(await value<boolean>(`SELECT has_function_privilege('anon','mcp_fabrication_piece_modifier(uuid,jsonb)','EXECUTE')
+      OR has_function_privilege('authenticated','mcp_fabrication_ouvert(text)','EXECUTE')
+      OR has_function_privilege('authenticated','mcp_dispatch_write(text,jsonb,uuid,uuid)','EXECUTE') result`)).toBe(false);
+    expect(await value<string>("SELECT proowner::regrole::text result FROM pg_proc WHERE proname='mcp_dispatch_write'")).toBe("mcp_business_rls");
+  });
+  it("le rattachement de plan et le bureau fonctionnent comme avant", async () => {
+    await claude();
+    expect((await confirmer({ piece_id: piece, usage: "plan", document_id: doc })).rattache).toBe(true);
+    await bureau();
+    for (const a of ["lire", "modifier", "heures", "affichage", "historique"]) expect(await droit(a)).toBe(true);
+    await db.query("SELECT fabrication_piece_enregistrer($1,$2,$3,'{\"nom\":\"Totem renommé\"}'::jsonb)", [AFFAIRE, piece, await version()]);
+    expect(await value<string>("SELECT nom result FROM fabrication_pieces WHERE id=$1", [piece])).toBe("Totem renommé");
   });
 });

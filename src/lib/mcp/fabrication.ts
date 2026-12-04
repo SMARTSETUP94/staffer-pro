@@ -7,12 +7,12 @@ import { confirmationSchema } from "./write-schemas";
 import { causeJournal, PHOTO_MIMES, sansSourceFichier, type Mime } from "./fichiers";
 import { obtenirFichier } from "./devis";
 import { documentsWriteEnabled, snapshotAffaire } from "./ecritures-complementaires";
-import { ATELIER_METIERS, chantiersSchema, documentSchema, fabricationSchema, metierSchema, origineSchema } from "@/lib/fabrication/contracts";
+import { ATELIER_METIERS, chantiersSchema, documentSchema, fabricationSchema, metierSchema, origineSchema, valeursPieceSchema } from "@/lib/fabrication/contracts";
 import { chantierAVenir, checkFichier } from "@/lib/fabrication/helpers";
 
 /**
  * Écran atelier pour le connecteur Claude : lecture des chantiers et des pièces (mêmes lecteurs que le bureau,
- * sous les droits de l'appelant), et rattachement d'un plan à une pièce par aperçu puis confirmation.
+ * sous les droits de l'appelant), rattachement d'un plan à une pièce et modification d'une pièce, par aperçu puis confirmation.
  * Jamais de coût, d'heure ni de lien signé.
  */
 const uuid = z.string().uuid();
@@ -69,7 +69,7 @@ export function piecesMcp(pieces: Fab["pieces"], etats: Fab["metiers"], origines
     const attend = vise?.statut === "a_faire" ? chaine.slice(0, i).filter(m => m.statut !== "termine").map(m => m.metier_id) : [];
     const o = source.get(p.id);
     out.push({ id: p.id, code: p.code, nom: p.nom, groupe_id: p.groupe_id, quantite: p.quantite, dimensions: p.dimensions, finition: p.finition,
-      emplacement: p.emplacement, ordre: p.ordre,
+      emplacement: p.emplacement, note_atelier: p.note_atelier, ordre: p.ordre,
       source: p.devis_ligne_id ? { devis_ligne_id: p.devis_ligne_id, devis_numero: o?.numero_devis ?? null, devis_statut: o?.statut_devis ?? null } : null,
       metiers: chaine.map(m => ({ metier_id: m.metier_id, nom: nomMetier(m.metier_id), statut: m.statut, par: m.par, termine_le: m.termine_le })),
       metier_reference: vise?.metier_id ?? null, prete: vise?.statut === "a_faire" && attend.length === 0, attend_metier_ids: attend });
@@ -246,6 +246,117 @@ export async function runFabricationPlan(context: McpAppContext, args: Record<st
     const cause = causeJournal(etape, error, mesure);
     if (!(error instanceof ToolError)) console.error(`[mcp ${NOM}] ${cause.etape} : ${cause.erreur_type} ${cause.erreur_message}`);
     const audit = await db.from("mcp_audit_log").insert({ user_id: context.userId, client_id: context.clientId, tool: NOM, statut: "refused", arguments: cause });
+    if (audit.error) throw new ToolError("Journal indisponible : écriture interrompue");
+    return { ...compactResult({ error: error instanceof ToolError ? error.message : `Erreur interne pendant l'étape « ${etape} » (${cause.erreur_type})`, statut: "refused" }), isError: true };
+  }
+}
+
+/** Champs d'une pièce que le connecteur peut modifier : sous-ensemble strict de ceux du bureau (ni nom, ni code, ni lien 3D). */
+export const CHAMPS_PIECE_MCP = ["quantite", "dimensions", "finition", "emplacement", "note_atelier"] as const;
+type ChampPiece = typeof CHAMPS_PIECE_MCP[number];
+export const valeursPieceMcpSchema = valeursPieceSchema.pick({ quantite: true, dimensions: true, finition: true, emplacement: true, note_atelier: true }).strict()
+  .refine(v => Object.keys(v).length > 0, "Au moins un champ à modifier : quantite, dimensions, finition, emplacement ou note_atelier");
+export const fabricationPieceSchema = {
+  affaire_id: uuid,
+  piece_id: uuid.describe("Pièce visée (id donné par fabrication_pieces)."),
+  valeurs: valeursPieceMcpSchema.describe("Champs à modifier, au moins un : quantite (nombre > 0), dimensions, finition, emplacement, note_atelier (texte, ou null pour vider)."),
+  metiers: z.array(metierSchema).max(6).refine(m => new Set(m).size === m.length, "Métier en double").optional()
+    .describe(`Facultatif : liste complète des métiers de la pièce après modification (${METIERS_TEXTE}). Omettre pour ne pas toucher aux métiers.`),
+  ...confirmationSchema,
+};
+type PieceLue = { id: string; code: string | null; nom: string; quantite: number | string; dimensions: string | null; finition: string | null; emplacement: string | null;
+  note_atelier: string | null; est_groupe: boolean; groupe_id: string | null; devis_ligne_id: string | null; version_liste: number };
+type MetierLu = { metier_id: number; statut: string; actif: boolean; ordre: number };
+const memeValeur = (champ: ChampPiece, avant: unknown, apres: unknown) => champ === "quantite" ? Number(avant) === Number(apres) : (avant ?? null) === (apres ?? null);
+/**
+ * Aperçu pur d'une modification de pièce : avant → après par champ envoyé, métiers ajoutés / retirés.
+ * Refuse d'emblée ce que le bureau refuse : quantité liée au devis ou aux repères, métiers d'un groupe, retrait d'un métier déjà terminé.
+ */
+export function apercuPieceMcp(piece: PieceLue, etats: readonly MetierLu[], valeurs: Record<string, unknown>, metiers: readonly number[] | undefined) {
+  const champs = CHAMPS_PIECE_MCP.filter(k => k in valeurs);
+  if (!champs.length) throw new ToolError("Au moins un champ à modifier : quantite, dimensions, finition, emplacement ou note_atelier");
+  if ("quantite" in valeurs && (piece.devis_ligne_id || piece.est_groupe || piece.groupe_id)) throw new ToolError("Quantité liée au devis ou aux repères : non modifiable ici");
+  const modifications = champs.map(champ => ({ champ, avant: champ === "quantite" ? Number(piece.quantite) : piece[champ] ?? null, apres: valeurs[champ] ?? null,
+    inchange: memeValeur(champ, piece[champ], valeurs[champ]) }));
+  let vueMetiers: { avant: { metier_id: number; nom: string; statut: string }[]; apres: { metier_id: number; nom: string }[]; ajoutes: string[]; retires: string[] } | null = null;
+  if (metiers !== undefined) {
+    if (piece.est_groupe) throw new ToolError("Modifiez les métiers des repères, pas le groupe");
+    const actifs = etats.filter(m => m.actif).sort((a, b) => a.ordre - b.ordre || a.metier_id - b.metier_id);
+    const termines = etats.filter(m => m.statut === "termine" && !metiers.includes(m.metier_id));
+    if (termines.length) throw new ToolError(`Métier déjà terminé : rouvrir avant de le retirer (${termines.map(m => nomMetier(m.metier_id)).join(", ")})`);
+    const avant = new Set(actifs.map(m => m.metier_id));
+    vueMetiers = { avant: actifs.map(m => ({ metier_id: m.metier_id, nom: nomMetier(m.metier_id), statut: m.statut })),
+      apres: [...metiers].sort((a, b) => a - b).map(id => ({ metier_id: id, nom: nomMetier(id) })),
+      ajoutes: metiers.filter(id => !avant.has(id)).map(nomMetier), retires: actifs.filter(m => !metiers.includes(m.metier_id)).map(m => nomMetier(m.metier_id)) };
+  }
+  const aucunChangement = modifications.every(m => m.inchange) && (!vueMetiers || (!vueMetiers.ajoutes.length && !vueMetiers.retires.length));
+  return { champs, modifications, metiers: vueMetiers, aucunChangement,
+    groupe: piece.est_groupe ? "Cette pièce est un groupe : la modification porte sur le groupe lui-même, pas sur ses repères." : null };
+}
+const NOM_PIECE = "fabrication_piece_modifier";
+const PIECE_CHANGEE = "La pièce a changé depuis l'aperçu : demander un nouvel aperçu et le montrer à l'utilisateur avant de confirmer.";
+
+export async function runFabricationPiece(context: McpAppContext, args: Record<string, any>) {
+  let etape = "droits"; const db = context.db as any;
+  try {
+    if (!fabricationWriteEnabled(context)) throw new ToolError("Modification refusée : droit Affaires (périmètre global) requis");
+    const fresh = await db.rpc("mcp_assert_write", { _tool: NOM_PIECE });
+    if (fresh.error) throw new ToolError("Écriture MCP refusée : droits ou connexion modifiés");
+    const affaireId = String(args.affaire_id), pieceId = String(args.piece_id);
+    const valeurs = valeursPieceMcpSchema.parse(args.valeurs ?? {}) as Record<string, unknown>;
+    const metiers = args.metiers === undefined ? undefined : [...(args.metiers as number[])].sort((a, b) => a - b);
+    etape = "lecture de l'affaire"; const aff = await snapshotAffaire(context, affaireId);
+    etape = "droit fabrication";
+    const droit = await db.rpc("mcp_fabrication_apercu_assert", { _affaire: affaireId });
+    if (droit.error) throw new ToolError(droit.error.code === "42501" ? "Fabrication : modification refusée pour ce chantier" : `Contrôle des droits fabrication indisponible : ${droit.error.message}`.slice(0, 250));
+    const hash = await argumentsHash({ ...args, valeurs, ...(metiers ? { metiers } : {}) });
+    let conf: { arguments_hash: string; executed_at: string | null; result: Record<string, unknown> | null } | null = null;
+    if (typeof args.confirmation_id === "string") {
+      // Confirmation déjà exécutée avec les mêmes arguments : même réponse, sans nouvelle écriture.
+      etape = "lecture de la confirmation";
+      const c = await db.from("mcp_write_confirmations").select("arguments_hash,executed_at,result").eq("id", args.confirmation_id).maybeSingle();
+      conf = c.data ?? null;
+      if (conf?.executed_at && conf.arguments_hash === hash) return compactResult({ ...(conf.result ?? {}), statut: "executed", idempotent: true });
+    }
+    etape = "lecture de la pièce";
+    const p = await db.from("fabrication_pieces").select("id,code,nom,quantite,dimensions,finition,emplacement,note_atelier,est_groupe,groupe_id,devis_ligne_id,version_liste")
+      .eq("id", pieceId).eq("affaire_id", affaireId).is("supprime_le", null).maybeSingle();
+    if (p.error || !p.data) throw new ToolError("Pièce absente de ce chantier ou supprimée");
+    const piece = p.data as PieceLue;
+    let etats: MetierLu[] = [];
+    if (metiers !== undefined) {
+      const m = await db.from("fabrication_piece_metiers").select("metier_id,statut,actif,ordre").eq("piece_id", pieceId);
+      if (m.error) throw new ToolError("Lecture des métiers de la pièce indisponible");
+      etats = (m.data ?? []) as MetierLu[];
+    }
+    etape = "contrôle de la modification";
+    const vue = apercuPieceMcp(piece, etats, valeurs, metiers);
+    if (vue.aucunChangement) throw new ToolError("Aucune différence avec l'état actuel de la pièce : rien à modifier");
+    // La version relevée ici fait partie de la charge confirmée : une pièce modifiée entre l'aperçu et la confirmation invalide la confirmation.
+    const payload = { piece_id: pieceId, version_liste: piece.version_liste, valeurs, ...(metiers ? { metiers } : {}) };
+    const diff = Object.fromEntries([...vue.champs, ...(metiers ? ["metiers"] : [])].map(k => [k, true]));
+    if (typeof args.confirmation_id === "string") {
+      etape = "confirmation";
+      const { data, error } = await db.rpc("mcp_execute_write_locked", { _confirmation_id: args.confirmation_id, _tool: NOM_PIECE, _arguments_hash: hash, _payload: payload, _diff: diff });
+      if (error) throw new ToolError(`Confirmation indisponible : ${error.message}`.slice(0, 250));
+      const out = (data ?? {}) as Record<string, any>;
+      if (out.error) {
+        const changee = /Pièce modifiée/.test(String(out.error)) || (/Confirmation invalide/.test(String(out.error)) && conf?.arguments_hash === hash);
+        return { ...compactResult({ ...out, error: changee ? PIECE_CHANGEE : out.error }), isError: true };
+      }
+      return compactResult(out);
+    }
+    etape = "aperçu";
+    const { data, error } = await db.rpc("mcp_write_preview", { _tool: NOM_PIECE, _arguments_hash: hash, _payload: payload, _affaire_id: affaireId, _etape_id: null, _snapshot: aff.updated_at, _diff: diff });
+    if (error) throw new ToolError(`Aperçu refusé : ${error.message}`.slice(0, 250));
+    return compactResult({ statut: "preview", affaire: { id: aff.id, numero: aff.numero, nom: aff.nom },
+      piece: { id: piece.id, code: piece.code, nom: piece.nom, est_groupe: piece.est_groupe }, ...(vue.groupe ? { groupe: vue.groupe } : {}),
+      modifications: vue.modifications, metiers: vue.metiers, ...(data as object),
+      consigne: "Montrer cet aperçu (avant → après) à l'utilisateur et attendre son accord explicite, puis renvoyer les mêmes arguments avec confirmation_id sous 10 minutes. Si la pièce change entre-temps, la confirmation est refusée : refaire un aperçu." });
+  } catch (error) {
+    const cause = causeJournal(etape, error, {});
+    if (!(error instanceof ToolError)) console.error(`[mcp ${NOM_PIECE}] ${cause.etape} : ${cause.erreur_type} ${cause.erreur_message}`);
+    const audit = await db.from("mcp_audit_log").insert({ user_id: context.userId, client_id: context.clientId, tool: NOM_PIECE, statut: "refused", arguments: cause });
     if (audit.error) throw new ToolError("Journal indisponible : écriture interrompue");
     return { ...compactResult({ error: error instanceof ToolError ? error.message : `Erreur interne pendant l'étape « ${etape} » (${cause.erreur_type})`, statut: "refused" }), isError: true };
   }

@@ -409,3 +409,9 @@
 - [x] Outil mettre_a_jour_opportunite : statut perdu avec motif obligatoire, aperçu puis confirmation, refus si devis signé, hors phase opportunité ou hors conversation ; gagné reste réservé à l'application.
 - [x] Essai sur base jetable (16 contrôles), migration 0183 appliquée, description, consignes, documentation, manifest (version 2.7.0).
 - [ ] Publication, puis premier essai réel par Gabin depuis Claude (non exercé avec un vrai jeton).
+
+## Connecteur Claude : modifier une pièce de fabrication — 4 décembre
+- [x] Outil fabrication_piece_modifier (quantité, dimensions, finition, emplacement, note atelier, métiers si fournis) : aperçu avant → après, confirmation, refus si la pièce a changé ; note atelier ajoutée à fabrication_pieces ; tests ; version 2.9.0.
+- [x] Proposition écrite et essayée sur base jetable : docs/propositions/mcp-fabrication-piece-modifier-a-approuver.sql (non appliquée) ; l'outil reste fermé tant qu'elle ne l'est pas.
+- [ ] En attente de l'accord de Gabin sur la migration, puis application à l'identique, publication et premier essai réel depuis Claude.
+
