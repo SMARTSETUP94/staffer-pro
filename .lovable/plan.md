@@ -1,84 +1,86 @@
-# Matériaux de devis : épaisseur, longueur, largeur et unité visibles et vérifiées
+# Version équipe : liste complète des fournitures par objet
 
-Rien n'est codé ni appliqué. La migration sera montrée, testée sur base jetable, puis soumise à ton accord. Aucune publication.
+Plan uniquement. Aucun code, aucune donnée modifiée, rien publié. Aucune migration nécessaire.
 
-## Ce que j'ai constaté (lecture seule, 04/12)
+## 1. Ce qui existe aujourd'hui
 
-- Le catalogue connaît déjà l'épaisseur, la longueur, la largeur et l'unité de chaque article. Les lignes de devis ne gardent que la désignation (« produit — format ») et l'unité.
-- « Medium M1 — 2800×2070 » : 8 articles actifs pour 7 épaisseurs (6, 10, 12, 16, 19, 22, 30 mm ; le 19 mm existe chez deux fournisseurs). Les 121 lignes de devis qui l'utilisent pointent toutes vers le 19 mm le plus récent.
-- 1 460 lignes matériaux actives : 1 319 viennent du catalogue (765 avec épaisseur connue, 854 avec longueur, 875 avec largeur), 141 sont hors catalogue. Aucun article d'origine n'a disparu : la reprise est possible partout.
-- 477 lignes concernent un produit qui existe en plusieurs épaisseurs au même format ; 303 d'entre elles sont dans des devis créés par Claude.
-- La recherche de matériaux dans l'éditeur affiche déjà format et épaisseur, mais en fin de ligne grise, peu visible. La recherche côté Claude renvoie déjà ces champs, sans dire qu'il existe d'autres épaisseurs.
-- Rien n'indique aujourd'hui, ligne par ligne, si un matériau a été ajouté par Claude ou par une personne (seul le devis entier porte « créé par Claude »).
-- Le PDF client n'affiche aucune ligne matériau : rien à y changer.
+Un seul export « équipes » : la fenêtre **« Version équipe (PDF ou Excel) »**, ouverte depuis le menu « ⋯ » de la liste des devis et depuis le menu d'export de l'éditeur de devis.
 
-## 1. Affichage
+| Sortie | Contenu actuel |
+|---|---|
+| Excel, 5 feuilles | Synthèse, Descriptions objets, Heures par objet, Détail heures, **Matériaux** |
+| PDF | Le devis sans aucun montant (lignes, descriptifs, images, heures). Les matériaux n'y figurent pas : seulement « N lignes (voir export Excel) » |
 
-- **Éditeur, section Matériaux** : sous la désignation, une ligne « ép. 19 mm · 2800 × 2070 mm · m² », puis la ligne actuelle (fournisseur · réf · date de tarif). Un champ absent n'apparaît pas ; si rien n'est connu, la ligne n'est pas affichée. L'unité quitte la ligne fournisseur pour éviter le doublon.
-- **Recherche / choix du matériau** : l'épaisseur passe en pastille bien visible à côté du nom, et une mention « existe en 6 · 10 · 12 · 16 · 19 · 22 · 30 mm » apparaît quand c'est le cas. Même pastille dans les accès rapides.
-- **Fiche de calcul interne** (export Excel équipe, feuille Matériaux) : trois colonnes Épaisseur, Longueur, Largeur à côté de l'unité.
-- **PDF client et export ProGBat** : inchangés.
-- Une seule règle de mise en forme, partagée par ces écrans, pour que le texte soit identique partout.
+La feuille **Matériaux** ne lit que les matériaux du catalogue (N°, objet, désignation, fournisseur, réf, unité, épaisseur, longueur, largeur, quantité). Les lignes « Achats spécifiques, sous-traitance, location, forfaits » sont bien chargées par l'export, mais servent uniquement à reprendre leurs heures : leur désignation et leur quantité ne sortent nulle part.
 
-## 2. Données
+Ampleur : 156 devis ont au moins un achat, une sous-traitance ou une location qui manque aujourd'hui à la liste des équipes.
 
-- Trois nouvelles informations sur chaque ligne matériau : épaisseur, longueur, largeur (mm), copiées du catalogue au moment de l'ajout et jamais recalculées ensuite.
-- **Reprise des lignes existantes** depuis l'article d'origine : seules ces trois informations sont remplies. Prix, quantité, coefficient, désignation, date de tarif et date de modification du devis ne bougent pas ; contrôle par empreinte avant/après, comme pour les lots précédents.
-- **Nouvelles versions et copies** (révision, devis séparé, modèle) : les trois informations suivent la ligne copiée ; si la copie reprend un prix plus récent du catalogue, elles suivent l'article retenu.
-- **Désignation** : pour toute nouvelle ligne, si le produit existe en plusieurs épaisseurs au même format, la désignation enregistrée devient « Medium M1 19 mm — 2800×2070 ». « Même produit » = même nom normalisé et même format, tous fournisseurs confondus, articles actifs.
-- **Lignes existantes** : désignation laissée telle quelle (elle a été reprise dans des notes de fabrication et des devis envoyés) ; la nouvelle ligne d'affichage suffit à lever le doute. Voir « À trancher ».
+Un ancien générateur de PDF équipe avec tableau des matériaux existe dans le code mais n'est branché sur aucun bouton ; il ne sera pas réutilisé.
 
-## 3. Contrôle de Claude
+## 2. Ce que la liste contiendra
 
-- **Recherche** : chaque résultat indique épaisseur, longueur, largeur, unité, plus la liste des autres épaisseurs disponibles pour le même produit.
-- **Remplissage** : chaque matériau du catalogue accepte une épaisseur attendue. Refus avec message clair dans deux cas :
-  - le produit existe en plusieurs épaisseurs et l'épaisseur attendue n'est pas donnée → « Medium M1 2800×2070 existe en 6, 10, 12, 16, 19, 22, 30 mm : précise l'épaisseur attendue » ;
-  - l'épaisseur donnée ne correspond pas à l'article choisi → « L'article choisi fait 19 mm, tu as demandé 12 mm ».
-  Le refus est placé dans la base, donc il vaut aussi pour le remplacement d'un matériau par un autre, et il arrive dès l'aperçu, avant toute confirmation.
-- **Aperçu** : chaque matériau ajouté ou remplacé est listé avec l'épaisseur retenue.
-- **Hypothèse** : Claude peut marquer l'épaisseur comme supposée ; une phrase « Épaisseur supposée : Medium M1 19 mm (objet 2.1) » est alors ajoutée à la note « À relire » par le circuit de note existant.
-- Les consignes du connecteur et les descriptions des deux outils sont mises à jour. Les ajouts faits par une personne dans l'éditeur ne sont pas concernés par ce refus.
+Feuille renommée **« Fournitures »** (Excel) et nouvelle section **« Fournitures par objet »** en fin de PDF, groupée par objet dans l'ordre du devis :
 
-## 4. Alerte dans l'éditeur
+| N° | Objet | Catégorie | Désignation | Fournisseur | Réf | Unité | Ép. | Long. | Larg. | Quantité | Inclus |
+|---|---|---|---|---|---|---|---|---|---|---|---|
 
-- Pastille discrète « épaisseur à vérifier » sur une ligne quand : le produit existe en plusieurs épaisseurs, la ligne a été ajoutée par Claude, personne ne l'a encore vérifiée, et le devis est encore modifiable.
-- Elle disparaît quand quelqu'un clique « Vérifié » sur la ligne, ou remplace le matériau.
-- Pour les nouvelles lignes : pas de pastille si Claude a donné une épaisseur attendue sans la déclarer supposée ; pastille si elle est supposée.
-- Pour les lignes déjà en base : voir « À trancher », car l'auteur réel n'est pas enregistré ligne par ligne.
+- Catégorie : Matériau / Achat / Sous-traitance / Location. Dans chaque objet : matériaux d'abord, puis achats, sous-traitance, location.
+- Dimensions et fournisseur : repris pour les matériaux du catalogue. Les achats, sous-traitances et locations n'ont ni champ fournisseur ni champ dimensions en base : colonnes à « — » (le fournisseur est souvent déjà écrit dans la désignation). Ajouter ces champs demanderait une migration : hors lot, voir « Idées facultatives ».
+- La fenêtre affiche le décompte par catégorie et le nombre de lignes écartées, avec leur motif.
 
-## 5. Tests et vérification
+## 3. Aucun prix
 
-- Base jetable, données fictives : reprise (empreinte inchangée), ajout avec et sans épaisseur, produit à épaisseur unique, article sans épaisseur, hors catalogue, remplacement, nouvelle version, refus et messages, note « À relire », pastille posée puis levée.
-- Non-régressions rejouées : calcul des totaux, devis séparés, déplacement, refus après signature, retour en brouillon, reprise en fabrication.
-- Tests des règles d'affichage (aucun « null », champs partiels) et des outils de Claude.
-- Navigateur sur banc fictif à 1366 et 390 px, avec captures : éditeur, recherche, pastille. À 390 px la ligne de dimensions passe à la ligne sans rien couper.
+- Aucune colonne de prix d'achat, forfait, prix de vente, coefficient ou marge. Le calcul n'utilise le prix de vente que pour connaître son signe (ligne négative), jamais pour l'afficher.
+- **Point trouvé en base** : certaines désignations contiennent elles-mêmes un montant (« Vernis (matière) – 15 €/m² », « nuit d'hôtel ≈ £150 », « achat 10 €/m² au lieu de… »). L'export retire de la désignation tout fragment chiffré en €/£ et les mentions « prix à confirmer ». La désignation en base n'est pas modifiée.
+- Le contrôle automatique existant (aucune cellule ne parle de prix, coût, marge…) est conservé et adapté : le mot « Achat » est autorisé uniquement comme valeur de la colonne Catégorie.
+
+## 4. Règle de tri (valeurs réelles en base)
+
+Il n'existe que 4 catégories et 4 clés de forfait.
+
+| Catégorie / clé | Lignes | Décision |
+|---|---|---|
+| `achat` | 1 019 | **Dedans**, sauf exclusions ci-dessous |
+| `sous_traitance` | 103 | **Dedans**, sauf exclusions ci-dessous |
+| `location` | 24 | **Dedans** (y compris « livraison + reprise nacelle ») |
+| `forfait` / `repas` | 216 | Dehors |
+| `forfait` / `frais_horaire` | 239 | Dehors |
+| `forfait` / `coursier_22m3` | 250 | Dehors (transport facturé) |
+| `forfait` / `semi_remorque` | 136 | Dehors (transport facturé) |
+| `forfait` sans clé | 386 | Dehors par défaut (stockage mensuel, PU BPU, délais serrés, majoration de nuit, coefficient, régularisation, montage/démontage, plus/moins-value…) — voir décision A |
+
+Exclusions appliquées à tout, dans cet ordre :
+1. ligne ou objet à la corbeille ;
+2. quantité à 0 (17 achats concernés, plus les forfaits) ;
+3. montant négatif (18 lignes : régularisations, moins-values, « ligne libre ») ;
+4. désignation vide ou « Ligne libre » ;
+5. dans `achat` et `sous_traitance`, lignes purement financières ou de déplacement, repérées par la désignation ou l'unité : train, hôtel, hébergement, repas, indemnités, parking, frais techniques, frais horaires, plus-value, moins-value, régularisation, provision, formalités douanières, semi-remorque, camion, coursier, transport ; unités nuit, nuitée, chambre-nuit, repas, pers., AR, vacation. Environ 30 lignes.
+
+**Décisions à prendre par Gabin**
+- **A. Forfaits sans clé décrivant de la matière** (environ 30 lignes : « Papier peint imprimable M1, colle », « Liste de matière bois, quincaillerie », « Fournitures, finitions et mise au point », « Rouleau moquette », « Location 12 praticables »). Recommandation : les reprendre en catégorie Achat quand la désignation contient un mot de matière (liste de matière, fournitures, matériel, papier peint, moquette, peinture, location), les autres restent dehors. Alternative : tout forfait dehors, sans exception.
+- **B. « Budget matériaux »** (environ 50 lignes en achat, souvent avec le détail entre parenthèses : « châssis bois, MDF 6 mm… »). Recommandation : dedans, car c'est souvent la seule trace des matières de l'objet ; quantité affichée telle quelle.
+- **C. Transport** : exclu partout sauf dans les locations (livraison de nacelle). À confirmer.
+
+## 5. Options non retenues
+
+Même règle que les heures : les lignes d'une option non incluse restent listées, avec « non (option) » dans la colonne Inclus, et ne comptent pas dans les décomptes de la synthèse. Cette colonne n'existe pas aujourd'hui sur la feuille Matériaux : elle est ajoutée pour toutes les lignes.
+
+## 6. Vérifications
+
+- Tests automatiques de la règle : un cas par ligne du tableau ci-dessus, par exclusion, option non retenue, désignation avec montant, et contrôle « aucun prix ».
+- Lecture seule sur des devis réels qui mélangent tout : **9505-R1** (7 matériaux, 6 achats, 2 sous-traitances, 1 location), 9472-R1 et 9591-R2 (aucun matériau catalogue : liste vide aujourd'hui). Comparaison ligne à ligne avec la base, sans rien écrire.
+- Fenêtre à 1366 et 390 px, Excel ouvert, PDF généré et aperçu d'impression A4 ; captures sur données fictives.
+- Vérifié avec un compte sans droit sur les coûts : même liste, même tri.
 
 ## Détails techniques
 
-Migration proposée dans `docs/propositions/devis-materiaux-dimensions-a-approuver.sql`, SHA-256 fourni.
+- Règle dans un module pur partagé (`src/lib/devis/fournitures-equipe.ts`) : classement, exclusions, nettoyage des désignations ; utilisé par `export-equipe.ts` (Excel) et par la section PDF dans `pdf-client.ts` (option `equipe`).
+- `lireDonneesEquipe` transmet en plus `categorie`, `forfait_cle` et le signe du prix de vente des lignes libres ; première étape : confirmer que `devis_lire` renvoie ces trois champs à un compte sans `devis.couts`. Si ce n'est pas le cas, une migration serait à montrer avant tout.
+- `LibreEquipe` étendu ; feuille `materiaux` → `fournitures` dans `ResultatEquipe` ; `nb_materiaux` complété par un décompte par catégorie et `nb_ecartes`.
+- Indépendant de la migration « dimensions des matériaux », toujours en attente d'accord : les colonnes de dimensions restent vides tant qu'elle n'est pas appliquée.
+- Règle ajoutée à `AGENTS.md` et décision enregistrée en mémoire une fois A, B, C tranchées.
 
-Partie additive :
-- `devis_materiaux` : `epaisseur_mm`, `longueur_mm`, `largeur_mm` (numeric, nullable), `ajoute_par_mcp` (boolean, défaut false), `epaisseur_supposee` (boolean, défaut false), `epaisseur_verifiee_le` / `epaisseur_verifiee_par` (nullable).
-- Reprise : `UPDATE … FROM materiaux_catalogue` sur `materiau_id`, déclencheurs de garde suspendus le temps de la reprise puis réactivés (contrôle `tgenabled`), sans toucher `devis.updated_at`.
-- Nouvelles fonctions : `materiaux_epaisseurs_disponibles(ids uuid[])` (liste des épaisseurs du même `produit_norm` + format, sans prix) et `devis_materiau_epaisseur_verifier(id)` (passe par `devis_assert_ecriture`).
+## Idées facultatives (hors lot)
 
-Partie non additive (fonctions redéfinies depuis leur définition relue, corps complet) :
-- `devis_materiau_enregistrer` : copie des trois dimensions, désignation avec épaisseur si plusieurs existent, `ajoute_par_mcp := mcp_dispatch_actif()`, refus si dispatch Claude sans `epaisseur_mm` ou en désaccord, lecture de `epaisseur_supposee`.
-- `devis_copier_sous_arbre` : copie des nouvelles colonnes.
-- `devis_remplir_lot` : transmet `epaisseur_mm` / `epaisseur_supposee` lors d'un remplacement de matériau (allow-list `c_mat`).
-- `devis_lire` renvoie déjà toute la ligne (`to_jsonb`) : pas de changement. `materiaux_rechercher` garde sa signature (pas de DROP).
-
-Code :
-- `src/lib/devis/materiaux-dimensions.ts` (règle pure d'affichage + tests), `ObjetPanel.tsx`, `MateriauxRecherche.tsx`, `MateriauAjoutDialog.tsx`, `export-equipe.ts`.
-- `src/lib/mcp/devis.ts` (schéma matériau, sortie de recherche, aperçu, note), descriptions de `materiaux_rechercher` / `devis_remplir`, consignes dans `index.ts`, manifest régénéré, tests SQL et outils.
-- L'éditeur vérifie la présence des nouvelles colonnes avant d'afficher la pastille et le bouton « Vérifié » : une publication avant la migration reste sans effet visible.
-
-## À trancher
-
-1. **Pastille sur les lignes déjà en base.** Je recommande de marquer « ajoutée par Claude » les lignes créées au même instant qu'un remplissage journalisé de Claude sur ce devis, et de n'afficher la pastille que sur les devis encore en brouillon. Je te donnerai le nombre exact de lignes concernées avant application. Autre choix : ne rien marquer dans l'existant, pastille seulement pour les ajouts à venir.
-2. **Désignation des lignes existantes.** Je recommande de ne pas les réécrire. Autre choix : ajouter l'épaisseur dans la désignation des seuls devis en brouillon (aucun montant touché).
-
-## Idées en option
-
-- Saisie manuelle de l'épaisseur et du format sur les 141 lignes hors catalogue.
-- Contrôle non bloquant à la finalisation : « 3 épaisseurs à vérifier ».
+- Champs fournisseur et dimensions sur les achats / sous-traitances / locations (migration additive).
+- Même liste dans l'outil de lecture du connecteur Claude.
