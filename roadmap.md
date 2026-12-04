@@ -397,7 +397,13 @@
 - [x] Accord de Gabin sur le plan (pastille en brouillon seulement, désignations existantes non réécrites).
 - [x] Migration écrite et essayée sur base jetable : docs/propositions/devis-materiaux-dimensions-a-approuver.sql (non appliquée).
 - [x] Écran, export interne et outils Claude préparés ; sans effet visible tant que la migration n'est pas appliquée.
-- [ ] En attente de l'accord de Gabin sur la migration, puis application à l'identique, relevé avant / après et publication par Gabin.
+- [x] Accord de Gabin (04/12, avec les 5 écarts) : dernier essai jetable réussi, migration 0184 appliquée ; 1 576 lignes, empreintes prix / quantités / coefficients / désignations / notes inchangées ; 1 033 lignes avec dimensions, 70 pastilles sur 24 brouillons.
+- [ ] Publication par Gabin, puis recette de l'éditeur et d'un remplissage de Claude avec un vrai compte.
+
+## Version équipe : achats, sous-traitance et location dans la liste des fournitures — 4 décembre
+- [x] État des lieux et plan rédigés (.lovable/plan.md), aucune migration nécessaire.
+- [ ] En attente de Gabin : forfaits sans clé décrivant de la matière (A), lignes « Budget matériaux » (B), transport (C).
+- [ ] Puis : règle de tri partagée, feuille Excel « Fournitures », section PDF, tests, lecture seule sur 9505-R1 / 9472-R1 / 9591-R2, rendu 1366 / 390 et impression.
 
 ## Connecteur Claude : passage en « perdu » — 4 décembre
 - [x] Outil mettre_a_jour_opportunite : statut perdu avec motif obligatoire, aperçu puis confirmation, refus si devis signé, hors phase opportunité ou hors conversation ; gagné reste réservé à l'application.

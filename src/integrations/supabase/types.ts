@@ -3439,14 +3439,21 @@ export type Database = {
       devis_materiaux: {
         Row: {
           aide_conversion: Json | null
+          ajoute_par_mcp: boolean
           coefficient: number
           created_at: string
           created_by: string | null
           date_tarif: string | null
           designation: string
+          epaisseur_mm: number | null
+          epaisseur_supposee: boolean
+          epaisseur_verifiee_le: string | null
+          epaisseur_verifiee_par: string | null
           fournisseur: string | null
           id: string
+          largeur_mm: number | null
           ligne_id: string
+          longueur_mm: number | null
           materiau_id: string | null
           ordre: number
           prix_achat: number
@@ -3459,14 +3466,21 @@ export type Database = {
         ComputedFields: never
         Insert: {
           aide_conversion?: Json | null
+          ajoute_par_mcp?: boolean
           coefficient?: number
           created_at?: string
           created_by?: string | null
           date_tarif?: string | null
           designation: string
+          epaisseur_mm?: number | null
+          epaisseur_supposee?: boolean
+          epaisseur_verifiee_le?: string | null
+          epaisseur_verifiee_par?: string | null
           fournisseur?: string | null
           id?: string
+          largeur_mm?: number | null
           ligne_id: string
+          longueur_mm?: number | null
           materiau_id?: string | null
           ordre?: number
           prix_achat?: number
@@ -3478,14 +3492,21 @@ export type Database = {
         }
         Update: {
           aide_conversion?: Json | null
+          ajoute_par_mcp?: boolean
           coefficient?: number
           created_at?: string
           created_by?: string | null
           date_tarif?: string | null
           designation?: string
+          epaisseur_mm?: number | null
+          epaisseur_supposee?: boolean
+          epaisseur_verifiee_le?: string | null
+          epaisseur_verifiee_par?: string | null
           fournisseur?: string | null
           id?: string
+          largeur_mm?: number | null
           ligne_id?: string
+          longueur_mm?: number | null
           materiau_id?: string | null
           ordre?: number
           prix_achat?: number
@@ -10950,6 +10971,10 @@ export type Database = {
         Args: { _ligne_id: string; _m: Json }
         Returns: string
       }
+      devis_materiau_epaisseur_verifier: {
+        Args: { _devis_materiau_id: string }
+        Returns: undefined
+      }
       devis_materiau_maj_prix: {
         Args: { _devis_materiau_id: string }
         Returns: undefined
@@ -12131,6 +12156,23 @@ export type Database = {
         Args: { _limit?: number; _offset?: number }
         Returns: Json
       }
+      materiaux_epaisseurs_disponibles: {
+        Args: { _ids: string[] }
+        Returns: {
+          epaisseur_mm: number
+          epaisseurs: number[]
+          format_texte: string
+          id: string
+          largeur_mm: number
+          longueur_mm: number
+          produit: string
+          unite: string
+        }[]
+      }
+      materiaux_epaisseurs_du_produit: {
+        Args: { _materiau_id: string }
+        Returns: number[]
+      }
       materiaux_fournisseurs_stats: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -12156,6 +12198,7 @@ export type Database = {
         Args: { _import_id: string }
         Returns: number
       }
+      materiaux_mm_texte: { Args: { _n: number }; Returns: string }
       materiaux_norm: { Args: { t: string }; Returns: string }
       materiaux_propositions_lister: {
         Args: { _limit?: number; _offset?: number; _statut?: string }
