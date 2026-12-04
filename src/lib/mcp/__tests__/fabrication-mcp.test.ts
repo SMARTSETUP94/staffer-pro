@@ -329,7 +329,7 @@ describe("fabrication_piece_modifier : aperçu puis confirmation", () => {
     const hash = await argumentsHash(args);
     const b = pieceDb({ piece: { version_liste: 5 }, conf: { arguments_hash: hash, executed_at: null, result: null }, execute: { error: "Confirmation invalide ou arguments modifiés", statut: "refused" } });
     const r = await runFabricationPiece(b.context, { ...args, confirmation_id: C });
-    expect(r.isError).toBe(true); expect(lu(r).error).toMatch(/a changé depuis l'aperçu.*nouvel aperçu/);
+    expect("isError" in r && r.isError).toBe(true); expect(lu(r).error).toMatch(/a changé depuis l'aperçu.*nouvel aperçu/);
     const c = pieceDb({ conf: { arguments_hash: hash, executed_at: null, result: null }, execute: { error: "Pièce modifiée depuis l'aperçu : demander un nouvel aperçu", statut: "refused" } });
     expect(lu(await runFabricationPiece(c.context, { ...args, confirmation_id: C })).error).toMatch(/nouvel aperçu/);
     // arguments réellement différents : le message de la base est conservé
@@ -345,7 +345,7 @@ describe("fabrication_piece_modifier : aperçu puis confirmation", () => {
   it("refus journalisés : pièce d'un autre chantier, droit refusé, métier terminé retiré, rien à changer, périmètre", async () => {
     const a = pieceDb({ piece: null });
     const r1 = await runFabricationPiece(a.context, args);
-    expect(r1.isError).toBe(true); expect(lu(r1).error).toMatch(/absente de ce chantier/);
+    expect("isError" in r1 && r1.isError).toBe(true); expect(lu(r1).error).toMatch(/absente de ce chantier/);
     expect(a.audits[0]).toMatchObject({ tool: "fabrication_piece_modifier", statut: "refused", arguments: { etape: "lecture de la pièce" } });
     expect(a.appels.some(x => x.nom === "mcp_write_preview")).toBe(false);
     const b = pieceDb({ droit: { data: null, error: { code: "42501", message: "x" } } });
