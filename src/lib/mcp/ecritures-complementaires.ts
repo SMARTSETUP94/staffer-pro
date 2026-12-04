@@ -33,7 +33,7 @@ export function documentsWriteEnabled(c: McpAppContext) {
 }
 export const complementEnabled = (c: McpAppContext, name: ComplementName) => name === "documents_affaire_televerser" ? documentsWriteEnabled(c) : devisWriteEnabled(c);
 
-async function snapshotAffaire(c: McpAppContext, affaireId: string) {
+export async function snapshotAffaire(c: McpAppContext, affaireId: string) {
   const a = await c.db.from("affaires").select("id,numero,nom,updated_at").eq("id", affaireId).is("archived_at", null).maybeSingle();
   if (a.error || !a.data) throw new ToolError("Affaire introuvable ou accès refusé");
   return a.data as { id: string; numero: string | null; nom: string | null; updated_at: string };
