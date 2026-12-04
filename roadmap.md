@@ -423,3 +423,7 @@
 
 ## Numérotation XXXX-YY-RN des devis d'une affaire — 4 décembre 18:29
 - [ ] Plan rédigé (.lovable/plan.md), cinq décisions à valider par Gabin avant tout code.
+
+## Outil Claude « modifier une pièce » — 4 décembre 23:47
+- [x] Migration 0185 appliquée après essai jetable, identique à la proposition (SHA-256 810b159f…) ; les trois fonctions n'avaient pas changé depuis la lecture ; pièces, métiers et journal inchangés.
+- [ ] Publication puis contrôle des 49 outils en production ; premier appel réel par Claude à constater par Gabin.

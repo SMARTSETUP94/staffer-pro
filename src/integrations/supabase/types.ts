@@ -12292,6 +12292,10 @@ export type Database = {
         Returns: undefined
       }
       mcp_fabrication_ouvert: { Args: { _action: string }; Returns: boolean }
+      mcp_fabrication_piece_modifier: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
       mcp_fabrication_plan_rattacher: {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json

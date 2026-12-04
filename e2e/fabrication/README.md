@@ -49,3 +49,8 @@ Le relais SSE de production est utilisé, mais ses abonnements Cloud sont rempla
 ## Tous les métiers sur chaque tablette
 
 `python3 e2e/fabrication/tous-metiers-isole.py` (banc redémarré) : la proposition `docs/propositions/ecran-tous-metiers-a-approuver.sql` est exécutée telle quelle. Deux navigateurs ouvrent le même lien permanent d'un poste « Peinture » : l'un passe en Menuiserie, l'autre reste en Peinture, chacun valide une pièce, puis le journal est relu (poste et métier). L'onglet « Tous », la confirmation par pastille, le téléphone 390 px, l'aperçu et le réglage « Métier par défaut » sont parcourus. Le transport Realtime Cloud et les droits Cloud ne sont pas exercés.
+
+## Outil Claude « modifier une pièce » (04/12)
+
+- Proposition `docs/propositions/mcp-fabrication-piece-modifier-a-approuver.sql`, appliquée telle quelle en 0185 le 04/12 après accord de Gabin (même SHA-256). `. e2e/devis/monter-jetable.sh ; nouvelle pm1 ; $P -d pm1 -v ON_ERROR_STOP=1 -f e2e/fabrication/mcp-piece-modifier-jetable.sql` : les trois fonctions redéfinies ne diffèrent de la production que par le nom du nouvel outil, fonctions du bureau inchangées, 17 refus et 4 écritures sur données fictives.
+- Limites : identité et jeton simulés ; droits d'accès par table non exercés ; aucun appel par un vrai client Claude.
