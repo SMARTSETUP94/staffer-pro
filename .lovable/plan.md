@@ -104,5 +104,5 @@ XXXX - YY - RN
 
 ## En attente par ailleurs
 
-- Export « version équipe » avec achats, sous-traitance et location : plan déjà remis, trois choix A/B/C toujours à confirmer.
+- Export « version équipe » avec achats, sous-traitance et location : codé et vérifié le 04/12, non publié.
 - Outil Claude `fabrication_piece_modifier` : migration proposée, accord attendu.
