@@ -25,9 +25,12 @@ export const opportunitePatch = z.object({
   intitule: text.optional(), description: nullableText, lieu: nullableText, date_montage: nullableDate, date_demontage: nullableDate,
   date_evenement: nullableDate, date_evenement_fin: nullableDate, date_pat: nullableDate, date_visite_technique: nullableDate, typologie_future: typologie.nullable().optional(),
   ca_estime_ht: z.number().nonnegative().nullable().optional(), charge_affaires_id: uuid.nullable().optional(),
-  statut: z.enum(["presque_gagne", "a_l_etude", "en_attente"]).optional().describe("presque_gagne = accord de principe du client, budget validé oralement, en attente du bon de commande ou de la signature. a_l_etude = étude/repérage en cours, un concepteur-dessinateur doit être affecté (penser à date_visite_technique)."), motif: note.optional(),
+  statut: z.enum(["presque_gagne", "a_l_etude", "en_attente", "perdu"]).optional().describe("perdu = clôture en perdu, uniquement sur demande explicite de l'utilisateur dans la conversation, avec motif obligatoire et mode « conversation » ; refusé si un devis est signé ; les devis encore ouverts passent en Refusé. gagné n'est jamais modifiable ici. presque_gagne = accord de principe du client, budget validé oralement, en attente du bon de commande ou de la signature. a_l_etude = étude/repérage en cours, un concepteur-dessinateur doit être affecté (penser à date_visite_technique)."), motif: note.optional(),
   prochaine_action: note.optional(), echeance: nullableDate, jalon: z.enum(["qualification", "devis_envoye", "negociation"]).optional(),
-}).strict().refine(p => Object.keys(p).length > 0, "Modification vide").refine(p => p.statut !== "en_attente" || Boolean(p.motif), "Motif obligatoire pour en attente");
+}).strict().refine(p => Object.keys(p).length > 0, "Modification vide").refine(p => p.statut !== "en_attente" || Boolean(p.motif), "Motif obligatoire pour en attente")
+  .refine(p => p.statut !== "perdu" || Boolean(p.motif), "Motif obligatoire pour clore en perdu")
+  .refine(p => p.statut !== "perdu" || (p.motif ?? "").length <= 1900, "Motif de perte : 1900 caractères maximum")
+  .refine(p => p.statut !== "perdu" || (p.prochaine_action === undefined && p.jalon === undefined && p.echeance == null), "Pas de prochaine action, d'échéance ni de jalon avec un passage en perdu");
 export const etapePatchShape = {
   type: z.enum(ETAPE_TYPES).optional(), sens: z.enum(["aller", "retour"]).nullable().optional(),
   date_debut: dateSchema.optional(), date_fin: nullableDate, heure_debut: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(), heure_fin: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
@@ -45,7 +48,7 @@ export const writeSchemas = {
     email_ids: z.array(uuid).min(1).max(20).optional().describe("Demandes devis en attente à rattacher à l’opportunité créée (mêmes règles que traiter_demande)."), cle_externe: z.string().min(1).max(255).optional(), ...confirmationSchema,
   },
   ajouter_action_opportunite: { ...affaireReference, type: z.enum(["email_envoye", "email_recu", "rdv_planifie", "rdv_realise", "relance_tel", "relance_email", "relance_autre", "note_interne", "devis_envoye", "echantillon_presente", "autre"]), note, echeance: dateSchema.optional(), ...confirmationSchema },
-  mettre_a_jour_opportunite: { ...affaireReference, champs: opportunitePatch, ...confirmationSchema },
+  mettre_a_jour_opportunite: { ...affaireReference, champs: opportunitePatch, mode: z.enum(["conversation", "autonomie"]).optional().describe("Obligatoire pour statut perdu : « conversation » = l'utilisateur vient de désigner explicitement cette opportunité dans la conversation. « autonomie » (tâche planifiée, consigne donnée à l'avance) est refusé pour perdu."), ...confirmationSchema },
   modifier_chantier: { affaire_id: uuid.optional(), numero: z.string().regex(/^\d{4,5}$/).optional(), champs: chantierPatch, ...confirmationSchema },
   ajouter_note_chantier: { affaire_id: uuid, texte: z.string().trim().min(1).max(5000), ...confirmationSchema },
   creer_etape_logistique: {

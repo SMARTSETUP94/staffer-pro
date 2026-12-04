@@ -62,8 +62,13 @@ export async function prepareWrite(context: McpAppContext, tool: WriteName, args
       const extra: Record<string, unknown> = {};
       for (const key of ["prochaine_action", "echeance", "jalon", "motif"]) if (key in patch) { extra[key] = patch[key]; delete patch[key]; }
       for (const [source, target] of [["intitule", "nom"], ["description", "notes"], ["date_evenement", "date_evenement_debut"]]) if (source in patch) { patch[target] = patch[source]; delete patch[source]; }
-      if (tool === "mettre_a_jour_opportunite" && "statut" in patch) { const statutMap = { en_attente: "a_faire", a_l_etude: "a_l_etude", presque_gagne: "presque_gagne" } as const; patch.statut_opportunite = statutMap[patch.statut as keyof typeof statutMap]; delete patch.statut; if (args.champs && (args.champs as Record<string, unknown>).statut === "en_attente") warnings.push("En attente correspond au statut À faire existant ; le motif est ajouté au journal."); }
+      if (tool === "mettre_a_jour_opportunite" && "statut" in patch) { const statutMap = { en_attente: "a_faire", a_l_etude: "a_l_etude", presque_gagne: "presque_gagne", perdu: "perdu" } as const; patch.statut_opportunite = statutMap[patch.statut as keyof typeof statutMap]; delete patch.statut; if (args.champs && (args.champs as Record<string, unknown>).statut === "en_attente") warnings.push("En attente correspond au statut À faire existant ; le motif est ajouté au journal."); }
       payload = { patch, ...extra }; after = { ...before, ...patch, ...extra };
+      if (tool === "mettre_a_jour_opportunite" && patch.statut_opportunite === "perdu") {
+        const perte = await preparerPerdu(context, affaireId!, before, args.mode, confirming);
+        payload = { ...payload, mode: "conversation" }; warnings.push(...perte.warnings);
+        if (perte.aVerifier) after = { ...after, a_verifier: perte.aVerifier };
+      }
       if ("date_montage" in patch || "date_demontage" in patch) {
         const [stages, assignments] = await Promise.all([
           context.db.from("affaire_etapes_logistiques").select("id", { count: "exact", head: true }).eq("affaire_id", affaireId).neq("statut", "annule"),
@@ -128,6 +133,29 @@ export async function prepareWrite(context: McpAppContext, tool: WriteName, args
     if (data) { duplicates.push(data.result); warnings.push("Clé externe déjà utilisée : la confirmation renverra l’enregistrement existant sans création."); }
   }
   return { payload, before, after, affaireId, etapeId, snapshot, warnings, duplicates };
+}
+
+/** Garde-fous du passage en perdu : la base les rejoue sous verrou à la confirmation (mcp_dispatch_write). */
+async function preparerPerdu(context: McpAppContext, affaireId: string, before: Record<string, unknown>, mode: unknown, confirming: boolean) {
+  if (mode !== "conversation") throw new ToolError("Passage en perdu refusé en autonomie : uniquement sur demande explicite de l'utilisateur dans la conversation (mode « conversation »).");
+  if (["perdu", "gagne", "termine"].includes(String(before.statut_opportunite))) throw new ToolError("Opportunité déjà gagnée, perdue ou clôturée : aucun changement.");
+  if (confirming) return { warnings: [] as string[], aVerifier: null };
+  const devis = () => context.db.from("devis").select("id", { count: "exact", head: true }).eq("affaire_id", affaireId).eq("est_modele", false).is("supprime_le", null);
+  const [signes, ouverts, retenu] = await Promise.all([
+    devis().or("statut_redaction.eq.signe,and(redige_dans_staffing.eq.false,statut.eq.signe)"),
+    devis().eq("redige_dans_staffing", true).in("statut_redaction", ["brouillon", "a_valider", "valide", "transfere"]),
+    context.db.rpc("devis_retenu_pipeline", { _affaire_ids: [affaireId] }),
+  ]);
+  if (signes.error || ouverts.error || retenu.error) throw new ToolError("Vérification des devis indisponible");
+  if (signes.count) throw new ToolError("Un devis est signé sur cette opportunité : passage en perdu refusé.");
+  const d = ((retenu.data ?? []) as Array<{ numero: string | null; net_ht: number | null; source_montant: string | null }>)[0];
+  const warnings = ["L'opportunité passe en « Perdu » et reste dans le pipeline jusqu'à sa clôture manuelle dans l'application."];
+  if (ouverts.count) warnings.push(`${ouverts.count} devis encore ouvert(s) passeront automatiquement en « Refusé ».`);
+  return { warnings, aVerifier: {
+    numero: before.numero ?? null, intitule: before.nom ?? null, client: before.client ?? null,
+    montant_retenu_ht: d?.net_ht ?? before.ca_estime_ht ?? null, source_montant: d?.source_montant ?? (before.ca_estime_ht != null ? "estime" : null),
+    devis_retenu: d?.numero ?? null, statut_actuel: before.statut_opportunite ?? null,
+  } };
 }
 
 type Demande = { id: string; source_boite: string | null; statut: string; subject: string | null; from_name: string | null; from_email: string | null; received_at: string | null; conversation_id: string | null };

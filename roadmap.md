@@ -391,3 +391,12 @@
 - [x] Accord de Gabin : migration appliquée telle quelle le 02/12 (0181, même SHA-256) ; 206 devis, 157 familles « Principal », empreinte inchangée.
 - [ ] Publication par Gabin, puis recette des écrans réels avec un vrai compte.
 - [ ] Lot suivant (accepté en l'état par Gabin) : planning prévisionnel des opportunités et suivi des écarts ne lisent qu'un devis par affaire ; note « autres versions » lors d'un déplacement avec avenants.
+
+## Matériaux de devis : épaisseur et dimensions visibles — 4 décembre
+- [x] État des lieux et plan rédigés (.lovable/plan.md).
+- [ ] En attente de l'accord de Gabin sur le plan et ses deux points à trancher, puis migration montrée avant application.
+
+## Connecteur Claude : passage en « perdu » — 4 décembre
+- [x] Outil mettre_a_jour_opportunite : statut perdu avec motif obligatoire, aperçu puis confirmation, refus si devis signé, hors phase opportunité ou hors conversation ; gagné reste réservé à l'application.
+- [x] Essai sur base jetable (16 contrôles), migration 0183 appliquée, description, consignes, documentation, manifest (version 2.7.0).
+- [ ] Publication, puis premier essai réel par Gabin depuis Claude (non exercé avec un vrai jeton).

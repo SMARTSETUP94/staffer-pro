@@ -45,7 +45,7 @@ Les neuf outils v1 et leur limite de débit sont conservés. Les outils d’écr
 |---|---|
 | creer_opportunite | Client existant ou création explicitement autorisée avec `creer_client=true`, code 9XXX atomique, contact/source facultatifs |
 | ajouter_action_opportunite | Action du journal commercial et échéance |
-| mettre_a_jour_opportunite | Champs commerciaux autorisés, prochaine action, jalon existant, perdu/en attente avec motif ; jamais signature |
+| mettre_a_jour_opportunite | Champs commerciaux autorisés, prochaine action, jalon existant, en attente avec motif ; passage en perdu sur demande explicite de l’utilisateur dans la conversation (`statut: perdu`, `motif` obligatoire, `mode: conversation`), refusé en autonomie, si un devis est signé ou si l’affaire n’est plus une opportunité ; note « Clôturée perdue via Claude (MCP) – motif : … » dans l’historique ; jamais gagné ni signature |
 | modifier_chantier | Dates, lieu, contact site, responsables, statut, informations montage et notes |
 | ajouter_note_chantier | Discussion existante du chantier |
 | creer_etape_logistique | Étape manuelle et véhicule facultatif |
