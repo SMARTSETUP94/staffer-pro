@@ -425,8 +425,9 @@
 - [x] Plan validé par Gabin le 05/12, options recommandées retenues (principaux inchangés, séparés au numéro actuel de l'affaire, 9613/9614 rendus, déplacement renuméroté, rang 2 chiffres puis 3).
 - [x] Étape 1 (vérifications en lecture seule), proposition `docs/propositions/devis-numerotation-a-approuver.sql`, essai jetable et relevé avant / après (`docs/compte-rendu-numerotation-devis.md`), écrans et outils Claude (manifeste 2.10.0) codés sans dépendre de la migration.
 - [x] Accord de Gabin le 05/12 : migration 0186 appliquée à l'identique (seul le saut de ligne final diffère) après dernier essai jetable ; relevé réel avant / après identique à l'essai (7 devis renumérotés, 5 notes, prochaine opportunité 9613, protections 12/12).
-- [ ] Décision de Gabin : déplacer un devis révisé est refusé aujourd'hui par le garde-fou « Devis remplacé : lecture seule » (déjà le cas avant ce lot).
-- [ ] Non vérifié : fenêtre de déplacement et liste globale dans le navigateur avec la nouvelle numérotation (compilées et testées par leurs règles seulement).
+- [x] Publié le 05/12 ; production contrôlée avec une connexion temporaire au nom de Gabin (retirée) : version 2.10.0, 49 outils, recherche par ancien numéro (9610-R2, 9613-R1), 9542-R2 inchangé ; liste des devis vérifiée à 1 366 et 390 px.
+- [ ] Correction « déplacer un devis déjà révisé » : proposition `docs/propositions/devis-deplacer-revise-a-approuver.sql` (SHA-256 05fdec58…77fb), essai jetable passé (29 contrôles, 13 refus + non-régressions). NON appliquée : accord de Gabin attendu. 25 familles réelles concernées.
+- [ ] Non vérifié : fenêtre de déplacement dans le navigateur avec la nouvelle numérotation (aucun déplacement réel fait).
 
 ## Outil Claude « modifier une pièce » — 4 décembre 23:47
 - [x] Migration 0185 appliquée après essai jetable, identique à la proposition (SHA-256 810b159f…) ; les trois fonctions n'avaient pas changé depuis la lecture ; pièces, métiers et journal inchangés.

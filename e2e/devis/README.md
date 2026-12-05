@@ -60,3 +60,9 @@ Limites : les droits d'accès par table (RLS) ne sont pas exercés ; l'identité
 - Banc navigateur : `bash e2e/devis/banc-separes.sh` (charge désormais la proposition de numérotation), puis `python3 e2e/devis/parcours-numerotation.py` (1 366 et 390 px).
 - Limite connue du banc local : `statuts-jetable.sql` s'arrête sur la contrainte de format du numéro ProGBat, mal reprise dans la structure locale ; sans rapport avec cette proposition.
 - Relevé réel : `e2e/devis/releve-numerotation.sql` (une seule requête en lecture seule, jouée avant et après sur la base réelle et sur la copie jetable).
+
+## Déplacer un devis déjà révisé (05/12)
+
+- Proposition `docs/propositions/devis-deplacer-revise-a-approuver.sql` (non appliquée, accord de Gabin attendu). `. e2e/devis/monter-jetable.sh ; nouvelle r1 ; $P -d r1 -v ON_ERROR_STOP=1 -f e2e/devis/deplacer-revise-jetable.sql` : le script constate le refus actuel, charge la proposition au milieu, puis joue 29 contrôles et 13 refus attendus (famille de 3 révisions et son option révisée déplacées, devis remplacés inchangés hors champs du déplacement, lecture seule conservée pour tout le reste, droits, devis signé révisé avec fabrication, protections 12/12).
+- Non-régressions avec la proposition chargée : numérotation (49, le refus constaté disparaît), déplacement (74), signé → refusé (50), devis séparés (81).
+- Limites : droits d'accès par table (RLS) non exercés ; identité simulée ; fenêtre de déplacement non rejouée dans le navigateur (aucun changement d'écran).

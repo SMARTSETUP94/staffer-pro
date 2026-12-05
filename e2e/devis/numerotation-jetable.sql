@@ -101,13 +101,18 @@ SELECT pg_temp.egal('note à l''arrivée', (SELECT count(*) FROM public.opportun
 -- 6b. le rang 3 quitté par 9702 n'est pas redonné
 SELECT public.devis_creer_separe(:'o2','lot',NULL,'Lot fictif régie') AS l5 \gset
 SELECT pg_temp.egal('rang quitté jamais redonné', pg_temp.num(:'l5'), '9702-04-R1');
--- 6c. LIMITE DÉJÀ PRÉSENTE AVANT CETTE PROPOSITION (non modifiée ici) : une famille qui contient une révision « remplacée » ne se déplace pas,
---     le garde-fou « Devis remplacé : lecture seule » l'arrête. L'essai le constate, puis met les deux anciennes révisions à « refusé » pour la suite.
+-- 6c. Une famille qui contient une révision « remplacée » : refusée par le garde-fou « Devis remplacé : lecture seule » tant que la
+--     correction docs/propositions/devis-deplacer-revise-a-approuver.sql n'est pas chargée (l'essai met alors les deux anciennes
+--     révisions à « refusé » pour la suite) ; avec la correction, la famille se déplace telle quelle.
+SELECT (pg_get_functiondef('public.guard_devis_staffing_direct_write'::regproc) LIKE '%app.devis_deplacement%') AS corrige \gset
+\if :corrige
+\else
 SELECT pg_temp.refuse_avec(format('SELECT public.devis_deplacer(%L,%L,%L)',:'h3',:'o3','regroupement'), 'Devis remplacé : lecture seule');
 SELECT pg_temp.egal('refus sans effet', pg_temp.nums(:'o2'), '9702-R1 9702-R2 9702-R3 9702-02-R1 9702-04-R1');
 SET session_replication_role = replica;
 UPDATE public.devis SET statut_redaction='refuse' WHERE id IN (:'h1',:'h2');
 SET session_replication_role = DEFAULT;
+\endif
 -- un principal avec ses 3 révisions et son option, vers 9703 qui a déjà un devis
 SELECT public.devis_deplacer(:'h3',:'o3','regroupement') AS r2 \gset
 SELECT pg_temp.egal('famille entière renumérotée', pg_temp.nums(:'o3'), '9703-01-R1 9703-02-R1 9703-02-R2 9703-02-R3 9703-03-R1');
