@@ -426,4 +426,5 @@
 
 ## Outil Claude « modifier une pièce » — 4 décembre 23:47
 - [x] Migration 0185 appliquée après essai jetable, identique à la proposition (SHA-256 810b159f…) ; les trois fonctions n'avaient pas changé depuis la lecture ; pièces, métiers et journal inchangés.
-- [ ] Publication puis contrôle des 49 outils en production ; premier appel réel par Claude à constater par Gabin.
+- [x] Publié le 4/12 à 23:57 UTC ; production contrôlée avec une connexion temporaire (retirée) : version 2.9.0, 49 outils, fabrication_piece_modifier présent.
+- [ ] Premier appel réel de l'outil par Claude : à constater par Gabin (reconnecter le connecteur, nouvelle conversation).
