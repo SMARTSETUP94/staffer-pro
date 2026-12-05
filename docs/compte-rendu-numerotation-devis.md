@@ -73,3 +73,11 @@ devis séparés : 4130 → 4130-02-R1 [lot, brouillon] ; 6061 → 6061-02-R1 [lo
 ## Constat hors périmètre (déjà présent aujourd'hui, non modifié)
 
 Une famille de devis qui contient une révision « Remplacé » ne peut pas être déplacée vers une autre affaire : le garde-fou « Devis remplacé : lecture seule » arrête l'opération. Presque tout devis révisé est donc concerné. L'essai le constate (refus sans effet) ; la correction demande de modifier ce garde-fou et attend une décision.
+
+## Application réelle (05/12/2026, accord de Gabin)
+
+- Avant d'appliquer : empreinte du fichier identique (0e0c414e…3989) ; les 7 devis séparés toujours ni envoyés ni signés, sans numéro ProGBat ni Pennylane ; aucune migration depuis la préparation.
+- Dernier essai jetable : 50 contrôles + 4 refus (numérotation), 74 (déplacement), 50 (signé → refusé), 81 (devis séparés) ; copie des devis réels : mêmes différences que ci-dessus.
+- Migration `0186_devis_numerotation.sql` : même contenu que la proposition, seul le saut de ligne final diffère.
+- Relevé réel (`e2e/devis/releve-numerotation.sql`), avant → après : 231 devis, 173 familles, 167 affaires, statuts, types, total 2 649 940,08, empreinte des devis hors numéro (a9ccb7c3…), des numéros principaux (c3e5c507…), des familles (201a4f92…), des affaires (5ec2e41d…), des notes existantes (d3ec40f7…) et dernière date de modification (04/12 17:47:13 UTC) : identiques. Changent : notes 657 → 662 (5 notes au nom de Gabin), prochaine opportunité 9615 → 9613, les 7 numéros. Protections des devis 12 / 12 actives.
+- Rangs : 167 au rang 01, 5 au rang 02, 1 au rang 03. Recherche : 9610-R2 → 9542-02-R2, 9613-R1 → 9612-02-R1, 9542-01-R2 et 9542-R2 → 9542-R2.

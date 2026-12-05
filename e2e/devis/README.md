@@ -54,8 +54,9 @@ Limites : les droits d'accès par table (RLS) ne sont pas exercés ; l'identité
 
 ## Numérotation XXXX-YY-RN (05/12)
 
-- Proposition `docs/propositions/devis-numerotation-a-approuver.sql` (non appliquée), chargée telle quelle dans une base jetable, puis `psql -d essai -f e2e/devis/numerotation-jetable.sql` : 50 contrôles et 4 refus attendus.
+- Proposition `docs/propositions/devis-numerotation-a-approuver.sql` (appliquée le 05/12 en 0186, même contenu, seul le saut de ligne final diffère), chargée telle quelle dans une base jetable, puis `psql -d essai -f e2e/devis/numerotation-jetable.sql` : 50 contrôles et 4 refus attendus.
 - Les essais `deplacer-jetable.sql` (74), `refus-signe-jetable.sql` (50) et `separes-jetable.sql` (81) repassent avec la proposition chargée ; leurs attentes sur le numéro suivent les décisions du 05/12 (numéro de l'affaire + rang, suite 9XXX non touchée). `separes-jetable.sql` ne recharge plus l'ancienne proposition, déjà dans la structure depuis 0181.
 - Relevé avant / après sur une copie locale des devis réels : `docs/compte-rendu-numerotation-devis.md`.
 - Banc navigateur : `bash e2e/devis/banc-separes.sh` (charge désormais la proposition de numérotation), puis `python3 e2e/devis/parcours-numerotation.py` (1 366 et 390 px).
 - Limite connue du banc local : `statuts-jetable.sql` s'arrête sur la contrainte de format du numéro ProGBat, mal reprise dans la structure locale ; sans rapport avec cette proposition.
+- Relevé réel : `e2e/devis/releve-numerotation.sql` (une seule requête en lecture seule, jouée avant et après sur la base réelle et sur la copie jetable).

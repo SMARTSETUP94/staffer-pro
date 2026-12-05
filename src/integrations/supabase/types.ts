@@ -2422,6 +2422,7 @@ export type Database = {
         Row: {
           a_relire_le: string | null
           affaire_id: string | null
+          anciens_numeros: string[]
           archive: boolean
           auteur_id: string | null
           chantier_adresse: string | null
@@ -2511,6 +2512,7 @@ export type Database = {
         Insert: {
           a_relire_le?: string | null
           affaire_id?: string | null
+          anciens_numeros?: string[]
           archive?: boolean
           auteur_id?: string | null
           chantier_adresse?: string | null
@@ -2599,6 +2601,7 @@ export type Database = {
         Update: {
           a_relire_le?: string | null
           affaire_id?: string | null
+          anciens_numeros?: string[]
           archive?: boolean
           auteur_id?: string | null
           chantier_adresse?: string | null
@@ -3058,6 +3061,7 @@ export type Database = {
           id: string
           intitule: string | null
           numero_base: string
+          rang: number | null
           reference_famille_id: string | null
           type: string
         }
@@ -3070,6 +3074,7 @@ export type Database = {
           id?: string
           intitule?: string | null
           numero_base: string
+          rang?: number | null
           reference_famille_id?: string | null
           type?: string
         }
@@ -3081,6 +3086,7 @@ export type Database = {
           id?: string
           intitule?: string | null
           numero_base?: string
+          rang?: number | null
           reference_famille_id?: string | null
           type?: string
         }
@@ -3897,6 +3903,44 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_devis_consommation"
             referencedColumns: ["devis_id"]
+          },
+        ]
+      }
+      devis_rangs: {
+        Row: {
+          affaire_id: string
+          dernier_rang: number
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          dernier_rang: number
+        }
+        Update: {
+          affaire_id?: string
+          dernier_rang?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "devis_rangs_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "devis_rangs_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "devis_rangs_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -11067,9 +11111,17 @@ export type Database = {
       }
       devis_note_separateur: { Args: { _auteur: string }; Returns: string }
       devis_nouvelle_version: { Args: { _devis_id: string }; Returns: string }
-      devis_numero_separe_interne: {
-        Args: Record<PropertyKey, never>
+      devis_numero_base_interne: {
+        Args: { _affaire_id: string; _rang: number }
         Returns: string
+      }
+      devis_numeros_infos: {
+        Args: { _devis_ids: string[] }
+        Returns: {
+          anciens_numeros: string[]
+          devis_id: string
+          rang: number
+        }[]
       }
       devis_objet_inserer: {
         Args: {
@@ -11152,6 +11204,10 @@ export type Database = {
         Returns: string
       }
       devis_progbat_donnees: { Args: { _devis_id: string }; Returns: Json }
+      devis_rang_suivant_interne: {
+        Args: { _affaire_id: string }
+        Returns: number
+      }
       devis_refus_signe_consequences: {
         Args: { _devis_id: string }
         Returns: Json

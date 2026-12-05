@@ -424,7 +424,7 @@
 ## Numérotation XXXX-YY-RN des devis d'une affaire — 5 décembre
 - [x] Plan validé par Gabin le 05/12, options recommandées retenues (principaux inchangés, séparés au numéro actuel de l'affaire, 9613/9614 rendus, déplacement renuméroté, rang 2 chiffres puis 3).
 - [x] Étape 1 (vérifications en lecture seule), proposition `docs/propositions/devis-numerotation-a-approuver.sql`, essai jetable et relevé avant / après (`docs/compte-rendu-numerotation-devis.md`), écrans et outils Claude (manifeste 2.10.0) codés sans dépendre de la migration.
-- [ ] Accord explicite de Gabin sur le fichier et son SHA-256, puis application à l'identique. Rien publié.
+- [x] Accord de Gabin le 05/12 : migration 0186 appliquée à l'identique (seul le saut de ligne final diffère) après dernier essai jetable ; relevé réel avant / après identique à l'essai (7 devis renumérotés, 5 notes, prochaine opportunité 9613, protections 12/12).
 - [ ] Décision de Gabin : déplacer un devis révisé est refusé aujourd'hui par le garde-fou « Devis remplacé : lecture seule » (déjà le cas avant ce lot).
 - [ ] Non vérifié : fenêtre de déplacement et liste globale dans le navigateur avec la nouvelle numérotation (compilées et testées par leurs règles seulement).
 

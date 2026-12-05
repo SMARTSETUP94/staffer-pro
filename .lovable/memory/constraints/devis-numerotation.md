@@ -12,4 +12,4 @@ Décisions de Gabin (05/12/2026) :
 4. Déplacement vers une autre affaire : numéro de l'affaire d'arrivée + rang suivant ; l'ancien numéro reste en trace, affiché « anciennement … » et trouvé par la recherche.
 5. Rang sur deux chiffres, trois au-delà de 99, sans blocage. Un rang n'est jamais réutilisé (corbeille, déplacement).
 
-Une révision n'augmente que R. La migration (renumérotation des 7 devis séparés du 04/12) ne s'applique qu'après accord explicite de Gabin sur le fichier et son SHA-256.
+Une révision n'augmente que R. Appliqué le 05/12/2026 avec l'accord de Gabin (les 7 devis séparés du 04/12 renumérotés, tous les anciens numéros gardés).
