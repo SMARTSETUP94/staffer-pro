@@ -7,7 +7,8 @@ import { toast } from "sonner";
 import { useDevisClaude, BadgeClaude } from "@/components/devis/RedactionClaude";
 import { DevisStatutListe, DevisChargeListe } from "@/components/devis/DevisActionsListe";
 import { BadgeARelire, BadgesReferencesDevis, useInfosStatutDevis } from "@/components/devis/StatutsDevis";
-import { BadgeTypeDevis, useFamillesDevis } from "@/components/devis/DevisSepares";
+import { AncienNumeroDevis, BadgeTypeDevis, useFamillesDevis, useNumerosDevis } from "@/components/devis/DevisSepares";
+import { numeroCorrespond } from "@/lib/devis/numero";
 import { mentionComplete } from "@/lib/devis/separes";
 import { supabase } from "@/integrations/supabase/client";
 import { requireCapability } from "@/lib/capability-guard";
@@ -71,13 +72,14 @@ function DevisGlobal() {
     },
   });
 
+  const numeros = useNumerosDevis((liste.data ?? []).map((r) => r.id), (liste.data ?? []).map((r) => r.numero).join("|"));
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
     return (liste.data ?? []).filter((r) =>
       (!statuts.length || statuts.some((s) => s === statutDevisVisible(r.statut_redaction))) &&
       (!ca || r.charge_affaires_id === ca) &&
-      (!t || [r.numero, r.affaire_numero, r.affaire_nom, r.client_nom].some((x) => x?.toLowerCase().includes(t))));
-  }, [liste.data, q, statuts, ca]);
+      (!t || numeroCorrespond(t, r.numero, numeros.data?.get(r.id)?.anciens_numeros ?? []) || [r.affaire_numero, r.affaire_nom, r.client_nom].some((x) => x?.toLowerCase().includes(t))));
+  }, [liste.data, q, statuts, ca, numeros.data]);
   const total = useMemo(() => rows.reduce((s, r) => s + (r.net_ht == null ? 0 : Number(r.net_ht)), 0), [rows]);
   // Affaire unique : par affaire, seule la dernière révision (version la plus haute) compte, puis filtres appliqués.
   const unique = useMemo(() => {
@@ -140,7 +142,7 @@ function DevisGlobal() {
             <TableBody>
               {rows.map((r) => (
                 <TableRow key={r.id} className="cursor-pointer" onClick={() => navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId: r.affaire_id, devisId: r.id } })}>
-                  <TableCell className="font-medium">{r.numero} <span className="text-xs text-muted-foreground">R{familles.data?.get(r.id)?.revision ?? r.version}</span>{familles.data?.get(r.id) && familles.data.get(r.id)!.type !== "principal" && <span className="ml-1 inline-flex items-center gap-1 align-middle" title={mentionComplete(familles.data.get(r.id)) ?? undefined}><BadgeTypeDevis type={familles.data.get(r.id)!.type} /></span>}{claude.data?.has(r.id) && <BadgeClaude />}{infos.data?.get(r.id)?.aRelire && <BadgeARelire />}{estChantierSigne6xxx(r.affaire_numero) && !["signe", "refuse"].includes(r.statut_redaction) && <span className="ml-1 align-middle"><IconeSupplement /></span>}</TableCell>
+                  <TableCell className="font-medium">{r.numero} <span className="text-xs text-muted-foreground">R{familles.data?.get(r.id)?.revision ?? r.version}</span><AncienNumeroDevis anciens={numeros.data?.get(r.id)?.anciens_numeros} />{familles.data?.get(r.id) && familles.data.get(r.id)!.type !== "principal" && <span className="ml-1 inline-flex items-center gap-1 align-middle" title={mentionComplete(familles.data.get(r.id)) ?? undefined}><BadgeTypeDevis type={familles.data.get(r.id)!.type} /></span>}{claude.data?.has(r.id) && <BadgeClaude />}{infos.data?.get(r.id)?.aRelire && <BadgeARelire />}{estChantierSigne6xxx(r.affaire_numero) && !["signe", "refuse"].includes(r.statut_redaction) && <span className="ml-1 align-middle"><IconeSupplement /></span>}</TableCell>
                   <TableCell>{[r.affaire_numero, r.affaire_nom].filter(Boolean).join(" · ")}</TableCell>
                   <TableCell>{r.client_nom ?? "—"}</TableCell>
                   <TableCell><div className="flex flex-wrap items-center gap-1"><DevisStatutListe row={r} /><BadgesReferencesDevis references={infos.data?.get(r.id)?.references ?? []} /></div></TableCell>

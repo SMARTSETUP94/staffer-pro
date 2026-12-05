@@ -5,7 +5,7 @@ import { useDevisClaude, BadgeClaude } from "@/components/devis/RedactionClaude"
 import { DevisStatutBadge } from "@/components/devis/DevisStatutBadge";
 import { BadgeARelire, BadgesReferencesDevis, useInfosStatutDevis } from "@/components/devis/StatutsDevis";
 import { DevisMenuDeplacer } from "@/components/devis/DeplacerDevis";
-import { BadgeTypeDevis, NouveauDevisSepareDialog, TotauxAffaireDevis, useFamillesDevis } from "@/components/devis/DevisSepares";
+import { AncienNumeroDevis, BadgeTypeDevis, NouveauDevisSepareDialog, TotauxAffaireDevis, useFamillesDevis, useNumerosDevis } from "@/components/devis/DevisSepares";
 import { grouperParFamille, libelleNonRetenue } from "@/lib/devis/separes";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -29,6 +29,7 @@ export function DevisAffaireListe({ affaireId, lignes, canWrite, deplacement, on
   const claude = useDevisClaude(ids);
   const infos = useInfosStatutDevis(ids, lignes.map((r) => `${r.statut_redaction}${r.numero_progbat ?? ""}`).join("|"));
   const familles = useFamillesDevis(ids, etat);
+  const numeros = useNumerosDevis(ids, lignes.map((r) => r.numero).join("|"));
   const groupes = useMemo(() => grouperParFamille(lignes, familles.data), [lignes, familles.data]);
   const separes = !!familles.data;
   return (
@@ -59,7 +60,7 @@ export function DevisAffaireListe({ affaireId, lignes, canWrite, deplacement, on
             </TableRow>}
             {g.lignes.map((d) => (
               <TableRow key={d.id} className="cursor-pointer" onClick={() => onOuvrir(d.id)}>
-                <TableCell className="font-medium"><FileText className="mr-1 inline h-4 w-4" />{d.numero}{claude.data?.has(d.id) && <BadgeClaude />}{infos.data?.get(d.id)?.aRelire && <BadgeARelire />}</TableCell>
+                <TableCell className="font-medium"><FileText className="mr-1 inline h-4 w-4" /><span className="whitespace-nowrap">{d.numero}</span><AncienNumeroDevis anciens={numeros.data?.get(d.id)?.anciens_numeros} />{claude.data?.has(d.id) && <BadgeClaude />}{infos.data?.get(d.id)?.aRelire && <BadgeARelire />}</TableCell>
                 <TableCell>R{d.revision}</TableCell>
                 <TableCell><div className="flex flex-wrap items-center gap-1"><DevisStatutBadge statut={d.statut_redaction} label={libelleNonRetenue(d.statut_redaction, d.non_retenue, libelleStatutDevis(d.statut_redaction, d.numero_progbat, d.date_envoi, STATUT_LABEL))} /><BadgesReferencesDevis references={infos.data?.get(d.id)?.references ?? []} /></div></TableCell>
                 <TableCell className="text-right">{eur(d.total_ht)}</TableCell>

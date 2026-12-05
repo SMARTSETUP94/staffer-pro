@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useDevisClaude, BadgeClaude } from "@/components/devis/RedactionClaude";
 import { NoteDevis, HistoriqueTextes, STATUTS_TEXTE_EDITABLES } from "./NoteDevis";
 import { DevisStatutBadge } from "@/components/devis/DevisStatutBadge";
-import { MentionDevisSepare } from "@/components/devis/DevisSepares";
+import { AncienNumeroDevis, MentionDevisSepare, useNumerosDevis } from "@/components/devis/DevisSepares";
 import { libelleNonRetenue } from "@/lib/devis/separes";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -112,6 +112,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
   // Déplacement : proposé seulement si la base confirme la fonction et le droit (admin ou chargé d'affaires de l'affaire).
   const deplacementDisponible = useDeplacementDisponible(devisId, !!d && !d.devis.est_modele && !!d.devis.affaire_id);
   const claude = useDevisClaude([devisId]);
+  const numerosDevis = useNumerosDevis(d && !d.devis.est_modele ? [devisId] : [], d?.devis.numero ?? "");
   const infoClaude = claude.data?.get(devisId);
   const infosStatut = useInfosStatutDevis(d && !d.devis.est_modele ? [devisId] : [], d ? `${d.devis.statut_redaction}${d.devis.numero_progbat ?? ""}` : "").data?.get(devisId);
   const retourBrouillonDisponible = useRetourBrouillonDisponible(!!d && !d.devis.est_modele && d.devis.statut_redaction === "valide" && d.droits.valider);
@@ -266,7 +267,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
       {/* Bandeau compact : l'essentiel du devis, toujours visible */}
       <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-card px-3 py-2 shadow-sm">
         {affaireId && !pleinEcran && <Link to="/affaires/$affaireId/devis-staffing" params={{ affaireId }} className="flex items-center text-xs text-muted-foreground hover:underline"><ArrowLeft className="mr-1 h-3 w-3" />Devis</Link>}
-        <span className="font-mono text-base font-bold text-foreground">{d.devis.est_modele ? `Modèle — ${d.devis.modele_nom ?? ""}` : d.devis.numero}</span>
+        <span className="font-mono text-base font-bold text-foreground">{d.devis.est_modele ? `Modèle — ${d.devis.modele_nom ?? ""}` : d.devis.numero}</span>{!d.devis.est_modele && <AncienNumeroDevis anciens={numerosDevis.data?.get(devisId)?.anciens_numeros} />}
         {d.client && <span className="max-w-64 truncate text-sm text-foreground" title={d.client.nom}>{d.client.nom}</span>}
         <DevisStatutBadge statut={st} label={libelleNonRetenue(st, !!(d.devis as { non_retenue_le?: string | null }).non_retenue_le, libelleStatutDevis(st, d.devis.numero_progbat, d.devis.date_envoi, STATUT_LABEL))} />{infoClaude && <BadgeClaude />}{infosStatut?.aRelire && <BadgeARelire />}{!d.devis.est_modele && <MentionDevisSepare devisId={devisId} />}
         <BadgesReferencesDevis references={infosStatut?.references ?? []} />

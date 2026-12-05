@@ -22,6 +22,8 @@ const RPC: Record<string, string[]> = {
   // Banc « devis séparés »
   devis_lister: ['_affaire_id'], devis_familles_infos: ['_devis_ids'], devis_affaire_totaux: ['_affaire_id'], devis_modeles_lister: ['_actifs_seulement'],
   devis_creer_separe: ['_affaire_id', '_type', '_reference_devis_id', '_intitule', '_reference_dans_groupe', '_modele_id'], devis_signer_version: ['_devis_id', '_date'],
+  // Banc « numérotation XXXX-YY-RN »
+  devis_numeros_infos: ['_devis_ids'],
   // Banc « dimensions des matériaux »
   devis_materiau_enregistrer: ['_ligne_id', '_m'], devis_materiau_epaisseur_verifier: ['_devis_materiau_id'], devis_element_supprimer: ['_kind', '_id', '_restaurer'],
   materiaux_rechercher: ['_q', '_familles', '_fournisseurs', '_epaisseur', '_recent_seulement', '_tri', '_limit'], materiaux_acces_rapides: ['_devis_id'],
@@ -30,7 +32,7 @@ const RPC: Record<string, string[]> = {
   devis_lire_client: ['_devis_id'],
 };
 // Fonctions qui renvoient des lignes (et non une valeur) ; fonctions des devis séparés, absentes avant leur migration.
-const LIGNES = new Set(['devis_lister', 'devis_familles_infos', 'devis_modeles_lister', 'materiaux_rechercher', 'materiaux_epaisseurs_disponibles', 'devis_materiaux_ecarts', 'devis_materiaux_propositions_etat', 'devis_taux_lister']);
+const LIGNES = new Set(['devis_lister', 'devis_familles_infos', 'devis_numeros_infos', 'devis_modeles_lister', 'materiaux_rechercher', 'materiaux_epaisseurs_disponibles', 'devis_materiaux_ecarts', 'devis_materiaux_propositions_etat', 'devis_taux_lister']);
 // Banc « dimensions des matériaux » : fonctions et colonnes absentes avant la migration.
 const DIMENSIONS = new Set(['materiaux_epaisseurs_disponibles', 'devis_materiau_epaisseur_verifier']);
 const COLONNES_DIMENSIONS = ['epaisseur_mm', 'longueur_mm', 'largeur_mm', 'ajoute_par_mcp', 'epaisseur_supposee', 'epaisseur_verifiee_le', 'epaisseur_verifiee_par'];

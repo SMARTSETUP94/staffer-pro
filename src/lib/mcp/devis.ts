@@ -1,4 +1,5 @@
 import { estARelire, libelleStatut } from "@/lib/devis/statuts";
+import { lireNumeroDevis } from "@/lib/devis/numero";
 import { ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { compactResult, safeAuditArguments, type McpAppContext } from "./policy";
@@ -12,6 +13,25 @@ import { causeJournal, controlerFichier, controlerOctets, detecterType, PHOTO_MA
 export { controlerFichier, detecterType, PHOTO_MAX_OCTETS, PHOTO_MIMES };
 
 /** Écritures devis autorisées pour Claude. Toute autre action devis reste dans l'application. */
+/** Numérotation XXXX-YY-RN : rang du devis dans l'affaire et anciens numéros. Lecture tolérante tant que la base ne fournit pas la fonction. */
+async function infosNumeros(db: { rpc: unknown }, ids: string[]): Promise<Map<string, { rang: number | null; anciens_numeros: string[] }>> {
+  const out = new Map<string, { rang: number | null; anciens_numeros: string[] }>();
+  if (!ids.length) return out;
+  const r = await (db.rpc as any)("devis_numeros_infos", { _devis_ids: ids.slice(0, 1000) });
+  if (r.error) return out;
+  for (const i of (r.data ?? []) as any[]) out.set(i.devis_id, { rang: i.rang ?? null, anciens_numeros: i.anciens_numeros ?? [] });
+  return out;
+}
+const champsNumero = (numero: string | null | undefined, i: { rang: number | null; anciens_numeros: string[] } | undefined) => {
+  const lu = lireNumeroDevis(numero);
+  return { rang: i?.rang ?? lu?.rang ?? null, ...(i?.anciens_numeros.length ? { ancien_numero: i.anciens_numeros[i.anciens_numeros.length - 1], anciens_numeros: i.anciens_numeros } : {}) };
+};
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Identifiant du devis créé, où que la base le place dans sa réponse. */
+function idDevisCree(out: Record<string, any> | null | undefined): string | null {
+  for (const c of [out?.devis_id, out?.resultat?.devis_id, out?.result?.devis_id, out?.nouveau_devis_id, out?.resultat?.nouveau_devis_id]) if (typeof c === "string" && UUID_RE.test(c)) return c;
+  return null;
+}
 export const DEVIS_WRITE_TOOLS = ["devis_creer_brouillon", "devis_remplir", "devis_modifier_entete", "devis_ajouter_photo", "devis_ajouter_photos", "devis_nouvelle_version", "devis_soumettre", "devis_enregistrer_transfert"] as const;
 /** Nom vérifié par la base : l'envoi groupé passe par la même écriture que l'image seule (liste autorisée inchangée). */
 export const DB_TOOL: Partial<Record<DevisWriteName, string>> = { devis_ajouter_photos: "devis_ajouter_photo" };
@@ -231,7 +251,8 @@ export async function readDevis(context: McpAppContext, name: DevisReadName, arg
       const fam = ids.length ? await (context.db.rpc as any)("devis_familles_infos", { _devis_ids: ids }) : { data: [], error: null };
       const famById = new Map<string, any>(fam.error ? [] : ((fam.data ?? []) as any[]).map((f) => [f.devis_id, f]));
       const separe = (id: string) => { const f = famById.get(id); return f ? { type: f.type, intitule: f.intitule, reference_numero: f.reference_numero, revision: f.revision, non_retenue: f.non_retenue } : {}; };
-      data = { rows: rows.map(d => ({ ...d, ...(byId.get(d.id) ?? {}), ...separe(d.id), statut_libelle: famById.get(d.id)?.non_retenue ? "Non retenue" : libelleStatut(d.statut_redaction), retenu_pipeline: retainedIds.has(d.id) && activeIds.has(byId.get(d.id)?.affaire_id) })) };
+      const nums = await infosNumeros(context.db, ids);
+      data = { rows: rows.map(d => ({ ...d, ...(byId.get(d.id) ?? {}), ...separe(d.id), ...champsNumero(d.numero, nums.get(d.id)), statut_libelle: famById.get(d.id)?.non_retenue ? "Non retenue" : libelleStatut(d.statut_redaction), retenu_pipeline: retainedIds.has(d.id) && activeIds.has(byId.get(d.id)?.affaire_id) })) };
     } else if (name === "devis_lire") {
       const r = await context.db.rpc("devis_lire", { _devis_id: args.devis_id });
       if (r.error || !r.data) throw new ToolError("Devis introuvable ou accès refusé");
@@ -247,7 +268,9 @@ export async function readDevis(context: McpAppContext, name: DevisReadName, arg
       const famLu = await (context.db.rpc as any)("devis_familles_infos", { _devis_ids: [args.devis_id] });
       const f0 = famLu.error ? null : ((famLu.data ?? []) as any[])[0] ?? null;
       const famille = f0 ? { type: f0.type, intitule: f0.intitule, reference_numero: f0.reference_numero, revision: f0.revision, non_retenue: f0.non_retenue } : null;
-      data = { rows: [1], ...corps, famille: famille as never, charge_affaires: charge_affaires as never, redaction_claude: (meta.data ?? null) as never, note_historique, note_historique_consigne: "Extraits seulement : texte complet d'une version avec devis_note_version." };
+      const numLu = (lu.devis?.numero ?? lu.numero ?? null) as string | null;
+      const numerotation = { numero: numLu, ...champsNumero(numLu, (await infosNumeros(context.db, [args.devis_id])).get(args.devis_id)), revision: f0?.revision ?? lireNumeroDevis(numLu)?.revision ?? null };
+      data = { rows: [1], ...corps, famille: famille as never, numerotation: numerotation as never, charge_affaires: charge_affaires as never, redaction_claude: (meta.data ?? null) as never, note_historique, note_historique_consigne: "Extraits seulement : texte complet d'une version avec devis_note_version." };
     } else if (name === "devis_note_version") {
       const r = await context.db.from("devis_textes_historique").select("id,cible,source,cree_le,avant,apres").eq("id", args.version_id).eq("devis_id", args.devis_id).eq("cible", "note").maybeSingle();
       if (r.error || !r.data) throw new ToolError("Version introuvable ou accès refusé");
@@ -502,7 +525,7 @@ export async function runDevisWrite(context: McpAppContext, name: DevisWriteName
     if (pointsAvantFinalisation) vue = { ...vue, effet: "Le statut reste « Brouillon » ; la mention « À relire » est posée et la note enregistrée.", points_a_signaler_avant_finalisation: pointsAvantFinalisation };
     if (name === "devis_creer_brouillon" && vue.resultat && typeof vue.resultat === "object") {
       const { devis_id: _id, ...reste } = vue.resultat as Record<string, unknown>;
-      vue = { ...vue, resultat: { ...reste, devis_id: "attribué à la confirmation" } };
+      vue = { ...vue, resultat: { ...reste, devis_id: "attribué à la confirmation", numero: args.type && args.type !== "principal" ? "attribué à la confirmation : numéro de l'affaire, rang suivant du devis dans l'affaire, R1 (aucun numéro pris dans la suite des opportunités)" : "attribué à la confirmation" } };
     }
     if (name === "devis_modifier_entete" && (args.champs?.note || args.champs?.note_mcp_coches)) {
       const cur = await context.db.from("devis").select("note_mcp,note_mcp_coches").eq("id", args.devis_id).maybeSingle();
@@ -534,7 +557,15 @@ export async function runDevisWrite(context: McpAppContext, name: DevisWriteName
         for (const f of depots) await retirerCopieOrpheline(f.path).catch(() => false);
       }
       if (!out?.error && temp) for (const f of depots) if (f.origine === "temp") await temp.retirerTemp(context.userId, f.sha, f.mime as Mime);
-      return { ...compactResult({ ...out, totaux: resumeTotaux(out?.calcul), calcul: undefined }), ...(out?.error ? { isError: true } : {}) };
+      // Création ou nouvelle version : le numéro attribué (XXXX-YY-RN), son rang et sa révision sont renvoyés avec l'identifiant.
+      let numerotation: Record<string, unknown> | undefined;
+      const cree = (name === "devis_creer_brouillon" || name === "devis_nouvelle_version") && !out?.error ? idDevisCree(out) : null;
+      if (cree) {
+        const lu = await context.db.from("devis").select("numero").eq("id", cree).maybeSingle();
+        const n = (lu.data?.numero ?? null) as string | null;
+        if (n) numerotation = { numero: n, ...champsNumero(n, (await infosNumeros(context.db, [cree])).get(cree)), revision: lireNumeroDevis(n)?.revision ?? null };
+      }
+      return { ...compactResult({ ...out, ...(numerotation ? { numerotation } : {}), totaux: resumeTotaux(out?.calcul), calcul: undefined }), ...(out?.error ? { isError: true } : {}) };
     }
     etape = "zone temporaire";
     const refs: { ligne_id?: string; fichier_ref: string }[] = [];

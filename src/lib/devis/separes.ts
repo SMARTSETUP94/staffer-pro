@@ -1,3 +1,4 @@
+import { baseNumeroDevis } from "./numero";
 /** Devis séparés sur une même affaire (décision de Gabin, 02/12/2026) : types, libellés, regroupement par famille
  *  de versions et totaux. Module pur : la base (devis_creer_separe, devis_affaire_totaux…) reste l'arbitre. */
 export const TYPES_DEVIS = ["principal", "avenant", "option", "lot"] as const;
@@ -70,7 +71,7 @@ export function grouperParFamille<T extends LigneDevisFamille>(lignes: T[], info
     const cle = i?.famille_id ?? "sans-famille";
     let g = groupes.get(cle);
     if (!g) {
-      g = { cle, type: i?.type ?? "principal", intitule: i?.intitule ?? null, numero_base: i?.numero_base ?? l.numero.replace(/-R\d+$/, ""),
+      g = { cle, type: i?.type ?? "principal", intitule: i?.intitule ?? null, numero_base: i?.numero_base ?? baseNumeroDevis(l.numero),
         mention: i ? mentionReference(i) : null, groupe_options_id: i?.groupe_options_id ?? null, lignes: [] };
       groupes.set(cle, g);
     }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRightLeft, Ban, Info, MoreHorizontal, Search } from "lucide-react";
 import { toast } from "sonner";
+import { useNumerotationDevisDisponible } from "@/components/devis/DevisSepares";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -69,19 +70,21 @@ export function DeplacerDevisDialog({ devisId, numero, open, onOpenChange, onDon
   });
   const cons = useConsequencesDeplacement(devisId, cible?.id ?? null, open);
   const c = cons.data;
-  const lignes = c ? consequencesDeplacement(c) : [];
+  const numerotation = useNumerotationDevisDisponible(open);
+  const lignes = c ? consequencesDeplacement(c, numerotation) : [];
   const erreur = erreurMotifDeplacement(motif, texte);
   const possible = deplacementPossible(c, client) && !erreur && !busy && !cons.isFetching;
   const confirmer = async () => {
     if (!possible || !cible) return;
     setBusy(true);
-    const { data, error } = await rpc<{ origine_archivee: boolean }>("devis_deplacer", {
+    const { data, error } = await rpc<{ origine_archivee: boolean; numero?: string | null }>("devis_deplacer", {
       _devis_id: devisId, _cible: cible.id, _motif: motif, _motif_texte: texte.trim() || null, _client: c?.client.different ? client : null, _archiver_origine: archiver,
     });
     setBusy(false);
     if (error) { toast.error(message(error)); void cons.refetch(); return; }
     const archivee = data?.origine_archivee === true;
-    toast.success(`Devis ${numero} déplacé vers ${libelleAffaire(cible)}${archivee ? " · affaire d’origine archivée" : ""}`);
+    const nouveau = data?.numero && data.numero !== numero ? ` · nouveau numéro ${data.numero}` : "";
+    toast.success(`Devis ${numero} déplacé vers ${libelleAffaire(cible)}${nouveau}${archivee ? " · affaire d’origine archivée" : ""}`);
     onOpenChange(false);
     await onDone({ affaireCibleId: cible.id, origineArchivee: archivee });
   };

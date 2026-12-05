@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.9.0",
+      "version": "2.10.0",
       "title": "Project Shift"
     },
     "tools": [
@@ -1746,7 +1746,7 @@
       {
         "name": "devis_lister",
         "title": "Lister les devis",
-        "description": "Devis Staffing d'une affaire ou de toutes les affaires : numéro, version, type (principal, avenant, option, lot), intitule et reference_numero (devis de référence), revision, non_retenue (option écartée, affichée « Non retenue »), statut (brouillon, valide = Finalisé, transfere = Envoyé, signe, refuse, remplace en lecture seule ; statut_libelle donne le libellé affiché), net HT, date d'envoi, numéros ProGBat et Pennylane (informations, pas des statuts), rédigé par Claude, a_relire (mention « À relire ») et retenu_pipeline (version retenue du pipeline actif).",
+        "description": "Devis Staffing d'une affaire ou de toutes les affaires : numéro (XXXX-YY-RN = affaire – rang du devis dans l'affaire – révision ; les anciens devis principaux gardent XXXX-RN, rang 01), rang, ancien_numero quand le devis a été renuméroté (recherche possible par ancien numéro), version, type (principal, avenant, option, lot), intitule et reference_numero (devis de référence), revision, non_retenue (option écartée, affichée « Non retenue »), statut (brouillon, valide = Finalisé, transfere = Envoyé, signe, refuse, remplace en lecture seule ; statut_libelle donne le libellé affiché), net HT, date d'envoi, numéros ProGBat et Pennylane (informations, pas des statuts), rédigé par Claude, a_relire (mention « À relire ») et retenu_pipeline (version retenue du pipeline actif).",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -1800,7 +1800,7 @@
       {
         "name": "devis_lire",
         "title": "Lire un devis",
-        "description": "Lire un devis. Par défaut vue résumée : en-tête (dont charge_affaires : nom du chargé d'affaires seulement), totaux et arbre des lignes (id, type, libellé, quantité, total, nombre d'heures / matériaux / lignes libres / photos). ligne_ids : détail complet de 20 objets au plus. vue = complet : tout le devis (volumineux). famille : type (principal, avenant, option, lot), intitulé, numéro du devis de référence et révision. Coûts, prix d'achat et marge seulement avec le droit coûts.",
+        "description": "Lire un devis. Par défaut vue résumée : en-tête (dont charge_affaires : nom du chargé d'affaires seulement), totaux et arbre des lignes (id, type, libellé, quantité, total, nombre d'heures / matériaux / lignes libres / photos). ligne_ids : détail complet de 20 objets au plus. vue = complet : tout le devis (volumineux). famille : type (principal, avenant, option, lot), intitulé, numéro du devis de référence et révision. numerotation : numero, rang du devis dans l'affaire, revision et ancien_numero s'il a été renuméroté. Coûts, prix d'achat et marge seulement avec le droit coûts.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -2048,7 +2048,7 @@
       {
         "name": "devis_creer_brouillon",
         "title": "Créer un brouillon de devis",
-        "description": "Créer un brouillon de devis depuis un modèle (défaut : modèle par défaut). type = principal (défaut) : le devis de l'affaire, refusé si elle a déjà un devis (utiliser alors devis_nouvelle_version, ou un devis séparé). type = avenant, option ou lot : devis séparé sur une affaire qui a déjà un devis, avec son propre numéro et ses propres révisions ; intitule obligatoire, devis_reference_id obligatoire pour avenant (référence signée) et option. Idempotent par cle_externe. Brouillon uniquement. Premier appel : aperçu avant / après sans écriture (l'id du devis est attribué à la confirmation) ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
+        "description": "Créer un brouillon de devis depuis un modèle (défaut : modèle par défaut). type = principal (défaut) : le devis de l'affaire, refusé si elle a déjà un devis (utiliser alors devis_nouvelle_version, ou un devis séparé). type = avenant, option ou lot : devis séparé sur une affaire qui a déjà un devis : il garde le numéro de l'affaire avec le rang suivant (XXXX-YY-R1, ex. 9612-02-R1), sans prendre de numéro dans la suite des opportunités, et a ses propres révisions ; la confirmation renvoie numerotation (numero, rang, revision) ; intitule obligatoire, devis_reference_id obligatoire pour avenant (référence signée) et option. Idempotent par cle_externe. Brouillon uniquement. Premier appel : aperçu avant / après sans écriture (l'id du devis est attribué à la confirmation) ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -3032,7 +3032,7 @@
       {
         "name": "devis_nouvelle_version",
         "title": "Nouvelle version de devis",
-        "description": "Créer la version suivante en brouillon d'un devis validé ou envoyé ; l'original n'est jamais modifié. Brouillon uniquement. Premier appel : aperçu avant / après sans écriture ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
+        "description": "Créer la version suivante en brouillon d'un devis validé ou envoyé ; l'original n'est jamais modifié ; seule la révision augmente (9612-02-R1 → 9612-02-R2), le rang du devis dans l'affaire ne change pas. Brouillon uniquement. Premier appel : aperçu avant / après sans écriture ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,

@@ -66,7 +66,7 @@ SELECT md5(string_agg(concat_ws('|',d.id,d.numero,d.montant_ht,public.devis_calc
 
 -- ===================== La proposition, telle quelle =====================
 SELECT pg_temp.moi(NULL);
-\ir ../../docs/propositions/devis-separes-a-approuver.sql
+-- (05/12) La proposition « devis séparés » fait partie de la structure depuis 0181 ; préalable : devis-numerotation-a-approuver.sql chargée.
 SET client_min_messages = warning;
 SELECT pg_temp.moi(:'admin');
 CREATE OR REPLACE FUNCTION pg_temp.tot(_a uuid, _k text) RETURNS numeric LANGUAGE sql AS $$ SELECT (public.devis_affaire_totaux(_a)->>_k)::numeric $$;
@@ -105,17 +105,17 @@ SELECT pg_temp.refuse_avec(format('SELECT public.devis_creer_separe(%L,%L,%L,%L)
 SELECT pg_temp.egal('1. aucun refus n''a consommé de numéro', pg_temp.n9(), :'n9_avant');
 
 SELECT public.devis_creer_separe(:'a1','avenant',:'d1','Estrade supplémentaire') AS av \gset
-SELECT pg_temp.egal('1. avenant : nouveau numéro dans la suite 9XXX, révision R1, brouillon', pg_temp.num(:'av')||' '||pg_temp.st(:'av'), :'n9_avant'||'-R1 brouillon');
+SELECT pg_temp.egal('1. avenant : numéro de l''affaire + rang 02, révision R1, brouillon (05/12)', pg_temp.num(:'av')||' '||pg_temp.st(:'av'), '6001-02-R1 brouillon');
 SELECT pg_temp.egal('1. avenant : type, intitulé, référence', (SELECT type||' / '||intitule||' / '||reference_numero||' / R'||revision FROM public.devis_familles_infos(ARRAY[:'av'::uuid])), 'avenant / Estrade supplémentaire / DS-FICTIF-1-1 / R1');
 SELECT pg_temp.egal('1. le devis principal signé n''a pas bougé', pg_temp.st(:'d1')||' '||pg_temp.num(:'d1'), 'signe DS-FICTIF-1-1');
 SELECT pg_temp.egal('1. note dans l''affaire', (SELECT count(*)::int FROM public.opportunite_actions WHERE affaire_id=:'a1' AND texte LIKE 'Devis séparé %-R1 créé : avenant au devis DS-FICTIF-1-1 — « Estrade supplémentaire »'), 1);
-SELECT pg_temp.egal('1. la suite des opportunités saute le numéro pris', pg_temp.n9()::int, :'n9_avant'::int + 1);
+SELECT pg_temp.egal('1. la suite des opportunités n''est plus touchée (05/12)', pg_temp.n9()::int, :'n9_avant'::int);
 SELECT pg_temp.moi(:'admin');
 SELECT public.create_opportunite('Client fictif Deux','Opportunité fictive créée après', :'n9_avant', :'c1', 'moyen', current_date) AS o2 \gset
-SELECT pg_temp.egal('1. l''opportunité suivante prend le numéro d''après (aucun doublon)', (SELECT numero::int FROM public.affaires WHERE id=:'o2'), :'n9_avant'::int + 1);
+SELECT pg_temp.egal('1. l''opportunité suivante prend le numéro que l''avenant n''a pas pris (05/12)', (SELECT numero::int FROM public.affaires WHERE id=:'o2'), :'n9_avant'::int);
 SELECT pg_temp.moi(:'c1');
 SELECT public.devis_creer_separe(:'a1','lot',NULL,'Lot signalétique') AS lot \gset
-SELECT pg_temp.egal('1. lot : numéro suivant, sans référence', pg_temp.num(:'lot')||' / '||(SELECT type||' / '||coalesce(reference_numero,'—') FROM public.devis_familles_infos(ARRAY[:'lot'::uuid])), (:'n9_avant'::int + 2)||'-R1 / lot / —');
+SELECT pg_temp.egal('1. lot : rang suivant de l''affaire, sans référence (05/12)', pg_temp.num(:'lot')||' / '||(SELECT type||' / '||coalesce(reference_numero,'—') FROM public.devis_familles_infos(ARRAY[:'lot'::uuid])), '6001-03-R1 / lot / —');
 -- Le devis principal ne saute pas de numéro après des devis séparés.
 SELECT public.devis_creer(:'a1') AS d1b \gset
 SELECT pg_temp.egal('1. nouveau devis principal : révision suivante de SA famille', pg_temp.num(:'d1b')||' / '||(SELECT type||' / R'||revision FROM public.devis_familles_infos(ARRAY[:'d1b'::uuid]))||' / rang '||(SELECT version FROM public.devis WHERE id=:'d1b'), 'DS-FICTIF-1-1-R2 / principal / R2 / rang 4');
@@ -216,7 +216,7 @@ SELECT (public.devis_deplacer(:'d5',:'a3','regroupement')->>'versions_deplacees'
 SELECT pg_temp.egal('4. principal et avenant déplacés ensemble', :nb5, 2);
 SELECT pg_temp.egal('4. avenant dans l''affaire cible, lot resté à l''origine', (SELECT string_agg(a.numero, ' ' ORDER BY d.numero) FROM public.devis d JOIN public.affaires a ON a.id=d.affaire_id WHERE d.id IN (:'d5',:'av5',:'l5')), (SELECT string_agg(x, ' ' ORDER BY n) FROM (VALUES (pg_temp.num(:'d5'),'6003'),(pg_temp.num(:'av5'),'6003'),(pg_temp.num(:'l5'),'6005')) v(n,x)));
 SELECT pg_temp.egal('4. les familles ont suivi leurs devis', (SELECT count(*)::int FROM public.devis d JOIN public.devis_familles f ON f.id=d.famille_id WHERE f.affaire_id<>d.affaire_id), 0);
-SELECT pg_temp.egal('4. numéros conservés', pg_temp.num(:'d5')||' '||(SELECT reference_numero FROM public.devis_familles_infos(ARRAY[:'av5'::uuid])), 'DS-FICTIF-5-1 DS-FICTIF-5-1');
+SELECT pg_temp.egal('4. numéros de l''affaire d''arrivée, l''avenant suit au rang suivant (05/12)', pg_temp.num(:'d5')||' '||pg_temp.num(:'av5')||' '||(SELECT reference_numero FROM public.devis_familles_infos(ARRAY[:'av5'::uuid])), '6003-02-R1 6003-03-R1 6003-02');
 SELECT pg_temp.egal('4. le lot resté seul n''a plus de devis de référence', (SELECT coalesce(reference_numero,'—') FROM public.devis_familles_infos(ARRAY[:'l5'::uuid])), '—');
 SELECT pg_temp.egal('4. l''affaire d''origine garde son lot : non archivée', (SELECT archived_at IS NULL FROM public.affaires WHERE id=:'a5'), true);
 SELECT (public.devis_deplacer(:'l5',:'a4','regroupement')->>'versions_deplacees')::int AS nbl \gset
@@ -244,12 +244,12 @@ SELECT pg_temp.egal('6. comptes connectés : fonctions internes non appelables',
 SELECT pg_temp.egal('6. table des familles : ni lecture ni écriture directe', has_table_privilege('authenticated','public.devis_familles','SELECT')::text||' '||has_table_privilege('authenticated','public.devis_familles','INSERT')::text||' '||has_table_privilege('anon','public.devis_familles','SELECT')::text||' '||(SELECT relrowsecurity FROM pg_class WHERE oid='public.devis_familles'::regclass)::text, 'false false false true');
 SELECT pg_temp.egal('6. droits des fonctions redéfinies inchangés (appelables par les comptes connectés)', (SELECT count(*)::int FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('devis_creer','devis_nouvelle_version','devis_signer_version','devis_marquer_signe','devis_retenu_pipeline','pipeline_indicateurs','relances_a_faire','devis_charge_be','devis_lire_client','devis_mcp_appliquer','next_affaire_numero') AND has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('anon',p.oid,'EXECUTE')), 11);
 SELECT pg_temp.egal('6. … et les fonctions internes le restent', (SELECT count(*)::int FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname IN ('fabrication_sources_interne','devis_deplacement_famille_interne','devis_deplacement_consequences_interne') AND has_function_privilege('authenticated',p.oid,'EXECUTE')), 0);
-SELECT pg_temp.egal('6. PDF client : mention de l''avenant', public.devis_lire_client(:'av5')->'separe', jsonb_build_object('type','avenant','intitule','Avenant fictif 5','reference_numero','DS-FICTIF-5-1'));
+SELECT pg_temp.egal('6. PDF client : mention de l''avenant', public.devis_lire_client(:'av5')->'separe', jsonb_build_object('type','avenant','intitule','Avenant fictif 5','reference_numero','6003-02'));
 SELECT pg_temp.egal('6. PDF client : rien pour un devis principal', public.devis_lire_client(:'d1')->'separe', 'null'::jsonb);
 SELECT pg_temp.egal('6. aucun numéro de devis en double', (SELECT count(*)::int FROM (SELECT numero FROM public.devis GROUP BY 1 HAVING count(*)>1) x), 0);
 SELECT pg_temp.egal('6. aucun numéro de base partagé avec une opportunité', (SELECT count(*)::int FROM public.devis_familles f JOIN public.affaires a ON a.id<>f.affaire_id AND f.type<>'principal' AND f.numero_base IN (a.numero, a.code_opportunite)), 0);
 -- Les devis créés avant la proposition gardent numéro, montant et rang ; seuls ceux que les essais ont volontairement signés, refusés ou déplacés ont changé de statut ou d'affaire.
-SELECT pg_temp.egal('6. devis d''avant : numéros et montants inchangés', (SELECT md5(string_agg(concat_ws('|',d.id,d.numero,d.montant_ht,public.devis_calculer_interne(d.id)->>'net_ht'),';' ORDER BY d.id)) FROM public.devis d JOIN avant_ids a ON a.id=d.id), :'emp_num');
+SELECT pg_temp.egal('6. devis d''avant : montants inchangés, numéro d''origine intact ou gardé en trace après déplacement (05/12)', (SELECT md5(string_agg(concat_ws('|',d.id,coalesce(d.anciens_numeros[1],d.numero),d.montant_ht,public.devis_calculer_interne(d.id)->>'net_ht'),';' ORDER BY d.id)) FROM public.devis d JOIN avant_ids a ON a.id=d.id), :'emp_num');
 SELECT pg_temp.comptes() AS fin \gset
 \echo 'COMPTES EN FIN D''ESSAI :' :fin
 \echo 'TOUS LES ESSAIS « DEVIS SÉPARÉS » SONT PASSÉS'

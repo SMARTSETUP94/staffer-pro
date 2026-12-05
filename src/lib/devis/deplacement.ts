@@ -63,20 +63,20 @@ export const libelleAffaire = (a: { numero: string | null; nom: string | null })
 export type ConsequenceDeplacement = { cle: string; niveau: "bloquant" | "alerte" | "info"; texte: string };
 
 /** Les conséquences à montrer avant de confirmer, toujours dans le même ordre ; les blocages viennent en tête. */
-export function consequencesDeplacement(c: ConsequencesDeplacement): ConsequenceDeplacement[] {
+export function consequencesDeplacement(c: ConsequencesDeplacement, numerotation = false): ConsequenceDeplacement[] {
   const out: ConsequenceDeplacement[] = c.blocages.map((texte, i) => ({ cle: `blocage-${i}`, niveau: "bloquant" as const, texte }));
   const versions = c.famille.length > 1 ? `Toute la famille part : ${c.famille.length} versions (${c.famille.map((f) => f.numero).join(", ")})` : `Le devis ${c.devis.numero} part`;
   const contenu = [pl(c.contenu.lignes, "ligne", "lignes"), c.contenu.images > 0 ? pl(c.contenu.images, "image", "images") : null,
     c.contenu.pieces_jointes > 0 ? pl(c.contenu.pieces_jointes, "pièce jointe", "pièces jointes") : null].filter(Boolean).join(", ");
-  out.push({ cle: "famille", niveau: "info", texte: `${versions} avec ses options, notes et ${contenu}. Le numéro est conservé.` });
+  out.push({ cle: "famille", niveau: "info", texte: `${versions} avec ses options, notes et ${contenu}. ${numerotation ? `${c.famille.length > 1 || c.lies?.length ? "Chaque devis prend" : "Il prend"} le numéro de l’affaire d’arrivée${c.cible?.numero ? ` (${c.cible.numero})` : ""} avec le rang suivant ; l’ancien numéro reste affiché et trouvé par la recherche.` : "Le numéro est conservé."}` });
   if (c.lies?.length) out.push({ cle: "lies", niveau: "info",
     texte: `Suivent ce devis : ${c.lies.map((l) => `${l.type === "avenant" ? "l’avenant" : "l’option"} ${l.numero}${l.intitule ? ` « ${l.intitule} »` : ""}`).join(", ")}. Un lot ne suit pas : il se déplace seul.` });
   if (c.versions.length > 0) out.push({ cle: "versions", niveau: "info",
-    texte: `L’affaire cible a déjà des devis à ces rangs : ${c.versions.map((v) => `${v.numero} passe du rang R${v.de} au rang R${v.vers}`).join(" ; ")}. Les numéros ne changent pas.` });
+    texte: `L’affaire cible a déjà des devis à ces rangs : ${c.versions.map((v) => `${v.numero} passe du rang R${v.de} au rang R${v.vers}`).join(" ; ")}.${numerotation ? "" : " Les numéros ne changent pas."}` });
   if (c.client.different) out.push({ cle: "client", niveau: "alerte",
     texte: `Client différent : le devis est au nom de « ${c.client.devis_nom ?? "aucun client"} », l’affaire cible est au nom de « ${c.client.cible_nom ?? "aucun client"} ». Choisissez ci-dessous lequel garder sur le devis.` });
   out.push(c.pennylane.transferes > 0
-    ? { cle: "pennylane", niveau: "alerte", texte: `Devis déjà transféré à Pennylane${c.pennylane.numeros.length ? ` (${c.pennylane.numeros.join(", ")})` : ""} : à corriger aussi dans Pennylane. Staffing n’y fait aucune action.` }
+    ? { cle: "pennylane", niveau: "alerte", texte: `Devis déjà transféré à Pennylane${c.pennylane.numeros.length ? ` (${c.pennylane.numeros.join(", ")})` : ""} : à corriger aussi dans Pennylane${numerotation ? ", qui garde l’ancien numéro Staffing" : ""}. Staffing n’y fait aucune action.` }
     : { cle: "pennylane", niveau: "info", texte: "Devis non transféré à Pennylane." });
   const f = c.fabrication;
   out.push(f.pieces > 0 || f.objets_historiques > 0

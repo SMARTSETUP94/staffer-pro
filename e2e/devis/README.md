@@ -51,3 +51,11 @@ Limites : les droits d'accès par table (RLS) ne sont pas exercés ; l'identité
 - Aucune migration. `bash e2e/devis/banc-equipe.sh` (base banc8 remise à zéro, 127.0.0.1:8084, devis fictif avec matériaux, achats, sous-traitance, location, forfaits et prix tapés dans les désignations), puis un parcours navigateur à 1 366 et 390 px : fenêtre « Version équipe » réelle, Excel et PDF téléchargés puis relus (aucun €, £, $ ; aucune valeur de prix). Captures dans `captures-export-equipe/`.
 - Devis réels 9505-R1, 9472-R1 et 9591-R2 : lus en lecture seule (lignes, heures, matériaux, lignes libres, signe du montant seulement), passés dans le vrai constructeur Excel et PDF hors application ; fichiers relus, non conservés dans le dépôt.
 - Limites : la lecture par un compte connecté (droits) n'est pas exercée ; l'impression de l'Excel n'est pas vérifiée (seules les pages du PDF ont été rendues en image). `banc-materiaux.sh` rejouait la base d'avant la migration 0184 et ne se monte plus depuis qu'elle est appliquée.
+
+## Numérotation XXXX-YY-RN (05/12)
+
+- Proposition `docs/propositions/devis-numerotation-a-approuver.sql` (non appliquée), chargée telle quelle dans une base jetable, puis `psql -d essai -f e2e/devis/numerotation-jetable.sql` : 50 contrôles et 4 refus attendus.
+- Les essais `deplacer-jetable.sql` (74), `refus-signe-jetable.sql` (50) et `separes-jetable.sql` (81) repassent avec la proposition chargée ; leurs attentes sur le numéro suivent les décisions du 05/12 (numéro de l'affaire + rang, suite 9XXX non touchée). `separes-jetable.sql` ne recharge plus l'ancienne proposition, déjà dans la structure depuis 0181.
+- Relevé avant / après sur une copie locale des devis réels : `docs/compte-rendu-numerotation-devis.md`.
+- Banc navigateur : `bash e2e/devis/banc-separes.sh` (charge désormais la proposition de numérotation), puis `python3 e2e/devis/parcours-numerotation.py` (1 366 et 390 px).
+- Limite connue du banc local : `statuts-jetable.sql` s'arrête sur la contrainte de format du numéro ProGBat, mal reprise dans la structure locale ; sans rapport avec cette proposition.

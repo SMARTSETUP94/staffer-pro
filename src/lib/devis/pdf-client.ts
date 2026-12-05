@@ -1,4 +1,5 @@
 import { mentionComplete } from "./separes";
+import { codeAffaireDuNumero } from "./numero";
 import { ligneInterlocuteur } from "./entete-verrou";
 /**
  * PDF client d'un devis Staffing (format Set Up Paris), construit uniquement depuis devis_lire_client :
@@ -168,7 +169,8 @@ export function descriptifClientChapitre(vc: Pick<DevisClient, "dates" | "chanti
 export function nomPropreChantier(libelle: string | null | undefined) {
   return (libelle ?? "").replace(/^\s*\d{4,5}\s*[_\-–:]\s*/, "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
 }
-export const codeChantier = (numero: string) => numero.replace(/-R\d+$/, "");
+/** Numéro d'affaire seul, sans rang ni révision : « 9612 » pour 9612-02-R1. */
+export const codeChantier = (numero: string) => codeAffaireDuNumero(numero);
 
 export type LigneTableau = { n: string; designation: string; detail?: string; unite: string; qte: string; pu: string; total: string; style: "objet" | "commentaire" | "sous" | "forfait"; ligneId?: string };
 

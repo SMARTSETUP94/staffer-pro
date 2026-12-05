@@ -12,6 +12,7 @@ import {
   INTITULE_MAX, TYPES_DEVIS_SEPARES, TYPE_DEVIS_AIDE, TYPE_DEVIS_LABEL, erreurCreationSepare, mentionComplete, resumeTotaux,
   type InfoFamilleDevis, type TotauxAffaireDevis, type TypeDevis, type TypeDevisSepare,
 } from "@/lib/devis/separes";
+import { mentionAncienNumero } from "@/lib/devis/numero";
 
 // Les fonctions des devis séparés arrivent avec leur migration ; le client typé ne les connaît pas avant,
 // et tout ce qui en dépend reste masqué tant qu'elles sont absentes (publier avant la migration est sans effet).
@@ -41,6 +42,36 @@ export function useDevisSeparesDisponibles(enabled = true) {
     queryKey: ["devis-separes-disponibles"], enabled, retry: false, staleTime: 10 * 60_000,
     queryFn: async () => !(await rpc("devis_familles_infos", { _devis_ids: [] })).error,
   }).data === true;
+}
+export type InfoNumeroDevis = { devis_id: string; rang: number | null; anciens_numeros: string[] };
+/** Rang et anciens numéros des devis donnés. Carte vide tant que la base ne fournit pas la fonction (numérotation XXXX-YY-RN). */
+export function useNumerosDevis(ids: string[], etat = "") {
+  const key = [...ids].sort().join(",");
+  return useQuery({
+    queryKey: ["devis-numeros", key, etat], enabled: ids.length > 0, retry: false, placeholderData: (avant) => avant,
+    queryFn: async () => {
+      const out = new Map<string, InfoNumeroDevis>();
+      for (const lot of lots(ids, 200)) {
+        const { data, error } = await rpc<InfoNumeroDevis[]>("devis_numeros_infos", { _devis_ids: lot });
+        if (error) return out;
+        for (const i of data ?? []) out.set(i.devis_id, { ...i, anciens_numeros: i.anciens_numeros ?? [] });
+      }
+      return out;
+    },
+  });
+}
+/** Vrai une fois la migration de numérotation XXXX-YY-RN appliquée. */
+export function useNumerotationDevisDisponible(enabled = true) {
+  return useQuery({
+    queryKey: ["devis-numerotation-disponible"], enabled, retry: false, staleTime: 10 * 60_000,
+    queryFn: async () => !(await rpc("devis_numeros_infos", { _devis_ids: [] })).error,
+  }).data === true;
+}
+/** « anciennement 9610-R2 », en petit, à côté du numéro. Rien si le devis n'a jamais changé de numéro. */
+export function AncienNumeroDevis({ anciens, className }: { anciens: readonly string[] | null | undefined; className?: string }) {
+  const m = mentionAncienNumero(anciens);
+  if (!m) return null;
+  return <span className={cn("ml-1 whitespace-nowrap text-xs font-normal text-muted-foreground", className)} title={anciens && anciens.length > 1 ? `Numéros précédents : ${anciens.join(", ")}` : undefined}>({m})</span>;
 }
 export function useTotauxAffaireDevis(affaireId: string, etat: string, enabled: boolean) {
   return useQuery({
@@ -93,6 +124,7 @@ export function NouveauDevisSepareDialog({ affaireId, referenceDevisId, open, on
   const [dansGroupe, setDansGroupe] = useState(false);
   const [modele, setModele] = useState("");
   const [busy, setBusy] = useState(false);
+  const numerotation = useNumerotationDevisDisponible(open);
   const liste = useQuery({
     queryKey: ["devis-separe-references", affaireId], enabled: open,
     queryFn: async () => {
@@ -155,7 +187,7 @@ export function NouveauDevisSepareDialog({ affaireId, referenceDevisId, open, on
     <Dialog open={open} onOpenChange={(o) => { if (!busy) onOpenChange(o); }}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader><DialogTitle>Nouveau devis séparé</DialogTitle>
-          <DialogDescription>Un devis séparé reçoit son propre numéro et ses propres révisions. Les devis existants de l’affaire ne sont pas modifiés.</DialogDescription></DialogHeader>
+          <DialogDescription>{numerotation ? "Un devis séparé garde le numéro de l’affaire, suivi de son rang (02, 03…) et de ses propres révisions. Les devis existants de l’affaire ne sont pas modifiés." : "Un devis séparé reçoit son propre numéro et ses propres révisions. Les devis existants de l’affaire ne sont pas modifiés."}</DialogDescription></DialogHeader>
         {liste.isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : liste.error ? <p role="alert" className="text-sm text-destructive">Devis de l’affaire indisponibles.</p> : <div className="space-y-4">
           <fieldset className="space-y-2"><legend className="text-sm font-medium">Type</legend>
             {TYPES_DEVIS_SEPARES.map((t) => <label key={t} className={cn("flex cursor-pointer items-start gap-2 rounded-md border p-3 text-sm", type === t ? "border-primary bg-primary/5" : "border-border")}>

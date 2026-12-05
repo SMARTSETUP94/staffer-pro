@@ -421,8 +421,12 @@
 - [x] Contrôle en lecture seule sur 9505-R1, 9472-R1 et 9591-R2 (Excel et PDF relus : aucun montant) ; fenêtre essayée à 1 366 et 390 px sur banc fictif.
 - [ ] Après publication : ouvrir la fenêtre avec un vrai compte sur un devis réel. Impression de l'Excel non vérifiée.
 
-## Numérotation XXXX-YY-RN des devis d'une affaire — 4 décembre 18:29
-- [ ] Plan rédigé (.lovable/plan.md), cinq décisions à valider par Gabin avant tout code.
+## Numérotation XXXX-YY-RN des devis d'une affaire — 5 décembre
+- [x] Plan validé par Gabin le 05/12, options recommandées retenues (principaux inchangés, séparés au numéro actuel de l'affaire, 9613/9614 rendus, déplacement renuméroté, rang 2 chiffres puis 3).
+- [x] Étape 1 (vérifications en lecture seule), proposition `docs/propositions/devis-numerotation-a-approuver.sql`, essai jetable et relevé avant / après (`docs/compte-rendu-numerotation-devis.md`), écrans et outils Claude (manifeste 2.10.0) codés sans dépendre de la migration.
+- [ ] Accord explicite de Gabin sur le fichier et son SHA-256, puis application à l'identique. Rien publié.
+- [ ] Décision de Gabin : déplacer un devis révisé est refusé aujourd'hui par le garde-fou « Devis remplacé : lecture seule » (déjà le cas avant ce lot).
+- [ ] Non vérifié : fenêtre de déplacement et liste globale dans le navigateur avec la nouvelle numérotation (compilées et testées par leurs règles seulement).
 
 ## Outil Claude « modifier une pièce » — 4 décembre 23:47
 - [x] Migration 0185 appliquée après essai jetable, identique à la proposition (SHA-256 810b159f…) ; les trois fonctions n'avaient pas changé depuis la lecture ; pièces, métiers et journal inchangés.

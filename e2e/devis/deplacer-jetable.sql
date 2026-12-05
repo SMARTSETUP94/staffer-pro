@@ -73,20 +73,20 @@ SELECT pg_temp.moi(:'c1');
 SELECT pg_temp.egal('1. aucun blocage', pg_temp.blocage(:'d7',:'a8'), 'aucun');
 SELECT pg_temp.egal('1. conséquences : origine vide après départ', (public.devis_deplacement_consequences(:'d7',:'a8')->>'origine_vide')::boolean, true);
 SELECT pg_temp.egal('1. retour : origine archivée', (pg_temp.dep(:'d7',:'a8')->>'origine_archivee')::boolean, true);
-SELECT pg_temp.egal('1. le devis a changé d''affaire, numéro conservé', pg_temp.ou(:'d7'), '9908 / 9907-R1 / R1 / brouillon');
+SELECT pg_temp.egal('1. le devis a changé d''affaire et pris son numéro (05/12 : numéro de l''affaire d''arrivée + rang)', pg_temp.ou(:'d7'), '9908 / 9908-01-R1 / R1 / brouillon');
 SELECT pg_temp.egal('1. lignes toujours là', (SELECT count(*)::int FROM public.devis_lignes WHERE devis_id=:'d7'), 1);
 SELECT pg_temp.egal('1. origine archivée, pas supprimée', (SELECT (archived_at IS NOT NULL)::text||' '||phase::text FROM public.affaires WHERE id=:'a7'), 'true opportunite');
 SELECT pg_temp.egal('1. cible reste une opportunité', pg_temp.phase(:'a8'), 'opportunite/en_cours');
 SELECT pg_temp.egal('1. journal', (SELECT motif_code||' / '||auteur::text||' / '||origine_archivee FROM public.devis_deplacements_journal WHERE devis_id=:'d7'), 'erreur_rattachement / '||:'c1'||' / true');
 SELECT pg_temp.egal('1. historique lisible', (SELECT h->>'auteur_nom'||' : '||(h->>'origine_numero')||' → '||(h->>'cible_numero') FROM (SELECT public.devis_deplacements_historique(:'d7')->0 h) x), 'Chloé Exemple : 9907 → 9908');
 SELECT pg_temp.egal('1. note dans l''affaire d''origine', (SELECT count(*)::int FROM public.opportunite_actions WHERE affaire_id=:'a7' AND texte LIKE 'Devis 9907-R1 déplacé vers l''affaire 9908 %motif : erreur de rattachement%archivée'), 1);
-SELECT pg_temp.egal('1. note dans l''affaire cible', (SELECT count(*)::int FROM public.opportunite_actions WHERE affaire_id=:'a8' AND texte LIKE 'Devis 9907-R1 reçu depuis l''affaire 9907 %'), 1);
+SELECT pg_temp.egal('1. note dans l''affaire cible', (SELECT count(*)::int FROM public.opportunite_actions WHERE affaire_id=:'a8' AND texte LIKE 'Devis 9908-01-R1 (anciennement 9907-R1) reçu depuis l''affaire 9907 %'), 1);
 SELECT pg_temp.egal('1. retour vers l''affaire archivée : bloqué', pg_temp.blocage(:'d7',:'a7'), 'L''affaire cible est archivée.');
 SELECT pg_temp.refuse_avec(format('SELECT public.devis_deplacer(%L,%L,%L)',:'d7',:'a7','regroupement'), 'archivée');
 -- Brouillon vers un chantier signé qui a déjà un devis au rang 1 : rang suivant, numéro inchangé, case d'archivage décochée.
 SELECT pg_temp.egal('1bis. rang annoncé', (public.devis_deplacement_consequences(:'d7',:'a1')->'versions'->0->>'vers')::int, 2);
 SELECT pg_temp.egal('1bis. archivage non demandé', (pg_temp.dep(:'d7',:'a1','regroupement',NULL,NULL,false)->>'origine_archivee')::boolean, false);
-SELECT pg_temp.egal('1bis. numéro conservé, rang suivant', pg_temp.ou(:'d7'), '6001 / 9907-R1 / R2 / brouillon');
+SELECT pg_temp.egal('1bis. numéro de l''affaire d''arrivée, rang suivant', pg_temp.ou(:'d7'), '6001 / 6001-02-R1 / R2 / brouillon');
 SELECT pg_temp.egal('1bis. opportunité 8 non archivée', (SELECT archived_at IS NULL FROM public.affaires WHERE id=:'a8'), true);
 SELECT pg_temp.egal('1bis. chantier 1 inchangé', pg_temp.phase(:'a1'), :'p1');
 SELECT pg_temp.egal('1bis. chiffre signé du chantier 1 inchangé (brouillon)', pg_temp.ca_signe(:'a1'), 400.00);
@@ -98,8 +98,8 @@ SELECT pg_temp.egal('2. signé vers une opportunité : bloqué', pg_temp.blocage
 SELECT pg_temp.refuse_avec(format('SELECT public.devis_deplacer(%L,%L,%L)',:'d5',:'a8','regroupement'), 'signez-la d''abord');
 SELECT pg_temp.egal('2. pièces annoncées', (public.devis_deplacement_consequences(:'n5',:'a3')->'fabrication'->>'pieces')::int, 2);
 SELECT pg_temp.egal('2. retour : 2 versions', (pg_temp.dep(:'n5',:'a3','regroupement')->>'versions_deplacees')::int, 2);
-SELECT pg_temp.egal('2. version signée', pg_temp.ou(:'d5'), '6003 / DS-FICTIF-5-1 / R2 / signe');
-SELECT pg_temp.egal('2. version brouillon', pg_temp.ou(:'n5'), '6003 / DS-FICTIF-5-1-R2 / R3 / brouillon');
+SELECT pg_temp.egal('2. version signée', pg_temp.ou(:'d5'), '6003 / 6003-02-R1 / R2 / signe');
+SELECT pg_temp.egal('2. version brouillon', pg_temp.ou(:'n5'), '6003 / 6003-02-R2 / R3 / brouillon');
 SELECT pg_temp.egal('2. filiation intacte', public.fabrication_famille_interne(:'n5'), :'d5'::uuid);
 SELECT pg_temp.egal('2. pièces arrivées sans doublon', pg_temp.etat_fab(:'a3'), '4 pièces / 0 validations');
 SELECT pg_temp.egal('2. plus de pièce à l''origine', pg_temp.etat_fab(:'a5'), '0 pièces / 0 validations');
@@ -108,11 +108,11 @@ SELECT pg_temp.egal('2. chiffre signé de l''origine', pg_temp.ca_signe(:'a5'), 
 SELECT pg_temp.egal('2. cible : phase et statut inchangés', pg_temp.phase(:'a3'), :'p3');
 SELECT pg_temp.egal('2. origine vidée : archivée, toujours « signée »', (SELECT (archived_at IS NOT NULL)::text||' '||phase::text FROM public.affaires WHERE id=:'a5'), 'true signe');
 SELECT pg_temp.egal('2. historique visible depuis l''autre version', jsonb_array_length(public.devis_deplacements_historique(:'d5')), 1);
-SELECT pg_temp.egal('2. note « et ses autres versions »', (SELECT count(*)::int FROM public.opportunite_actions WHERE affaire_id=:'a3' AND texte LIKE 'Devis DS-FICTIF-5-1-R2 et ses 1 autres versions reçu depuis%'), 1);
+SELECT pg_temp.egal('2. note « et ses autres versions »', (SELECT count(*)::int FROM public.opportunite_actions WHERE affaire_id=:'a3' AND texte LIKE 'Devis 6003-02-R2 (anciennement DS-FICTIF-5-1-R2) et ses 1 autres versions reçu depuis%'), 1);
 SELECT public.devis_nouvelle_version(:'n5') AS n5b \gset
 -- Avant les devis séparés (0179 seule), le numéro suivait le rang interne décalé : « -R4 ». Avec les devis séparés, il suit la révision de la famille : « -R3 », rang interne R4.
 SELECT pg_temp.egal('2. une nouvelle version reste possible après déplacement', pg_temp.ou(:'n5b'),
-  CASE WHEN to_regclass('public.devis_familles') IS NULL THEN '6003 / DS-FICTIF-5-1-R4 / R4 / brouillon' ELSE '6003 / DS-FICTIF-5-1-R3 / R4 / brouillon' END);
+  CASE WHEN to_regclass('public.devis_familles') IS NULL THEN '6003 / DS-FICTIF-5-1-R4 / R4 / brouillon' ELSE '6003 / 6003-02-R3 / R4 / brouillon' END);
 
 -- ===== Cas 3 : devis avec objets de fabrication (1 validation, 1 signalement, 2 objets de l'ancienne fabrication) =====
 SELECT pg_temp.moi(:'admin');
@@ -140,7 +140,7 @@ SELECT pg_temp.egal('3. repère conservé', (SELECT count(*)::int FROM public.fa
 SELECT pg_temp.egal('3. signalement suivi', (SELECT count(*)::int FROM public.fabrication_signalements WHERE affaire_id=:'a2'), 1);
 SELECT pg_temp.egal('3. anciens objets suivis', (SELECT count(*)::int FROM public.fabrication_objets WHERE affaire_id=:'a2' AND devis_id=:'d4'), 2);
 SELECT pg_temp.egal('3. journal de fabrication d''origine intact (immuable)', (SELECT count(*) > 0 FROM public.fabrication_journal WHERE affaire_id=:'a4'), true);
-SELECT pg_temp.egal('3. devis', pg_temp.ou(:'d4'), '6002 / DS-FICTIF-4-1 / R3 / signe');
+SELECT pg_temp.egal('3. devis', pg_temp.ou(:'d4'), '6002 / 6002-03-R1 / R3 / signe');
 SELECT pg_temp.egal('3. chiffre signé de la cible', pg_temp.ca_signe(:'a2'), 1400.00);
 SELECT pg_temp.egal('3. motif « autre » journalisé', (SELECT motif_texte FROM public.devis_deplacements_journal WHERE devis_id=:'d4'), 'Regroupement fictif de deux commandes');
 -- Origine non vide : la case cochée n'archive pas.
@@ -157,7 +157,7 @@ SELECT pg_temp.egal('4. conséquences : Pennylane', (:'cons3'::jsonb->'pennylane
 SELECT pg_temp.egal('4. conséquences : client différent', (:'cons3'::jsonb->'client'->>'different')||' '||(:'cons3'::jsonb->'client'->>'devis_nom')||' / '||(:'cons3'::jsonb->'client'->>'cible_nom'), 'true Client fictif Un / Client fictif Deux');
 SELECT pg_temp.refuse_avec(format('SELECT public.devis_deplacer(%L,%L,%L)',:'d3',:'a6','erreur_rattachement'), 'Choisissez le client');
 SELECT pg_temp.egal('4. retour', (pg_temp.dep(:'d3',:'a6','erreur_rattachement',NULL,'cible')->>'origine_archivee')::boolean, false);
-SELECT pg_temp.egal('4. devis', pg_temp.ou(:'d3'), '6006 / DS-FICTIF-3-1 / R2 / signe');
+SELECT pg_temp.egal('4. devis', pg_temp.ou(:'d3'), '6006 / 6006-02-R1 / R2 / signe');
 SELECT pg_temp.egal('4. client de l''affaire cible repris', (SELECT client_id FROM public.devis WHERE id=:'d3'), :'k2'::uuid);
 SELECT pg_temp.egal('4. Pennylane non touché', (SELECT pennylane_quote_id||' '||pennylane_numero||' '||pennylane_etat FROM public.devis WHERE id=:'d3'), 'PL-FICTIF-1 D-FICTIF-0001 transfere');
 SELECT pg_temp.egal('4. aucune ligne au journal Pennylane', (SELECT count(*)::int FROM public.pennylane_journal), 0);

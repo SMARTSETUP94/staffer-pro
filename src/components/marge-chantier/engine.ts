@@ -1,3 +1,4 @@
+import { cleBaseDevis } from '@/lib/devis/numero';
 /* =============================================================================
  *  engine.ts — Logique métier "Marge & Contribution par chantier"
  *  Pur TypeScript, sans dépendance au DOM. À importer dans une app React/Lovable.
@@ -427,7 +428,7 @@ export function parseRegistreRows(rows: any[][]): RegistreEntry[] {
   return out;
 }
 
-const normNumDevis = (s: string) => ('' + s).toUpperCase().trim().replace(/\s+/g, '').replace(/-R\d+$/, '');
+const normNumDevis = (s: string) => cleBaseDevis('' + s);
 export function matchRegistre(app: AppData, numDevis: string): RegistreEntry | null {
   if (!numDevis) return null;
   let e = app.registre.find(d => d.numDevis === numDevis); if (e) return e;
