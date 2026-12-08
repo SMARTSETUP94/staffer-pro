@@ -242,6 +242,31 @@ export function reglementDevis(vc: Pick<DevisClient, "ttc" | "reglement">) {
 /** Descriptifs : 8,4 pt, gris foncé (contraste ≥ 4,5:1 sur fond bleu clair et gris). */
 export const TAILLE_DESCRIPTIF = 8.4;
 export const LARGEUR_ENTETE_DROITE = 95;
+/** Nom du client dans son cadre : taille normale, réduite seulement s'il dépasse deux lignes (jamais sous 8,5 pt). */
+export const TAILLES_NOM_CLIENT = [10.5, 9.5, 8.5] as const;
+/** Retour à la ligne du nom à la plus grande taille qui tient en deux lignes ; sinon taille minimale, toutes les lignes gardées. */
+export function ajusterNomClient(couper: (taille: number) => string[]): { taille: number; lignes: string[] } {
+  let dernier = { taille: TAILLES_NOM_CLIENT[0] as number, lignes: [] as string[] };
+  for (const taille of TAILLES_NOM_CLIENT) {
+    dernier = { taille, lignes: couper(taille) };
+    if (dernier.lignes.length <= 2) return dernier;
+  }
+  return dernier;
+}
+/** Ligne « nom – e-mail – téléphone » : coupée de préférence entre deux éléments, jamais au milieu d'un e-mail s'il tient seul. */
+export function couperElements(elements: string[], sep: string, largeur: number, mesurer: (t: string) => number, couper: (t: string) => string[]): string[] {
+  const lignes: string[] = [];
+  let cours = "";
+  for (const e of elements) {
+    const essai = cours ? `${cours}${sep}${e}` : e;
+    if (mesurer(essai) <= largeur) { cours = essai; continue; }
+    if (cours) lignes.push(cours);
+    if (mesurer(e) <= largeur) { cours = e; continue; }
+    const morceaux = couper(e); cours = morceaux.pop() ?? ""; lignes.push(...morceaux);
+  }
+  if (cours) lignes.push(cours);
+  return lignes;
+}
 /** Évite un dernier mot court isolé (« 02/12 ») : le mot précédent descend avec lui. */
 export function sansOrphelin(lignes: string[], minCar = 8): string[] {
   if (lignes.length < 2) return lignes;
@@ -318,7 +343,8 @@ export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: R
   font("tb", 8.5); doc.text([s.raison_sociale || "Smart Restructuring", s.marque || "SET UP"].join(" – "), M, yL);
   font("t", 8.5, C.gris);
   const emet = [s.adresse, [s.code_postal, s.ville].filter(Boolean).join(" "), ml.telephone, ml.email].filter(Boolean) as string[];
-  doc.text(emet, M, yL + 4.2); yL += 4.2 + emet.length * 3.8;
+  const emetL = emet.flatMap((l) => doc.splitTextToSize(l, 78) as string[]);
+  doc.text(emetL, M, yL + 4.2); yL += 4.2 + emetL.length * 3.8;
 
   // ── En-tête droit : devis, chantier, travaux, validité, début, signataire
   const X = W - M;
@@ -342,9 +368,12 @@ export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: R
     font("tb", 8.8, C.gris); doc.text(`${k} : `, X - Math.max(...lv.map((x: string) => { font("t", 8.8); return doc.getTextWidth(x); })), yR, { align: "right" });
     yR += lv.length * 4.1;
   }
-  if (vc.signataire) { font("tb", 8.8, C.bleu); doc.text([vc.signataire.nom, vc.signataire.email, vc.signataire.telephone].filter(Boolean).join(" – "), X, yR + 1, { align: "right" }); yR += 5; }
+  if (vc.signataire) { font("tb", 8.8, C.bleu); 
+    const ls = couperElements([vc.signataire.nom, vc.signataire.email, vc.signataire.telephone].filter(Boolean).map((x) => textePdf(String(x))), " – ", LARGEUR_ENTETE_DROITE,
+      (t) => doc.getTextWidth(t), (t) => doc.splitTextToSize(t, LARGEUR_ENTETE_DROITE) as string[]);
+    doc.text(ls, X, yR + 1, { align: "right" }); yR += 5 + (ls.length - 1) * 4.1; }
   const li = ligneInterlocuteur(vc.interlocuteur);
-  if (li) { font("t", 8.3, C.gris); const l2 = doc.splitTextToSize(textePdf(li), 95); doc.text(l2, X, yR + 1, { align: "right" }); yR += l2.length * 3.8 + 1; }
+  if (li) { font("t", 8.3, C.gris); const l2 = doc.splitTextToSize(textePdf(li), LARGEUR_ENTETE_DROITE); doc.text(l2, X, yR + 1, { align: "right" }); yR += l2.length * 3.8 + 1; }
   if (vc.numero_progbat && /^D-\d{6}-\d{4}$/.test(vc.numero_progbat)) { font("t", 7.5, C.gris); doc.text(`Réf. ProGBat : ${vc.numero_progbat}`, X, yR + 1, { align: "right" }); yR += 4; }
 
   // ── Bloc client
@@ -353,13 +382,18 @@ export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: R
   const cl = [c?.adresse, [c?.code_postal, c?.ville].filter(Boolean).join(" ") + (c && (c.code_postal || c.ville) ? ` ${c.pays || "France"}` : ""),
     c?.tva_intracom ? `T.V.A. : ${c.tva_intracom}` : "", vc.client_final ? `Client final : ${vc.client_final}` : ""].map((x) => (x ?? "").trim()).filter(Boolean) as string[];
   const att = vc.contact?.nom?.trim() ? `À l'attention de ${vc.contact.nom.trim()}` : "";
-  const hc = 11 + cl.length * 4 + (att ? 5 : 0);
-  const xc = W / 2 + 5, wc = W / 2 - M - 5;
+  const xc = W / 2 + 5, wc = W / 2 - M - 5, wt = wc - 9;
+  // Tout le texte du cadre revient à la ligne dans sa largeur utile ; le cadre grandit en hauteur.
+  const nomC = ajusterNomClient((t) => { font("h", t); return c?.nom?.trim() ? (doc.splitTextToSize(c.nom.trim(), wt) as string[]) : []; });
+  const pasNom = nomC.taille * 0.43, hNom = Math.max(0, nomC.lignes.length - 1) * pasNom;
+  font("t", 8.8); const clL = cl.flatMap((l) => doc.splitTextToSize(l, wt) as string[]);
+  font("ti", 8.8); const attL = att ? (doc.splitTextToSize(att, wt) as string[]) : [];
+  const hc = 11 + hNom + clL.length * 4 + (attL.length ? 1 + attL.length * 4 : 0);
   doc.setFillColor(...C.fond); doc.roundedRect(xc, y, wc, hc, 1.5, 1.5, "F");
   doc.setFillColor(...C.bleu); doc.rect(xc, y, 1.2, hc, "F");
-  font("h", 10.5); doc.text(c?.nom ?? "", xc + 5, y + 6.5);
-  font("t", 8.8); doc.text(cl, xc + 5, y + 11.5);
-  if (att) { font("ti", 8.8, C.gris); doc.text(att, xc + 5, y + 11.5 + cl.length * 4 + 1); }
+  font("h", nomC.taille); nomC.lignes.forEach((l, i) => doc.text(l, xc + 5, y + 6.5 + i * pasNom));
+  font("t", 8.8); clL.forEach((l, i) => doc.text(l, xc + 5, y + 11.5 + hNom + i * 4));
+  font("ti", 8.8, C.gris); attL.forEach((l, i) => doc.text(l, xc + 5, y + 11.5 + hNom + clL.length * 4 + 1 + i * 4));
   y += hc + 6;
 
   // ── Encadré des mentions

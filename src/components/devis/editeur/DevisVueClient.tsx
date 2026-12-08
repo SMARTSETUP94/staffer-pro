@@ -70,7 +70,7 @@ export function DevisVueClient({ open, onOpenChange, devisId }: { open: boolean;
         {!vc ? <p className="text-sm text-muted-foreground">Chargement…</p> : (
           <div className="space-y-4">
             <div className="grid gap-4 text-sm md:grid-cols-2">
-              <div>
+              <div className="min-w-0 wrap-anywhere">
                 <p className="font-medium">{vc.client?.nom ?? "Client à préciser"}</p>
                 <p className="text-muted-foreground">{[vc.client?.adresse, [vc.client?.code_postal, vc.client?.ville].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</p>
                 {vc.client_final && <p>Pour : {vc.client_final}</p>}

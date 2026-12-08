@@ -39,9 +39,11 @@ export async function construirePdfEquipe(res: ResultatEquipe, images: Record<st
   doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(...BLEU);
   doc.text("Version équipe", M, y); y += 6;
   doc.setFontSize(10); doc.setTextColor(...ENCRE);
-  doc.text(`Devis ${refEquipe(res.fiche)}${res.fiche.client ? ` · ${res.fiche.client}` : ""}`, M, y); y += 4.5;
+  { const lt = doc.splitTextToSize(`Devis ${refEquipe(res.fiche)}${res.fiche.client ? ` · ${res.fiche.client}` : ""}`, W - 2 * M) as string[];
+    doc.text(lt, M, y); y += 4.5 * lt.length; }
   doc.setFont("helvetica", "normal"); doc.setFontSize(8.6); doc.setTextColor(...GRIS);
-  doc.text(`${res.fiche.affaire ?? "Sans affaire"} · Document interne : heures et matériaux, sans taux, coût ni marge`, M, y); y += 6;
+  { const la = doc.splitTextToSize(`${res.fiche.affaire ?? "Sans affaire"} · Document interne : heures et matériaux, sans taux, coût ni marge`, W - 2 * M) as string[];
+    doc.text(la, M, y); y += 6 + (la.length - 1) * 3.8; }
 
   // Synthèse : heures par métier + totaux, en deux colonnes.
   const metiers = res.fiche.heures_par_metier;
