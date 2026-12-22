@@ -4,6 +4,7 @@
  * options non retenues hors total. Aucun prix n'est calculé sans le droit coûts (avecCouts).
  */
 import { montantHeure, type LigneType } from "./calcul";
+import { objetPrincipalDe } from "../planning-devis-objets";
 
 export const HEURES_PAR_JOUR = 7;
 /** Métiers (table metiers) : 8 = Bureau d'étude, 6 = Machiniste (montage), 7 = Logistique. */
@@ -39,7 +40,7 @@ export interface MetierDetail {
 }
 export interface HeuresDetail {
   total: number; jours: number;
-  /** Heures des options non retenues (hors total). */
+  /** Heures des options non retenues : hors total, sauf sélection d'objets (inclureOptions) où elles sont comprises dans le total. */
   options: number;
   metiers: MetierDetail[];
   phases: { phase: PhaseHeures; heures: number; pct: number }[];
@@ -58,7 +59,13 @@ export function phaseHeure(typeLigne: LigneType, metierId: number | null | undef
   return METIERS_LOGISTIQUE.has(metierId) ? "logistique" : "fabrication";
 }
 
-export function detaillerHeures(lignes: DetailLigne[], heures: DetailHeure[], libres: DetailLibre[], opts: { avecCouts?: boolean } = {}): HeuresDetail {
+export interface OptionsDetail {
+  avecCouts?: boolean;
+  /** Sélection d'objets : les options non retenues comptent dans le total, leur part reste indiquée dans `options`. */
+  inclureOptions?: boolean;
+}
+
+export function detaillerHeures(lignes: DetailLigne[], heures: DetailHeure[], libres: DetailLibre[], opts: OptionsDetail = {}): HeuresDetail {
   const parId = new Map(lignes.map((l) => [l.id, l] as const));
   const enfants = new Map<string | null, DetailLigne[]>();
   for (const l of lignes) { const k = l.parent_id ?? null; enfants.set(k, [...(enfants.get(k) ?? []), l]); }
@@ -85,7 +92,7 @@ export function detaillerHeures(lignes: DetailLigne[], heures: DetailHeure[], li
   const compter = (ligneId: string, metierId: number | null | undefined, h: number, niveau: string) => {
     const l = parId.get(ligneId);
     if (!l || !option.has(ligneId) || !h) return null;
-    if (option.get(ligneId)) { options += h; return null; }
+    if (option.get(ligneId)) { options += h; if (!opts.inclureOptions) return null; }
     const cle = metierId == null ? "aucun" : String(metierId);
     const acc = metiers.get(cle) ?? { heures: 0, objets: new Map(), niveaux: new Map(), cout: 0, vente: 0, incomplet: false };
     metiers.set(cle, acc);
@@ -154,3 +161,78 @@ export const ecartHeures = (prevu: number, realise: number) => r2(realise - prev
 
 export const formatHeures = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} h`;
 export const formatEcart = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} h`;
+
+/**
+ * Ligne qui « porte » les heures d'une ligne pour la sélection : son objet de premier niveau (même règle que le
+ * planning de chantier), sinon la ligne elle-même (chapitre, zone, option).
+ */
+export function porteursHeures(lignes: DetailLigne[]): Map<string, string> {
+  const objet = objetPrincipalDe(lignes);
+  return new Map(lignes.map((l) => [l.id, objet(l.id) ?? l.id] as const));
+}
+
+/** Lignes cochables de l'arborescence : objets de premier niveau, chapitres, zones et options (jamais les commentaires). */
+export function lignesCochables(lignes: DetailLigne[]): string[] {
+  const p = porteursHeures(lignes);
+  return lignes.filter((l) => l.type !== "commentaire" && p.get(l.id) === l.id).map((l) => l.id);
+}
+
+/** Une ligne cochable et toutes les lignes cochables placées dessous (cocher une zone = tous ses objets). */
+export function groupeCochable(lignes: DetailLigne[], id: string): string[] {
+  const cochables = new Set(lignesCochables(lignes));
+  const out: string[] = [];
+  const pile = [id];
+  const vus = new Set<string>();
+  while (pile.length) {
+    const cur = pile.pop()!;
+    if (vus.has(cur)) continue;
+    vus.add(cur);
+    if (cochables.has(cur)) out.push(cur);
+    for (const l of lignes) if (l.parent_id === cur) pile.push(l.id);
+  }
+  return out;
+}
+
+export interface SelectionHeures {
+  /** Objets et chapitres cochés (les zones et options ne comptent pas comme objets). */
+  nbObjets: number; libelles: string[];
+  /** Heures de la sélection, options non retenues comprises (leur part est dans detail.options). */
+  detail: HeuresDetail;
+  /** Main-d'œuvre : renseignés seulement avec le droit coûts. */
+  cout: number | null; vente: number | null; ecart: number | null; coutIncomplet: boolean;
+}
+
+/** Récapitulatif des lignes cochées, calculé par detaillerHeures sur les seules heures portées par ces lignes. */
+export function resumerSelection(lignes: DetailLigne[], heures: DetailHeure[], libres: DetailLibre[], coches: ReadonlySet<string>, opts: { avecCouts?: boolean } = {}): SelectionHeures | null {
+  const porteur = porteursHeures(lignes);
+  const dedans = (ligneId: string) => coches.has(porteur.get(ligneId) ?? "");
+  const objets = lignes.filter((l) => coches.has(l.id) && porteur.get(l.id) === l.id && l.type !== "zone" && l.type !== "option" && l.type !== "commentaire");
+  if (!objets.length) return null;
+  const detail = detaillerHeures(lignes, heures.filter((h) => dedans(h.ligne_id)), libres.filter((f) => dedans(f.ligne_id)), { avecCouts: !!opts.avecCouts, inclureOptions: true });
+  const cout = opts.avecCouts ? r2(detail.metiers.reduce((s, m) => s + (m.cout ?? 0), 0)) : null;
+  const vente = opts.avecCouts ? r2(detail.metiers.reduce((s, m) => s + (m.vente ?? 0), 0)) : null;
+  return {
+    nbObjets: objets.length, libelles: objets.map((l) => l.libelle?.trim() || TYPE_LABEL[l.type]), detail,
+    cout, vente, ecart: cout != null && vente != null ? r2(vente - cout) : null, coutIncomplet: detail.metiers.some((m) => m.coutIncomplet),
+  };
+}
+
+const eurTxt = (n: number) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+export const titreSelection = (n: number) => `Sélection (${n} objet${n > 1 ? "s" : ""})`;
+const joursTxt = (d: HeuresDetail) => `${d.jours.toLocaleString("fr-FR")} j à ${HEURES_PAR_JOUR} h`;
+
+/** Récapitulatif en texte simple pour le bouton « Copier » ; les montants n'y figurent qu'avec le droit coûts. */
+export function texteSelection(sel: SelectionHeures, numero: string, nomMetier: (cle: string) => string): string {
+  const d = sel.detail;
+  return [
+    `Devis ${numero} — ${titreSelection(sel.nbObjets)}`,
+    `Objets : ${sel.libelles.join(" ; ")}`,
+    `Total : ${formatHeures(d.total)} (${joursTxt(d)})${d.options > 0 ? `, dont ${formatHeures(d.options)} en option` : ""}`,
+    ...d.metiers.map((m) => `- ${nomMetier(m.cle)} : ${formatHeures(m.heures)}`),
+    ...(sel.cout != null && sel.vente != null && sel.ecart != null ? [
+      `Coût main-d'œuvre : ${eurTxt(sel.cout)}${sel.coutIncomplet ? " (incomplet)" : ""}`,
+      `Vente des heures : ${eurTxt(sel.vente)}`,
+      `Écart vente − coût : ${eurTxt(sel.ecart)}`,
+    ] : []),
+  ].join("\n");
+}

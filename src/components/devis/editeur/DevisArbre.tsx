@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { prixLignes } from "@/lib/devis/calcul";
 import { TYPE_LABEL, eur, type Ligne } from "./api";
 import { CommentaireEnPlace } from "./NoteDevis";
+import { groupeCochable, lignesCochables } from "@/lib/devis/heures-detail";
 
 export interface ArbreActions {
   select: (id: string) => void;
@@ -19,11 +20,14 @@ export interface ArbreActions {
 
 const CONTENEURS = new Set(["zone", "option", "chapitre_suivi", "chapitre_pose", "chapitre_depose", "objet"]);
 
-export function DevisArbre({ lignes, montants, racines, selected, readOnly, actions, commentaires }: {
+export function DevisArbre({ lignes, montants, racines, selected, readOnly, actions, commentaires, selection }: {
   lignes: Ligne[]; montants: Record<string, number>; racines: Record<string, number>;
   selected: string | null; readOnly: boolean; actions: ArbreActions;
   commentaires?: { peut: boolean; enregistrer: (id: string, texte: string) => Promise<void>; historique: (id: string) => void };
+  /** Sélection temporaire d'objets pour le total de l'onglet Heures (jamais enregistrée). */
+  selection?: { coches: ReadonlySet<string>; basculer: (ids: string[], on: boolean) => void };
 }) {
+  const cochables = new Set(selection ? lignesCochables(lignes) : []);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; pos: "before" | "inside" } | null>(null);
@@ -95,6 +99,15 @@ export function DevisArbre({ lignes, montants, racines, selected, readOnly, acti
               {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
             </button>
           ) : <span className="w-3.5" />}
+          {selection && cochables.has(l.id) && (() => {
+            const groupe = groupeCochable(lignes, l.id);
+            const n = groupe.filter((g) => selection.coches.has(g)).length;
+            return (
+              <input type="checkbox" className="mt-1 h-3.5 w-3.5 shrink-0 cursor-pointer accent-primary" aria-label={`Sélectionner ${l.libelle || TYPE_LABEL[l.type]}`}
+                checked={n === groupe.length} ref={(el) => { if (el) el.indeterminate = n > 0 && n < groupe.length; }}
+                onClick={(e) => e.stopPropagation()} onChange={(e) => selection.basculer(groupe, e.target.checked)} />
+            );
+          })()}
           {l.type === "commentaire" ? (
             <span className="flex min-w-0 flex-1 items-center gap-1 italic text-muted-foreground">
               <MessageSquare className="h-3.5 w-3.5 shrink-0" />{l.interne && <Lock className="h-3 w-3 shrink-0" />}

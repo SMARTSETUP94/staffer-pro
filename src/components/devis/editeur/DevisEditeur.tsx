@@ -20,6 +20,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { calculerDevis } from "@/lib/devis/calcul";
 import { CoutsBloc } from "./CoutsBloc";
 import { HeuresBloc } from "./HeuresBloc";
+import { formatHeures, lignesCochables, resumerSelection, titreSelection } from "@/lib/devis/heures-detail";
 import { SignerOpportuniteDialog } from "@/components/opportunites/SignerOpportuniteDialog";
 import type { TypologieFuture } from "@/lib/typologie-future";
 import { DevisArbre } from "./DevisArbre";
@@ -150,6 +151,11 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
   // Heures indicatives des lignes libres, rattachées au métier de leur poste (même règle que le calcul).
   const libresHeures = useMemo(() => (d?.libres ?? []).map((f) => ({ ligne_id: f.ligne_id, par_unite: f.par_unite,
     heures_info: f.heures_info == null ? null : Number(f.heures_info), metier_info_id: f.poste_info_id ? posteMetier.get(f.poste_info_id) ?? null : null })), [d, posteMetier]);
+
+  // Sélection temporaire d'objets (cases de l'arborescence) : sert au total de l'onglet Heures, jamais enregistrée.
+  const [coches, setCoches] = useState<Set<string>>(new Set());
+  const basculerCoches = (ids: string[], on: boolean) => setCoches((c) => { const n = new Set(c); for (const id of ids) { if (on) n.add(id); else n.delete(id); } return n; });
+  const selectionHeures = useMemo(() => (d && coches.size ? resumerSelection(d.lignes, d.heures, libresHeures, coches, { avecCouts: d.droits.couts }) : null), [d, coches, libresHeures]);
 
   if (q.isLoading) return <p className="p-6 text-sm text-muted-foreground">Chargement…</p>;
   if (q.error || !d || !calc) return <p className="p-6 text-sm text-destructive">{(q.error as Error)?.message ?? "Devis introuvable"}</p>;
@@ -453,7 +459,17 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
                 </select>
               </div>
             )}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" data-testid="selection-barre">
+              <span className="text-muted-foreground">Cocher pour totaliser les heures :</span>
+              <button type="button" className="font-medium text-primary underline" onClick={() => setCoches(new Set(lignesCochables(d.lignes)))}>tout</button>
+              <button type="button" className="font-medium text-primary underline" onClick={() => setCoches(new Set())}>rien</button>
+              {selectionHeures && (
+                <button type="button" className="ml-auto rounded bg-primary/10 px-1.5 py-0.5 font-medium text-foreground hover:bg-primary/20" onClick={() => setOnglet("heures")}
+                  title="Voir le détail dans l'onglet Heures">{titreSelection(selectionHeures.nbObjets)} · {formatHeures(selectionHeures.detail.total)} →</button>
+              )}
+            </div>
             <DevisArbre lignes={d.lignes} montants={calc.lignes} racines={calc.racines} selected={selected} readOnly={readOnly}
+              selection={{ coches, basculer: basculerCoches }}
               commentaires={{ peut: texteEditable, historique: setHistComm, enregistrer: async (id, texte) => {
                 patch((x) => ({ ...x, lignes: x.lignes.map((l) => (l.id === id ? { ...l, texte } : l)) }));
                 const { error } = await supabase.rpc("devis_texte_modifier", { _devis_id: devisId, _cible: "commentaire", _ligne_id: id, _texte: texte, _mode: "remplacer" });
@@ -514,7 +530,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
             )}
             </div>}
             {ong === "heures" && <HeuresBloc devisId={devisId} affaireId={d.devis.affaire_id} signe={st === "signe" && !d.devis.est_modele} avecCouts={d.droits.couts}
-              lignes={d.lignes} heures={d.heures} libres={libresHeures} />}
+              lignes={d.lignes} heures={d.heures} libres={libresHeures} numero={d.devis.numero} selection={selectionHeures} effacerSelection={() => setCoches(new Set())} />}
             {ong === "couts" && d.droits.couts && <CoutsBloc dec={calc.decomposition} net={calc.net_ht} manquants={calc.couts_manquants} compact lienLibre={lienLibre} />}
           </div>
         );

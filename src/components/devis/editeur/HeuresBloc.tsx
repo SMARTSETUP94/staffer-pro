@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Copy, X } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { useCapabilityScope } from "@/hooks/use-capability";
 import {
   agregerRealise, detaillerHeures, ecartHeures, formatEcart, formatHeures, HEURES_PAR_JOUR, PHASE_LABEL,
-  type DetailHeure, type DetailLibre, type DetailLigne, type HeureSaisie,
+  texteSelection, titreSelection, type DetailHeure, type DetailLibre, type DetailLigne, type HeureSaisie, type SelectionHeures,
 } from "@/lib/devis/heures-detail";
 
 const eur = (n: number) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
@@ -14,7 +15,10 @@ const pctTxt = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigi
 const clePref = (userId: string | undefined) => `devis-heures-plus-detail:${userId ?? "anonyme"}`;
 
 /** Onglet « Heures » de l'éditeur : total, détail par métier à la demande, coûts (droit coûts) et réalisé (devis signé). */
-export function HeuresBloc({ devisId, affaireId, signe, lignes, heures, libres, avecCouts }: {
+export function HeuresBloc({ devisId, affaireId, signe, lignes, heures, libres, avecCouts, numero, selection, effacerSelection }: {
+  numero: string;
+  /** Récapitulatif des objets cochés dans l'arborescence (null si rien n'est coché). */
+  selection: SelectionHeures | null; effacerSelection: () => void;
   devisId: string; affaireId: string | null; signe: boolean;
   lignes: DetailLigne[]; heures: DetailHeure[]; libres: DetailLibre[];
   /** Droit devis.couts : sans lui, aucun coût ni montant de vente n'est calculé ni affiché. */
@@ -63,8 +67,40 @@ export function HeuresBloc({ devisId, affaireId, signe, lignes, heures, libres, 
   const totalCout = detail.metiers.reduce((s, m) => s + (m.cout ?? 0), 0);
   const totalVente = detail.metiers.reduce((s, m) => s + (m.vente ?? 0), 0);
 
+  const copier = async () => {
+    if (!selection) return;
+    try { await navigator.clipboard.writeText(texteSelection(selection, numero, nom)); toast.success("Récapitulatif copié"); }
+    catch { toast.error("Copie impossible dans ce navigateur"); }
+  };
+
   return (
     <div className="space-y-2" data-testid="heures-bloc">
+      {selection ? (
+        <div className="space-y-1 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs" data-testid="heures-selection">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-foreground">{titreSelection(selection.nbObjets)}</span>
+            <span className="flex shrink-0 items-center gap-1">
+              <button type="button" className="inline-flex items-center gap-1 rounded border bg-background px-1.5 py-0.5 font-medium hover:bg-muted" onClick={() => void copier()}><Copy className="h-3 w-3" />Copier</button>
+              <button type="button" aria-label="Effacer la sélection" title="Effacer la sélection" className="rounded p-0.5 hover:bg-muted" onClick={effacerSelection}><X className="h-3.5 w-3.5" /></button>
+            </span>
+          </div>
+          <p className="tabular-nums" data-testid="heures-selection-total">
+            <span className="text-base font-bold text-foreground">{formatHeures(selection.detail.total)}</span>{" "}
+            <span className="text-muted-foreground">({selection.detail.jours.toLocaleString("fr-FR")} j à {HEURES_PAR_JOUR} h){selection.detail.options > 0 && <> · dont {formatHeures(selection.detail.options)} en option</>}</span>
+          </p>
+          {selection.detail.metiers.length === 0 && <p className="text-muted-foreground">Aucune heure sur ces objets.</p>}
+          {selection.detail.metiers.map((m) => (
+            <div key={m.cle} className="flex justify-between gap-2"><span className="min-w-0 truncate">{nom(m.cle)}</span><span className="shrink-0 tabular-nums">{formatHeures(m.heures)} <span className="text-muted-foreground">· {pctTxt(m.pct)}</span></span></div>
+          ))}
+          {avecCouts && selection.cout != null && selection.vente != null && selection.ecart != null && (
+            <div className="space-y-0.5 border-t pt-1 tabular-nums" data-testid="heures-selection-couts">
+              <div className="flex justify-between gap-2"><span>Coût main-d'œuvre{selection.coutIncomplet && <span className="text-warning" title="Coût de revient manquant sur au moins un poste"> (incomplet)</span>}</span><span>{eur(selection.cout)}</span></div>
+              <div className="flex justify-between gap-2"><span>Vente des heures</span><span>{eur(selection.vente)}</span></div>
+              <div className="flex justify-between gap-2 font-semibold"><span>Écart vente − coût</span><span className={selection.ecart < 0 ? "text-destructive" : ""}>{eur(selection.ecart)}</span></div>
+            </div>
+          )}
+        </div>
+      ) : <p className="text-[11px] text-muted-foreground">Cochez des objets dans l'onglet Structure pour obtenir le total d'une sélection.</p>}
       <div className="rounded-md border bg-muted/40 p-2">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-xs font-medium text-foreground/80">Total des heures</span>

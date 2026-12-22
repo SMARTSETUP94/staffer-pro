@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { calculerDevis } from "../calcul";
-import { agregerRealise, detaillerHeures, ecartHeures, formatEcart, phaseHeure, type DetailLigne } from "../heures-detail";
+import { agregerRealise, detaillerHeures, ecartHeures, formatEcart, groupeCochable, lignesCochables, phaseHeure, resumerSelection, texteSelection, titreSelection, type DetailLigne } from "../heures-detail";
+import { heuresParObjet } from "../../planning-devis-objets";
 
 const lignes: DetailLigne[] = [
   { id: "z", parent_id: null, type: "zone", quantite: 1, libelle: "Accueil" },
@@ -113,5 +114,72 @@ describe("heures réalisées", () => {
     expect(formatEcart(3)).toBe("+3 h");
     expect(formatEcart(-20.5)).toBe("−20,5 h");
     expect(formatEcart(0)).toBe("0 h");
+  });
+});
+
+describe("sélection d'objets", () => {
+  const nom = (k: string) => ({ "1": "Menuiserie", "8": "Bureau d'étude", "2": "Métallerie", "7": "Logistique", "6": "Machiniste", "3": "Peinture" }[k] ?? "Sans métier");
+
+  it("lignes cochables et groupe d'une zone ou d'une option", () => {
+    expect(lignesCochables(lignes)).toEqual(["z", "o1", "o2", "s", "p", "opt", "oo", "inc"]);
+    expect(groupeCochable(lignes, "z").sort()).toEqual(["o1", "o2", "z"]);
+    expect(groupeCochable(lignes, "opt").sort()).toEqual(["oo", "opt"]);
+    expect(groupeCochable(lignes, "o1")).toEqual(["o1"]);
+  });
+
+  it("rien de coché, ou seulement une zone sans objet coché : pas de bandeau", () => {
+    expect(resumerSelection(lignes, heures, libres, new Set())).toBeNull();
+    expect(resumerSelection(lignes, heures, libres, new Set(["z"]))).toBeNull();
+  });
+
+  it("total, répartition par métier, coût, vente et écart de la sélection", () => {
+    const s = resumerSelection(lignes, heures, libres, new Set(["o1", "s"]), { avecCouts: true })!;
+    expect(s.nbObjets).toBe(2);
+    expect(s.libelles).toEqual(["Comptoir", "Suivi et plans"]);
+    // Comptoir : 10 × 4 menuiserie + 8 BE ; suivi : 4 BE
+    expect(s.detail.total).toBe(52);
+    expect(s.detail.jours).toBe(7.4);
+    expect(s.detail.metiers.map((m) => [m.cle, m.heures])).toEqual([["1", 40], ["8", 12]]);
+    expect(s.cout).toBe(40 * 30 + 4 * 40);
+    expect(s.vente).toBe(40 * 50 + 8 * 75 + 4 * 72.5);
+    expect(s.ecart).toBe(2890 - 1360);
+    expect(s.coutIncomplet).toBe(true);
+  });
+
+  it("mêmes heures par objet que le planning de chantier", () => {
+    const planning = heuresParObjet(lignes.map((l) => ({ ...l, libelle: l.libelle ?? null, option: l.type === "option" && !l.option_incluse })), heures, {});
+    for (const o of planning) {
+      const s = resumerSelection(lignes, heures, [], new Set([o.id]))!;
+      expect(Object.fromEntries(s.detail.metiers.map((m) => [m.cle, m.heures]))).toEqual(o.heures);
+    }
+    expect(planning.map((o) => o.id)).toEqual(["o1", "o2"]);
+  });
+
+  it("option non retenue : comptée dans la sélection et indiquée à part", () => {
+    const s = resumerSelection(lignes, heures, libres, new Set(["o2", "oo"]), { avecCouts: true })!;
+    // Totem : 6 + 1,5 (ligne libre) ; Rampe en option : 5 × 2
+    expect(s.detail.total).toBe(17.5);
+    expect(s.detail.options).toBe(10);
+    expect(s.vente).toBe(6 * 50 + 10 * 55);
+  });
+
+  it("sans le droit coûts : heures seules, y compris dans le texte copié", () => {
+    const s = resumerSelection(lignes, heures, libres, new Set(["o2", "oo"]))!;
+    expect([s.cout, s.vente, s.ecart]).toEqual([null, null, null]);
+    const t = texteSelection(s, "9999-R1", nom);
+    expect(t).not.toMatch(/€|Coût|Vente/);
+    expect(t.split("\n").slice(0, 3)).toEqual([
+      "Devis 9999-R1 — Sélection (2 objets)", "Objets : Totem ; Rampe", "Total : 17,5 h (2,5 j à 7 h), dont 10 h en option",
+    ]);
+  });
+
+  it("texte copié avec le droit coûts", () => {
+    const s = resumerSelection(lignes, heures, libres, new Set(["p"]), { avecCouts: true })!;
+    const t = texteSelection(s, "9999-R1", nom).replace(/[\u202f\u00a0]/g, " ");
+    expect(titreSelection(1)).toBe("Sélection (1 objet)");
+    expect(t).toContain("- Machiniste : 21 h");
+    expect(t).toContain("Coût main-d'œuvre : 776,00 €");
+    expect(t).toContain("Vente des heures : 1 290,00 €");
+    expect(t).toContain("Écart vente − coût : 514,00 €");
   });
 });
