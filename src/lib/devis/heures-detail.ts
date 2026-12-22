@@ -16,7 +16,7 @@ export const PHASE_LABEL: Record<PhaseHeures, string> = {
   be: "Bureau d'étude", fabrication: "Fabrication", logistique: "Logistique / montage", autre: "Non classé",
 };
 const ORDRE_PHASE: PhaseHeures[] = ["be", "fabrication", "logistique", "autre"];
-const TYPE_LABEL: Record<LigneType, string> = {
+export const TYPE_LABEL: Record<LigneType, string> = {
   zone: "Zone", objet: "Objet", commentaire: "Commentaire", chapitre_suivi: "Suivi et plans",
   chapitre_pose: "Pose", chapitre_depose: "Dépose", option: "Option",
 };
@@ -65,7 +65,21 @@ export interface OptionsDetail {
   inclureOptions?: boolean;
 }
 
-export function detaillerHeures(lignes: DetailLigne[], heures: DetailHeure[], libres: DetailLibre[], opts: OptionsDetail = {}): HeuresDetail {
+export interface HeureComptee {
+  ligne_id: string; type: LigneType; metier_id: number | null;
+  /** Identifiant du métier en texte, ou « aucun ». */
+  cle: string; heures: number;
+  /** Vrai si la ligne ou l'un de ses parents est une option non retenue. */
+  option: boolean; niveau: string;
+  /** Nuls sans le droit coûts. */
+  vente: number; cout: number; coutManquant: boolean;
+}
+
+/**
+ * Règle unique de comptage des heures d'un devis (comme calculerDevis) : heures × quantité de la ligne si « par unité »,
+ * heures indicatives des lignes libres comprises. Le détail par métier et le tableau complet partent tous deux de cette liste.
+ */
+export function compterHeures(lignes: DetailLigne[], heures: DetailHeure[], libres: DetailLibre[], avecCouts = false): HeureComptee[] {
   const parId = new Map(lignes.map((l) => [l.id, l] as const));
   const enfants = new Map<string | null, DetailLigne[]>();
   for (const l of lignes) { const k = l.parent_id ?? null; enfants.set(k, [...(enfants.get(k) ?? []), l]); }
@@ -79,6 +93,31 @@ export function detaillerHeures(lignes: DetailLigne[], heures: DetailHeure[], li
     }
   };
   marcher(null, false);
+  const out: HeureComptee[] = [];
+  const ajouter = (ligneId: string, metierId: number | null | undefined, h: number, niveau: string, vente: number, cout: number, coutManquant: boolean) => {
+    const l = parId.get(ligneId);
+    if (!l || !option.has(ligneId) || !h) return;
+    out.push({ ligne_id: ligneId, type: l.type, metier_id: metierId ?? null, cle: metierId == null ? "aucun" : String(metierId), heures: h, option: !!option.get(ligneId), niveau, vente, cout, coutManquant });
+  };
+  for (const h of heures) {
+    const l = parId.get(h.ligne_id);
+    if (!l) continue;
+    const k = h.par_unite ? Number(l.quantite) || 0 : 1;
+    ajouter(h.ligne_id, h.metier_id, Number(h.heures) * k, `${h.poste_libelle?.trim() || "Poste"} · ${h.niveau?.trim() || "standard"}`,
+      avecCouts ? montantHeure({ heures: Number(h.heures), taux_vente: Number(h.taux_vente ?? 0), montant_force: h.montant_force ?? null }) * k : 0,
+      avecCouts ? Number(h.heures) * (h.cout_revient ?? 0) * k : 0,
+      avecCouts && h.cout_revient == null && Number(h.heures) > 0);
+  }
+  for (const f of libres) {
+    const l = parId.get(f.ligne_id);
+    if (!l || !f.heures_info) continue;
+    ajouter(f.ligne_id, f.metier_info_id, Number(f.heures_info) * (f.par_unite ? Number(l.quantite) || 0 : 1), "Ligne libre (heures indicatives)", 0, 0, false);
+  }
+  return out;
+}
+
+export function detaillerHeures(lignes: DetailLigne[], heures: DetailHeure[], libres: DetailLibre[], opts: OptionsDetail = {}): HeuresDetail {
+  const parId = new Map(lignes.map((l) => [l.id, l] as const));
   const chemin = (id: string) => {
     const noms: string[] = [];
     for (let l = parId.get(id), n = 0; l && n < 50; l = l.parent_id ? parId.get(l.parent_id) : undefined, n++) noms.unshift(l.libelle?.trim() || TYPE_LABEL[l.type]);
@@ -89,35 +128,17 @@ export function detaillerHeures(lignes: DetailLigne[], heures: DetailHeure[], li
   const metiers = new Map<string, Acc>();
   const phases = new Map<PhaseHeures, number>();
   let total = 0, options = 0;
-  const compter = (ligneId: string, metierId: number | null | undefined, h: number, niveau: string) => {
-    const l = parId.get(ligneId);
-    if (!l || !option.has(ligneId) || !h) return null;
-    if (option.get(ligneId)) { options += h; if (!opts.inclureOptions) return null; }
-    const cle = metierId == null ? "aucun" : String(metierId);
-    const acc = metiers.get(cle) ?? { heures: 0, objets: new Map(), niveaux: new Map(), cout: 0, vente: 0, incomplet: false };
-    metiers.set(cle, acc);
-    acc.heures += h; total += h;
-    acc.objets.set(ligneId, (acc.objets.get(ligneId) ?? 0) + h);
-    acc.niveaux.set(niveau, (acc.niveaux.get(niveau) ?? 0) + h);
-    const ph = phaseHeure(l.type, metierId);
-    phases.set(ph, (phases.get(ph) ?? 0) + h);
-    return acc;
-  };
-  for (const h of heures) {
-    const l = parId.get(h.ligne_id);
-    if (!l) continue;
-    const k = h.par_unite ? Number(l.quantite) || 0 : 1;
-    const acc = compter(h.ligne_id, h.metier_id, Number(h.heures) * k, `${h.poste_libelle?.trim() || "Poste"} · ${h.niveau?.trim() || "standard"}`);
-    if (acc && opts.avecCouts) {
-      acc.vente += montantHeure({ heures: Number(h.heures), taux_vente: Number(h.taux_vente ?? 0), montant_force: h.montant_force ?? null }) * k;
-      acc.cout += Number(h.heures) * (h.cout_revient ?? 0) * k;
-      if (h.cout_revient == null && Number(h.heures) > 0) acc.incomplet = true;
-    }
-  }
-  for (const f of libres) {
-    const l = parId.get(f.ligne_id);
-    if (!l || !f.heures_info) continue;
-    compter(f.ligne_id, f.metier_info_id, Number(f.heures_info) * (f.par_unite ? Number(l.quantite) || 0 : 1), "Ligne libre (heures indicatives)");
+  for (const e of compterHeures(lignes, heures, libres, !!opts.avecCouts)) {
+    if (e.option) { options += e.heures; if (!opts.inclureOptions) continue; }
+    const acc = metiers.get(e.cle) ?? { heures: 0, objets: new Map(), niveaux: new Map(), cout: 0, vente: 0, incomplet: false };
+    metiers.set(e.cle, acc);
+    acc.heures += e.heures; total += e.heures;
+    acc.objets.set(e.ligne_id, (acc.objets.get(e.ligne_id) ?? 0) + e.heures);
+    acc.niveaux.set(e.niveau, (acc.niveaux.get(e.niveau) ?? 0) + e.heures);
+    const ph = phaseHeure(e.type, e.metier_id);
+    phases.set(ph, (phases.get(ph) ?? 0) + e.heures);
+    acc.vente += e.vente; acc.cout += e.cout;
+    if (e.coutManquant) acc.incomplet = true;
   }
   total = r2(total);
   return {

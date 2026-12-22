@@ -530,7 +530,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
             )}
             </div>}
             {ong === "heures" && <HeuresBloc devisId={devisId} affaireId={d.devis.affaire_id} signe={st === "signe" && !d.devis.est_modele} avecCouts={d.droits.couts}
-              lignes={d.lignes} heures={d.heures} libres={libresHeures} numero={d.devis.numero} selection={selectionHeures} effacerSelection={() => setCoches(new Set())} />}
+              lignes={d.lignes} heures={d.heures} libres={libresHeures} numero={d.devis.numero} selection={selectionHeures} effacerSelection={() => setCoches(new Set())} coches={coches} />}
             {ong === "couts" && d.droits.couts && <CoutsBloc dec={calc.decomposition} net={calc.net_ht} manquants={calc.couts_manquants} compact lienLibre={lienLibre} />}
           </div>
         );

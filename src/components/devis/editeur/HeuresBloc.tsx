@@ -1,32 +1,41 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Copy, X } from "lucide-react";
+import { ChevronRight, Copy, Table2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { useCapabilityScope } from "@/hooks/use-capability";
 import {
   agregerRealise, detaillerHeures, ecartHeures, formatEcart, formatHeures, HEURES_PAR_JOUR, PHASE_LABEL,
-  texteSelection, titreSelection, type DetailHeure, type DetailLibre, type DetailLigne, type HeureSaisie, type SelectionHeures,
+  texteSelection, titreSelection, type DetailHeure, type DetailLibre, type HeureSaisie, type SelectionHeures,
 } from "@/lib/devis/heures-detail";
+import { construireTableau, zonesDuMetier, type LigneTableau } from "@/lib/devis/heures-tableau";
+import { HeuresMetierDetail } from "./HeuresMetierDetail";
+import { HeuresTableauDialog } from "./HeuresTableauDialog";
 
 const eur = (n: number) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
 const pctTxt = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`;
 const clePref = (userId: string | undefined) => `devis-heures-plus-detail:${userId ?? "anonyme"}`;
 
 /** Onglet « Heures » de l'éditeur : total, détail par métier à la demande, coûts (droit coûts) et réalisé (devis signé). */
-export function HeuresBloc({ devisId, affaireId, signe, lignes, heures, libres, avecCouts, numero, selection, effacerSelection }: {
+export function HeuresBloc({ devisId, affaireId, signe, lignes, heures, libres, avecCouts, numero, selection, effacerSelection, coches }: {
   numero: string;
   /** Récapitulatif des objets cochés dans l'arborescence (null si rien n'est coché). */
   selection: SelectionHeures | null; effacerSelection: () => void;
+  /** Lignes cochées dans l'arborescence : reprises dans le tableau complet. */
+  coches: ReadonlySet<string>;
   devisId: string; affaireId: string | null; signe: boolean;
-  lignes: DetailLigne[]; heures: DetailHeure[]; libres: DetailLibre[];
+  lignes: LigneTableau[]; heures: DetailHeure[]; libres: DetailLibre[];
   /** Droit devis.couts : sans lui, aucun coût ni montant de vente n'est calculé ni affiché. */
   avecCouts: boolean;
 }) {
   const { user } = useAuth();
   const metiers = useQuery({ queryKey: ["metiers-min"], queryFn: async () => (await supabase.from("metiers").select("id,libelle").order("ordre")).data ?? [] });
   const detail = useMemo(() => detaillerHeures(lignes, heures, libres, { avecCouts }), [lignes, heures, libres, avecCouts]);
+  // Même liste d'heures que le détail : zones du métier déplié et tableau complet ont donc les mêmes totaux.
+  const tableau = useMemo(() => construireTableau(lignes, heures, libres), [lignes, heures, libres]);
+  const couts = useMemo(() => (avecCouts ? detail.metiers.map((m) => ({ cle: m.cle, heures: m.heures, cout: m.cout, vente: m.vente, coutIncomplet: m.coutIncomplet })) : null), [avecCouts, detail]);
+  const [tableauOuvert, setTableauOuvert] = useState(false);
   const [tout, setTout] = useState(false);
   const [ouverts, setOuverts] = useState<Set<string>>(new Set());
   // Choix « Plus de détail » mémorisé par utilisateur dans ce navigateur.
@@ -55,7 +64,8 @@ export function HeuresBloc({ devisId, affaireId, signe, lignes, heures, libres, 
   const realise = useMemo(() => (saisies.data ? agregerRealise(saisies.data, devisId) : null), [saisies.data, devisId]);
   const avecRealise = !!realise && realise.total > 0;
 
-  const nom = (cle: string) => metiers.data?.find((m) => String(m.id) === cle)?.libelle ?? "Sans métier";
+  const listeMetiers = metiers.data;
+  const nom = useCallback((cle: string) => listeMetiers?.find((m) => String(m.id) === cle)?.libelle ?? "Sans métier", [listeMetiers]);
   const prevus = new Map(detail.metiers.map((m) => [m.cle, m] as const));
   // Métiers affichés : ceux du devis (heures décroissantes), puis ceux qui n'ont que du réalisé, puis les métiers à 0 h si demandé.
   const cles = [
@@ -75,6 +85,13 @@ export function HeuresBloc({ devisId, affaireId, signe, lignes, heures, libres, 
 
   return (
     <div className="space-y-2" data-testid="heures-bloc">
+      <div className="flex justify-end">
+        <button type="button" className="inline-flex items-center gap-1 rounded border bg-background px-2 py-1 text-xs font-medium hover:bg-muted" onClick={() => setTableauOuvert(true)}>
+          <Table2 className="h-3.5 w-3.5" />Tableau complet
+        </button>
+      </div>
+      <HeuresTableauDialog open={tableauOuvert} onOpenChange={setTableauOuvert} tableau={tableau} numero={numero} nomMetier={nom} couts={couts}
+        coches={coches} nbSelection={selection?.nbObjets ?? 0} />
       {selection ? (
         <div className="space-y-1 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs" data-testid="heures-selection">
           <div className="flex items-center justify-between gap-2">
@@ -157,22 +174,7 @@ export function HeuresBloc({ devisId, affaireId, signe, lignes, heures, libres, 
                   <span>Vente {eur(m.vente)}</span>
                 </p>
               )}
-              {ouvert && m && (
-                <div className="space-y-1.5 border-t bg-muted/30 px-2 py-1.5 text-xs">
-                  <div>
-                    <p className="text-[11px] font-medium text-muted-foreground">Par objet</p>
-                    {m.objets.map((o) => (
-                      <div key={o.ligne_id} className="flex justify-between gap-2"><span className="min-w-0 wrap-anywhere">{o.chemin}</span><span className="shrink-0 tabular-nums">{formatHeures(o.heures)}</span></div>
-                    ))}
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-medium text-muted-foreground">Par niveau</p>
-                    {m.niveaux.map((n) => (
-                      <div key={n.libelle} className="flex justify-between gap-2"><span className="min-w-0 wrap-anywhere">{n.libelle}</span><span className="shrink-0 tabular-nums">{formatHeures(n.heures)}</span></div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {ouvert && m && <HeuresMetierDetail zones={zonesDuMetier(tableau, cle)} niveaux={m.niveaux} />}
             </li>
           );
         })}
