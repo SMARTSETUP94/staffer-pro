@@ -30,17 +30,77 @@ const SANS_ZONE = "_sans_zone";
 export const OBJETS_VISIBLES = 5;
 
 /**
+ * Sigles gardés en majuscules par casePhrase. Liste à compléter au besoin (un sigle par entrée, en majuscules) ;
+ * les mots avec un chiffre ou un « + » (R+1, BA13, 3D) et ceux de 2 à 3 lettres sans voyelle (RDC, PVC) le sont déjà.
+ */
+export const SIGLES: readonly string[] = ["RDC", "CP", "UV", "PVC", "MDF", "PMR", "BE", "BEM", "CNC", "LED", "DTU", "ERP", "SSI", "VIP", "OSB", "PLV", "HT", "TTC"];
+const SIGLES_CONNUS = new Set(SIGLES.map((x) => x.toLocaleLowerCase("fr")));
+
+const SEPARATEURS = /([\s'’\-–—/(),.;:!?«»"]+)/u;
+const VOYELLE = /[aeiouyàâäéèêëîïôöùûüœæ]/iu;
+const minuscule = (x: string) => x.toLocaleLowerCase("fr");
+const enMajuscules = (t: string) => {
+  const lettres = [...t].filter((c) => /\p{L}/u.test(c));
+  const majuscules = lettres.filter((c) => c !== minuscule(c)).length;
+  return (t.match(/\p{Lu}{2,}(?!\p{Ll})/gu) ?? []).length >= 2 && majuscules >= lettres.length * 0.7;
+};
+
+export interface MotsConnus {
+  /** Sigles vus en majuscules dans un libellé en casse mixte du même devis (en minuscules). */
+  sigles: ReadonlySet<string>;
+  /** Noms propres vus capitalisés au milieu d'un libellé en casse mixte : minuscules → forme d'origine. */
+  propres: ReadonlyMap<string, string>;
+}
+
+/** Relève, dans les libellés en casse mixte d'un devis, les sigles et les noms propres à respecter ailleurs. */
+export function motsConnus(libelles: (string | null | undefined)[]): MotsConnus {
+  const sigles = new Set<string>();
+  const propres = new Map<string, string>();
+  const communs = new Set<string>();
+  for (const brut of libelles) {
+    const t = brut?.trim();
+    if (!t || enMajuscules(t)) continue;
+    const morceaux = t.split(SEPARATEURS);
+    morceaux.forEach((m, i) => {
+      if (i % 2 || m.length < 2 || !/^\p{L}+$/u.test(m)) return;
+      const avant = morceaux[i - 1] ?? "";
+      // Début de libellé ou de segment (« Jour - Pose… », « … : Mise… ») : la majuscule ne dit rien.
+      const debut = i === 0 || (i === 2 && morceaux[0] === "") || /[-–—:.!?/(«"]/u.test(avant);
+      if (m === m.toLocaleUpperCase("fr")) { if (m.length <= 5) sigles.add(minuscule(m)); }
+      else if (m === minuscule(m)) communs.add(m);
+      else if (!debut && m.length >= 3 && /^\p{Lu}\p{Ll}+$/u.test(m)) propres.set(minuscule(m), m);
+    });
+  }
+  // Un mot aussi rencontré en minuscules n'est pas un nom propre.
+  for (const c of communs) propres.delete(c);
+  return { sigles, propres };
+}
+
+/**
  * Affichage en casse phrase d'un libellé saisi en majuscules : au moins deux mots entièrement en majuscules et
  * 70 % de lettres majuscules (« ZONE 2 - RDC (h 2,20 à 3,25 m) » compte aussi). Un libellé en casse mixte ou un
- * sigle seul n'est pas touché ; la base n'est jamais modifiée.
+ * sigle seul n'est pas touché ; la base n'est jamais modifiée. Restent en majuscules : les mots avec un chiffre ou
+ * un « + », les mots de 2 à 3 lettres sans voyelle, la liste SIGLES et les sigles du devis ; les noms propres
+ * du devis retrouvent leur majuscule.
  */
-export function casePhrase(s: string): string {
+export function casePhrase(s: string, connus?: MotsConnus): string {
   const t = s.trim();
-  const lettres = [...t].filter((c) => /\p{L}/u.test(c));
-  const majuscules = lettres.filter((c) => c !== c.toLocaleLowerCase("fr")).length;
-  const mots = (t.match(/\p{Lu}{2,}(?!\p{Ll})/gu) ?? []).length;
-  if (mots < 2 || majuscules < lettres.length * 0.7) return t;
-  return t.toLocaleLowerCase("fr").replace(/\p{L}/u, (c) => c.toLocaleUpperCase("fr"));
+  if (!enMajuscules(t)) return t;
+  const mot = (m: string, suite: string): string => {
+    const bas = minuscule(m);
+    if (!/\p{L}/u.test(m)) return m;
+    if (m.length === 1) return VOYELLE.test(m) || /^['’]/u.test(suite) ? bas : m;
+    if (SIGLES_CONNUS.has(bas) || connus?.sigles.has(bas) || (m.length <= 3 && !VOYELLE.test(m))) return m;
+    return connus?.propres.get(bas) ?? bas;
+  };
+  const sortie = t.split(/(\s+)/u).map((bloc, i) => {
+    if (i % 2) return bloc;
+    // Mot avec un chiffre ou un « + » (R+1, BA13, R-1, 3D) : gardé tel quel, ponctuation comprise.
+    if (/\p{L}/u.test(bloc) && /[\d+]/u.test(bloc)) return bloc;
+    const morceaux = bloc.split(SEPARATEURS);
+    return morceaux.map((m, j) => (j % 2 ? m : mot(m, morceaux[j + 1] ?? ""))).join("");
+  }).join("");
+  return sortie.replace(/\p{L}/u, (c) => c.toLocaleUpperCase("fr"));
 }
 
 const arrondir = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, r2(v)] as const));
@@ -61,6 +121,7 @@ export function construireTableau(lignes: LigneTableau[], heures: DetailHeure[],
   };
   marcher(null);
   const nom = (l: LigneTableau) => l.libelle?.trim() || TYPE_LABEL[l.type];
+  const connus = motsConnus(lignes.map((l) => l.libelle));
   /** Zone = ligne racine au-dessus du porteur ; libellé de l'objet = chemin sous cette racine, sans répéter la zone. */
   const situer = (id: string): { zone: string; titre: string; libelle: string } | null => {
     const chaine: LigneTableau[] = [];
@@ -100,7 +161,7 @@ export function construireTableau(lignes: LigneTableau[], heures: DetailHeure[],
         for (const [k, v] of Object.entries(o.parMetier)) pm[k] = (pm[k] ?? 0) + v;
         return { id: o.id, libelle: o.libelle, heures: r2(somme(o.parMetier)), parMetier: arrondir(o.parMetier) };
       });
-      return { id: z.id, libelle: casePhrase(z.titre), titre: z.titre, heures: r2(somme(pm)), parMetier: arrondir(pm), objets };
+      return { id: z.id, libelle: casePhrase(z.titre, connus), titre: z.titre, heures: r2(somme(pm)), parMetier: arrondir(pm), objets };
     }),
   });
   const retenu = bloc(blocs.retenu, totaux.retenu);

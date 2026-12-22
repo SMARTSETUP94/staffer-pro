@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { detaillerHeures, resumerSelection } from "../heures-detail";
-import { casePhrase, construireTableau, couperObjets, feuillesTableau, nomFichierHeures, totalSelection, zonesDuMetier, type LigneTableau } from "../heures-tableau";
+import { casePhrase, motsConnus, SIGLES, construireTableau, couperObjets, feuillesTableau, nomFichierHeures, totalSelection, zonesDuMetier, type LigneTableau } from "../heures-tableau";
 
 const lignes: LigneTableau[] = [
   { id: "z", parent_id: null, type: "zone", quantite: 1, libelle: "ACCUEIL ET SALON VIP", ordre: 1 },
@@ -67,10 +67,28 @@ describe("tableau complet des heures", () => {
     expect(t.retenu.zones[1]!.titre).toBe("POSE ET INSTALLATION SUR SITE - DU 18 AU 23 JANVIER 2027");
     expect(casePhrase("Accueil VIP")).toBe("Accueil VIP");
     expect(casePhrase("ÉTAGE DEUX")).toBe("Étage deux");
-    expect(casePhrase("ZONE 2 - RDC, COULOIR, ASCENSEUR ET ESCALIER (h 2,20 à 3,25 m)")).toBe("Zone 2 - rdc, couloir, ascenseur et escalier (h 2,20 à 3,25 m)");
     expect(casePhrase("RDC")).toBe("RDC");
     expect(casePhrase("Jour - Pose du plafond RDC")).toBe("Jour - Pose du plafond RDC");
     expect(casePhrase("2027")).toBe("2027");
+  });
+
+  it("casse phrase : les sigles restent en majuscules", () => {
+    expect(casePhrase("ZONE 2 - RDC, COULOIR, ASCENSEUR ET ESCALIER (h 2,20 à 3,25 m)")).toBe("Zone 2 - RDC, couloir, ascenseur et escalier (h 2,20 à 3,25 m)");
+    expect(casePhrase("ZONE 3 - R+1, COULOIR PODIUM")).toBe("Zone 3 - R+1, couloir podium");
+    expect(casePhrase("CLOISON BA13 ET PLAFOND M1 AU R-1, VUE 3D")).toBe("Cloison BA13 et plafond M1 au R-1, vue 3D");
+    expect(casePhrase("PLANS BEM ET DÉCOUPE CNC DU MDF")).toBe("Plans BEM et découpe CNC du MDF");
+    expect(casePhrase("ÉCLAIRAGE LED ET IMPRESSION UV SUR PVC")).toBe("Éclairage LED et impression UV sur PVC");
+    expect(casePhrase("ACCÈS PMR, DTU, ERP ET SSI")).toBe("Accès PMR, DTU, ERP et SSI");
+    expect(casePhrase("ENTRÉE DE L'ASCENSEUR ET PORTES B ET C")).toBe("Entrée de l'ascenseur et portes B et C");
+    for (const x of ["RDC", "CP", "UV", "PVC", "MDF", "PMR", "BE", "BEM", "CNC", "LED", "DTU", "ERP", "SSI"]) expect(SIGLES).toContain(x);
+  });
+
+  it("casse phrase : noms propres et sigles déjà écrits ailleurs dans le devis", () => {
+    const connus = motsConnus(["Livraison atelier - 25 rue Boissy d'Anglas", "Plateau de tournage – Vœux Edvance 2027", "Jour - Pose du châssis HSHC", "pose des portes", null]);
+    expect([...connus.propres.values()].sort()).toEqual(["Anglas", "Boissy", "Edvance"]);
+    expect(connus.sigles.has("hshc")).toBe(true);
+    expect(casePhrase("POSE HSHC RUE BOISSY D'ANGLAS POUR EDVANCE", connus)).toBe("Pose HSHC rue Boissy d'Anglas pour Edvance");
+    expect(casePhrase("POSE HSHC RUE BOISSY D'ANGLAS POUR EDVANCE")).toBe("Pose hshc rue boissy d'anglas pour edvance");
   });
 
   it("détail d'un métier : zones et objets par heures décroissantes, parts du métier et de la zone", () => {
