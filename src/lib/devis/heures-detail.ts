@@ -1,0 +1,156 @@
+/**
+ * Détail des heures d'un devis pour l'onglet « Heures » de l'éditeur (module pur).
+ * Même règle de comptage que calculerDevis (heures_metier) : heures × quantité de la ligne si « par unité »,
+ * options non retenues hors total. Aucun prix n'est calculé sans le droit coûts (avecCouts).
+ */
+import { montantHeure, type LigneType } from "./calcul";
+
+export const HEURES_PAR_JOUR = 7;
+/** Métiers (table metiers) : 8 = Bureau d'étude, 6 = Machiniste (montage), 7 = Logistique. */
+const METIER_BE = 8;
+const METIERS_LOGISTIQUE = new Set([6, 7]);
+
+export type PhaseHeures = "be" | "fabrication" | "logistique" | "autre";
+export const PHASE_LABEL: Record<PhaseHeures, string> = {
+  be: "Bureau d'étude", fabrication: "Fabrication", logistique: "Logistique / montage", autre: "Non classé",
+};
+const ORDRE_PHASE: PhaseHeures[] = ["be", "fabrication", "logistique", "autre"];
+const TYPE_LABEL: Record<LigneType, string> = {
+  zone: "Zone", objet: "Objet", commentaire: "Commentaire", chapitre_suivi: "Suivi et plans",
+  chapitre_pose: "Pose", chapitre_depose: "Dépose", option: "Option",
+};
+
+export interface DetailLigne { id: string; parent_id: string | null; type: LigneType; quantite: number; libelle?: string | null; option_incluse?: boolean }
+export interface DetailHeure {
+  ligne_id: string; heures: number; par_unite: boolean; metier_id?: number | null; niveau?: string | null; poste_libelle?: string | null;
+  taux_vente?: number | null; montant_force?: number | null; cout_revient?: number | null;
+}
+export interface DetailLibre { ligne_id: string; par_unite: boolean; heures_info?: number | null; metier_info_id?: number | null }
+
+export interface MetierDetail {
+  /** Identifiant du métier en texte, ou « aucun ». */
+  cle: string; heures: number;
+  /** Part du total du devis, en % (une décimale). */
+  pct: number;
+  objets: { ligne_id: string; chemin: string; heures: number }[];
+  niveaux: { libelle: string; heures: number }[];
+  /** Renseignés seulement avec le droit coûts. */
+  cout: number | null; vente: number | null; coutIncomplet: boolean;
+}
+export interface HeuresDetail {
+  total: number; jours: number;
+  /** Heures des options non retenues (hors total). */
+  options: number;
+  metiers: MetierDetail[];
+  phases: { phase: PhaseHeures; heures: number; pct: number }[];
+}
+
+const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+const pct = (h: number, total: number) => (total > 0 ? Math.round((h / total) * 1000) / 10 : 0);
+const parHeuresDesc = <T extends { heures: number }>(cle: (x: T) => string) => (a: T, b: T) => b.heures - a.heures || cle(a).localeCompare(cle(b), "fr");
+
+/** Phase d'une ligne d'heures : le chapitre du devis fait foi (suivi → BE, pose / dépose → logistique-montage), sinon le métier du poste. */
+export function phaseHeure(typeLigne: LigneType, metierId: number | null | undefined): PhaseHeures {
+  if (typeLigne === "chapitre_suivi") return "be";
+  if (typeLigne === "chapitre_pose" || typeLigne === "chapitre_depose") return "logistique";
+  if (metierId == null) return "autre";
+  if (metierId === METIER_BE) return "be";
+  return METIERS_LOGISTIQUE.has(metierId) ? "logistique" : "fabrication";
+}
+
+export function detaillerHeures(lignes: DetailLigne[], heures: DetailHeure[], libres: DetailLibre[], opts: { avecCouts?: boolean } = {}): HeuresDetail {
+  const parId = new Map(lignes.map((l) => [l.id, l] as const));
+  const enfants = new Map<string | null, DetailLigne[]>();
+  for (const l of lignes) { const k = l.parent_id ?? null; enfants.set(k, [...(enfants.get(k) ?? []), l]); }
+  // Option non retenue : la ligne ou l'un de ses parents est une option non incluse (comme calculerDevis).
+  const option = new Map<string, boolean>();
+  const marcher = (parent: string | null, opt: boolean) => {
+    for (const l of enfants.get(parent) ?? []) {
+      const o = opt || (l.type === "option" && !l.option_incluse);
+      option.set(l.id, o);
+      marcher(l.id, o);
+    }
+  };
+  marcher(null, false);
+  const chemin = (id: string) => {
+    const noms: string[] = [];
+    for (let l = parId.get(id), n = 0; l && n < 50; l = l.parent_id ? parId.get(l.parent_id) : undefined, n++) noms.unshift(l.libelle?.trim() || TYPE_LABEL[l.type]);
+    return noms.join(" › ");
+  };
+
+  type Acc = { heures: number; objets: Map<string, number>; niveaux: Map<string, number>; cout: number; vente: number; incomplet: boolean };
+  const metiers = new Map<string, Acc>();
+  const phases = new Map<PhaseHeures, number>();
+  let total = 0, options = 0;
+  const compter = (ligneId: string, metierId: number | null | undefined, h: number, niveau: string) => {
+    const l = parId.get(ligneId);
+    if (!l || !option.has(ligneId) || !h) return null;
+    if (option.get(ligneId)) { options += h; return null; }
+    const cle = metierId == null ? "aucun" : String(metierId);
+    const acc = metiers.get(cle) ?? { heures: 0, objets: new Map(), niveaux: new Map(), cout: 0, vente: 0, incomplet: false };
+    metiers.set(cle, acc);
+    acc.heures += h; total += h;
+    acc.objets.set(ligneId, (acc.objets.get(ligneId) ?? 0) + h);
+    acc.niveaux.set(niveau, (acc.niveaux.get(niveau) ?? 0) + h);
+    const ph = phaseHeure(l.type, metierId);
+    phases.set(ph, (phases.get(ph) ?? 0) + h);
+    return acc;
+  };
+  for (const h of heures) {
+    const l = parId.get(h.ligne_id);
+    if (!l) continue;
+    const k = h.par_unite ? Number(l.quantite) || 0 : 1;
+    const acc = compter(h.ligne_id, h.metier_id, Number(h.heures) * k, `${h.poste_libelle?.trim() || "Poste"} · ${h.niveau?.trim() || "standard"}`);
+    if (acc && opts.avecCouts) {
+      acc.vente += montantHeure({ heures: Number(h.heures), taux_vente: Number(h.taux_vente ?? 0), montant_force: h.montant_force ?? null }) * k;
+      acc.cout += Number(h.heures) * (h.cout_revient ?? 0) * k;
+      if (h.cout_revient == null && Number(h.heures) > 0) acc.incomplet = true;
+    }
+  }
+  for (const f of libres) {
+    const l = parId.get(f.ligne_id);
+    if (!l || !f.heures_info) continue;
+    compter(f.ligne_id, f.metier_info_id, Number(f.heures_info) * (f.par_unite ? Number(l.quantite) || 0 : 1), "Ligne libre (heures indicatives)");
+  }
+  total = r2(total);
+  return {
+    total, jours: Math.round((total / HEURES_PAR_JOUR) * 10) / 10, options: r2(options),
+    metiers: [...metiers].map(([cle, a]): MetierDetail => ({
+      cle, heures: r2(a.heures), pct: pct(a.heures, total),
+      objets: [...a.objets].map(([ligne_id, h]) => ({ ligne_id, chemin: chemin(ligne_id), heures: r2(h) })).sort(parHeuresDesc((x) => x.chemin)),
+      niveaux: [...a.niveaux].map(([libelle, h]) => ({ libelle, heures: r2(h) })).sort(parHeuresDesc((x) => x.libelle)),
+      cout: opts.avecCouts ? r2(a.cout) : null, vente: opts.avecCouts ? r2(a.vente) : null, coutIncomplet: !!opts.avecCouts && a.incomplet,
+    })).sort(parHeuresDesc((x) => x.cle)),
+    phases: ORDRE_PHASE.filter((p) => (phases.get(p) ?? 0) > 0).map((p) => ({ phase: p, heures: r2(phases.get(p) ?? 0), pct: pct(phases.get(p) ?? 0, total) })),
+  };
+}
+
+export interface HeureSaisie { metier_id: number | null; heures_reelles: number | null; statut: string; devis_id?: string | null }
+export interface RealiseMetier { realise: number; valide: number }
+
+/**
+ * Heures réalisées par métier sur l'affaire : heures soumises et validées (brouillons et rejets exclus),
+ * hors heures rattachées à un autre devis de la même affaire.
+ */
+export function agregerRealise(saisies: HeureSaisie[], devisId: string): { total: number; parMetier: Record<string, RealiseMetier> } {
+  const parMetier: Record<string, RealiseMetier> = {};
+  let total = 0;
+  for (const s of saisies) {
+    if (s.statut !== "valide" && s.statut !== "soumis") continue;
+    if (s.devis_id && s.devis_id !== devisId) continue;
+    const h = Number(s.heures_reelles) || 0;
+    if (!h) continue;
+    const cle = s.metier_id == null ? "aucun" : String(s.metier_id);
+    const m = (parMetier[cle] ??= { realise: 0, valide: 0 });
+    m.realise = r2(m.realise + h);
+    if (s.statut === "valide") m.valide = r2(m.valide + h);
+    total += h;
+  }
+  return { total: r2(total), parMetier };
+}
+
+/** Écart réalisé − prévu (positif = dépassement). */
+export const ecartHeures = (prevu: number, realise: number) => r2(realise - prevu);
+
+export const formatHeures = (n: number) => `${n.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} h`;
+export const formatEcart = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} h`;

@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogD
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { calculerDevis } from "@/lib/devis/calcul";
 import { CoutsBloc } from "./CoutsBloc";
+import { HeuresBloc } from "./HeuresBloc";
 import { SignerOpportuniteDialog } from "@/components/opportunites/SignerOpportuniteDialog";
 import type { TypologieFuture } from "@/lib/typologie-future";
 import { DevisArbre } from "./DevisArbre";
@@ -145,6 +146,10 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
       { mode: d.devis.remise_mode ?? "aucune", valeur: d.devis.remise_valeur == null ? null : Number(d.devis.remise_valeur) },
     );
   }, [d, posteMetier]);
+
+  // Heures indicatives des lignes libres, rattachées au métier de leur poste (même règle que le calcul).
+  const libresHeures = useMemo(() => (d?.libres ?? []).map((f) => ({ ligne_id: f.ligne_id, par_unite: f.par_unite,
+    heures_info: f.heures_info == null ? null : Number(f.heures_info), metier_info_id: f.poste_info_id ? posteMetier.get(f.poste_info_id) ?? null : null })), [d, posteMetier]);
 
   if (q.isLoading) return <p className="p-6 text-sm text-muted-foreground">Chargement…</p>;
   if (q.error || !d || !calc) return <p className="p-6 text-sm text-destructive">{(q.error as Error)?.message ?? "Devis introuvable"}</p>;
@@ -508,7 +513,8 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
               </div>
             )}
             </div>}
-            {ong === "heures" && <HeuresMetier hm={calc.heures_metier} />}
+            {ong === "heures" && <HeuresBloc devisId={devisId} affaireId={d.devis.affaire_id} signe={st === "signe" && !d.devis.est_modele} avecCouts={d.droits.couts}
+              lignes={d.lignes} heures={d.heures} libres={libresHeures} />}
             {ong === "couts" && d.droits.couts && <CoutsBloc dec={calc.decomposition} net={calc.net_ht} manquants={calc.couts_manquants} compact lienLibre={lienLibre} />}
           </div>
         );
@@ -667,20 +673,6 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return <div className={`flex justify-between gap-2 border-b border-border/80 py-1 last:border-b-0 ${strong ? "text-base font-bold text-foreground" : ""}`}><span className="truncate">{label}</span><span className="tabular-nums">{value}</span></div>;
-}
-
-function HeuresMetier({ hm }: { hm: Record<string, number> }) {
-  const metiers = useQuery({ queryKey: ["metiers-min"], queryFn: async () => (await supabase.from("metiers").select("id,libelle").order("ordre")).data ?? [] });
-  const [tout, setTout] = useState(false);
-  const pos = Object.entries(hm).filter(([, h]) => Number(h) > 0);
-  const lignes: [string, number][] = tout ? (metiers.data ?? []).map((m) => [String(m.id), Number(hm[String(m.id)] ?? 0)] as [string, number]) : pos;
-  return (
-    <div className="space-y-1">
-      {pos.length === 0 && !tout && <p className="text-xs text-muted-foreground">Aucune heure.</p>}
-      {lignes.map(([k, h]) => <Row key={k} label={metiers.data?.find((m) => String(m.id) === k)?.libelle ?? "Sans métier"} value={`${String(h).replace(".", ",")} h`} />)}
-      <button type="button" className="text-xs font-medium text-primary underline" onClick={() => setTout((t) => !t)}>{tout ? "Masquer les métiers à 0 h" : "tout afficher"}</button>
-    </div>
-  );
 }
 
 function DateCase({ label, value, onChange, disabled }: { label: string; value: string | null; onChange?: (v: string | null) => void; disabled?: boolean }) {
