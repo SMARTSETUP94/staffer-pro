@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.10.0",
+      "version": "2.11.0",
       "title": "Project Shift"
     },
     "tools": [
@@ -3752,6 +3752,160 @@
             "affaire_id",
             "piece_id",
             "valeurs"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null,
+        "conditional": true
+      },
+      {
+        "name": "personnes_disponibles",
+        "title": "Personnes disponibles sur une période",
+        "description": "Lecture seule. Salariés actifs (id, prénom, nom, métier principal) avec, pour chaque jour de la période (31 jours au plus) : libre, affecte (numéros d'affaire) ou indisponible (absence validée, sans motif). recherche filtre sur le nom ou le prénom ; pagination limit/cursor par personne. Aucun salaire, taux, contrat, statut, coordonnée ni motif d'absence. Les renforts extérieurs ne sont pas inclus.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "du": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            "au": {
+              "$ref": "#/properties/du",
+              "description": "31 jours au plus avec « du »."
+            },
+            "recherche": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "Filtre sur le nom ou le prénom."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "cursor": {
+              "type": "string",
+              "pattern": "^\\d{1,8}$",
+              "default": "0"
+            }
+          },
+          "required": [
+            "du",
+            "au"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "affecter_personne_etape",
+        "title": "Affecter une personne à une étape logistique",
+        "description": "Affecter un salarié actif à une étape logistique du planning terrain, pour les jours donnés (compris dans l'étape, jamais dans le passé, 31 au plus) ou, sans jours, pour tous les jours de l'étape à partir d'aujourd'hui ; rôle equipier (défaut) ou chef_equipe. Réservé aux comptes admin ou logistique. Premier appel : aperçu sans écriture, avec les avertissements (déjà affecté ailleurs ce jour-là avec le numéro d'affaire, indisponibilité validée, jour passé) et confirmation_id ; après accord explicite de l'utilisateur, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Jamais en autonomie. Si la personne est déjà sur l'étape un jour donné, rien n'est créé ce jour-là et la réponse le dit. Ne touche ni aux heures, ni aux contrats, ni aux renforts extérieurs.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "etape_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Étape logistique (id donné par planning_logistique)."
+            },
+            "employe_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Salarié actif (id donné par personnes_disponibles)."
+            },
+            "jours": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "minItems": 1,
+              "maxItems": 31,
+              "description": "Dates AAAA-MM-JJ comprises dans l'étape, 31 au plus. Omettre : tous les jours de l'étape à partir d'aujourd'hui."
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "equipier",
+                "chef_equipe"
+              ],
+              "default": "equipier"
+            },
+            "confirmation_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Omettre pour obtenir l’aperçu ; renvoyer les mêmes arguments avec cet identifiant après accord humain, sous 10 minutes."
+            }
+          },
+          "required": [
+            "etape_id",
+            "employe_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null,
+        "conditional": true
+      },
+      {
+        "name": "retirer_personne_etape",
+        "title": "Retirer une personne d'une étape logistique",
+        "description": "Retirer un salarié d'une étape logistique du planning terrain, pour les jours donnés ou, sans jours, pour tous les jours de l'étape à partir d'aujourd'hui. Seules les affectations de cette étape et de cette personne, saisies à la main, à partir d'aujourd'hui, sans heures saisies ni réponse de la personne, peuvent être retirées ; sinon l'aperçu est refusé avec la raison, et le retrait se fait dans l'écran Planning. Le retrait supprime la ligne d'affectation, comme le bouton « Retirer » de l'écran. Réservé aux comptes admin ou logistique. Premier appel : aperçu sans écriture avec confirmation_id ; après accord explicite de l'utilisateur, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Jamais en autonomie.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "etape_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Étape logistique (id donné par planning_logistique)."
+            },
+            "employe_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Salarié à retirer de cette étape."
+            },
+            "jours": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "minItems": 1,
+              "maxItems": 31,
+              "description": "Dates AAAA-MM-JJ comprises dans l'étape, 31 au plus. Omettre : tous les jours de l'étape à partir d'aujourd'hui."
+            },
+            "confirmation_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Omettre pour obtenir l’aperçu ; renvoyer les mêmes arguments avec cet identifiant après accord humain, sous 10 minutes."
+            }
+          },
+          "required": [
+            "etape_id",
+            "employe_id"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"

@@ -433,3 +433,8 @@
 - [x] Migration 0185 appliquée après essai jetable, identique à la proposition (SHA-256 810b159f…) ; les trois fonctions n'avaient pas changé depuis la lecture ; pièces, métiers et journal inchangés.
 - [x] Publié le 4/12 à 23:57 UTC ; production contrôlée avec une connexion temporaire (retirée) : version 2.9.0, 49 outils, fabrication_piece_modifier présent.
 - [ ] Premier appel réel de l'outil par Claude : à constater par Gabin (reconnecter le connecteur, nouvelle conversation).
+
+## Connecteur Claude — affecter / retirer une personne sur une étape (24/12/2026)
+- [x] Trois outils écrits : personnes_disponibles (lecture), affecter_personne_etape, retirer_personne_etape ; 60 essais (28 sur les règles, 32 sur base jetable en mémoire), connecteur 2.11.0 / 52 outils.
+- [x] Proposition docs/propositions/mcp-affectations-terrain-a-approuver.sql (non appliquée) : 3 fonctions nouvelles, mcp_assert_write et mcp_dispatch_write redéfinies ; aucune politique, table ni fonction planning_* modifiée.
+- [ ] En attente de l'accord de Gabin : appliquer la migration, puis publier (les deux écritures restent refusées d'ici là).
