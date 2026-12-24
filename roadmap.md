@@ -438,3 +438,4 @@
 - [x] Trois outils écrits : personnes_disponibles (lecture), affecter_personne_etape, retirer_personne_etape ; 60 essais (28 sur les règles, 32 sur base jetable en mémoire), connecteur 2.11.0 / 52 outils.
 - [x] Proposition docs/propositions/mcp-affectations-terrain-a-approuver.sql (non appliquée) : 3 fonctions nouvelles, mcp_assert_write et mcp_dispatch_write redéfinies ; aucune politique, table ni fonction planning_* modifiée.
 - [ ] En attente de l'accord de Gabin : appliquer la migration, puis publier (les deux écritures restent refusées d'ici là).
+- [x] Accord de Gabin (24/12) : migration appliquée à l'identique (0189, même empreinte), relue en base ; 638 affectations inchangées, aucune affectation de test. Non publié : les trois outils n'existent pas encore en production.

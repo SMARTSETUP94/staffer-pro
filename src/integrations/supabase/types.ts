@@ -10396,6 +10396,10 @@ export type Database = {
         Args: { p_contrat_id: string; p_motif?: string }
         Returns: undefined
       }
+      app_affecter_personne_etape: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
       app_affecter_role_projet: {
         Args: {
           _affaire_id: string
@@ -10437,6 +10441,10 @@ export type Database = {
       }
       app_modifier_etape_logistique: {
         Args: { _id: string; _patch: Json }
+        Returns: Json
+      }
+      app_retirer_personne_etape: {
+        Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }
       app_traiter_demande: {
@@ -12361,6 +12369,7 @@ export type Database = {
         Returns: undefined
       }
       mcp_safe_diff: { Args: { _diff: Json }; Returns: Json }
+      mcp_terrain_ouvert: { Args: { _tool: string }; Returns: boolean }
       mcp_write_preview: {
         Args: {
           _affaire_id?: string
