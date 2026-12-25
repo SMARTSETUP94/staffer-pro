@@ -439,3 +439,8 @@
 - [x] Proposition docs/propositions/mcp-affectations-terrain-a-approuver.sql (non appliquée) : 3 fonctions nouvelles, mcp_assert_write et mcp_dispatch_write redéfinies ; aucune politique, table ni fonction planning_* modifiée.
 - [ ] En attente de l'accord de Gabin : appliquer la migration, puis publier (les deux écritures restent refusées d'ici là).
 - [x] Accord de Gabin (24/12) : migration appliquée à l'identique (0189, même empreinte), relue en base ; 638 affectations inchangées, aucune affectation de test. Non publié : les trois outils n'existent pas encore en production.
+
+## Connecteur Claude — ajouter des pièces hors devis à la fabrication (25/12)
+- [x] Outil `fabrication_pieces_ajouter` (aperçu puis confirmation, 1 à 30 pièces, au moins un métier, jamais d'heures) : code, manifest 2.12.0 (53 outils), essais (13 sur le code, 16 sur le fichier SQL en base jetable).
+- [x] Proposition docs/propositions/mcp-fabrication-pieces-ajouter-a-approuver.sql (non appliquée) : 2 fonctions nouvelles, 3 redéfinies avec garde MD5 ; aucune table, politique ni fonction du bureau modifiée.
+- [ ] Attente de l'accord de Gabin pour appliquer la migration ; non publié.

@@ -7,7 +7,7 @@ import { confirmationSchema } from "./write-schemas";
 import { causeJournal, PHOTO_MIMES, sansSourceFichier, type Mime } from "./fichiers";
 import { obtenirFichier } from "./devis";
 import { documentsWriteEnabled, snapshotAffaire } from "./ecritures-complementaires";
-import { ATELIER_METIERS, chantiersSchema, documentSchema, fabricationSchema, metierSchema, origineSchema, valeursPieceSchema } from "@/lib/fabrication/contracts";
+import { ATELIER_METIERS, ajoutSchema, chantiersSchema, documentSchema, fabricationSchema, metierSchema, origineSchema, valeursPieceSchema } from "@/lib/fabrication/contracts";
 import { chantierAVenir, checkFichier } from "@/lib/fabrication/helpers";
 
 /**
@@ -357,6 +357,125 @@ export async function runFabricationPiece(context: McpAppContext, args: Record<s
     const cause = causeJournal(etape, error, {});
     if (!(error instanceof ToolError)) console.error(`[mcp ${NOM_PIECE}] ${cause.etape} : ${cause.erreur_type} ${cause.erreur_message}`);
     const audit = await db.from("mcp_audit_log").insert({ user_id: context.userId, client_id: context.clientId, tool: NOM_PIECE, statut: "refused", arguments: cause });
+    if (audit.error) throw new ToolError("Journal indisponible : écriture interrompue");
+    return { ...compactResult({ error: error instanceof ToolError ? error.message : `Erreur interne pendant l'étape « ${etape} » (${cause.erreur_type})`, statut: "refused" }), isError: true };
+  }
+}
+
+/**
+ * Une pièce hors devis à créer : sous-ensemble strict de la ligne du bouton « Coller une liste » (ajoutSchema).
+ * Ni heures, ni lien 3D, ni groupe, ni repère, ni lien avec un devis ; au moins un métier, sinon la pièce n'apparaît sur aucun écran.
+ */
+export const lignePieceAjoutSchema = ajoutSchema.pick({ nom: true, code: true, quantite: true, emplacement: true, dimensions: true, finition: true, note_atelier: true, metiers: true })
+  .extend({ code: z.string().trim().min(1).max(80).optional(), quantite: valeursPieceSchema.shape.quantite.unwrap().default(1),
+    metiers: ajoutSchema.shape.metiers.min(1, "Au moins un métier par pièce : sans métier, elle n'apparaît sur aucun écran").refine(m => new Set(m).size === m.length, "Métier en double") }).strict();
+const lignesAjoutSchema = z.array(lignePieceAjoutSchema).min(1, "De 1 à 30 pièces par ajout").max(30, "De 1 à 30 pièces par ajout");
+export const fabricationPiecesAjouterSchema = {
+  affaire_id: uuid,
+  lignes: lignesAjoutSchema.describe(`De 1 à 30 pièces hors devis. Par pièce : nom (obligatoire), metiers (obligatoire, 1 à 6 métiers distincts : ${METIERS_TEXTE}), quantite (nombre > 0, défaut 1), code (repère court, unique dans le chantier), emplacement, dimensions, finition, note_atelier. Aucun autre champ n'est accepté.`),
+  ...confirmationSchema,
+};
+type LigneAjout = z.infer<typeof lignePieceAjoutSchema>;
+type PieceActive = { id: string; code: string | null; nom: string; quantite: number | string; est_groupe?: boolean };
+/** Comparaison des noms pour les homonymes : casse, accents et espaces ignorés. */
+export const cleNomPiece = (nom: string) => nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, "");
+const cleCode = (code: string) => code.trim().toLowerCase();
+/**
+ * Aperçu pur d'un ajout de pièces hors devis : chaque ligne telle qu'elle sera créée, ses métiers nommés et les pièces actives de même nom
+ * (signalées, jamais bloquantes). Refuse d'emblée un code déjà porté par une pièce active du chantier ou en double dans la liste, et un métier en double.
+ */
+export function apercuPiecesAjoutMcp(lignes: readonly LigneAjout[], actives: readonly PieceActive[]) {
+  if (lignes.length < 1 || lignes.length > 30) throw new ToolError("De 1 à 30 pièces par ajout");
+  const codes = new Map<string, number>();
+  for (const l of lignes) {
+    if (new Set(l.metiers).size !== l.metiers.length) throw new ToolError(`Métier en double pour « ${l.nom} »`);
+    if (l.code) codes.set(cleCode(l.code), (codes.get(cleCode(l.code)) ?? 0) + 1);
+  }
+  const doubles = lignes.filter(l => l.code && (codes.get(cleCode(l.code)) ?? 0) > 1).map(l => l.code);
+  if (doubles.length) throw new ToolError(`Code en double dans la liste : ${[...new Set(doubles)].join(", ")}`);
+  const pris = actives.filter(p => p.code && codes.has(cleCode(p.code))).map(p => p.code);
+  if (pris.length) throw new ToolError(`Code déjà utilisé par une pièce du chantier : ${[...new Set(pris)].join(", ")}`);
+  const parNom = new Map<string, PieceActive[]>();
+  for (const p of actives) parNom.set(cleNomPiece(p.nom), [...(parNom.get(cleNomPiece(p.nom)) ?? []), p]);
+  const avant = actives.filter(p => !p.est_groupe).length;
+  return { pieces_avant: avant, pieces_apres: avant + lignes.length,
+    lignes: lignes.map(l => ({ nom: l.nom, code: l.code ?? null, quantite: l.quantite, dimensions: l.dimensions ?? null, finition: l.finition ?? null,
+      emplacement: l.emplacement ?? null, note_atelier: l.note_atelier ?? null,
+      metiers: l.metiers.map(id => ({ metier_id: id, nom: nomMetier(id) })),
+      homonymes: (parNom.get(cleNomPiece(l.nom)) ?? []).map(p => ({ piece_id: p.id, code: p.code, nom: p.nom, quantite: Number(p.quantite) })) })) };
+}
+const NOM_AJOUT = "fabrication_pieces_ajouter";
+const LISTE_CHANGEE = "La liste des pièces a changé depuis l'aperçu : demander un nouvel aperçu et le montrer à l'utilisateur avant de confirmer.";
+
+export async function runFabricationPiecesAjouter(context: McpAppContext, args: Record<string, any>) {
+  let etape = "droits"; const db = context.db as any;
+  try {
+    if (!fabricationWriteEnabled(context)) throw new ToolError("Ajout refusé : droit Affaires (périmètre global) requis");
+    const fresh = await db.rpc("mcp_assert_write", { _tool: NOM_AJOUT });
+    if (fresh.error) throw new ToolError("Écriture MCP refusée : droits ou connexion modifiés");
+    const affaireId = String(args.affaire_id);
+    etape = "contrôle des lignes";
+    const lues = lignesAjoutSchema.safeParse(args.lignes);
+    if (!lues.success) { const i = lues.error.issues[0]; throw new ToolError(`Lignes refusées${i?.path.length ? ` (${i.path.join(".")})` : ""} : ${i?.message ?? "format invalide"}`.slice(0, 250)); }
+    // Métiers triés : leur ordre d'envoi ne change ni le hash ni la charge confirmée (l'ordre de fabrication est celui du bureau).
+    const lignes = lues.data.map(l => ({ ...l, metiers: [...l.metiers].sort((a, b) => a - b) }));
+    etape = "lecture de l'affaire";
+    const a = await db.from("affaires").select("id,numero,nom,updated_at,phase,archived_at").eq("id", affaireId).maybeSingle();
+    if (a.error || !a.data) throw new ToolError("Affaire introuvable ou accès refusé");
+    const aff = a.data as { id: string; numero: string | null; nom: string | null; updated_at: string; phase: string | null; archived_at: string | null };
+    if (aff.archived_at) throw new ToolError("Chantier archivé : modification impossible");
+    if (aff.phase !== "signe") throw new ToolError("Chantier signé requis : avant la signature, les pièces viennent du devis");
+    etape = "droit fabrication";
+    const droit = await db.rpc("mcp_fabrication_apercu_assert", { _affaire: affaireId });
+    if (droit.error) throw new ToolError(droit.error.code === "42501" ? "Fabrication : modification refusée pour ce chantier" : `Contrôle des droits fabrication indisponible : ${droit.error.message}`.slice(0, 250));
+    const hash = await argumentsHash({ ...args, lignes });
+    let conf: { arguments_hash: string; executed_at: string | null; result: Record<string, unknown> | null } | null = null;
+    if (typeof args.confirmation_id === "string") {
+      // Confirmation déjà exécutée avec les mêmes arguments : même réponse, sans nouvelle écriture.
+      etape = "lecture de la confirmation";
+      const c = await db.from("mcp_write_confirmations").select("arguments_hash,executed_at,result").eq("id", args.confirmation_id).maybeSingle();
+      conf = c.data ?? null;
+      if (conf?.executed_at && conf.arguments_hash === hash) return compactResult({ ...(conf.result ?? {}), statut: "executed", idempotent: true });
+    }
+    etape = "lecture de la liste";
+    // L'empreinte est relevée avant les pièces : une pièce ajoutée entre les deux lectures invalide la confirmation, jamais l'inverse.
+    const e = await db.rpc("mcp_fabrication_liste_empreinte", { _affaire_id: affaireId });
+    if (e.error || typeof e.data !== "string") throw new ToolError("Lecture de la liste de fabrication indisponible");
+    const actives: PieceActive[] = [];
+    for (let debut = 0; ; debut += 1000) {
+      const p = await db.from("fabrication_pieces").select("id,code,nom,quantite,est_groupe").eq("affaire_id", affaireId).is("supprime_le", null).order("id").range(debut, debut + 999);
+      if (p.error) throw new ToolError("Lecture des pièces du chantier indisponible");
+      const recues = (p.data ?? []) as PieceActive[];
+      actives.push(...recues);
+      if (recues.length < 1000) break;
+      if (actives.length >= 10000) throw new ToolError("Liste de fabrication trop longue : limite de lecture 10 000 lignes");
+    }
+    etape = "contrôle de l'ajout";
+    const vue = apercuPiecesAjoutMcp(lignes, actives);
+    // L'empreinte relevée ici fait partie de la charge confirmée : une liste modifiée entre l'aperçu et la confirmation invalide la confirmation.
+    const payload = { lignes, empreinte: e.data };
+    const diff = { pieces_ajoutees: true };
+    if (typeof args.confirmation_id === "string") {
+      etape = "confirmation";
+      const { data, error } = await db.rpc("mcp_execute_write_locked", { _confirmation_id: args.confirmation_id, _tool: NOM_AJOUT, _arguments_hash: hash, _payload: payload, _diff: diff });
+      if (error) throw new ToolError(`Confirmation indisponible : ${error.message}`.slice(0, 250));
+      const out = (data ?? {}) as Record<string, any>;
+      if (out.error) {
+        const changee = /liste des pièces a changé/.test(String(out.error)) || (/Confirmation invalide/.test(String(out.error)) && conf?.arguments_hash === hash);
+        return { ...compactResult({ ...out, error: changee ? LISTE_CHANGEE : out.error }), isError: true };
+      }
+      return compactResult(out);
+    }
+    etape = "aperçu";
+    const { data, error } = await db.rpc("mcp_write_preview", { _tool: NOM_AJOUT, _arguments_hash: hash, _payload: payload, _affaire_id: affaireId, _etape_id: null, _snapshot: aff.updated_at, _diff: diff });
+    if (error) throw new ToolError(`Aperçu refusé : ${error.message}`.slice(0, 250));
+    return compactResult({ statut: "preview", affaire: { id: aff.id, numero: aff.numero, nom: aff.nom }, lignes: vue.lignes,
+      pieces_avant: vue.pieces_avant, pieces_apres: vue.pieces_apres, ...(data as object),
+      consigne: "Montrer cet aperçu (pièces à créer, métiers, homonymes éventuels) à l'utilisateur et attendre son accord explicite, puis renvoyer les mêmes arguments avec confirmation_id sous 10 minutes. Si la liste des pièces change entre-temps, la confirmation est refusée : refaire un aperçu." });
+  } catch (error) {
+    const cause = causeJournal(etape, error, {});
+    if (!(error instanceof ToolError)) console.error(`[mcp ${NOM_AJOUT}] ${cause.etape} : ${cause.erreur_type} ${cause.erreur_message}`);
+    const audit = await db.from("mcp_audit_log").insert({ user_id: context.userId, client_id: context.clientId, tool: NOM_AJOUT, statut: "refused", arguments: cause });
     if (audit.error) throw new ToolError("Journal indisponible : écriture interrompue");
     return { ...compactResult({ error: error instanceof ToolError ? error.message : `Erreur interne pendant l'étape « ${etape} » (${cause.erreur_type})`, statut: "refused" }), isError: true };
   }

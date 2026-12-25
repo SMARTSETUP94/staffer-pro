@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.11.0",
+      "version": "2.12.0",
       "title": "Project Shift"
     },
     "tools": [
@@ -3752,6 +3752,130 @@
             "affaire_id",
             "piece_id",
             "valeurs"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null,
+        "conditional": true
+      },
+      {
+        "name": "fabrication_pieces_ajouter",
+        "title": "Ajouter des pièces hors devis à la fabrication",
+        "description": "Ajouter de 1 à 30 pièces HORS DEVIS à la liste de fabrication d'un chantier signé (équivalent du bouton « Coller une liste » de la page Fabrication) ; les tablettes d'atelier les voient aussitôt. Pièces hors devis seulement : le devis ne change pas, aucune heure n'est créée, rien n'est supprimé ni modifié. Par pièce : nom et au moins un métier d'atelier (obligatoires), quantité (défaut 1), code, emplacement, dimensions, finition, note atelier. Premier appel : aperçu sans écriture (chaque pièce à créer, ses métiers, les pièces du chantier de même nom signalées en homonymes, nombre de pièces avant et après) avec confirmation_id ; après accord explicite de l'utilisateur, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Jamais en autonomie. Refusé : chantier non signé ou archivé, code déjà utilisé dans le chantier ou en double dans la liste, métier en double, pièce sans métier, liste des pièces modifiée depuis l'aperçu (refaire un aperçu). Jamais accepté : heures, lien 3D, groupe, repère, lien avec un devis. Droit Affaires (périmètre global) et droit de modifier la fabrication du chantier requis.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "affaire_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "lignes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "nom": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 250
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "quantite": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "default": 1
+                  },
+                  "emplacement": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "dimensions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "finition": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "note_atelier": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 3000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "metiers": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "enum": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5,
+                        9
+                      ]
+                    },
+                    "minItems": 1,
+                    "maxItems": 6
+                  }
+                },
+                "required": [
+                  "nom",
+                  "metiers"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 30,
+              "description": "De 1 à 30 pièces hors devis. Par pièce : nom (obligatoire), metiers (obligatoire, 1 à 6 métiers distincts : 1 Menuiserie, 2 Métallerie, 3 Peinture, 4 Numérique, 5 Tapisserie, 9 Impression UV), quantite (nombre > 0, défaut 1), code (repère court, unique dans le chantier), emplacement, dimensions, finition, note_atelier. Aucun autre champ n'est accepté."
+            },
+            "confirmation_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Omettre pour obtenir l’aperçu ; renvoyer les mêmes arguments avec cet identifiant après accord humain, sous 10 minutes."
+            }
+          },
+          "required": [
+            "affaire_id",
+            "lignes"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
