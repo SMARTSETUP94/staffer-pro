@@ -12355,8 +12355,16 @@ export type Database = {
         Args: { _affaire: string }
         Returns: undefined
       }
+      mcp_fabrication_liste_empreinte: {
+        Args: { _affaire_id: string }
+        Returns: string
+      }
       mcp_fabrication_ouvert: { Args: { _action: string }; Returns: boolean }
       mcp_fabrication_piece_modifier: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_fabrication_pieces_ajouter: {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }

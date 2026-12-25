@@ -444,3 +444,4 @@
 - [x] Outil `fabrication_pieces_ajouter` (aperçu puis confirmation, 1 à 30 pièces, au moins un métier, jamais d'heures) : code, manifest 2.12.0 (53 outils), essais (13 sur le code, 16 sur le fichier SQL en base jetable).
 - [x] Proposition docs/propositions/mcp-fabrication-pieces-ajouter-a-approuver.sql (non appliquée) : 2 fonctions nouvelles, 3 redéfinies avec garde MD5 ; aucune table, politique ni fonction du bureau modifiée.
 - [ ] Attente de l'accord de Gabin pour appliquer la migration ; non publié.
+- [x] Accord de Gabin (25/12) : migration appliquée à l'identique (0190, même empreinte 21708ce5…), relue en base ; 101 pièces inchangées, aucune pièce de test, aucun appel de l'outil. Non publié : l'outil n'existe pas encore en production.
