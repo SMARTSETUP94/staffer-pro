@@ -5,6 +5,7 @@ CREATE SCHEMA auth;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb$$;
 CREATE SCHEMA extensions;
+CREATE EXTENSION unaccent SCHEMA extensions;
 CREATE FUNCTION extensions.digest(text, text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT sha256(convert_to($1,'UTF8'))$$;
 CREATE TYPE public.app_role AS ENUM ('admin','chef_chantier','employe','commercial','bureau_etude','logistique');
 CREATE TYPE public.affaire_phase AS ENUM ('opportunite','signe');
@@ -40,7 +41,19 @@ CREATE TABLE public.devis_familles(id uuid PRIMARY KEY, groupe_options_id uuid);
 CREATE TABLE public.devis(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), affaire_id uuid NOT NULL REFERENCES public.affaires(id), numero text, version int DEFAULT 1, revision int DEFAULT 1,
   famille_id uuid, statut_redaction public.devis_redaction_statut DEFAULT 'brouillon', statut public.devis_statut DEFAULT 'brouillon', redige_dans_staffing boolean DEFAULT true,
   est_modele boolean DEFAULT false, supprime_le timestamptz, client_id uuid, client_final_id uuid, updated_at timestamptz DEFAULT now(), date_envoi date, date_signature date,
-  heures_be_fige numeric, montant_ht numeric, totaux_snapshot jsonb, numero_progbat text, non_retenue_le timestamptz, affaire_origine_ignoree uuid);
+  heures_be_fige numeric, montant_ht numeric, totaux_snapshot jsonb, numero_progbat text, non_retenue_le timestamptz, affaire_origine_ignoree uuid,
+  date_devis date, created_at timestamptz DEFAULT now());
+-- Lecteur devis_objets_rechercher : lignes, heures, matières et postes (avec les montants, qui ne doivent jamais ressortir).
+CREATE TABLE public.devis_lignes(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), devis_id uuid NOT NULL REFERENCES public.devis(id), type text NOT NULL, libelle text, quantite numeric DEFAULT 1,
+  descriptif_client text, longueur_mm numeric, largeur_mm numeric, hauteur_mm numeric, finition text, supprime_le timestamptz);
+CREATE TABLE public.devis_postes_ref(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code text NOT NULL);
+CREATE TABLE public.devis_heures(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), ligne_id uuid NOT NULL REFERENCES public.devis_lignes(id), poste_id uuid NOT NULL REFERENCES public.devis_postes_ref(id),
+  heures numeric NOT NULL, par_unite boolean NOT NULL DEFAULT true, taux_vente numeric, cout_revient numeric, montant_force numeric, supprime_le timestamptz);
+CREATE TABLE public.devis_materiaux(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), ligne_id uuid NOT NULL REFERENCES public.devis_lignes(id), materiau_id uuid, designation text, epaisseur_mm numeric,
+  quantite numeric, unite text, prix_achat numeric, coefficient numeric, ordre numeric, supprime_le timestamptz, created_at timestamptz DEFAULT now());
+-- Copie conforme de la base.
+CREATE FUNCTION public.devis_normalize(t text) RETURNS text LANGUAGE sql IMMUTABLE PARALLEL SAFE SET search_path TO 'public', 'extensions' AS $$
+  SELECT lower(regexp_replace(extensions.unaccent('extensions.unaccent'::regdictionary, coalesce(t,'')), '\s+', ' ', 'g')) $$;
 CREATE TABLE public.opportunite_actions(id uuid DEFAULT gen_random_uuid(), affaire_id uuid, type public.opp_action_type, date timestamptz DEFAULT now(), texte text, auteur_id uuid);
 CREATE TABLE public.opportunite_jalons(affaire_id uuid, etape public.opp_jalon_etape, date_atteinte date, ordre int, updated_at timestamptz DEFAULT now(), UNIQUE(affaire_id, etape));
 CREATE TABLE public.devis_statuts_journal(devis_id uuid, affaire_id uuid, de public.devis_redaction_statut, vers public.devis_redaction_statut, motif_code text, motif_texte text, consequences jsonb, auteur uuid);

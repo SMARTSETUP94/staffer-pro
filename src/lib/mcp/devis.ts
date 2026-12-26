@@ -3,6 +3,8 @@ import { lireNumeroDevis } from "@/lib/devis/numero";
 import { ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { compactResult, motifJournal, safeAuditArguments, type McpAppContext } from "./policy";
+import { MAX_RESPONSE_BYTES } from "./config";
+import { fonctionAbsente } from "./charge-affaires";
 import { argumentsHash } from "./write-policy";
 import { confirmationSchema } from "./write-schemas";
 import { dateSchema } from "./schemas";
@@ -36,10 +38,10 @@ export const DEVIS_WRITE_TOOLS = ["devis_creer_brouillon", "devis_remplir", "dev
 /** Nom vérifié par la base : l'envoi groupé passe par la même écriture que l'image seule (liste autorisée inchangée). */
 export const DB_TOOL: Partial<Record<DevisWriteName, string>> = { devis_ajouter_photos: "devis_ajouter_photo" };
 export type DevisWriteName = typeof DEVIS_WRITE_TOOLS[number];
-export const DEVIS_READ_TOOLS = ["devis_lister", "devis_lire", "devis_referentiel", "materiaux_rechercher", "devis_charge_be", "devis_exporter_pdf", "devis_exporter_progbat", "devis_proposer_photos", "devis_note_version", "devis_controles"] as const;
+export const DEVIS_READ_TOOLS = ["devis_lister", "devis_lire", "devis_referentiel", "materiaux_rechercher", "devis_charge_be", "devis_exporter_pdf", "devis_exporter_progbat", "devis_proposer_photos", "devis_note_version", "devis_controles", "devis_objets_rechercher"] as const;
 export type DevisReadName = typeof DEVIS_READ_TOOLS[number];
 export const DEVIS_READ_CAPS: Record<DevisReadName, string> = {
-  devis_lister: "devis.view", devis_lire: "devis.view", devis_referentiel: "devis.rediger", materiaux_rechercher: "devis.rediger", devis_charge_be: "devis.view", devis_exporter_pdf: "devis.view", devis_exporter_progbat: "devis.view", devis_proposer_photos: "devis.rediger", devis_note_version: "devis.view", devis_controles: "devis.view",
+  devis_lister: "devis.view", devis_lire: "devis.view", devis_referentiel: "devis.rediger", materiaux_rechercher: "devis.rediger", devis_charge_be: "devis.view", devis_exporter_pdf: "devis.view", devis_exporter_progbat: "devis.view", devis_proposer_photos: "devis.rediger", devis_note_version: "devis.view", devis_controles: "devis.view", devis_objets_rechercher: "devis.rediger",
 };
 export const LOT_MAX = 300;
 
@@ -117,6 +119,12 @@ export const devisSchemas = {
   devis_note_version: { devis_id: uuid, version_id: uuid.describe("Identifiant d'une version lue dans note_historique de devis_lire.") },
   devis_proposer_photos: { devis_id: uuid.describe("Devis dont les zones et objets reçoivent des propositions d'images de la boîte de l'affaire.") },
   devis_controles: { devis_id: uuid },
+  devis_objets_rechercher: {
+    q: z.string().trim().min(2).max(200).describe("Mots décrivant l'objet cherché (ex. « comptoir d'accueil courbe »). Chaque mot compte séparément."),
+    longueur_mm: num.positive().optional().describe("Cotes souhaitées en mm (longueur, largeur, hauteur) : elles classent les objets de taille proche en premier, sans écarter les autres."),
+    largeur_mm: num.positive().optional(), hauteur_mm: num.positive().optional(),
+    limit: z.number().int().min(1).max(40).default(20),
+  },
   devis_referentiel: {},
   materiaux_rechercher: { q: z.string().min(1).max(200), familles: z.array(z.string().max(80)).max(20).optional(), fournisseurs: z.array(uuid).max(20).optional(), epaisseur: num.min(0).optional(), recent_seulement: z.boolean().default(false), limit: z.number().int().min(1).max(50).default(20) },
   devis_charge_be: { affaire_ids: z.array(uuid).min(1).max(50) },
@@ -158,7 +166,11 @@ export const devisSchemas = {
   devis_soumettre: { devis_id: uuid, note: z.string().max(8000).describe("Note d'hypothèses : ce qui reste à confirmer par le chargé d'affaires avant qu'il finalise."), mode, ...confirmationSchema },
 } as const;
 
-export function devisReadEnabled(context: McpAppContext, name: DevisReadName) { return context.caps.has(DEVIS_READ_CAPS[name]); }
+export function devisReadEnabled(context: McpAppContext, name: DevisReadName) {
+  // Mêmes droits que la bibliothèque d'objets : rédaction ou paramètres des devis.
+  if (name === "devis_objets_rechercher" && context.caps.has("devis.parametres")) return true;
+  return context.caps.has(DEVIS_READ_CAPS[name]);
+}
 export function devisWriteEnabled(context: McpAppContext) {
   return context.canWrite === true && context.caps.has("api.mcp.write") && context.caps.has("devis.rediger") && context.writeScopes?.has("devis.rediger") === true;
 }
@@ -212,6 +224,17 @@ export function margeFiable(c: Record<string, unknown>) {
     marge_fiable: false,
     alerte_marge: "marge incomplète : coûts manquants sur " + m.map(x => x.heures != null ? `${String(x.libelle ?? "?").toLowerCase()} (${x.heures} h)` : String(x.libelle ?? "?").toLowerCase()).join(", "),
   };
+}
+
+export const OBJETS_PAS_PRETS = "La recherche dans les objets chiffrés attend une mise à jour de la base (proposée, pas encore approuvée).";
+const CONSIGNE_OBJETS = "Heures pour un exemplaire, par code de poste ; matières telles qu'écrites sur la ligne (quantités pour un exemplaire). Une option ne porte que ses propres heures et matières : ses objets apparaissent à part. Aucun montant.";
+/** La réponse reste sous la limite du connecteur : les résultats les moins bien classés sont retirés en premier, et signalés. */
+export function ajusterTaille(rows: unknown[], max = MAX_RESPONSE_BYTES - 2000) {
+  const poids = (r: unknown) => new TextEncoder().encode(JSON.stringify(r)).byteLength + 1;
+  let total = 0, n = 0;
+  while (n < rows.length && total + poids(rows[n]) <= max) total += poids(rows[n++]);
+  return { rows: rows.slice(0, n), consigne: CONSIGNE_OBJETS,
+    ...(n < rows.length ? { tronque: true, retires: rows.length - n, conseil: "Réponse trop longue : préciser la recherche ou réduire limit." } : {}) };
 }
 
 export async function readDevis(context: McpAppContext, name: DevisReadName, args: Record<string, any>) {
@@ -283,6 +306,10 @@ export async function readDevis(context: McpAppContext, name: DevisReadName, arg
       const points = c.points.map(p => ({ code: p.code, niveau: p.niveau, cible: p.cible, ligne_id: p.ligne_id ?? null, message: p.message }));
       data = { rows: points, devis_id: args.devis_id, points, bloquants: c.bloquants, avertissements: c.avertissements, empreinte: c.empreinte,
         statut_redaction: (lu.data as any).devis?.statut_redaction ?? null, peut_finaliser: peut.data === true };
+    } else if (name === "devis_objets_rechercher") {
+      const r = await (context.db.rpc as any)("devis_objets_rechercher", { _q: args.q, _longueur: args.longueur_mm ?? null, _largeur: args.largeur_mm ?? null, _hauteur: args.hauteur_mm ?? null, _limit: args.limit ?? 20 });
+      if (r.error || !r.data) throw new ToolError(r.error && fonctionAbsente(r.error) ? OBJETS_PAS_PRETS : "Recherche dans les objets chiffrés indisponible");
+      data = ajusterTaille((r.data as { rows: unknown[] }).rows ?? []);
     } else if (name === "devis_note_version") {
       const r = await context.db.from("devis_textes_historique").select("id,cible,source,cree_le,avant,apres").eq("id", args.version_id).eq("devis_id", args.devis_id).eq("cible", "note").maybeSingle();
       if (r.error || !r.data) throw new ToolError("Version introuvable ou accès refusé");

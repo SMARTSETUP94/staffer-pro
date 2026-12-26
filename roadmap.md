@@ -449,5 +449,6 @@
 ## Connecteur Claude — lot « chargé d'affaires » (26/12), version 2.13.0
 - [x] Lectures fiche_client et devis_controles ; fiche_affaire et rechercher_clients complétés ; motif court au journal des lectures en erreur.
 - [x] Six écritures confirmées (jamais en autonomie) et carte « Bons de commande » (invisible tant que la table n'existe pas), essais sur le code et sur la proposition en base jetable.
-- [x] Proposition docs/propositions/mcp-charge-affaires-a-approuver.sql (non appliquée) : 1 table, 14 fonctions nouvelles, 4 redéfinies avec garde MD5.
+- [x] Proposition docs/propositions/mcp-charge-affaires-a-approuver.sql (non appliquée) : 1 table, 15 fonctions nouvelles, 4 redéfinies + 1 restreinte (classement des documents), avec garde MD5.
+- [x] Compléments : lecture devis_objets_rechercher, classement direct fermé aux jetons du connecteur, date d'accord notée quand on signe sans version de devis.
 - [ ] Attente de l'accord de Gabin pour appliquer la migration ; non publié.

@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, afterEach, afterAll, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
+import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 import { cleNomClient, empreinteClient } from "../charge-affaires";
 
 // Proposition exacte docs/propositions/mcp-charge-affaires-a-approuver.sql sur PostgreSQL jetable (en mémoire), données fictives ;
@@ -12,6 +13,8 @@ const REFERENCE = lire("src/lib/mcp/__tests__/sql/reference-avant-charge-affaire
 const MD5 = { "mcp_assert_write(text)": "31c97c0b5422a24b3b7537ece946ef1e", "mcp_dispatch_write(text,jsonb,uuid,uuid)": "7d68d74cc994ce922c07b06a4a38a39f",
   "devis_marquer_envoye(uuid,date,text,text)": "032c35e868aeec5d2e87baf00e6aa467", "devis_signer_version(uuid,date,boolean)": "cdb252fe55461c5838c0e64493d154e0" };
 const REDEFINIES = Object.keys(MD5);
+// Partie C : redéfinie pour fermer l'appel direct par un jeton du connecteur.
+const CLASSEMENT = "affaire_document_categoriser(uuid,text,text,text)", MD5_CLASSEMENT = "b34a6dc67ebf13556fae06695a2f0b0b";
 const ADMIN = "00000000-0000-0000-0000-000000000001", COM = "00000000-0000-0000-0000-000000000002", CHEF = "00000000-0000-0000-0000-000000000003";
 const OPP = "00000000-0000-0000-0000-000000000010", SIGNE = "00000000-0000-0000-0000-000000000011", AUTRE = "00000000-0000-0000-0000-000000000012";
 const CLIENT = "00000000-0000-0000-0000-000000000020", ETRANGER = "00000000-0000-0000-0000-000000000021", CONTACT = "00000000-0000-0000-0000-000000000022";
@@ -19,7 +22,7 @@ const DOC = "00000000-0000-0000-0000-000000000030", DOC2 = "00000000-0000-0000-0
 const F1 = "00000000-0000-0000-0000-000000000040", F2 = "00000000-0000-0000-0000-000000000041", GROUPE = "00000000-0000-0000-0000-000000000042";
 const V1 = "00000000-0000-0000-0000-000000000050", V2 = "00000000-0000-0000-0000-000000000051", OPTION = "00000000-0000-0000-0000-000000000052", BROUILLON = "00000000-0000-0000-0000-000000000053";
 const SIREN = "732829320", SIRET_OK = "73282932000074";
-const avant: { md5: Record<string, string>; acl: Record<string, string>; garde: string; creeeMalgreGarde: number } = { md5: {}, acl: {}, garde: "", creeeMalgreGarde: -1 };
+const avant: { md5: Record<string, string>; acl: Record<string, string>; garde: string; gardeC: string; creeeMalgreGarde: number } = { md5: {}, acl: {}, garde: "", gardeC: "", creeeMalgreGarde: -1 };
 
 async function value<T>(sql: string, args: unknown[] = []): Promise<T> {
   const { rows } = await db.query<{ result: T }>(sql, args);
@@ -67,7 +70,7 @@ const signer = async (extra: Record<string, unknown> = {}) => ({ ...(await charg
 const BON = async () => ({ numero: "BC-2026-001", date_reception: await aujourdhui(), mentions_facture: "Référence fictive 42", document_id: DOC });
 
 beforeAll(async () => {
-  db = new PGlite();
+  db = new PGlite({ extensions: { unaccent } });
   await db.exec(lire("src/lib/mcp/__tests__/sql/banc-charge-affaires.sql"));
   await db.exec(lire("src/lib/mcp/__tests__/sql/reference-charge-affaires-reel.sql"));
   await db.exec(REFERENCE);
@@ -92,13 +95,23 @@ beforeAll(async () => {
     CREATE POLICY tout ON public.affaires TO authenticated USING (true) WITH CHECK (true);
     CREATE POLICY lecture ON public.affaire_documents FOR SELECT TO authenticated USING (deleted_at IS NULL AND current_user_has_capability('section.affaires'));
     CREATE POLICY chef ON public.devis TO authenticated USING (is_chef_or_admin()) WITH CHECK (is_chef_or_admin());`);
-  for (const f of REDEFINIES) { avant.md5[f] = await value<string>(`SELECT md5(pg_get_functiondef('public.${f}'::regprocedure)) result`); avant.acl[f] = await acl(f); }
+  await db.exec(`REVOKE ALL ON FUNCTION public.${CLASSEMENT} FROM PUBLIC, anon; GRANT EXECUTE ON FUNCTION public.${CLASSEMENT} TO authenticated, service_role;
+    ALTER TABLE public.opportunite_actions ENABLE ROW LEVEL SECURITY;
+    CREATE POLICY lecture ON public.opportunite_actions FOR SELECT TO authenticated USING (user_has_cap('opportunites.read.all'));
+    CREATE POLICY ajout ON public.opportunite_actions FOR INSERT TO authenticated WITH CHECK (user_has_cap('action.edit_opportunite') AND EXISTS (SELECT 1 FROM affaires a
+      WHERE a.id=opportunite_actions.affaire_id AND a.phase='opportunite' AND (user_has_cap('opportunites.read.all') OR a.charge_affaires_id=auth.uid())));
+    CREATE POLICY jeton ON public.opportunite_actions AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK ((auth.jwt()->>'client_id') IS NULL OR CURRENT_USER='mcp_business_rls');`);
+  for (const f of [...REDEFINIES, CLASSEMENT]) { avant.md5[f] = await value<string>(`SELECT md5(pg_get_functiondef('public.${f}'::regprocedure)) result`); avant.acl[f] = await acl(f); }
   // Garde : une des quatre fonctions modifiée → la proposition s'arrête avant toute création.
   await db.exec("BEGIN; SET LOCAL check_function_bodies = off");
   await db.exec(REFERENCE.replace("Envoi réservé à l''application", "Envoi réservé à l''application."));
   try { await db.exec(PROPOSITION); } catch (e) { avant.garde = String((e as Error).message); }
   await db.exec("ROLLBACK");
-  avant.creeeMalgreGarde = await value<number>("SELECT count(*)::int result FROM pg_proc WHERE proname IN ('mcp_outil_en_cours','bon_commande_enregistrer')");
+  await db.exec("BEGIN; SET LOCAL check_function_bodies = off");
+  await db.exec(`CREATE OR REPLACE FUNCTION public.affaire_document_categoriser(_id uuid, _categorie text, _nom_lisible text, _source text) RETURNS boolean LANGUAGE sql AS $$SELECT false$$`);
+  try { await db.exec(PROPOSITION); } catch (e) { avant.gardeC = String((e as Error).message); }
+  await db.exec("ROLLBACK");
+  avant.creeeMalgreGarde = await value<number>("SELECT count(*)::int result FROM pg_proc WHERE proname IN ('mcp_outil_en_cours','bon_commande_enregistrer','devis_objets_rechercher')");
   await db.exec("RESET check_function_bodies");
   await db.exec(PROPOSITION);
   const caps = ["api.mcp", "api.mcp.write", "clients.view", "clients.update", "section.affaires", "devis.rediger", "devis.view", "action.sign_opportunite", "action.edit_opportunite"];
@@ -135,16 +148,25 @@ describe("Migration : garde MD5 et droits", () => {
     await db.exec("ROLLBACK TO SAVEPOINT rejeu; RELEASE SAVEPOINT rejeu");
     expect(message).toMatch(/a changé depuis la lecture de référence/);
   });
+  it("partie C : même garde MD5, propriétaire et droits conservés, un seul ajout", async () => {
+    expect(avant.md5[CLASSEMENT]).toBe(MD5_CLASSEMENT);
+    expect(avant.gardeC).toMatch(/affaire_document_categoriser a changé depuis la lecture de référence : migration arrêtée/);
+    expect(await acl(CLASSEMENT)).toBe(avant.acl[CLASSEMENT]);
+    const apres = await value<string>(`SELECT pg_get_functiondef('public.${CLASSEMENT}'::regprocedure) result`);
+    const sansAjout = apres.replace("  PERFORM mcp_assert_legacy_oauth_write('affaire_document_categoriser');\n", "");
+    expect(sansAjout).not.toBe(apres);
+    expect(await value<string>("SELECT md5($1) result", [sansAjout])).toBe(MD5_CLASSEMENT);
+  });
   it("fonctions redéfinies : propriétaire et droits conservés ; fonctions nouvelles : jamais anonymes", async () => {
     for (const f of REDEFINIES) expect(await acl(f)).toBe(avant.acl[f]);
     expect(await acl("mcp_dispatch_write(text,jsonb,uuid,uuid)")).toMatch(/^mcp_business_rls /);
     const nouvelles = [...PROPOSITION.matchAll(/^CREATE FUNCTION public\.(\w+)/gm)].map(m => m[1]!);
-    expect(nouvelles).toHaveLength(14);
+    expect(nouvelles).toHaveLength(15);
     const d = await value<any[]>(`SELECT jsonb_agg(jsonb_build_object('nom',proname,'anon',has_function_privilege('anon',oid,'EXECUTE'),'auth',has_function_privilege('authenticated',oid,'EXECUTE'),
       'public',EXISTS(SELECT 1 FROM aclexplode(proacl) a WHERE a.grantee=0),'definer',prosecdef)) result FROM pg_proc WHERE proname=ANY($1::text[])`, [nouvelles]);
-    expect(d).toHaveLength(14);
+    expect(d).toHaveLength(15);
     for (const f of d) expect(f).toMatchObject({ anon: false, auth: true, public: false });
-    expect(d.filter(f => f.definer).map(f => f.nom).sort()).toEqual(["bon_commande_annuler", "bon_commande_enregistrer", "mcp_client_etat", "mcp_devis_affaire_etat", "mcp_documents_etat", "mcp_outil_en_cours", "mcp_signature_contexte"]);
+    expect(d.filter(f => f.definer).map(f => f.nom).sort()).toEqual(["bon_commande_annuler", "bon_commande_enregistrer", "devis_objets_rechercher", "mcp_client_etat", "mcp_devis_affaire_etat", "mcp_documents_etat", "mcp_outil_en_cours", "mcp_signature_contexte"]);
     const t = await value<any>(`SELECT jsonb_build_object('lire',has_table_privilege('authenticated','affaire_bons_commande','SELECT'),'inserer',has_table_privilege('authenticated','affaire_bons_commande','INSERT'),
       'modifier',has_table_privilege('authenticated','affaire_bons_commande','UPDATE'),'supprimer',has_table_privilege('authenticated','affaire_bons_commande','DELETE'),'anon',has_table_privilege('anon','affaire_bons_commande','SELECT'),
       'rls',(SELECT relrowsecurity FROM pg_class WHERE relname='affaire_bons_commande'),'montant',(SELECT count(*) FROM information_schema.columns WHERE table_name='affaire_bons_commande' AND column_name ~ 'montant|prix|total|ht')) result`);
@@ -230,6 +252,20 @@ describe("opportunite_signer : tout en une fois", () => {
     const rejeu = await executer(a.r.confirmation_id, "opportunite_signer", p);
     expect(rejeu.ok && rejeu.r).toMatchObject({ idempotent: true, numero: "6100" });
     expect(await nb("affaire_bons_commande")).toBe(1);
+  });
+  const notes = () => value<any>("SELECT coalesce(jsonb_agg(jsonb_build_object('type',type,'texte',texte,'auteur',auteur_id)),'[]') result FROM opportunite_actions WHERE affaire_id=$1 AND texte LIKE 'Accord du client%'", [OPP]);
+  it("sans devis_id : la date de l'accord est tracée dans le suivi, au nom de la personne", async () => {
+    const date = await value<string>("SELECT (current_date - 3)::text result");
+    expect(await confirmer("opportunite_signer", await signer({ devis_id: null, date_signature: date }))).toMatchObject({ statut: "executed", numero: "6100", devis_signe: null });
+    const [a, m, j] = date.split("-");
+    expect(await notes()).toEqual([{ type: "note_interne", texte: `Accord du client daté du ${j}/${m}/${a}, sans version de devis signée dans Staffing`, auteur: ADMIN }]);
+    expect(await statut(V2)).toBe("transfere");
+  });
+  it("avec devis_id : pas de note d'accord ; signature refusée : aucune note", async () => {
+    expect((await confirmer("opportunite_signer", await signer({ devis_id: null, code: "6002" }))).error).toBeTruthy();
+    expect(await notes()).toEqual([]);
+    expect(await confirmer("opportunite_signer", await signer())).toMatchObject({ statut: "executed" });
+    expect(await notes()).toEqual([]);
   });
   it("tout ou rien : un bon de commande en double annule aussi la signature", async () => {
     await jeton(ADMIN); await db.query("SELECT bon_commande_enregistrer($1,'bc-2026-001',current_date)", [OPP]);
@@ -343,6 +379,23 @@ describe("client_enregistrer", () => {
 
 describe("documents_affaire_classer", () => {
   const classer = async (documents: any[]) => ({ mode: "conversation", documents, empreinte: (await etatDocs(documents.map(d => d.document_id))).empreinte });
+  const direct = () => echec("SELECT affaire_document_categoriser($1,'visuel',NULL,'humain')", [DOC]);
+  const categorie = () => value<string | null>("SELECT categorie result FROM affaire_documents WHERE id=$1", [DOC]);
+  it("classement direct : l'application (sans jeton du connecteur) fonctionne comme avant", async () => {
+    await jeton(ADMIN);
+    expect(await direct()).toBeNull();
+    expect(await categorie()).toBe("visuel");
+  });
+  it("classement direct : un jeton du connecteur hors confirmation est refusé, quelle que soit la source", async () => {
+    await jeton(ADMIN, "claude");
+    for (const source of ["humain", "ia", "regle"])
+      expect(await echec("SELECT affaire_document_categoriser($1,'visuel',NULL,$2)", [DOC, source])).toMatch(/uniquement via confirmation MCP \(affaire_document_categoriser\)/);
+    expect(await categorie()).toBeNull();
+  });
+  it("classement par documents_affaire_classer (confirmation) : fonctionne toujours", async () => {
+    expect(await confirmer("documents_affaire_classer", await classer([{ document_id: DOC, categorie: "visuel" }]))).toMatchObject({ statut: "executed", nombre: 1 });
+    expect(await categorie()).toBe("visuel");
+  });
   it("catégories posées avec la source « humain », nom lisible facultatif", async () => {
     const out = await confirmer("documents_affaire_classer", await classer([{ document_id: DOC, categorie: "offre_fournisseur", nom_lisible: "Bon signé" }, { document_id: DOC2, categorie: "plan" }]));
     expect(out).toMatchObject({ statut: "executed", nombre: 2 });
@@ -380,5 +433,75 @@ describe("bons de commande", () => {
     await jeton(CHEF);
     const sansDroit = await sous(() => nb("affaire_bons_commande")); expect(sansDroit.ok && sansDroit.r).toBe(0);
     expect(await echec("SELECT bon_commande_enregistrer($1,'BC10',current_date)", [OPP])).toMatch(/Droits insuffisants/);
+  });
+});
+
+describe("devis_objets_rechercher", () => {
+  const L = (n: number) => `00000000-0000-0000-0000-0000000001${String(n).padStart(2, "0")}`;
+  const semer = () => db.exec(`INSERT INTO devis_postes_ref(id,code) VALUES ('${L(90)}','construction'),('${L(91)}','peinture');
+    INSERT INTO devis_lignes(id,devis_id,type,libelle,quantite,descriptif_client,longueur_mm,largeur_mm,hauteur_mm,finition,supprime_le) VALUES
+      ('${L(1)}','${V2}','objet','Comptoirs d''accueil courbés',2,'${"Plateau stratifié. ".repeat(90)}',2000,600,1100,'Laqué blanc',NULL),
+      ('${L(2)}','${V1}','objet','Comptoir ancienne version',1,NULL,NULL,NULL,NULL,NULL,NULL),
+      ('${L(3)}','${BROUILLON}','objet','Estrade',1,'Devant le comptoir d''accueil',NULL,NULL,NULL,NULL,NULL),
+      ('${L(4)}','${OPTION}','option','Meuble bas',1,'Sans rapport',NULL,NULL,NULL,'comptoir',NULL),
+      ('${L(5)}','${V2}','objet','Comptoir supprimé',1,NULL,NULL,NULL,NULL,NULL,now()),
+      ('${L(6)}','${V2}','commentaire','Comptoir en commentaire',1,NULL,NULL,NULL,NULL,NULL,NULL);
+    INSERT INTO devis_heures(ligne_id,poste_id,heures,par_unite,taux_vente,cout_revient,montant_force,supprime_le) VALUES
+      ('${L(1)}','${L(90)}',10,false,987.65,876.54,765.43,NULL),('${L(1)}','${L(90)}',1,true,987.65,876.54,NULL,NULL),
+      ('${L(1)}','${L(91)}',4,true,987.65,876.54,NULL,NULL),('${L(1)}','${L(91)}',100,true,987.65,876.54,NULL,now());
+    INSERT INTO devis_materiaux(ligne_id,materiau_id,designation,epaisseur_mm,quantite,unite,prix_achat,coefficient,ordre,supprime_le)
+      SELECT '${L(1)}', NULL, 'MDF ' || i, 19, i, 'm2', 654.32, 543.21, i, CASE WHEN i = 1 THEN now() END FROM generate_series(1,15) i;`);
+  const chercher = async (q: string, cotes: (number | null)[] = [null, null, null], limit = 20) =>
+    (await value<{ rows: any[] }>("SELECT devis_objets_rechercher($1,$2,$3,$4,$5) result", [q, ...cotes, limit])).rows;
+  const ids = (rows: any[]) => rows.map(r => r.ligne_id);
+  const signer = (id: string) => db.exec(`SELECT set_config('app.devis_rpc','on',true); UPDATE devis SET statut_redaction='signe' WHERE id='${id}'; SELECT set_config('app.devis_rpc','',true);`);
+
+  it("une version par famille : la plus récente, sauf si une autre est signée ; sans famille, le devis lui-même", async () => {
+    await semer();
+    expect(ids(await chercher("comptoir"))).toEqual(expect.arrayContaining([L(1), L(3), L(4)].slice(0, 1)));
+    expect(ids(await chercher("comptoir"))).not.toContain(L(2));
+    await signer(V1);
+    const apres = ids(await chercher("comptoir"));
+    expect(apres).toContain(L(2));
+    expect(apres).not.toContain(L(1));
+  });
+  it("mots sans accents ni pluriel ; gardé avec un mot au libellé ou la moitié des mots ailleurs ; lignes supprimées et commentaires exclus", async () => {
+    await semer();
+    // Estrade : les deux mots dans le descriptif. Meuble bas : un mot sur deux, dans la finition.
+    expect(ids(await chercher("COMPTOIR accueils"))).toEqual([L(1), L(3), L(4)]);
+    // Un mot sur trois, hors libellé : écarté.
+    expect(ids(await chercher("comptoir vitrine lumineuse"))).toEqual([L(1)]);
+    expect(await chercher("zz !")).toEqual([]);
+  });
+  it("score : 70 pour les mots, 20 pour la taille, 5 pour les heures, 5 si signé", async () => {
+    await semer();
+    const score = async (q: string, cotes?: (number | null)[]) => (await chercher(q, cotes)).find(r => r.ligne_id === L(1))!.score;
+    expect(await score("comptoir courbe")).toBe(75);                         // 70 + 5 (heures)
+    expect(await score("comptoir courbe", [1000, 600, null])).toBe(90);      // + 20 × (0,5 + 1) / 2
+    expect(await score("comptoir stratifié", [2000, 600, 1100])).toBe(72);   // 70 × 4/6 + 20 + 5
+    await signer(V2);
+    expect(await score("comptoir courbe", [2000, null, null])).toBe(100);
+  });
+  it("heures pour un exemplaire, 12 matières au plus, champs exacts et aucun montant", async () => {
+    await semer();
+    const [r] = await chercher("comptoir courbe");
+    expect(Object.keys(r).sort()).toEqual(["affaire_id", "affaire_nom", "affaire_numero", "date_devis", "descriptif", "devis_id", "devis_numero", "finition", "hauteur_mm", "heures", "largeur_mm", "libelle", "ligne_id", "longueur_mm", "materiaux", "quantite", "score", "statut", "type"]);
+    expect(r).toMatchObject({ devis_id: V2, devis_numero: "9001-01-R2", statut: "transfere", affaire_numero: "9001", affaire_nom: "Opportunité fictive", type: "objet", heures: { construction: 6, peinture: 4 } });
+    expect(r.descriptif).toHaveLength(1200);
+    expect(r.materiaux).toHaveLength(12);
+    expect(r.materiaux[0]).toEqual({ materiau_id: null, designation: "MDF 2", epaisseur_mm: 19, quantite: 2, unite: "m2" });
+    expect(JSON.stringify(r)).not.toMatch(/987\.65|876\.54|765\.43|654\.32|543\.21|prix|taux|cout|coefficient|montant/);
+    expect((await chercher("comptoir", undefined, 1))).toHaveLength(1);
+    expect((await chercher("comptoir", undefined, 0))).toHaveLength(1);
+  });
+  it("droits : devis.rediger ou devis.parametres ; jeton du connecteur avec connexion active seulement ; jamais anonyme", async () => {
+    await semer();
+    const appel = () => echec("SELECT devis_objets_rechercher('comptoir',NULL,NULL,NULL,5)");
+    for (const [user, client] of [[ADMIN, undefined], [ADMIN, "claude"], [COM, "claude"]] as const) { await jeton(user, client); expect(await appel()).toBeNull(); }
+    await jeton(CHEF); expect(await appel()).toMatch(/Accès aux objets chiffrés refusé/);
+    await jeton(ADMIN, "autre-client"); expect(await appel()).toMatch(/refusé/);
+    await jeton(ADMIN, "claude"); await db.exec("UPDATE mcp_connections SET revoked_at=now()"); expect(await appel()).toMatch(/refusé/);
+    const droits = await acl("devis_objets_rechercher(text,numeric,numeric,numeric,integer)");
+    expect(droits).not.toMatch(/anon=|\{=X|,=X/);
   });
 });

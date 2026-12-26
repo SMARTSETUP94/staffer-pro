@@ -1,15 +1,17 @@
 -- PROPOSITION À APPROUVER — NON APPLIQUÉE
 -- Connecteur Claude, lot « chargé d'affaires » (version 2.13.0) : client_enregistrer, documents_affaire_classer, devis_finaliser,
--- devis_marquer_envoye, opportunite_signer, bon_de_commande_enregistrer ; table des bons de commande.
+-- devis_marquer_envoye, opportunite_signer, bon_de_commande_enregistrer ; table des bons de commande ; lecture devis_objets_rechercher.
 -- Aucune donnée, politique, rôle ni capacité existants modifiés. mcp_execute_write_locked, mcp_write_preview, sign_opportunite,
--- devis_finaliser, devis_marquer_signe, devis_signer_vers_fabrication et devis_marquer_envoye(uuid,date) restent inchangées.
+-- devis_finaliser, devis_marquer_signe, devis_signer_vers_fabrication, devis_bibliotheque_rechercher et devis_marquer_envoye(uuid,date) restent inchangées.
 --
--- PARTIE A — ADDITIVE : 1 table (affaire_bons_commande, lecture seule pour les comptes) et 14 fonctions nouvelles.
+-- PARTIE A — ADDITIVE : 1 table (affaire_bons_commande, lecture seule pour les comptes) et 15 fonctions nouvelles.
 -- PARTIE B — NON ADDITIVE : 4 fonctions redéfinies en entier, mot pour mot depuis leur définition lue en base le 26/12/2026.
 --   mcp_assert_write     : 6 noms d'outils ajoutés avec leur droit.
 --   mcp_dispatch_write   : 6 branches ajoutées. Propriétaire (mcp_business_rls) et droits conservés.
 --   devis_marquer_envoye : le refus des jetons OAuth est levé seulement pendant la confirmation de l'outil devis_marquer_envoye.
 --   devis_signer_version : le refus des jetons OAuth est levé seulement pendant la confirmation de l'outil opportunite_signer.
+-- PARTIE C — PLUS RESTRICTIVE : 1 fonction redéfinie (affaire_document_categoriser) : un jeton du connecteur ne peut plus l'appeler
+--   hors d'une confirmation. L'application et documents_affaire_classer fonctionnent comme avant. Propriétaire et droits conservés.
 
 -- Garde : arrêt si l'une des quatre fonctions redéfinies a changé depuis la lecture (MD5 de pg_get_functiondef).
 DO $garde$
@@ -23,6 +25,13 @@ BEGIN
   IF md5(pg_get_functiondef('public.devis_signer_version(uuid,date,boolean)'::regprocedure)) IS DISTINCT FROM 'cdb252fe55461c5838c0e64493d154e0' THEN
     RAISE EXCEPTION 'devis_signer_version a changé depuis la lecture de référence : migration arrêtée'; END IF;
 END $garde$;
+
+-- Garde de la partie C (même principe, avant toute création).
+DO $garde_c$
+BEGIN
+  IF md5(pg_get_functiondef('public.affaire_document_categoriser(uuid,text,text,text)'::regprocedure)) IS DISTINCT FROM 'b34a6dc67ebf13556fae06695a2f0b0b' THEN
+    RAISE EXCEPTION 'affaire_document_categoriser a changé depuis la lecture de référence : migration arrêtée'; END IF;
+END $garde_c$;
 
 -- ============================== PARTIE A — ADDITIVE ==============================
 
@@ -431,6 +440,10 @@ BEGIN
     END LOOP;
     v_bc := bon_commande_enregistrer(_affaire_id, bc->>'numero', (bc->>'date_reception')::date, v_devis, bc->>'mentions_facture', (bc->>'document_id')::uuid, bc->>'note');
   END IF;
+  IF v_devis IS NULL THEN
+    INSERT INTO opportunite_actions(affaire_id, type, texte, auteur_id)
+    VALUES (_affaire_id, 'note_interne', format('Accord du client daté du %s, sans version de devis signée dans Staffing', to_char(v_date,'DD/MM/YYYY')), auth.uid());
+  END IF;
   PERFORM sign_opportunite(_affaire_id, v_code, (_p->>'chef_projet_id')::uuid, (_p->>'dessinateur_id')::uuid);
   RETURN jsonb_build_object('id', _affaire_id, 'ancien_numero', a.numero, 'numero', v_code, 'devis_signe', d->>'numero',
     'versions_remplacees', coalesce(v_sig->'remplaces','0'::jsonb), 'options_non_retenues', coalesce(v_sig->'options_non_retenues','0'::jsonb),
@@ -451,6 +464,82 @@ BEGIN
 END $function$;
 REVOKE ALL ON FUNCTION public.mcp_bon_de_commande_confirme(uuid,jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.mcp_bon_de_commande_confirme(uuid,jsonb) TO authenticated, service_role;
+
+-- A9. Lecture : objets déjà chiffrés, avec heures par exemplaire et matières. Aucun prix, taux, coût, coefficient ni montant.
+CREATE FUNCTION public.devis_objets_rechercher(_q text, _longueur numeric DEFAULT NULL, _largeur numeric DEFAULT NULL,
+   _hauteur numeric DEFAULT NULL, _limit integer DEFAULT 20)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE v_mots text[]; v_n int; v_rows jsonb;
+BEGIN
+  IF auth.uid() IS NULL OR NOT (current_user_has_capability('devis.rediger') OR current_user_has_capability('devis.parametres'))
+     OR (auth.jwt()->>'client_id' IS NOT NULL AND NOT (user_has_cap('api.mcp') AND EXISTS (SELECT 1 FROM mcp_connections WHERE user_id=auth.uid() AND client_id=auth.jwt()->>'client_id' AND revoked_at IS NULL)))
+  THEN RAISE EXCEPTION 'Accès aux objets chiffrés refusé' USING ERRCODE='42501'; END IF;
+  -- Mots de la demande : 3 signes ou plus, 12 au plus ; « s » ou « x » final ignoré à partir de 4 signes (des deux côtés).
+  SELECT coalesce(array_agg(x.mot ORDER BY x.rang), '{}') INTO v_mots FROM (
+    SELECT CASE WHEN length(t.w) > 3 THEN regexp_replace(t.w, '[sx]$', '') ELSE t.w END AS mot, min(t.pos) AS rang
+    FROM regexp_split_to_table(devis_normalize(left(_q, 200)), '[^[:alnum:]]+') WITH ORDINALITY AS t(w, pos)
+    WHERE length(t.w) >= 3 GROUP BY 1 ORDER BY 2 LIMIT 12) x;
+  v_n := cardinality(v_mots);
+  IF v_n = 0 THEN RETURN jsonb_build_object('rows', '[]'::jsonb); END IF;
+
+  WITH versions AS (
+    -- Une version par famille de devis : la version signée, sinon la plus récente.
+    SELECT DISTINCT ON (coalesce(d.famille_id, d.id)) d.id, d.numero, d.statut_redaction, d.date_devis, d.affaire_id
+    FROM devis d
+    WHERE d.redige_dans_staffing AND NOT d.est_modele AND d.supprime_le IS NULL
+    ORDER BY coalesce(d.famille_id, d.id), (d.statut_redaction = 'signe') DESC, d.version DESC, d.created_at DESC, d.id
+  ), objets AS (
+    SELECT l.id, l.type, l.libelle, l.descriptif_client, l.quantite, l.longueur_mm, l.largeur_mm, l.hauteur_mm, l.finition,
+      v.id AS devis_id, v.numero AS devis_numero, v.statut_redaction, v.date_devis, v.affaire_id,
+      ARRAY(SELECT CASE WHEN length(w) > 3 THEN regexp_replace(w, '[sx]$', '') ELSE w END
+            FROM regexp_split_to_table(devis_normalize(l.libelle), '[^[:alnum:]]+') w WHERE length(w) >= 3) AS dans_libelle,
+      ARRAY(SELECT CASE WHEN length(w) > 3 THEN regexp_replace(w, '[sx]$', '') ELSE w END
+            FROM regexp_split_to_table(devis_normalize(concat_ws(' ', l.descriptif_client, l.finition)), '[^[:alnum:]]+') w WHERE length(w) >= 3) AS ailleurs
+    FROM versions v JOIN devis_lignes l ON l.devis_id = v.id
+    WHERE l.type IN ('objet','option') AND l.supprime_le IS NULL
+  ), notes AS (
+    SELECT o.*, m.points, m.au_libelle, m.trouves
+    FROM objets o CROSS JOIN LATERAL (
+      SELECT sum(CASE WHEN q.mot = ANY(o.dans_libelle) THEN 3 WHEN q.mot = ANY(o.ailleurs) THEN 1 ELSE 0 END) AS points,
+        count(*) FILTER (WHERE q.mot = ANY(o.dans_libelle)) AS au_libelle,
+        count(*) FILTER (WHERE q.mot = ANY(o.dans_libelle) OR q.mot = ANY(o.ailleurs)) AS trouves
+      FROM unnest(v_mots) AS q(mot)) m
+    WHERE m.au_libelle >= 1 OR 2 * m.trouves >= v_n
+  ), classes AS (
+    SELECT n.*, round(
+        70.0 * n.points / (3 * v_n)
+        + 20 * coalesce((SELECT avg(least(c.demande, c.connue) / greatest(c.demande, c.connue))
+              FROM (VALUES (_longueur, n.longueur_mm), (_largeur, n.largeur_mm), (_hauteur, n.hauteur_mm)) AS c(demande, connue)
+              WHERE c.demande > 0 AND c.connue > 0), 0)
+        + CASE WHEN EXISTS (SELECT 1 FROM devis_heures h WHERE h.ligne_id = n.id AND h.supprime_le IS NULL AND h.heures > 0) THEN 5 ELSE 0 END
+        + CASE WHEN n.statut_redaction = 'signe' THEN 5 ELSE 0 END)::int AS score
+    FROM notes n
+  ), retenus AS (
+    SELECT * FROM classes ORDER BY score DESC, date_devis DESC NULLS LAST, id LIMIT least(greatest(coalesce(_limit, 20), 1), 40)
+  )
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'ligne_id', r.id, 'devis_id', r.devis_id, 'devis_numero', r.devis_numero, 'statut', r.statut_redaction, 'date_devis', r.date_devis,
+      'affaire_id', r.affaire_id, 'affaire_numero', a.numero, 'affaire_nom', a.nom, 'type', r.type, 'libelle', r.libelle,
+      'descriptif', left(r.descriptif_client, 1200), 'quantite', r.quantite, 'longueur_mm', r.longueur_mm, 'largeur_mm', r.largeur_mm,
+      'hauteur_mm', r.hauteur_mm, 'finition', r.finition, 'score', r.score,
+      -- Heures pour UN exemplaire : une ligne « pour tout » est divisée par la quantité de l'objet.
+      'heures', coalesce((SELECT jsonb_object_agg(x.code, x.heures) FROM (
+            SELECT p.code, round(sum(CASE WHEN h.par_unite THEN h.heures ELSE h.heures / coalesce(nullif(r.quantite, 0), 1) END), 2) AS heures
+            FROM devis_heures h JOIN devis_postes_ref p ON p.id = h.poste_id
+            WHERE h.ligne_id = r.id AND h.supprime_le IS NULL GROUP BY p.code) x WHERE x.heures > 0), '{}'::jsonb),
+      'materiaux', coalesce((SELECT jsonb_agg(jsonb_build_object('materiau_id', y.materiau_id, 'designation', y.designation,
+              'epaisseur_mm', y.epaisseur_mm, 'quantite', y.quantite, 'unite', y.unite) ORDER BY y.ordre, y.created_at, y.id)
+            FROM (SELECT * FROM devis_materiaux m WHERE m.ligne_id = r.id AND m.supprime_le IS NULL ORDER BY m.ordre, m.created_at, m.id LIMIT 12) y), '[]'::jsonb)
+    ) ORDER BY r.score DESC, r.date_devis DESC NULLS LAST, r.id), '[]'::jsonb)
+    INTO v_rows FROM retenus r LEFT JOIN affaires a ON a.id = r.affaire_id;
+  RETURN jsonb_build_object('rows', v_rows);
+END $function$;
+REVOKE ALL ON FUNCTION public.devis_objets_rechercher(text,numeric,numeric,numeric,integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.devis_objets_rechercher(text,numeric,numeric,numeric,integer) TO authenticated, service_role;
 
 -- ============================ PARTIE B — NON ADDITIVE ============================
 
@@ -542,5 +631,35 @@ BEGIN
   VALUES(d.affaire_id,'note_interne',format('Devis %s (R%s) signé le %s ; %s autre(s) version(s) remplacée(s)%s', d.numero, coalesce(d.revision,d.version), to_char(_date,'DD/MM/YYYY'), n,
     CASE WHEN v_opt>0 THEN format(' ; %s option(s) non retenue(s)', v_opt) ELSE '' END), auth.uid());
   RETURN jsonb_build_object('devis_id',_devis_id,'remplaces',n,'options_non_retenues',v_opt);
+END $function$
+;
+
+-- ========================== PARTIE C — PLUS RESTRICTIVE ==========================
+
+-- C1. Seul changement : « PERFORM mcp_assert_legacy_oauth_write('affaire_document_categoriser'); » en tête.
+CREATE OR REPLACE FUNCTION public.affaire_document_categoriser(_id uuid, _categorie text, _nom_lisible text, _source text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE v_src text;
+BEGIN
+  PERFORM mcp_assert_legacy_oauth_write('affaire_document_categoriser');
+  IF auth.uid() IS NULL OR NOT public.current_user_has_capability('section.affaires') THEN
+    RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF _source NOT IN ('ia','humain','regle') THEN RAISE EXCEPTION 'Source invalide'; END IF;
+  IF _categorie IS NOT NULL AND _categorie NOT IN ('brief','plan','visuel','reperage','offre_fournisseur','devis_setup','autre','moodboard','esquisse_commerciale') THEN
+    RAISE EXCEPTION 'Catégorie invalide';
+  END IF;
+  SELECT categorie_source INTO v_src FROM affaire_documents WHERE id = _id AND deleted_at IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'DOCUMENT_NOT_FOUND'; END IF;
+  IF _source <> 'humain' AND v_src = 'humain' THEN RETURN false; END IF;
+  UPDATE affaire_documents SET categorie = _categorie,
+    nom_lisible = CASE WHEN _nom_lisible IS NULL THEN nom_lisible ELSE left(btrim(_nom_lisible), 120) END,
+    categorie_source = _source
+   WHERE id = _id;
+  RETURN true;
 END $function$
 ;

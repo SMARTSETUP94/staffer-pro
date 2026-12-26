@@ -188,6 +188,9 @@ describe("chargé d'affaires : règles pures et refus à l'aperçu", () => {
     const r = lu(await runChargeAffaires(b.ctx, "opportunite_signer", { ...ARGS.opportunite_signer, devis_id: D }));
     expect(r).toMatchObject({ statut: "preview", numero: { ancien: "9100", nouveau: "6100" }, passage_en_gagne: true, version_signee: { devis_id: D }, versions_remplacees: [{ devis_id: D2 }], avertissements: [] });
     expect(b.appels.find(a => a.nom === "mcp_write_preview")!.args._payload).toMatchObject({ code: "6100", devis_id: D, empreinte_devis: "etat1" });
+    expect(JSON.stringify(r.automatismes)).not.toMatch(/Accord du client/);
+    const sansDevis = lu(await runChargeAffaires(banc({ rpc: { mcp_devis_affaire_etat: etat([dv(D, { statut_redaction: "transfere" })]), mcp_signature_contexte: { prochain: "6100", libre: true, chef: null, dessinateur: null } } }).ctx, "opportunite_signer", ARGS.opportunite_signer));
+    expect(sansDevis.automatismes[0]).toBe("Une note « Accord du client daté du 01/12/2026, sans version de devis signée dans Staffing » est ajoutée au suivi de l'opportunité.");
     expect(b.appels.find(a => a.nom === "mcp_signature_contexte")!.args).toMatchObject({ _prefix: 6 });
   });
   it("opportunite_signer : stockage sans code, signée, perdue ou archivée : refusées", async () => {
