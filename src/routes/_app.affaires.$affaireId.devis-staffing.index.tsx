@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useDeplacementDisponible } from "@/components/devis/DeplacerDevis";
 import { DevisAffaireListe, type LigneDevisAffaire } from "@/components/devis/DevisAffaireListe";
+import { BonsCommandeCard } from "@/components/affaire/BonsCommandeCard";
 import { supabase } from "@/integrations/supabase/client";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
 import { useCapability } from "@/hooks/use-capability";
@@ -62,6 +63,8 @@ function DevisListe() {
       <DevisAffaireListe affaireId={affaireId} lignes={(liste.data ?? []) as LigneDevisAffaire[]} canWrite={canWrite} deplacement={deplacement}
         onOuvrir={(devisId) => navigate({ to: "/affaires/$affaireId/devis-staffing/$devisId", params: { affaireId, devisId } })}
         onNouveau={() => setOpen(true)} onRecharger={() => liste.refetch()} />
+
+      <BonsCommandeCard affaireId={affaireId} />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

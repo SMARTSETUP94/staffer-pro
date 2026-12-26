@@ -20,7 +20,7 @@ export async function createAppContext({ auth }: CreateAppContextInput): Promise
   if (caps.error) throw new ToolError("Droits indisponibles");
   const writeFlag = await db.rpc("is_feature_flag_enabled", { _flag_key: "mcp_v2_write" });
   const effectiveCaps = new Set((caps.data ?? []).map(r => r.capability));
-  const writeCaps = ["action.create_opportunite", "action.edit_opportunite", "section.affaires", "logistique.etape.edit", "devis.rediger"];
+  const writeCaps = ["action.create_opportunite", "action.edit_opportunite", "section.affaires", "logistique.etape.edit", "devis.rediger", "clients.update", "action.sign_opportunite"];
   const writeScopes = new Set((caps.data ?? []).filter(r => r.scope === "all").map(r => r.capability));
   return { db, userId, clientId, caps: effectiveCaps, writeScopes, roles: new Set((roles.data ?? []).map(r => String(r.role))), canWrite: !writeFlag.error && writeFlag.data === true && effectiveCaps.has("api.mcp.write") && writeCaps.some(c => writeScopes.has(c)) };
 }
@@ -31,6 +31,12 @@ export function safeAuditArguments(args: Record<string, unknown>) {
   }
   return result;
 }
+/** Motif court d'une lecture en erreur pour le journal : message du refus (ToolError), sans e-mail, identifiant ni texte cité. */
+export function motifJournal(error: unknown) {
+  if (!(error instanceof ToolError)) return `erreur technique (${String((error as { name?: string } | null)?.name ?? "inconnue").slice(0, 40)})`;
+  return error.message.replace(/«[^»]*»|"[^"]*"/g, "[…]").replace(/[^\s@]+@[^\s@]+/g, "[e-mail]")
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "[id]").slice(0, 120);
+}
 export function compactResult(value: unknown) {
   const text = JSON.stringify(value);
   if (new TextEncoder().encode(text).byteLength > MAX_RESPONSE_BYTES) throw new ToolError("Réponse trop volumineuse : réduisez la période ou la limite.");
@@ -38,15 +44,15 @@ export function compactResult(value: unknown) {
 }
 export async function readTool(context: McpAppContext, name: ToolName, args: Record<string, unknown>, read: () => Promise<{ rows: unknown[]; [key: string]: unknown }>) {
   const start = Date.now();
-  let status = "ok", count = 0, result;
+  let status = "ok", count = 0, result, motif: string | undefined;
   try {
     if (!context.caps.has(TOOL_CAPS[name])) { status = "refuse"; throw new ToolError("Droit métier insuffisant"); }
     const data = await read(); count = data.rows.length; result = compactResult(data);
   } catch (error) {
-    if (status !== "refuse") status = "erreur";
+    if (status !== "refuse") { status = "erreur"; motif = motifJournal(error); }
     result = { ...compactResult({ error: error instanceof ToolError ? error.message : "Lecture indisponible" }), isError: true };
   }
-  const audit = await context.db.from("mcp_audit_log").insert({ user_id: context.userId, client_id: context.clientId, tool: name, arguments: safeAuditArguments(args), nb_lignes: count, duree_ms: Date.now() - start, statut: status });
+  const audit = await context.db.from("mcp_audit_log").insert({ user_id: context.userId, client_id: context.clientId, tool: name, arguments: { ...safeAuditArguments(args), ...(motif ? { motif } : {}) }, nb_lignes: count, duree_ms: Date.now() - start, statut: status });
   if (audit.error) throw new ToolError("Journal indisponible : lecture interrompue");
   return result;
 }

@@ -2,6 +2,7 @@ import { ToolError } from "@lovable.dev/mcp-js";
 import type { McpAppContext } from "./policy";
 import type { ToolName } from "./config";
 import { chargeNiveau } from "@/lib/charge-atelier";
+import { tableAbsente } from "@/lib/bons-commande";
 import { mapTypologieRow, matchPipelineFiltre, typologieFromMcp } from "./typologie";
 import { PROJET_ROLES_MCP } from "./write-schemas";
 import { hasDoubleAffectation, hasAffecteAbsent, type QuiAffectation, type QuiAbsence } from "@/lib/qui-est-ou";
@@ -38,6 +39,9 @@ async function bounded(query: any): Promise<Row[]> {
   return rows;
 }
 const AFFAIRE_FIELDS = "id,numero,nom,client,lieu,typologie,typologie_future,statut,phase,date_montage,date_demontage,date_debut,date_fin_prevue,date_pat,date_visite_technique,date_evenement_debut,date_evenement_fin,chef_projet_id,charge_affaires_id";
+
+// Champs propres à la fiche. Jamais code_acces.
+const FICHE_FIELDS = "client_id,client_contact_id,contact_site_nom,contact_site_tel,acces_livraison,consignes_tenue,montage_nb_techniciens,montage_travail_nuit,montage_nb_semi,montage_nb_20m3,montage_nature_prestation,montage_notes,code_opportunite,signed_at";
 
 // Non-global métier scopes fail closed until the corresponding scoped reader is implemented.
 // This intentionally never widens the existing RLS, notably its historically broad planning policies.
@@ -130,10 +134,25 @@ export async function readData(ctx: McpAppContext, name: ToolName, args: Args): 
     let query = db.from("affaires").select(AFFAIRE_FIELDS).is("archived_at", null);
     if (name === "fiche_affaire") {
       if (Boolean(args.affaire_id) === Boolean(args.numero)) throw new ToolError("Renseignez affaire_id ou numero, exclusivement.");
-      query = args.affaire_id ? query.eq("id", args.affaire_id) : query.eq("numero", args.numero);
-      const affaires = await enrichAffaires(ctx, await rowsOf(query.limit(1)));
+      const fiche = () => db.from("affaires").select(`${AFFAIRE_FIELDS},${FICHE_FIELDS}`).is("archived_at", null);
+      let trouvees = await rowsOf((args.affaire_id ? fiche().eq("id", args.affaire_id) : fiche().eq("numero", args.numero)).limit(1));
+      // Une opportunité signée a changé de numéro : on la retrouve par son ancien code.
+      let ancienCode = false;
+      if (!trouvees.length && args.numero) {
+        trouvees = await rowsOf(fiche().eq("code_opportunite", args.numero).order("signed_at", { ascending: false }).order("id").limit(1));
+        ancienCode = trouvees.length > 0;
+      }
+      const affaires = await enrichAffaires(ctx, trouvees);
       const affaire = affaires[0]; if (!affaire) throw new ToolError("Affaire inaccessible ou introuvable");
-      const detail: Row = mapTypologieRow({ ...affaire });
+      const { client_contact_id, ...identite } = affaire;
+      const detail: Row = mapTypologieRow({ ...identite });
+      if (ancienCode) detail.trouve_par = `Ancien code d'opportunité ${args.numero} : l'affaire porte maintenant le numéro ${affaire.numero}.`;
+      detail.contact_client = client_contact_id ? (await rowsOf(db.from("client_contacts").select("prenom,nom,email,telephone").eq("id", client_contact_id).limit(1)))[0] ?? null : null;
+      const bons = await (db as any).from("affaire_bons_commande").select("id,numero,date_reception,mentions_facture,devis_id,document_id,note,created_at")
+        .eq("affaire_id", affaire.id).is("annule_le", null).order("date_reception").order("id").limit(100);
+      // Table absente tant que la migration n'est pas appliquée : le champ est simplement omis.
+      if (!bons.error) detail.bons_de_commande = bons.data ?? [];
+      else if (!tableAbsente(bons.error)) throw new ToolError("Bons de commande indisponibles");
       if (ctx.caps.has("affaire.equipe.view")) detail.equipe = await rowsOf(pageQuery(db.from("affaire_equipe").select("id,employe_id,phase,role_terrain,employes(nom,prenom)").eq("affaire_id", affaire.id).is("removed_at", null).order("id"), args));
       if (ctx.caps.has("objet.view")) {
         const objets = await rowsOf(pageQuery(db.from("fabrication_objets").select("id,reference,nom,quantite").eq("affaire_id", affaire.id).eq("archive", false).order("id"), args));

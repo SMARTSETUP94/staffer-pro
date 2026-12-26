@@ -445,3 +445,9 @@
 - [x] Proposition docs/propositions/mcp-fabrication-pieces-ajouter-a-approuver.sql (non appliquée) : 2 fonctions nouvelles, 3 redéfinies avec garde MD5 ; aucune table, politique ni fonction du bureau modifiée.
 - [ ] Attente de l'accord de Gabin pour appliquer la migration ; non publié.
 - [x] Accord de Gabin (25/12) : migration appliquée à l'identique (0190, même empreinte 21708ce5…), relue en base ; 101 pièces inchangées, aucune pièce de test, aucun appel de l'outil. Non publié : l'outil n'existe pas encore en production.
+
+## Connecteur Claude — lot « chargé d'affaires » (26/12), version 2.13.0
+- [x] Lectures fiche_client et devis_controles ; fiche_affaire et rechercher_clients complétés ; motif court au journal des lectures en erreur.
+- [x] Six écritures confirmées (jamais en autonomie) et carte « Bons de commande » (invisible tant que la table n'existe pas), essais sur le code et sur la proposition en base jetable.
+- [x] Proposition docs/propositions/mcp-charge-affaires-a-approuver.sql (non appliquée) : 1 table, 14 fonctions nouvelles, 4 redéfinies avec garde MD5.
+- [ ] Attente de l'accord de Gabin pour appliquer la migration ; non publié.

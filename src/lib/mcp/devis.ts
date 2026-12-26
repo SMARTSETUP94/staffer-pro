@@ -2,7 +2,7 @@ import { estARelire, libelleStatut } from "@/lib/devis/statuts";
 import { lireNumeroDevis } from "@/lib/devis/numero";
 import { ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { compactResult, safeAuditArguments, type McpAppContext } from "./policy";
+import { compactResult, motifJournal, safeAuditArguments, type McpAppContext } from "./policy";
 import { argumentsHash } from "./write-policy";
 import { confirmationSchema } from "./write-schemas";
 import { dateSchema } from "./schemas";
@@ -36,10 +36,10 @@ export const DEVIS_WRITE_TOOLS = ["devis_creer_brouillon", "devis_remplir", "dev
 /** Nom vérifié par la base : l'envoi groupé passe par la même écriture que l'image seule (liste autorisée inchangée). */
 export const DB_TOOL: Partial<Record<DevisWriteName, string>> = { devis_ajouter_photos: "devis_ajouter_photo" };
 export type DevisWriteName = typeof DEVIS_WRITE_TOOLS[number];
-export const DEVIS_READ_TOOLS = ["devis_lister", "devis_lire", "devis_referentiel", "materiaux_rechercher", "devis_charge_be", "devis_exporter_pdf", "devis_exporter_progbat", "devis_proposer_photos", "devis_note_version"] as const;
+export const DEVIS_READ_TOOLS = ["devis_lister", "devis_lire", "devis_referentiel", "materiaux_rechercher", "devis_charge_be", "devis_exporter_pdf", "devis_exporter_progbat", "devis_proposer_photos", "devis_note_version", "devis_controles"] as const;
 export type DevisReadName = typeof DEVIS_READ_TOOLS[number];
 export const DEVIS_READ_CAPS: Record<DevisReadName, string> = {
-  devis_lister: "devis.view", devis_lire: "devis.view", devis_referentiel: "devis.rediger", materiaux_rechercher: "devis.rediger", devis_charge_be: "devis.view", devis_exporter_pdf: "devis.view", devis_exporter_progbat: "devis.view", devis_proposer_photos: "devis.rediger", devis_note_version: "devis.view",
+  devis_lister: "devis.view", devis_lire: "devis.view", devis_referentiel: "devis.rediger", materiaux_rechercher: "devis.rediger", devis_charge_be: "devis.view", devis_exporter_pdf: "devis.view", devis_exporter_progbat: "devis.view", devis_proposer_photos: "devis.rediger", devis_note_version: "devis.view", devis_controles: "devis.view",
 };
 export const LOT_MAX = 300;
 
@@ -116,6 +116,7 @@ export const devisSchemas = {
     ligne_ids: z.array(uuid).max(20).optional().describe("Détail complet (heures, matériaux, lignes libres, photos) de ces lignes seulement, en plus du résumé.") },
   devis_note_version: { devis_id: uuid, version_id: uuid.describe("Identifiant d'une version lue dans note_historique de devis_lire.") },
   devis_proposer_photos: { devis_id: uuid.describe("Devis dont les zones et objets reçoivent des propositions d'images de la boîte de l'affaire.") },
+  devis_controles: { devis_id: uuid },
   devis_referentiel: {},
   materiaux_rechercher: { q: z.string().min(1).max(200), familles: z.array(z.string().max(80)).max(20).optional(), fournisseurs: z.array(uuid).max(20).optional(), epaisseur: num.min(0).optional(), recent_seulement: z.boolean().default(false), limit: z.number().int().min(1).max(50).default(20) },
   devis_charge_be: { affaire_ids: z.array(uuid).min(1).max(50) },
@@ -214,7 +215,7 @@ export function margeFiable(c: Record<string, unknown>) {
 }
 
 export async function readDevis(context: McpAppContext, name: DevisReadName, args: Record<string, any>) {
-  const start = Date.now(); let count = 0, status = "ok", result;
+  const start = Date.now(); let count = 0, status = "ok", result, motif: string | undefined;
   try {
     if (!devisReadEnabled(context, name)) { status = "refuse"; throw new ToolError("Droit métier insuffisant"); }
     await flagDevis(context);
@@ -271,6 +272,17 @@ export async function readDevis(context: McpAppContext, name: DevisReadName, arg
       const numLu = (lu.devis?.numero ?? lu.numero ?? null) as string | null;
       const numerotation = { numero: numLu, ...champsNumero(numLu, (await infosNumeros(context.db, [args.devis_id])).get(args.devis_id)), revision: f0?.revision ?? lireNumeroDevis(numLu)?.revision ?? null };
       data = { rows: [1], ...corps, famille: famille as never, numerotation: numerotation as never, charge_affaires: charge_affaires as never, redaction_claude: (meta.data ?? null) as never, note_historique, note_historique_consigne: "Extraits seulement : texte complet d'une version avec devis_note_version." };
+    } else if (name === "devis_controles") {
+      const [ctl, lu, peut] = await Promise.all([
+        context.db.rpc("devis_controles_lire", { _devis_id: args.devis_id }),
+        context.db.rpc("devis_lire", { _devis_id: args.devis_id }),
+        context.db.rpc("devis_peut_valider", { _devis_id: args.devis_id }),
+      ]);
+      if (ctl.error || !ctl.data || lu.error || !lu.data || peut.error) throw new ToolError("Devis introuvable ou accès refusé");
+      const c = ctl.data as { points: Record<string, unknown>[]; bloquants: number; avertissements: number; empreinte: string };
+      const points = c.points.map(p => ({ code: p.code, niveau: p.niveau, cible: p.cible, ligne_id: p.ligne_id ?? null, message: p.message }));
+      data = { rows: points, devis_id: args.devis_id, points, bloquants: c.bloquants, avertissements: c.avertissements, empreinte: c.empreinte,
+        statut_redaction: (lu.data as any).devis?.statut_redaction ?? null, peut_finaliser: peut.data === true };
     } else if (name === "devis_note_version") {
       const r = await context.db.from("devis_textes_historique").select("id,cible,source,cree_le,avant,apres").eq("id", args.version_id).eq("devis_id", args.devis_id).eq("cible", "note").maybeSingle();
       if (r.error || !r.data) throw new ToolError("Version introuvable ou accès refusé");
@@ -311,13 +323,13 @@ export async function readDevis(context: McpAppContext, name: DevisReadName, arg
       data = { rows: ((r.data ?? []) as any[]).map(c => ({ ...c, jours_be: arrondi1(c.jours_be), heures_be: arrondi1(c.heures_be) })) };
     }
     count = (data.rows as unknown[]).length;
-    if (name === "devis_lire" || name === "devis_proposer_photos" || name === "devis_exporter_pdf" || name === "devis_exporter_progbat") { const { rows: _r, ...rest } = data; result = compactResult(rest); }
+    if (name === "devis_lire" || name === "devis_controles" || name === "devis_proposer_photos" || name === "devis_exporter_pdf" || name === "devis_exporter_progbat") { const { rows: _r, ...rest } = data; result = compactResult(rest); }
     else result = compactResult(data);
   } catch (error) {
-    if (status !== "refuse") status = "erreur";
+    if (status !== "refuse") { status = "erreur"; motif = motifJournal(error); }
     result = { ...compactResult({ error: error instanceof ToolError ? error.message : "Lecture indisponible" }), isError: true };
   }
-  const audit = await context.db.from("mcp_audit_log").insert({ user_id: context.userId, client_id: context.clientId, tool: name, arguments: safeAuditArguments(args), nb_lignes: count, duree_ms: Date.now() - start, statut: status });
+  const audit = await context.db.from("mcp_audit_log").insert({ user_id: context.userId, client_id: context.clientId, tool: name, arguments: { ...safeAuditArguments(args), ...(motif ? { motif } : {}) }, nb_lignes: count, duree_ms: Date.now() - start, statut: status });
   if (audit.error) throw new ToolError("Journal indisponible : lecture interrompue");
   return result;
 }

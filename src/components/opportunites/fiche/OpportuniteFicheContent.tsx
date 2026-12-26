@@ -31,6 +31,7 @@ import { AFFAIRE_TYPOLOGIES, type AffaireTypologie } from "@/lib/affaire-typolog
 import { TAILLE_LABEL, type OpportuniteTaille } from "@/lib/opportunites";
 import type { TypologieFuture } from "@/lib/typologie-future";
 import { ClientCombobox } from "@/components/clients/ClientCombobox";
+import { BonsCommandeCard } from "@/components/affaire/BonsCommandeCard";
 
 const TAILLES: OpportuniteTaille[] = ["tres_petit", "petit", "moyen", "gros", "tres_gros"];
 
@@ -92,6 +93,8 @@ export function OpportuniteFicheContent({ affaireId }: { affaireId: string }) {
       <TimelineSection actions={data.actions} />
 
       <DevisSection devis={data.devis} />
+
+      <BonsCommandeCard affaireId={affaireId} />
 
       <JournalSection commentaires={data.commentaires} />
 

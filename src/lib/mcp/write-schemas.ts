@@ -74,6 +74,7 @@ export const writeSchemas = {
 } as const;
 export const v2ReadSchemas = {
   rechercher_clients: { q: text, ...pageSchema },
+  fiche_client: { client_id: uuid.optional(), affaire_id: uuid.optional(), ...pageSchema },
   planning_logistique: { du: dateSchema, au: dateSchema, type: z.enum(ETAPE_TYPES).optional(), affaire: uuid.optional(), vehicule: uuid.optional(), ...pageSchema },
   vehicules_disponibles: { du: dateSchema, au: dateSchema, ...pageSchema },
   lister_propositions_logistiques: { affaire_id: uuid.optional(), ...pageSchema },

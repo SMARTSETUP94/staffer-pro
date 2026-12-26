@@ -1,11 +1,12 @@
 import { ToolError } from "@lovable.dev/mcp-js";
-import { compactResult, safeAuditArguments, type McpAppContext } from "./policy";
+import { compactResult, motifJournal, safeAuditArguments, type McpAppContext } from "./policy";
+import { cleNomClient, lireFicheClient } from "./charge-affaires";
 import { pageRows } from "./read-data";
 import { conflitsVehicules } from "@/lib/logistique/etapes";
 import type { V2ReadName } from "./write-schemas";
 import { affichagePilotage, periodesEnChevauchement } from "@/lib/equipe-projet";
 
-export const V2_READ_CAPS: Record<V2ReadName, string> = { rechercher_clients: "clients.view", planning_logistique: "logistique.planning.view", vehicules_disponibles: "logistique.planning.view", lister_propositions_logistiques: "logistique.proposition.view", planning_pilotage: "planning.pilotage" };
+export const V2_READ_CAPS: Record<V2ReadName, string> = { rechercher_clients: "clients.view", fiche_client: "clients.view", planning_logistique: "logistique.planning.view", vehicules_disponibles: "logistique.planning.view", lister_propositions_logistiques: "logistique.proposition.view", planning_pilotage: "planning.pilotage" };
 export const ETAPE_SELECT = "id,affaire_id,type,date_debut,date_fin,heure_debut,heure_fin,horaire_libre,lieu_libre,vehicule_id,responsable,statut,note,commentaire_equipe,updated_at,affaire:affaires(id,numero,nom,lieu),vehicule:vehicules(id,nom,immatriculation)";
 export async function logisticsRows(context: McpAppContext, du: string, au: string) {
   if (au < du || (Date.parse(au) - Date.parse(du)) / 86400000 > 92) throw new ToolError("Période invalide ou supérieure à 93 jours");
@@ -14,14 +15,19 @@ export async function logisticsRows(context: McpAppContext, du: string, au: stri
   return data ?? [];
 }
 export async function readV2(context: McpAppContext, name: V2ReadName, args: Record<string, unknown>) {
-  const start = Date.now(); let count = 0, status = "ok", result;
+  const start = Date.now(); let count = 0, status = "ok", result, motif: string | undefined;
   try {
     if (!context.caps.has(V2_READ_CAPS[name])) throw new ToolError("Droit métier insuffisant");
     let rows: Record<string, unknown>[] = [];
     if (name === "rechercher_clients") {
-      const q = String(args.q).replace(/[,%()]/g, " ");
-      const { data, error } = await context.db.from("clients").select("id,nom,actif").eq("actif", true).ilike("nom", `%${q}%`).order("nom").order("id").limit(1000);
+      const q = String(args.q).replace(/[,%()"\\*]/g, " ").trim(), qn = cleNomClient(q).trim();
+      if (!q) throw new ToolError("Recherche vide");
+      // Nom usuel, raison sociale, puis nom sans ponctuation ni casse (« S.A.S. Dupont » retrouvé par « sas dupont »).
+      const { data, error } = await context.db.from("clients").select("id,nom,raison_sociale,ville,actif").eq("actif", true)
+        .or([`nom.ilike.%${q}%`, `raison_sociale.ilike.%${q}%`, ...(qn ? [`nom_normalise.ilike.%${qn}%`] : [])].join(",")).order("nom").order("id").limit(1000);
       if (error || (data?.length ?? 0) >= 1000) throw new ToolError("Recherche indisponible ou trop large"); rows = data ?? [];
+    } else if (name === "fiche_client") {
+      rows = [await lireFicheClient(context, args)];
     } else if (name === "planning_pilotage") {
       const du = String(args.du), au = String(args.au);
       if (au < du || (Date.parse(au) - Date.parse(du)) / 86400000 > 185) throw new ToolError("Période invalide ou supérieure à 6 mois");
@@ -67,7 +73,7 @@ export async function readV2(context: McpAppContext, name: V2ReadName, args: Rec
       }
     }
     const page = pageRows(rows, args); count = page.rows.length; result = compactResult(page);
-  } catch (error) { status = "refuse"; result = { ...compactResult({ error: error instanceof ToolError ? error.message : "Lecture indisponible" }), isError: true }; }
-  const audit = await context.db.from("mcp_audit_log").insert({ user_id: context.userId, client_id: context.clientId, tool: name, arguments: safeAuditArguments(args), statut: status, nb_lignes: count, duree_ms: Date.now() - start });
+  } catch (error) { status = "refuse"; motif = motifJournal(error); result = { ...compactResult({ error: error instanceof ToolError ? error.message : "Lecture indisponible" }), isError: true }; }
+  const audit = await context.db.from("mcp_audit_log").insert({ user_id: context.userId, client_id: context.clientId, tool: name, arguments: { ...safeAuditArguments(args), ...(motif ? { motif } : {}) }, statut: status, nb_lignes: count, duree_ms: Date.now() - start });
   if (audit.error) throw new ToolError("Journal indisponible"); return result;
 }
