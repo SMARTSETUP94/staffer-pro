@@ -97,9 +97,9 @@ describe("chargé d'affaires : schémas et droits", () => {
     const seul = banc({ caps: ["api.mcp.write", "devis.rediger"] }).ctx;
     expect(NOMS.filter(n => chargeAffairesEnabled(seul, n))).toEqual(["devis_finaliser", "devis_marquer_envoye", "bon_de_commande_enregistrer"]);
   });
-  it("serveur : version 2.13.0, huit outils décrits, règle générale dans les consignes", () => {
+  it("serveur : version 2.14.0, huit outils décrits, règle générale dans les consignes", () => {
     const s = server as any;
-    expect(s.version).toBe("2.13.0");
+    expect(s.version).toBe("2.14.0");
     const noms = s.tools.map((t: any) => t.name);
     for (const n of [...NOMS, "fiche_client", "devis_controles"]) expect(noms).toContain(n);
     for (const t of s.tools.filter((t: any) => NOMS.includes(t.name))) {
@@ -244,7 +244,7 @@ describe("chargé d'affaires : lectures", () => {
       return q;
     });
     const r = await readData(b.ctx, "fiche_affaire", { numero: "9100", limit: 25, cursor: "0" }) as any;
-    expect(requetes).toEqual([false, true]);
+    expect(requetes).toEqual([false, true, false]); // la 3e lit la raison de perte (colonnes de la partie A)
     expect(r.rows[0]).toMatchObject({ numero: "6100", trouve_par: expect.stringMatching(/9100/) });
     expect(r.rows[0]).not.toHaveProperty("bons_de_commande");
     expect(r.rows[0]).not.toHaveProperty("client_contact_id");

@@ -10,6 +10,8 @@
  *   3. Code 5XXX éditable conditionnel quand statut="gagne" (admin OR CA propriétaire) :
  *      validation regex /^5\d{3}$/ + appel RPC sign_opportunite (unicité côté BDD).
  */
+import { RaisonPerteDialog } from "@/components/suivi/RaisonPerteDialog";
+import { enregistrerRaison, useSuiviDisponible } from "@/components/suivi/suivi-client";
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
@@ -126,6 +128,10 @@ export function OpportunitesTableurView({
   const navigate = useNavigate();
   const { fetchNext } = useNextOpportuniteCode();
   const { create, update } = useUpsertOpportunite();
+  const suiviDisponible = useSuiviDisponible();
+  const suiviDisponibleRef = useRef(suiviDisponible);
+  suiviDisponibleRef.current = suiviDisponible;
+  const [perte, setPerte] = useState<{ row: TableurRow | null; affaireId: string } | null>(null);
 
   /**
    * v0.50 — Clic n'importe où sur la ligne (hors champ éditable actif) → fiche opportunité.
@@ -278,6 +284,8 @@ export function OpportunitesTableurView({
             if (Object.keys(extraPatch).length > 0) {
               await update(result.affaireId, extraPatch);
             }
+            // Ligne créée directement en « Perdu » : la raison est demandée aussitôt.
+            if (extraPatch.statut_opportunite === "perdu" && suiviDisponibleRef.current) setPerte({ row: null, affaireId: result.affaireId });
             // Retire le brouillon, demande refresh à parent (nouvelle ligne en BDD)
             setDrafts((prev) => prev.filter((r) => r.id !== row.id));
             onRowsMutated();
@@ -408,6 +416,21 @@ export function OpportunitesTableurView({
     },
     [scheduleSave, saveQueue, patchOverlay, patchDraftLocal],
   );
+
+  /** Passage en « Perdu » : la raison d'abord, puis le statut. */
+  async function validerPerte(raison: string, detail: string) {
+    if (!perte) return;
+    const { row, affaireId } = perte;
+    if (row) {
+      const result = await update(affaireId, { statut_opportunite: "perdu" });
+      if (result.kind === "error") { toast.error("Sauvegarde impossible", { description: result.message }); return; }
+      patchOverlay(row.id, { statut_opportunite: "perdu" });
+      onRowPatchedRef.current?.(affaireId, { statut_opportunite: "perdu" });
+      flashSaved(row.id);
+    }
+    await enregistrerRaison(affaireId, raison, detail);
+    setPerte(null);
+  }
 
   /** Ajoute une nouvelle ligne brouillon avec code suggéré. */
   const addDraftRow = useCallback(async () => {
@@ -757,11 +780,15 @@ export function OpportunitesTableurView({
                     ) : (
                     <Select
                       value={row.statut_opportunite ?? "a_faire"}
-                      onValueChange={(v) =>
+                      onValueChange={(v) => {
+                        if (v === "perdu" && suiviDisponible && row.affaireId) {
+                          setPerte({ row, affaireId: row.affaireId });
+                          return;
+                        }
                         updateField(row, "statut", {
                           statut_opportunite: v as OpportuniteStatut,
-                        })
-                      }
+                        });
+                      }}
                       disabled={!canEditRow}
                     >
                       <SelectTrigger
@@ -990,6 +1017,7 @@ export function OpportunitesTableurView({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {perte && <RaisonPerteDialog titre={perte.row ? `${perte.row.numero} — passer en Perdu` : "Raison de la perte"} action={perte.row ? "Passer en Perdu" : "Enregistrer"} onValider={validerPerte} onFermer={() => setPerte(null)} />}
     </div>
   );
 }

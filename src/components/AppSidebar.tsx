@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useCapabilitiesSet } from "@/hooks/use-capability";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
 import { visibleSidebarSections } from "@/lib/sidebar-navigation";
+import { useSuiviDisponible } from "@/components/suivi/suivi-client";
 
 
 
@@ -35,7 +36,10 @@ export function AppSidebar() {
   const currentPath = routerState.location.pathname;
   const { data: caps, isLoading: capsLoading } = useCapabilitiesSet();
   const devisStaffing = useFeatureFlag("devis_staffing_v1");
-  const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing, roles);
+  const suiviDisponible = useSuiviDisponible();
+  // « À facturer » n'apparaît qu'une fois sa base en place.
+  const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing, roles)
+    .map((s) => ({ ...s, items: s.items.filter((i) => i.url !== "/facturation" || suiviDisponible) }));
 
   // Un item n'est actif que s'il est la correspondance la plus précise
   // (ex. /logistique/dispos ne surligne pas aussi /logistique).

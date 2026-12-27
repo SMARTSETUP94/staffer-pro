@@ -1,4 +1,4 @@
-import { Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, type LucideIcon } from "lucide-react";
+import { Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, type LucideIcon } from "lucide-react";
 
 import { apercuAutorise } from "@/lib/fabrication/apercu";
 
@@ -12,6 +12,7 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "À relancer", url: "/relances", icon: PhoneCall, cap: "commercial.relances" },
     { title: "Devis", url: "/devis-staffing", icon: FileText, cap: "devis.view", flag: "devis_staffing_v1" },
     { title: "Clients", url: "/clients", icon: UsersRound, cap: "clients.view" },
+    { title: "À facturer", url: "/facturation", icon: Receipt, cap: "devis.view", flag: "devis_staffing_v1" },
   ] },
   { label: "Affaires", items: [
     { title: "Chantiers", url: "/affaires", icon: Building2, cap: "section.affaires" },
@@ -53,6 +54,8 @@ export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean
     (!item.cap || caps.has(item.cap)) && (!item.flag || devisStaffing)
     && (!["/parametres/comptes-ecran", "/parametres/import-personnel", "/parametres/charges-patronales"].includes(item.url) || roles.includes("admin"))
     && (item.url !== "/apercu-ecrans" || apercuAutorise(roles))
+    // Montants : jamais pour un compte d'atelier seul.
+    && (item.url !== "/facturation" || !roles.length || roles.some(role => !["atelier_chef", "atelier_metier", "ecran_atelier"].includes(role)))
     && (item.url !== "/ecrans-atelier" || (!roles.includes("ecran_atelier") && !roles.includes("atelier_metier") && roles.some(role => ["admin", "bureau_etude", "commercial", "chef_chantier", "atelier_chef"].includes(role))))
   ) })).filter(section => section.items.length > 0);
 }

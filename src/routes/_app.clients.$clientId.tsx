@@ -35,6 +35,7 @@ import { ClientLegalPrefillDialog } from "@/components/clients/ClientLegalPrefil
 import { sirenFromIdentifier } from "@/lib/client-legal-prefill";
 import { Label } from "@/components/ui/label";
 import { FacturationPennylaneCard } from "@/components/clients/FacturationPennylaneCard";
+import { RappelsCard } from "@/components/suivi/RappelsCard";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -410,6 +411,8 @@ function ClientDetailPage() {
       </div>
 
       <FacturationPennylaneCard clientId={clientId} onSaved={() => void load()} />
+
+      <RappelsCard clientId={clientId} />
 
       <details className="group">
         <summary className="cursor-pointer text-sm font-semibold flex items-center gap-1 select-none">

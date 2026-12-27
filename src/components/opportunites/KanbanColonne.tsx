@@ -22,6 +22,9 @@ interface Props {
   onSign?: (opp: OpportuniteCardData) => void;
   onClore?: (opp: OpportuniteCardData) => void;
   onDelete?: (opp: OpportuniteCardData) => void;
+  /** Opportunités perdues sans raison : la carte propose « Donner la raison ». */
+  sansRaison?: Set<string>;
+  onRaison?: (opp: OpportuniteCardData) => void;
   draggable?: boolean;
   tri: TriCartes;
   repliee: boolean;
@@ -33,7 +36,7 @@ interface Props {
  * En-tête sur deux lignes fixes (statut · nombre / montant) ; une colonne repliée
  * devient une bande étroite (nom vertical + nombre), toujours droppable.
  */
-export function KanbanColonne({ statut, items, chargesById, onSign, onClore, onDelete, draggable = true, tri, repliee, onToggle }: Props) {
+export function KanbanColonne({ statut, items, chargesById, onSign, onClore, onDelete, sansRaison, onRaison, draggable = true, tri, repliee, onToggle }: Props) {
   const tone = STATUT_TONE[statut];
   const { setNodeRef, isOver } = useDroppable({ id: `col::${statut}` });
   const parAffaire = useContext(IndicateursCtx);
@@ -115,6 +118,7 @@ export function KanbanColonne({ statut, items, chargesById, onSign, onClore, onD
                 onSign={onSign}
                 onClore={onClore}
                 onDelete={onDelete}
+                onRaison={sansRaison?.has(opp.id) ? onRaison : undefined}
                 draggable={draggable}
               />
             ))

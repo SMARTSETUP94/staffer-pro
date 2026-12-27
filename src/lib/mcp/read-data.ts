@@ -68,6 +68,31 @@ export function equipeProjet(roles: Row[]) {
     return [role, x ? { employe_id: x.employe_id, nom: [x.employes?.prenom, x.employes?.nom].filter(Boolean).join(" ") || null, date_debut: x.date_debut ?? null, date_fin: x.date_fin ?? null } : null];
   }));
 }
+/** Budget annoncé par le client (distinct du CA estimé) : seulement avec le droit de voir les devis ; table absente = champ omis. */
+async function budgetsClient(ctx: McpAppContext, ids: string[]): Promise<Map<string, Row> | null> {
+  if (!ctx.caps.has("devis.view") || !ids.length) return null;
+  const r = await (ctx.db as any).from("affaire_budgets_client").select("affaire_id,montant_ht,annonce_le,source").in("affaire_id", ids);
+  if (r.error) { if (tableAbsente(r.error)) return null; throw new ToolError("Budgets annoncés indisponibles"); }
+  return new Map(((r.data ?? []) as Row[]).map(({ affaire_id, ...b }) => [affaire_id as string, b]));
+}
+/** Téléphone du contact de chaque relance, lu sur les fiches contacts du client de l'affaire (sous les droits de l'appelant). */
+async function telephonesContacts(ctx: McpAppContext, lignes: Row[]): Promise<Row[]> {
+  const ids = [...new Set(lignes.filter(l => l.contact).map(l => l.affaire_id as string))];
+  if (!ids.length) return lignes;
+  const affaires = await rowsOf(ctx.db.from("affaires").select("id,client_id,client_contact_id").in("id", ids));
+  const clients = [...new Set(affaires.map(a => a.client_id).filter(Boolean))] as string[];
+  const contacts = clients.length ? await rowsOf(ctx.db.from("client_contacts").select("id,client_id,nom,prenom,email,telephone").in("client_id", clients).limit(1000)) : [];
+  const norme = (v: unknown) => String(v ?? "").trim().toLowerCase();
+  return lignes.map(l => {
+    if (!l.contact) return l;
+    const a = affaires.find(x => x.id === l.affaire_id);
+    const du = contacts.filter(c => c.client_id === a?.client_id);
+    const c = du.find(c => l.contact.email && norme(c.email) === norme(l.contact.email))
+      ?? du.find(c => norme([c.prenom, c.nom].filter(Boolean).join(" ")) === norme(l.contact.nom))
+      ?? (!l.contact.email ? du.find(c => c.id === a?.client_contact_id) : undefined);
+    return { ...l, contact: { ...l.contact, telephone: c?.telephone ?? null } };
+  });
+}
 export async function readData(ctx: McpAppContext, name: ToolName, args: Args): Promise<{ rows: unknown[]; [key: string]: unknown }> {
   const db = ctx.db;
   validateRange(args);
@@ -85,7 +110,8 @@ export async function readData(ctx: McpAppContext, name: ToolName, args: Args): 
       charge_affaires: l.charge_affaires_nom, statut: l.statut, devis_numero: l.devis_numero, version: l.version, statut_devis: l.statut_redaction,
       date_envoi: l.date_envoi, validite_le: l.validite_le, montant_retenu_ht: l.montant_ht, source_montant: l.source_montant,
       motifs: l.motifs, derniere_action: l.derniere_action, jours_attente: l.jours_attente, prochaine_action_due_le: l.prochaine_action_due_le }));
-    return { ...pageRows(lignes, args), date: res.date ?? null, parametres: res.parametres ?? null, nb_actives: res.nb_actives ?? null, nb: lignes.length };
+    const page = pageRows(lignes, args);
+    return { ...page, rows: await telephonesContacts(ctx, page.rows as Row[]), date: res.date ?? null, parametres: res.parametres ?? null, nb_actives: res.nb_actives ?? null, nb: lignes.length };
   }
   if (name === "pipeline_opportunites") {
     let query = db.rpc("list_opportunites_active").select("id,numero,nom,client,charge_affaires_id,statut_opportunite,date_opportunite,last_jalon_etape,next_action_due_le,next_action_text,taille");
@@ -105,10 +131,11 @@ export async function readData(ctx: McpAppContext, name: ToolName, args: Args): 
     const ids = result.rows.map(r => r.id);
     const retained = ids.length ? await rowsOf(db.rpc("devis_retenu_pipeline", { _affaire_ids: ids })) : [];
     const estimates = ids.length ? await rowsOf(db.from("affaires").select("id,ca_estime_ht").in("id", ids)) : [];
+    const budgets = await budgetsClient(ctx, ids);
     return { ...result, rows: result.rows.map(r => {
       const d = retained.find(d => d.affaire_id === r.id), estime = estimates.find(a => a.id === r.id)?.ca_estime_ht ?? null;
       const clos = r.statut_opportunite === "termine", gagnePerdu = ["perdu", "gagne"].includes(r.statut_opportunite);
-      return { ...r, ca_estime_ht: estime, montant_retenu_ht: d?.net_ht ?? estime,
+      return { ...r, ca_estime_ht: estime, montant_retenu_ht: d?.net_ht ?? estime, ...(budgets ? { budget_client: budgets.get(r.id) ?? null } : {}),
         devis_retenu: d ? { numero: d.numero, version: d.version, statut: d.statut_redaction } : null,
         source_montant: d?.source_montant ?? (estime != null ? "estime" : null), montant_version: d?.montant_version ?? null,
         clos, totalisable: !clos && !gagnePerdu, urgence: !clos && !gagnePerdu && !!r.next_action_due_le && r.next_action_due_le < new Date().toISOString().slice(0,10) };
@@ -153,6 +180,18 @@ export async function readData(ctx: McpAppContext, name: ToolName, args: Args): 
       // Table absente tant que la migration n'est pas appliquée : le champ est simplement omis.
       if (!bons.error) detail.bons_de_commande = bons.data ?? [];
       else if (!tableAbsente(bons.error)) throw new ToolError("Bons de commande indisponibles");
+      const budgets = await budgetsClient(ctx, [affaire.id]);
+      if (budgets) detail.budget_client = budgets.get(affaire.id) ?? null;
+      // Colonnes de la partie A : absentes, les champs sont omis.
+      const perte = await (db as any).from("affaires").select("perte_raison,perte_detail").eq("id", affaire.id).limit(1);
+      if (!perte.error) Object.assign(detail, { perte_raison: perte.data?.[0]?.perte_raison ?? null, perte_detail: perte.data?.[0]?.perte_detail ?? null });
+      else if (perte.error.code !== "42703") throw new ToolError("Raison de perte indisponible");
+      if (ctx.caps.has("devis.view")) {
+        const demandes = await (db as any).from("facturation_demandes").select("id,devis_id,nature,pourcentage,periode,libelle,bon_commande_id,note,demandee_le,facture_numero,facturee_le")
+          .eq("affaire_id", affaire.id).is("annulee_le", null).order("demandee_le").order("id").limit(100);
+        if (!demandes.error) detail.demandes_facturation = demandes.data ?? [];
+        else if (!tableAbsente(demandes.error)) throw new ToolError("Demandes de facturation indisponibles");
+      }
       if (ctx.caps.has("affaire.equipe.view")) detail.equipe = await rowsOf(pageQuery(db.from("affaire_equipe").select("id,employe_id,phase,role_terrain,employes(nom,prenom)").eq("affaire_id", affaire.id).is("removed_at", null).order("id"), args));
       if (ctx.caps.has("objet.view")) {
         const objets = await rowsOf(pageQuery(db.from("fabrication_objets").select("id,reference,nom,quantite").eq("affaire_id", affaire.id).eq("archive", false).order("id"), args));

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { consolidateByMetier, type RawConsoLine } from "@/lib/affaire-marge-consolidation";
 import { AffaireInfosPoseSection } from "@/components/affaire/AffaireInfosPoseSection";
+import { StockageCard } from "@/components/suivi/Stockage";
 
 type ConsoLine = RawConsoLine & {
   heures_restantes: number | null;
@@ -184,6 +185,7 @@ function AffaireSynthesePage() {
 
   return (
     <div className="space-y-3">
+      <StockageCard affaireId={affaireId} />
       {/* Légende rapide des 3 niveaux */}
       <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
         <span className="font-semibold uppercase tracking-wider">Lecture :</span>

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/PageHeader";
+import { FinsDeStockage } from "@/components/suivi/Stockage";
 import { cn } from "@/lib/utils";
 
 const searchSchema = z.object({
@@ -269,6 +270,7 @@ function EcheancesPage() {
           ))}
         </div>
       )}
+      <FinsDeStockage />
     </div>
   );
 }

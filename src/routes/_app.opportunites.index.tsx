@@ -46,6 +46,9 @@ import {
   type OpportuniteTaille,
 } from "@/lib/opportunites";
 import { KanbanColonne } from "@/components/opportunites/KanbanColonne";
+import { RaisonPerteDialog } from "@/components/suivi/RaisonPerteDialog";
+import { dbSuivi, enregistrerRaison, useSuiviDisponible } from "@/components/suivi/suivi-client";
+import { useQuery } from "@tanstack/react-query";
 import { PipelineFiltresSheet } from "@/components/opportunites/PipelineFiltresSheet";
 import { FILTRES_VIDES, lireFiltres, nbFiltresAvances, passeFiltres, PERIODE_LABEL, STATUT_DEVIS_FILTRE_LABEL, type FiltresAvances } from "@/lib/pipeline-filtres";
 import { IndicateursCtx, PipelineIndicateursBandeau, usePipelineIndicateurs } from "@/components/opportunites/PipelineIndicateursBandeau";
@@ -229,6 +232,7 @@ function OpportunitesPage() {
   const [opps, setOpps] = useState<OppRowFull[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshTick, setRefreshTick] = useState(0);
+  const suiviDisponible = useSuiviDisponible();
   const [createOpen, setCreateOpen] = useState(false);
   const [signTarget, setSignTarget] = useState<OpportuniteCardData | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<OpportuniteCardData | null>(null);
@@ -566,6 +570,31 @@ function OpportunitesPage() {
     setActiveId(String(e.active.id));
   }
 
+  /** Passage en « Perdu » : la raison est demandée avant le changement de statut. */
+  const [perteEnAttente, setPerteEnAttente] = useState<{ id: string; numero: string | null; statut: OpportuniteStatut; dejaPerdu: boolean } | null>(null);
+  const idsPerdus = useMemo(() => opps.filter((o) => o.statut_opportunite === "perdu").map((o) => o.id), [opps]);
+  const raisons = useQuery({
+    queryKey: ["pertes-sans-raison", idsPerdus, refreshTick],
+    enabled: suiviDisponible && idsPerdus.length > 0,
+    queryFn: async () => {
+      const { data, error } = await dbSuivi.from("affaires").select("id,perte_raison").in("id", idsPerdus);
+      if (error) throw error;
+      return new Set((data as { id: string; perte_raison: string | null }[]).filter((a) => !a.perte_raison).map((a) => a.id));
+    },
+  });
+  async function validerPerte(raison: string, detail: string) {
+    const p = perteEnAttente;
+    if (!p) return;
+    if (!p.dejaPerdu) {
+      const { error } = await supabase.from("affaires").update({ statut_opportunite: "perdu" }).eq("id", p.id);
+      if (error) { toast.error("Mise à jour impossible", { description: error.message }); return; }
+      toast.success(`${p.numero} → perdu`);
+    }
+    await enregistrerRaison(p.id, raison, detail);
+    setPerteEnAttente(null);
+    setRefreshTick((t) => t + 1);
+  }
+
   async function handleDragEnd(e: DragEndEvent) {
     setActiveId(null);
     const { active, over } = e;
@@ -582,6 +611,11 @@ function OpportunitesPage() {
 
     const moved = opps.find((o) => o.id === String(active.id));
     if (!moved || moved.statut_opportunite === targetStatut) return;
+
+    if (targetStatut === "perdu" && suiviDisponible) {
+      setPerteEnAttente({ id: moved.id, numero: moved.numero, statut: targetStatut, dejaPerdu: false });
+      return;
+    }
 
     const previous = opps;
     setOpps((prev) =>
@@ -836,6 +870,8 @@ function OpportunitesPage() {
                 onSign={handleSign}
                 onClore={canManageOpps ? handleClore : undefined}
                 onDelete={canManageOpps ? handleDeleteRequest : undefined}
+                sansRaison={raisons.data}
+                onRaison={canManageOpps ? (o) => setPerteEnAttente({ id: o.id, numero: o.numero, statut: "perdu", dejaPerdu: true }) : undefined}
                 draggable={canManageOpps}
                 tri={tri}
                 repliee={colonneRepliee(s, (byStatut.get(s) ?? []).length, replis)}
@@ -870,6 +906,15 @@ function OpportunitesPage() {
         charges={charges}
         onCreated={() => setRefreshTick((t) => t + 1)}
       />
+
+      {perteEnAttente && (
+        <RaisonPerteDialog
+          titre={`${perteEnAttente.numero ?? "Opportunité"} — ${perteEnAttente.dejaPerdu ? "raison de la perte" : "passer en Perdu"}`}
+          action={perteEnAttente.dejaPerdu ? "Enregistrer" : "Passer en Perdu"}
+          onValider={validerPerte}
+          onFermer={() => setPerteEnAttente(null)}
+        />
+      )}
 
       {signTarget && (
         <SignerOpportuniteDialog

@@ -452,3 +452,8 @@
 - [x] Proposition docs/propositions/mcp-charge-affaires-a-approuver.sql (non appliquée) : 1 table, 15 fonctions nouvelles, 4 redéfinies + 1 restreinte (classement des documents), avec garde MD5.
 - [x] Compléments : lecture devis_objets_rechercher, classement direct fermé aux jetons du connecteur, date d'accord notée quand on signe sans version de devis.
 - [x] Accord de Gabin (27/12) : migration appliquée à l'identique (0191, même empreinte afce6f87…), relue en base ; aucune ligne écrite, 368 essais du connecteur réussis. Le code était déjà publié (27/12 à 00:22 UTC) : aucune nouvelle publication nécessaire.
+
+## Connecteur Claude — lot « chargé d'affaires, suite » (27/12), version 2.14.0
+- [x] 7 lectures et 6 écritures confirmées, budget/perte/téléphone ajoutés aux lectures existantes ; écrans : budget et raison de perte, page « À facturer », rappels client, période de stockage et échéances.
+- [x] Propositions docs/propositions/mcp-charge-affaires-2-a-additif.sql et -2-b-a-approuver.sql (non appliquées), essayées sur base jetable.
+- [ ] En attente de l'accord de Gabin : appliquer la partie A puis la partie B, puis publier.

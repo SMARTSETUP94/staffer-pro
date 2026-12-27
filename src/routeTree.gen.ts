@@ -40,6 +40,7 @@ import { Route as AppEcranAtelierProductionRouteImport } from './routes/_app.ecr
 import { Route as AppEcransAtelierRouteImport } from './routes/_app.ecrans-atelier'
 import { Route as AppEmployesRouteImport } from './routes/_app.employes'
 import { Route as AppExportRouteImport } from './routes/_app.export'
+import { Route as AppFacturationRouteImport } from './routes/_app.facturation'
 import { Route as AppFlotteRouteImport } from './routes/_app.flotte'
 import { Route as AppHeuresAnalyseRouteImport } from './routes/_app.heures-analyse'
 import { Route as AppImportsRouteImport } from './routes/_app.imports'
@@ -318,6 +319,11 @@ const AppEmployesRoute = AppEmployesRouteImport.update({
 const AppExportRoute = AppExportRouteImport.update({
   id: '/export',
   path: '/export',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFacturationRoute = AppFacturationRouteImport.update({
+  id: '/facturation',
+  path: '/facturation',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFlotteRoute = AppFlotteRouteImport.update({
@@ -1012,6 +1018,7 @@ export interface FileRoutesByFullPath {
   '/ecrans-atelier': typeof AppEcransAtelierRoute
   '/employes': typeof AppEmployesRouteWithChildren
   '/export': typeof AppExportRouteWithChildren
+  '/facturation': typeof AppFacturationRoute
   '/flotte': typeof AppFlotteRoute
   '/heures-analyse': typeof AppHeuresAnalyseRoute
   '/imports': typeof AppImportsRouteWithChildren
@@ -1165,6 +1172,7 @@ export interface FileRoutesByTo {
   '/ecran-atelier-production': typeof AppEcranAtelierProductionRoute
   '/ecrans-atelier': typeof AppEcransAtelierRoute
   '/employes': typeof AppEmployesRouteWithChildren
+  '/facturation': typeof AppFacturationRoute
   '/flotte': typeof AppFlotteRoute
   '/heures-analyse': typeof AppHeuresAnalyseRoute
   '/imports': typeof AppImportsRouteWithChildren
@@ -1320,6 +1328,7 @@ export interface FileRoutesById {
   '/_app/ecrans-atelier': typeof AppEcransAtelierRoute
   '/_app/employes': typeof AppEmployesRouteWithChildren
   '/_app/export': typeof AppExportRouteWithChildren
+  '/_app/facturation': typeof AppFacturationRoute
   '/_app/flotte': typeof AppFlotteRoute
   '/_app/heures-analyse': typeof AppHeuresAnalyseRoute
   '/_app/imports': typeof AppImportsRouteWithChildren
@@ -1478,6 +1487,7 @@ export interface FileRouteTypes {
     | '/ecrans-atelier'
     | '/employes'
     | '/export'
+    | '/facturation'
     | '/flotte'
     | '/heures-analyse'
     | '/imports'
@@ -1631,6 +1641,7 @@ export interface FileRouteTypes {
     | '/ecran-atelier-production'
     | '/ecrans-atelier'
     | '/employes'
+    | '/facturation'
     | '/flotte'
     | '/heures-analyse'
     | '/imports'
@@ -1785,6 +1796,7 @@ export interface FileRouteTypes {
     | '/_app/ecrans-atelier'
     | '/_app/employes'
     | '/_app/export'
+    | '/_app/facturation'
     | '/_app/flotte'
     | '/_app/heures-analyse'
     | '/_app/imports'
@@ -2152,6 +2164,13 @@ declare module '@tanstack/react-router' {
       path: '/export'
       fullPath: '/export'
       preLoaderRoute: typeof AppExportRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/facturation': {
+      id: '/_app/facturation'
+      path: '/facturation'
+      fullPath: '/facturation'
+      preLoaderRoute: typeof AppFacturationRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/flotte': {
@@ -3158,6 +3177,7 @@ interface AppRouteChildren {
   AppEcransAtelierRoute: typeof AppEcransAtelierRoute
   AppEmployesRoute: typeof AppEmployesRouteWithChildren
   AppExportRoute: typeof AppExportRouteWithChildren
+  AppFacturationRoute: typeof AppFacturationRoute
   AppFlotteRoute: typeof AppFlotteRoute
   AppHeuresAnalyseRoute: typeof AppHeuresAnalyseRoute
   AppImportsRoute: typeof AppImportsRouteWithChildren
@@ -3266,6 +3286,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEcransAtelierRoute: AppEcransAtelierRoute,
   AppEmployesRoute: AppEmployesRouteWithChildren,
   AppExportRoute: AppExportRouteWithChildren,
+  AppFacturationRoute: AppFacturationRoute,
   AppFlotteRoute: AppFlotteRoute,
   AppHeuresAnalyseRoute: AppHeuresAnalyseRoute,
   AppImportsRoute: AppImportsRouteWithChildren,

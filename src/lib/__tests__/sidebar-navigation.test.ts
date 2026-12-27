@@ -38,7 +38,7 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
       const previous = new Set(["/", ...capabilities.flatMap(cap => before[cap] ?? [])]);
       if (!quoteRoles.has(role)) previous.delete("/devis-staffing");
       const current = visibleSidebarSections(new Set(capabilities), quoteRoles.has(role), [role]).flatMap(s => s.items.map(i => i.url));
-      expect(current.filter(url => !previous.has(url))).toEqual([...(["admin", "commercial", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/ecrans-atelier"] : []), ...(["admin", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/apercu-ecrans"] : []), ...(role === "admin" ? ["/parametres/comptes-ecran", "/parametres/lieux", "/parametres/import-personnel", "/parametres/charges-patronales"] : [])]);
+      expect(current.filter(url => !previous.has(url))).toEqual([...(quoteRoles.has(role) ? ["/facturation"] : []), ...(["admin", "commercial", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/ecrans-atelier"] : []), ...(["admin", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/apercu-ecrans"] : []), ...(role === "admin" ? ["/parametres/comptes-ecran", "/parametres/lieux", "/parametres/import-personnel", "/parametres/charges-patronales"] : [])]);
       expect(current).not.toContain("/liste-chantiers");
       expect(current).not.toContain("/jalonnements");
       expect(current).toContain("/demandes-logistique");
