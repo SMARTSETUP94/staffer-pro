@@ -1,4 +1,4 @@
-import { Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, type LucideIcon } from "lucide-react";
+import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, type LucideIcon } from "lucide-react";
 
 import { apercuAutorise } from "@/lib/fabrication/apercu";
 
@@ -47,12 +47,13 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Lieux", url: "/parametres/lieux", icon: Warehouse, cap: "section.admin" },
     { title: "Import personnel (Excel)", url: "/parametres/import-personnel", icon: Users, cap: "section.admin" },
     { title: "Charges patronales", url: "/parametres/charges-patronales", icon: Wallet, cap: "section.admin" },
+    { title: "Collègues IA", url: "/parametres/collegues-ia", icon: Bot, cap: "section.admin" },
   ] },
 ];
 export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean, roles: readonly string[] = []): NavSection[] {
   return SIDEBAR_SECTIONS.map(section => ({ ...section, items: section.items.filter(item =>
     (!item.cap || caps.has(item.cap)) && (!item.flag || devisStaffing)
-    && (!["/parametres/comptes-ecran", "/parametres/import-personnel", "/parametres/charges-patronales"].includes(item.url) || roles.includes("admin"))
+    && (!["/parametres/comptes-ecran", "/parametres/import-personnel", "/parametres/charges-patronales", "/parametres/collegues-ia"].includes(item.url) || roles.includes("admin"))
     && (item.url !== "/apercu-ecrans" || apercuAutorise(roles))
     // Montants : jamais pour un compte d'atelier seul.
     && (item.url !== "/facturation" || !roles.length || roles.some(role => !["atelier_chef", "atelier_metier", "ecran_atelier"].includes(role)))

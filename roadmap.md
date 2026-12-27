@@ -459,3 +459,8 @@
 - [x] 27/12 : partie A approuvée et appliquée à l'identique (0193, SHA-256 5eb03b86…) ; aucune ligne écrite.
 - [x] Partie B approuvée par Gabin et appliquée le 27/12 (drizzle/migrations/0194_charge_affaires_suite_b.sql).
 - [ ] En attente de la demande de Gabin : publier.
+
+## Connecteur Claude — lot « chef de projet » et « collègues IA » (27/12), version 2.15.0
+- [x] Avancement atelier, terminer / rouvrir / traiter un signalement, sous-traitants (sans tarif), suivi partagé d'un chantier, collègues IA (lectures, dépôt, décision), écran Paramètres › Collègues IA.
+- [x] Propositions docs/propositions/mcp-chef-projet-a-additif.sql et -b-a-approuver.sql (non appliquées), essayées sur base jetable ; essai périmé du relevé smart@ remis à jour.
+- [ ] En attente de la relecture de Gabin : appliquer A puis B ; publication seulement sur sa demande.

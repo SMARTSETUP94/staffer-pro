@@ -119,6 +119,7 @@ import { Route as AppOpportunitesImportRouteImport } from './routes/_app.opportu
 import { Route as AppParametresArticlesSansPrixRouteImport } from './routes/_app.parametres.articles-sans-prix'
 import { Route as AppParametresAutorisationsVehiculesRouteImport } from './routes/_app.parametres.autorisations-vehicules'
 import { Route as AppParametresChargesPatronalesRouteImport } from './routes/_app.parametres.charges-patronales'
+import { Route as AppParametresColleguesIaRouteImport } from './routes/_app.parametres.collegues-ia'
 import { Route as AppParametresCompetencesEquipeRouteImport } from './routes/_app.parametres.competences-equipe'
 import { Route as AppParametresComptesEcranRouteImport } from './routes/_app.parametres.comptes-ecran'
 import { Route as AppParametresDevisMateriauxRouteImport } from './routes/_app.parametres.devis-materiaux'
@@ -727,6 +728,12 @@ const AppParametresChargesPatronalesRoute =
     path: '/parametres/charges-patronales',
     getParentRoute: () => AppRoute,
   } as any)
+const AppParametresColleguesIaRoute =
+  AppParametresColleguesIaRouteImport.update({
+    id: '/parametres/collegues-ia',
+    path: '/parametres/collegues-ia',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppParametresCompetencesEquipeRoute =
   AppParametresCompetencesEquipeRouteImport.update({
     id: '/parametres/competences-equipe',
@@ -1090,6 +1097,7 @@ export interface FileRoutesByFullPath {
   '/parametres/articles-sans-prix': typeof AppParametresArticlesSansPrixRoute
   '/parametres/autorisations-vehicules': typeof AppParametresAutorisationsVehiculesRoute
   '/parametres/charges-patronales': typeof AppParametresChargesPatronalesRoute
+  '/parametres/collegues-ia': typeof AppParametresColleguesIaRoute
   '/parametres/competences-equipe': typeof AppParametresCompetencesEquipeRoute
   '/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
@@ -1243,6 +1251,7 @@ export interface FileRoutesByTo {
   '/parametres/articles-sans-prix': typeof AppParametresArticlesSansPrixRoute
   '/parametres/autorisations-vehicules': typeof AppParametresAutorisationsVehiculesRoute
   '/parametres/charges-patronales': typeof AppParametresChargesPatronalesRoute
+  '/parametres/collegues-ia': typeof AppParametresColleguesIaRoute
   '/parametres/competences-equipe': typeof AppParametresCompetencesEquipeRoute
   '/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
@@ -1401,6 +1410,7 @@ export interface FileRoutesById {
   '/_app/parametres/articles-sans-prix': typeof AppParametresArticlesSansPrixRoute
   '/_app/parametres/autorisations-vehicules': typeof AppParametresAutorisationsVehiculesRoute
   '/_app/parametres/charges-patronales': typeof AppParametresChargesPatronalesRoute
+  '/_app/parametres/collegues-ia': typeof AppParametresColleguesIaRoute
   '/_app/parametres/competences-equipe': typeof AppParametresCompetencesEquipeRoute
   '/_app/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/_app/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
@@ -1559,6 +1569,7 @@ export interface FileRouteTypes {
     | '/parametres/articles-sans-prix'
     | '/parametres/autorisations-vehicules'
     | '/parametres/charges-patronales'
+    | '/parametres/collegues-ia'
     | '/parametres/competences-equipe'
     | '/parametres/comptes-ecran'
     | '/parametres/devis-materiaux'
@@ -1712,6 +1723,7 @@ export interface FileRouteTypes {
     | '/parametres/articles-sans-prix'
     | '/parametres/autorisations-vehicules'
     | '/parametres/charges-patronales'
+    | '/parametres/collegues-ia'
     | '/parametres/competences-equipe'
     | '/parametres/comptes-ecran'
     | '/parametres/devis-materiaux'
@@ -1869,6 +1881,7 @@ export interface FileRouteTypes {
     | '/_app/parametres/articles-sans-prix'
     | '/_app/parametres/autorisations-vehicules'
     | '/_app/parametres/charges-patronales'
+    | '/_app/parametres/collegues-ia'
     | '/_app/parametres/competences-equipe'
     | '/_app/parametres/comptes-ecran'
     | '/_app/parametres/devis-materiaux'
@@ -2719,6 +2732,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppParametresChargesPatronalesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/parametres/collegues-ia': {
+      id: '/_app/parametres/collegues-ia'
+      path: '/parametres/collegues-ia'
+      fullPath: '/parametres/collegues-ia'
+      preLoaderRoute: typeof AppParametresColleguesIaRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/parametres/competences-equipe': {
       id: '/_app/parametres/competences-equipe'
       path: '/parametres/competences-equipe'
@@ -3239,6 +3259,7 @@ interface AppRouteChildren {
   AppParametresArticlesSansPrixRoute: typeof AppParametresArticlesSansPrixRoute
   AppParametresAutorisationsVehiculesRoute: typeof AppParametresAutorisationsVehiculesRoute
   AppParametresChargesPatronalesRoute: typeof AppParametresChargesPatronalesRoute
+  AppParametresColleguesIaRoute: typeof AppParametresColleguesIaRoute
   AppParametresCompetencesEquipeRoute: typeof AppParametresCompetencesEquipeRoute
   AppParametresComptesEcranRoute: typeof AppParametresComptesEcranRoute
   AppParametresDevisMateriauxRoute: typeof AppParametresDevisMateriauxRoute
@@ -3349,6 +3370,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppParametresAutorisationsVehiculesRoute:
     AppParametresAutorisationsVehiculesRoute,
   AppParametresChargesPatronalesRoute: AppParametresChargesPatronalesRoute,
+  AppParametresColleguesIaRoute: AppParametresColleguesIaRoute,
   AppParametresCompetencesEquipeRoute: AppParametresCompetencesEquipeRoute,
   AppParametresComptesEcranRoute: AppParametresComptesEcranRoute,
   AppParametresDevisMateriauxRoute: AppParametresDevisMateriauxRoute,

@@ -219,13 +219,13 @@ async function rpc<T>(db: any, nom: string, args: Record<string, unknown>, refus
   return r.data as T;
 }
 type Aff = { id: string; numero: string | null; nom: string | null; client: string | null; phase: string | null; statut_opportunite: string | null; archived_at: string | null; updated_at: string };
-async function lireAffaire(db: any, id: string) {
+export async function lireAffaire(db: any, id: string) {
   const a = await db.from("affaires").select("id,numero,nom,client,phase,statut_opportunite,archived_at,updated_at").eq("id", id).maybeSingle();
   if (a.error || !a.data) throw new ToolError("Affaire introuvable ou accès refusé");
   if (a.data.archived_at) throw new ToolError("Affaire archivée : aucune écriture");
   return a.data as Aff;
 }
-const resumeAffaire = (a: Aff) => ({ id: a.id, numero: a.numero, nom: a.nom, client: a.client });
+export const resumeAffaire = (a: Aff) => ({ id: a.id, numero: a.numero, nom: a.nom, client: a.client });
 
 async function preparerBudget(context: McpAppContext, args: Record<string, any>): Promise<Preparation> {
   const db = context.db as any;
