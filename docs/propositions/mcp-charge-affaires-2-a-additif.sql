@@ -919,7 +919,7 @@ BEGIN
   VALUES (auth.uid(),(_p->>'date_depense')::date,btrim(_p->>'fournisseur'),_p->>'categorie',v_ttc,(_p->>'taux_tva')::numeric,v_tva,v_ht,_affaire_id,v_libre,
     nullif(btrim(_p->>'commentaire'),''),v_path,'en_attente')
   RETURNING id INTO v_id;
-  RETURN jsonb_build_object('note_id', v_id, 'statut', 'en_attente');
+  RETURN jsonb_build_object('note_id', v_id, 'statut_note', 'en_attente');
 END $function$;
 REVOKE ALL ON FUNCTION public.mcp_note_de_frais_confirme(uuid,jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.mcp_note_de_frais_confirme(uuid,jsonb) TO authenticated, service_role;
