@@ -270,6 +270,14 @@ describe("Heures de l'équipe", () => {
     expect((await apercu(CHEF, { lignes: [ligne(LILA, 1), ligne(LILA, 1, 2)] })).error).toMatch(/en double/);
     expect((await apercu(CHEF, { lignes: [ligne(null, 1), ligne(FICHE_CHEF, 1, 2)] })).error).toMatch(/en double/);
   });
+  it("deux fiches d'un même compte comptent pour une seule personne dans l'envoi ; deux fiches sans compte restent séparées", async () => {
+    await db.exec(`INSERT INTO employes(id,profile_id,prenom,nom) VALUES ('${u(110)}','${EMP}','Lila','Benali'),('${u(111)}',NULL,'Autre','Sanscompte')`);
+    expect((await apercu(CHEF, { lignes: [ligne(LILA, 1, 13), ligne(u(110), 1, 13, { affaire_id: SIGNE2 })] })).error).toMatch(/Plus de 24 h/);
+    expect((await apercu(CHEF, { lignes: [ligne(LILA, 1, 4), ligne(u(110), 1, 4)] })).error).toMatch(/en double/);
+    const a = await apercu(CHEF, { lignes: [ligne(LILA, 1, 6), ligne(u(110), 1, 7, { affaire_id: SIGNE2 })] });
+    expect(a.totaux).toEqual([{ personne: "Lila Benali", date: J(1), heures: 13 }]);
+    expect(await apercu(CHEF, { lignes: [ligne(NOUR, 1, 13), ligne(u(111), 1, 13)] })).toMatchObject({ a_ecrire: 2 });
+  });
   it("plus de 24 h refusé (autres affaires et lignes existantes comprises), plus de 12 h seulement averti", async () => {
     await poser(LILA, 1, "valide", 10);
     expect((await apercu(CHEF, { lignes: [ligne(LILA, 1, 14.25, { affaire_id: SIGNE2 })] })).error).toMatch(/Plus de 24 h/);

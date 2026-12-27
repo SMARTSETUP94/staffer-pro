@@ -148,7 +148,8 @@ BEGIN
     IF v_metier IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.metiers m WHERE m.id = v_metier) THEN
       RAISE EXCEPTION 'Ligne % : métier inconnu', i; END IF;
 
-    v_cle := v_emp.id || '|' || v_date || '|' || v_aff.id;
+    -- Une personne = le compte relié, même avec deux fiches ; sans compte, la fiche.
+    v_cle := coalesce(v_emp.profile_id, v_emp.id) || '|' || v_date || '|' || v_aff.id;
     IF v_cle = ANY(v_cles) THEN RAISE EXCEPTION 'Ligne % : en double (même personne, même jour, même affaire) dans cet envoi', i; END IF;
     v_cles := v_cles || v_cle;
 
@@ -195,9 +196,10 @@ BEGIN
   END LOOP;
 
   -- Total par personne et par jour, toutes affaires et lignes existantes comprises (les lignes remplacées comptent pour leur nouvelle valeur).
-  FOR t IN SELECT x.value->>'employe_id' AS employe_id, x.value->>'personne' AS personne, (x.value->>'date')::date AS jour,
+  FOR t IN SELECT min(x.value->>'employe_id') AS employe_id, min(x.value->>'personne') AS personne, (x.value->>'date')::date AS jour,
       sum(CASE WHEN x.value->>'etat' IN ('nouvelle','remplace') THEN (x.value->>'heures')::numeric ELSE 0 END) AS ecrites
-    FROM jsonb_array_elements(v_sortie) x GROUP BY 1, 2, 3 ORDER BY 2, 1, 3 LOOP
+    FROM jsonb_array_elements(v_sortie) x JOIN public.employes p ON p.id = (x.value->>'employe_id')::uuid
+    GROUP BY coalesce(p.profile_id, p.id), 3 ORDER BY 2, 1, 3 LOOP
     SELECT coalesce(sum(s.heures_reelles), 0) + t.ecrites INTO v_total
       FROM public.heures_saisies s
       WHERE s.date = t.jour
