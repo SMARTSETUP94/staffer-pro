@@ -1358,6 +1358,193 @@ export type Database = {
           },
         ]
       }
+      agents_ia: {
+        Row: {
+          adresse_mail: string | null
+          code: string
+          compte_user_id: string | null
+          cree_le: string
+          cree_par: string | null
+          description: string
+          id: string
+          metier: string
+          modifie_le: string
+          modifie_par: string | null
+          nom: string
+          responsable_id: string | null
+          statut: string
+        }
+        ComputedFields: never
+        Insert: {
+          adresse_mail?: string | null
+          code: string
+          compte_user_id?: string | null
+          cree_le?: string
+          cree_par?: string | null
+          description?: string
+          id?: string
+          metier?: string
+          modifie_le?: string
+          modifie_par?: string | null
+          nom: string
+          responsable_id?: string | null
+          statut?: string
+        }
+        Update: {
+          adresse_mail?: string | null
+          code?: string
+          compte_user_id?: string | null
+          cree_le?: string
+          cree_par?: string | null
+          description?: string
+          id?: string
+          metier?: string
+          modifie_le?: string
+          modifie_par?: string | null
+          nom?: string
+          responsable_id?: string | null
+          statut?: string
+        }
+        Relationships: []
+      }
+      agents_ia_journal: {
+        Row: {
+          agent_id: string | null
+          apres: Json | null
+          avant: Json | null
+          evenement: string
+          fait_le: string
+          fait_par: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_id?: string | null
+          apres?: Json | null
+          avant?: Json | null
+          evenement: string
+          fait_le?: string
+          fait_par: string
+          id?: string
+        }
+        Update: {
+          agent_id?: string | null
+          apres?: Json | null
+          avant?: Json | null
+          evenement?: string
+          fait_le?: string
+          fait_par?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agents_ia_journal_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agents_ia_taches: {
+        Row: {
+          agent_id: string
+          modifie_le: string
+          modifie_par: string | null
+          niveau: number
+          plafond_jour: number
+          tache: string
+        }
+        ComputedFields: never
+        Insert: {
+          agent_id: string
+          modifie_le?: string
+          modifie_par?: string | null
+          niveau?: number
+          plafond_jour?: number
+          tache: string
+        }
+        Update: {
+          agent_id?: string
+          modifie_le?: string
+          modifie_par?: string | null
+          niveau?: number
+          plafond_jour?: number
+          tache?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agents_ia_taches_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agents_ia_travaux: {
+        Row: {
+          actions: NonNullable<Json>
+          affaire_id: string | null
+          agent_id: string
+          contenu: NonNullable<Json>
+          decide_le: string | null
+          decide_par: string | null
+          expire_le: string
+          id: string
+          motif: string | null
+          prepare_le: string
+          prepare_par: string
+          resume: string
+          statut: string
+          tache: string
+          titre: string
+        }
+        ComputedFields: never
+        Insert: {
+          actions?: NonNullable<Json>
+          affaire_id?: string | null
+          agent_id: string
+          contenu: NonNullable<Json>
+          decide_le?: string | null
+          decide_par?: string | null
+          expire_le?: string
+          id?: string
+          motif?: string | null
+          prepare_le?: string
+          prepare_par: string
+          resume: string
+          statut?: string
+          tache: string
+          titre: string
+        }
+        Update: {
+          actions?: NonNullable<Json>
+          affaire_id?: string | null
+          agent_id?: string
+          contenu?: NonNullable<Json>
+          decide_le?: string | null
+          decide_par?: string | null
+          expire_le?: string
+          id?: string
+          motif?: string | null
+          prepare_le?: string
+          prepare_par?: string
+          resume?: string
+          statut?: string
+          tache?: string
+          titre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agents_ia_travaux_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents_ia"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assignation_objets: {
         Row: {
           assignation_id: string
@@ -1932,6 +2119,93 @@ export type Database = {
             referencedColumns: ["metier_id"]
           },
         ]
+      }
+      chantier_suivis: {
+        Row: {
+          affaire_id: string | null
+          contenu: NonNullable<Json>
+          id: string
+          modifie_le: string
+          modifie_par: string
+          revision: number
+          sujet: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id?: string | null
+          contenu: NonNullable<Json>
+          id?: string
+          modifie_le?: string
+          modifie_par: string
+          revision: number
+          sujet: string
+        }
+        Update: {
+          affaire_id?: string | null
+          contenu?: NonNullable<Json>
+          id?: string
+          modifie_le?: string
+          modifie_par?: string
+          revision?: number
+          sujet?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chantier_suivis_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chantier_suivis_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "chantier_suivis_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chantier_suivis_historique: {
+        Row: {
+          affaire_id: string | null
+          contenu: NonNullable<Json>
+          id: string
+          modifie_le: string
+          modifie_par: string
+          revision: number
+          suivi_id: string
+          sujet: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id?: string | null
+          contenu: NonNullable<Json>
+          id?: string
+          modifie_le: string
+          modifie_par: string
+          revision: number
+          suivi_id: string
+          sujet: string
+        }
+        Update: {
+          affaire_id?: string | null
+          contenu?: NonNullable<Json>
+          id?: string
+          modifie_le?: string
+          modifie_par?: string
+          revision?: number
+          suivi_id?: string
+          sujet?: string
+        }
+        Relationships: []
       }
       charges_patronales_lignes: {
         Row: {
@@ -10823,6 +11097,46 @@ export type Database = {
         Args: { _etat: Json; _id: string }
         Returns: undefined
       }
+      agent_ia_enregistrer: {
+        Args: {
+          _adresse_mail: string
+          _code: string
+          _description: string
+          _id: string
+          _metier: string
+          _nom: string
+          _responsable_id: string
+        }
+        Returns: string
+      }
+      agent_ia_statut: {
+        Args: { _id: string; _statut: string }
+        Returns: undefined
+      }
+      agent_ia_tache_regler: {
+        Args: {
+          _agent: string
+          _niveau: number
+          _plafond: number
+          _tache: string
+        }
+        Returns: undefined
+      }
+      agents_ia_actifs: { Args: Record<PropertyKey, never>; Returns: boolean }
+      agents_ia_assert_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      agents_ia_compte_agent: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      agents_ia_peut_deposer: { Args: { _agent: string }; Returns: boolean }
+      agents_ia_tout_suspendre: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      agents_ia_voit_affaire: { Args: { _affaire: string }; Returns: boolean }
       annuler_contrat_intermittent: {
         Args: { p_contrat_id: string; p_motif?: string }
         Returns: undefined
@@ -10937,6 +11251,20 @@ export type Database = {
           metier_ordre: number
         }[]
       }
+      chantier_suivi_droit: { Args: { _affaire: string }; Returns: boolean }
+      chantier_suivi_enregistrer: {
+        Args: {
+          _affaire: string
+          _contenu: Json
+          _revision_attendue: number
+          _sujet: string
+        }
+        Returns: Json
+      }
+      chantier_suivi_etat: {
+        Args: { _affaire: string; _sujet: string }
+        Returns: Json
+      }
       charge_roles_projet: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -10945,6 +11273,10 @@ export type Database = {
           nb_potentielles: number
           role: Database["public"]["Enums"]["projet_role"]
         }[]
+      }
+      chef_projet_lectures_pretes: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       cleanup_fabrication_orphelins: {
         Args: { p_affaire_id: string }
@@ -11953,6 +12285,7 @@ export type Database = {
         Args: { _action: string; _affaire_id: string }
         Returns: undefined
       }
+      fabrication_avancement_lire: { Args: { _affaire: string }; Returns: Json }
       fabrication_chantiers_lire: {
         Args: { _debut?: number; _filtre?: string; _limite?: number }
         Returns: Json
@@ -12823,6 +13156,10 @@ export type Database = {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }
+      mcp_chantier_suivi_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
       mcp_charge_affaires_2_prete: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -12830,6 +13167,10 @@ export type Database = {
       mcp_charge_affaires_garde: {
         Args: { _cles: string[]; _p: Json; _tool: string }
         Returns: undefined
+      }
+      mcp_chef_projet_pret: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       mcp_client_enregistrer: {
         Args: { _affaire_id: string; _p: Json }
@@ -12895,6 +13236,14 @@ export type Database = {
         Args: { _affaire_id: string }
         Returns: string
       }
+      mcp_fabrication_metier_rouvrir_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_fabrication_metiers_terminer_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
       mcp_fabrication_ouvert: { Args: { _action: string }; Returns: boolean }
       mcp_fabrication_piece_modifier: {
         Args: { _affaire_id: string; _p: Json }
@@ -12905,6 +13254,10 @@ export type Database = {
         Returns: Json
       }
       mcp_fabrication_plan_rattacher: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_fabrication_signalement_traiter_confirme: {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }
@@ -12951,6 +13304,10 @@ export type Database = {
         }
         Returns: Json
       }
+      mcp_sous_traitant_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
       mcp_stockage_etat: {
         Args: { _affaire_id: string; _verrou?: boolean }
         Returns: Json
@@ -12960,6 +13317,14 @@ export type Database = {
         Returns: Json
       }
       mcp_terrain_ouvert: { Args: { _tool: string }; Returns: boolean }
+      mcp_travail_ia_decider_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_travail_ia_deposer_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
       mcp_write_preview: {
         Args: {
           _affaire_id?: string
@@ -13434,6 +13799,7 @@ export type Database = {
         Args: { p_answer_index: number; p_quiz_id: string }
         Returns: Json
       }
+      suivi_contenu_refus: { Args: { _j: Json }; Returns: string }
       suivi_ecarts_lire: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -13456,6 +13822,26 @@ export type Database = {
           }
       terminer_etape: {
         Args: { _commentaire?: string; _etape_id: string }
+        Returns: Json
+      }
+      travail_ia_decider: {
+        Args: { _decision: string; _motif: string; _travail: string }
+        Returns: Json
+      }
+      travail_ia_deposer: {
+        Args: {
+          _actions: Json
+          _affaire: string
+          _agent: string
+          _contenu: Json
+          _resume: string
+          _tache: string
+          _titre: string
+        }
+        Returns: Json
+      }
+      travail_ia_depot_etat: {
+        Args: { _agent: string; _tache: string }
         Returns: Json
       }
       update_objet_statut_chef: {

@@ -464,4 +464,5 @@
 - [x] Avancement atelier, terminer / rouvrir / traiter un signalement, sous-traitants (sans tarif), suivi partagé d'un chantier, collègues IA (lectures, dépôt, décision), écran Paramètres › Collègues IA.
 - [x] Propositions docs/propositions/mcp-chef-projet-a-additif.sql et -b-a-approuver.sql (non appliquées), essayées sur base jetable ; essai périmé du relevé smart@ remis à jour.
 - [x] Retours de relecture : aucun montant dans un travail IA, journal des réglages, montants masqués dans les notes sous-traitants, champs vidables (partie B inchangée).
-- [ ] En attente de la relecture de Gabin : appliquer A puis B ; publication seulement sur sa demande.
+- [x] Partie A appliquée le 27/12 (drizzle/migrations/0195_chef_projet_additif.sql, identique à la proposition) : 6 tables vides, `agents_ia_v1` éteint.
+- [ ] Partie B : en attente de l'accord de Gabin ; publication seulement sur sa demande.
