@@ -1338,6 +1338,13 @@
       "when": 1798213557502,
       "tag": "0190_mcp_fabrication_pieces_ajouter",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1798333029019,
+      "tag": "0191_mcp_charge_affaires",
+      "breakpoints": true
     }
   ]
 }

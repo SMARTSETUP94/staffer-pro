@@ -227,6 +227,98 @@ export type Database = {
           },
         ]
       }
+      affaire_bons_commande: {
+        Row: {
+          affaire_id: string
+          annule_le: string | null
+          annule_par: string | null
+          created_at: string
+          created_by: string
+          date_reception: string
+          devis_id: string | null
+          document_id: string | null
+          id: string
+          mentions_facture: string | null
+          motif_annulation: string | null
+          note: string | null
+          numero: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          annule_le?: string | null
+          annule_par?: string | null
+          created_at?: string
+          created_by: string
+          date_reception: string
+          devis_id?: string | null
+          document_id?: string | null
+          id?: string
+          mentions_facture?: string | null
+          motif_annulation?: string | null
+          note?: string | null
+          numero: string
+        }
+        Update: {
+          affaire_id?: string
+          annule_le?: string | null
+          annule_par?: string | null
+          created_at?: string
+          created_by?: string
+          date_reception?: string
+          devis_id?: string | null
+          document_id?: string | null
+          id?: string
+          mentions_facture?: string | null
+          motif_annulation?: string | null
+          note?: string | null
+          numero?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affaire_bons_commande_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affaire_bons_commande_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "affaire_bons_commande_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affaire_bons_commande_devis_id_fkey"
+            columns: ["devis_id"]
+            isOneToOne: false
+            referencedRelation: "devis"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affaire_bons_commande_devis_id_fkey"
+            columns: ["devis_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["devis_id"]
+          },
+          {
+            foreignKeyName: "affaire_bons_commande_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "affaire_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       affaire_commentaires: {
         Row: {
           affaire_id: string
@@ -10465,6 +10557,22 @@ export type Database = {
           total_findings: number
         }[]
       }
+      bon_commande_annuler: {
+        Args: { _id: string; _motif: string }
+        Returns: Json
+      }
+      bon_commande_enregistrer: {
+        Args: {
+          _affaire_id: string
+          _date_reception: string
+          _devis_id?: string
+          _document_id?: string
+          _mentions_facture?: string
+          _note?: string
+          _numero: string
+        }
+        Returns: Json
+      }
       can_saisie_on_affaire: {
         Args: { _affaire_id: string; _date: string }
         Returns: boolean
@@ -11138,6 +11246,16 @@ export type Database = {
           _source_ligne_id: string
         }
         Returns: string
+      }
+      devis_objets_rechercher: {
+        Args: {
+          _hauteur?: number
+          _largeur?: number
+          _limit?: number
+          _longueur?: number
+          _q: string
+        }
+        Returns: Json
       }
       devis_opp_avancer: {
         Args: {
@@ -12323,9 +12441,37 @@ export type Database = {
         Returns: undefined
       }
       mcp_assert_write: { Args: { _tool: string }; Returns: string }
+      mcp_bon_de_commande_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_charge_affaires_garde: {
+        Args: { _cles: string[]; _p: Json; _tool: string }
+        Returns: undefined
+      }
+      mcp_client_enregistrer: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_client_etat: {
+        Args: { _client_id: string; _verrou?: boolean }
+        Returns: Json
+      }
       mcp_demandes_empreinte: {
         Args: { _ids: string[]; _verrou?: boolean }
         Returns: string
+      }
+      mcp_devis_affaire_etat: {
+        Args: { _affaire_id: string; _verrou?: boolean }
+        Returns: Json
+      }
+      mcp_devis_finaliser_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_devis_marquer_envoye_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
       }
       mcp_dispatch_actif: { Args: Record<PropertyKey, never>; Returns: boolean }
       mcp_dispatch_write: {
@@ -12339,6 +12485,14 @@ export type Database = {
       }
       mcp_document_affaire_ajouter: {
         Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_documents_affaire_classer: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_documents_etat: {
+        Args: { _affaire_id: string; _ids: string[]; _verrou?: boolean }
         Returns: Json
       }
       mcp_execute_write_locked: {
@@ -12372,11 +12526,25 @@ export type Database = {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }
+      mcp_opportunite_signer_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_outil_en_cours: { Args: { _tool: string }; Returns: boolean }
       mcp_preview_assert_affaire: {
         Args: { _cap: string; _id: string }
         Returns: undefined
       }
       mcp_safe_diff: { Args: { _diff: Json }; Returns: Json }
+      mcp_signature_contexte: {
+        Args: {
+          _chef: string
+          _code: string
+          _dessinateur: string
+          _prefix: number
+        }
+        Returns: Json
+      }
       mcp_terrain_ouvert: { Args: { _tool: string }; Returns: boolean }
       mcp_write_preview: {
         Args: {

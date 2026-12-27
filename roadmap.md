@@ -443,7 +443,7 @@
 ## Connecteur Claude — ajouter des pièces hors devis à la fabrication (25/12)
 - [x] Outil `fabrication_pieces_ajouter` (aperçu puis confirmation, 1 à 30 pièces, au moins un métier, jamais d'heures) : code, manifest 2.12.0 (53 outils), essais (13 sur le code, 16 sur le fichier SQL en base jetable).
 - [x] Proposition docs/propositions/mcp-fabrication-pieces-ajouter-a-approuver.sql (non appliquée) : 2 fonctions nouvelles, 3 redéfinies avec garde MD5 ; aucune table, politique ni fonction du bureau modifiée.
-- [ ] Attente de l'accord de Gabin pour appliquer la migration ; non publié.
+- [x] Accord de Gabin (27/12) : migration appliquée à l'identique (0191, même empreinte afce6f87…), relue en base ; aucune ligne écrite, 368 essais du connecteur réussis. Le code était déjà publié (27/12 à 00:22 UTC) : aucune nouvelle publication nécessaire.
 - [x] Accord de Gabin (25/12) : migration appliquée à l'identique (0190, même empreinte 21708ce5…), relue en base ; 101 pièces inchangées, aucune pièce de test, aucun appel de l'outil. Non publié : l'outil n'existe pas encore en production.
 
 ## Connecteur Claude — lot « chargé d'affaires » (26/12), version 2.13.0
@@ -451,4 +451,4 @@
 - [x] Six écritures confirmées (jamais en autonomie) et carte « Bons de commande » (invisible tant que la table n'existe pas), essais sur le code et sur la proposition en base jetable.
 - [x] Proposition docs/propositions/mcp-charge-affaires-a-approuver.sql (non appliquée) : 1 table, 15 fonctions nouvelles, 4 redéfinies + 1 restreinte (classement des documents), avec garde MD5.
 - [x] Compléments : lecture devis_objets_rechercher, classement direct fermé aux jetons du connecteur, date d'accord notée quand on signe sans version de devis.
-- [ ] Attente de l'accord de Gabin pour appliquer la migration ; non publié.
+- [x] Accord de Gabin (27/12) : migration appliquée à l'identique (0191, même empreinte afce6f87…), relue en base ; aucune ligne écrite, 368 essais du connecteur réussis. Le code était déjà publié (27/12 à 00:22 UTC) : aucune nouvelle publication nécessaire.
