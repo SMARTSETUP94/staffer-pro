@@ -457,4 +457,5 @@
 - [x] 7 lectures et 6 écritures confirmées, budget/perte/téléphone ajoutés aux lectures existantes ; écrans : budget et raison de perte, page « À facturer », rappels client, période de stockage et échéances.
 - [x] Propositions docs/propositions/mcp-charge-affaires-2-a-additif.sql et -2-b-a-approuver.sql (non appliquées), essayées sur base jetable.
 - [x] 27/12 : partie A approuvée et appliquée à l'identique (0193, SHA-256 5eb03b86…) ; aucune ligne écrite.
-- [ ] En attente de l'accord de Gabin : appliquer la partie B, puis publier.
+- [x] Partie B approuvée par Gabin et appliquée le 27/12 (drizzle/migrations/0194_charge_affaires_suite_b.sql).
+- [ ] En attente de la demande de Gabin : publier.
