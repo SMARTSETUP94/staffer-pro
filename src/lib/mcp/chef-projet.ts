@@ -13,7 +13,7 @@ import { ATELIER_METIERS, metierSchema } from "@/lib/fabrication/contracts";
 import { tableAbsente } from "@/lib/bons-commande";
 import { nomComparable } from "@/lib/suivi-commercial";
 import { validateSousTraitantInput, type SousTraitantType } from "@/lib/sous-traitants";
-import { contenuRefus, SUIVI_CARACTERES_MAX, SUJETS_SUIVI, tailleJsonb, villeDepuisAdresse } from "@/lib/suivi-chantier";
+import { contenuRefus, MASQUE_MONTANT, masquerMontants, SUIVI_CARACTERES_MAX, SUJETS_SUIVI, tailleJsonb, villeDepuisAdresse } from "@/lib/suivi-chantier";
 
 /**
  * Lot « chef de projet » : avancement à l'atelier, carnet des sous-traitants et suivi partagé d'un chantier.
@@ -26,6 +26,8 @@ export const LECTURE_PAS_PRETE = "Cette lecture attend une mise à jour de la ba
 const METIERS_TEXTE = "1 Menuiserie, 2 Métallerie, 3 Peinture, 4 Numérique, 5 Tapisserie, 9 Impression UV";
 const nomMetier = (id: number) => ATELIER_METIERS.find((m) => m.id === id)?.nom ?? "Métier";
 const TYPES_ST = ["transport", "manutention", "fabrication", "autre"] as const;
+/** Champ facultatif d'une fiche sous-traitant : null le vide (correction seulement). */
+const vidable = (max: number) => texte(max).nullable().optional().describe("Omis : inchangé. null : vider ce champ (correction seulement).");
 
 export const chefProjetReadSchemas = {
   fabrication_avancement: { affaire_id: uuid },
@@ -44,8 +46,8 @@ export const chefProjetWriteSchemas = {
   fabrication_signalement_traiter: { affaire_id: uuid, signalement_id: uuid.describe("Identifiant donné par fabrication_avancement."),
     reponse: z.string().trim().min(3).max(1000), mode: modeSchema, ...confirmationSchema },
   sous_traitant_enregistrer: { sous_traitant_id: uuid.optional().describe("Présent : corriger cette fiche ; absent : en créer une."),
-    nom: texte(200), type: z.enum(TYPES_ST), contact_nom: texte(200).optional(), email: texte(200).optional(), telephone: texte(40).optional(),
-    adresse: texte(300).optional(), siret: texte(20).optional(), notes: texte(2000).optional(), mode: modeSchema, ...confirmationSchema },
+    nom: texte(200), type: z.enum(TYPES_ST), contact_nom: vidable(200), email: vidable(200), telephone: vidable(40),
+    adresse: vidable(300), siret: vidable(20), notes: vidable(2000), mode: modeSchema, ...confirmationSchema },
   chantier_suivi_enregistrer: { affaire_id: uuid.optional().describe("Obligatoire sauf pour le sujet « delais »."), sujet: z.enum(SUJETS_SUIVI),
     contenu: z.record(z.string(), z.unknown()).describe("Objet complet du sujet (il remplace l'ancien), 90 000 caractères au plus, sans aucun montant."),
     revision_attendue: z.number().int().min(0).describe("Révision lue avec chantier_suivi_lire ; 0 si le sujet n'existe pas encore."), mode: modeSchema, ...confirmationSchema },
@@ -112,7 +114,7 @@ async function lireSousTraitants(db: any, args: Record<string, any>) {
   }
   const q = args["q"] ? nomComparable(String(args["q"])) : "";
   const fiches = tous.map((s) => ({ id: s["id"], nom: s["nom"], type: s["type"], contact_nom: s["contact_nom"], email: s["email"], telephone: s["telephone"],
-    ville: villeDepuisAdresse(s["adresse"]), notes: s["notes"], actif: s["actif"] }))
+    ville: villeDepuisAdresse(s["adresse"]), notes: masquerMontants(s["notes"]), actif: s["actif"] }))
     .filter((s) => !q || [s.nom, s.contact_nom, s.email, s.ville].some((v) => nomComparable(v as string | null).includes(q)));
   const { offset, limit } = pagination(args);
   return { rows: fiches.slice(offset, offset + limit), next_cursor: fiches.length > offset + limit ? String(offset + limit) : null, total: fiches.length };
@@ -302,8 +304,13 @@ async function preparerSignalement(db: any, args: Record<string, any>): Promise<
 // ---------------------------------------------------------------- Sous-traitants
 const CHAMPS_ST = ["nom", "type", "contact_nom", "email", "telephone", "adresse", "siret", "notes"] as const;
 async function preparerSousTraitant(db: any, args: Record<string, any>): Promise<Preparation> {
-  const champs: Record<string, string> = {};
-  for (const k of CHAMPS_ST) if (args[k] !== undefined) champs[k] = String(args[k]).trim();
+  const champs: Record<string, string | null> = {};
+  for (const k of CHAMPS_ST) {
+    // null vide un champ facultatif d'une fiche existante ; sur une création, il n'y a rien à vider.
+    if (args[k] === null) { if (args["sous_traitant_id"] && k !== "nom" && k !== "type") champs[k] = null; }
+    else if (args[k] !== undefined) champs[k] = String(args[k]).trim();
+  }
+  if (champs["notes"]?.includes(MASQUE_MONTANT)) throw new ToolError("Les notes contiennent « [montant] », le masque de lecture : l'écrire effacerait le vrai montant. Corriger ces notes depuis l'écran.");
   if (champs["siret"]) champs["siret"] = champs["siret"].replace(/\s/g, "");
   const invalide = validateSousTraitantInput({ nom: champs["nom"] ?? "", type: champs["type"] as SousTraitantType, email: champs["email"] ?? null, siret: champs["siret"] ?? null });
   if (invalide) throw new ToolError(invalide);
@@ -326,11 +333,13 @@ async function preparerSousTraitant(db: any, args: Record<string, any>): Promise
     if (r.error || !r.data) throw new ToolError("Sous-traitant introuvable");
     avant = r.data;
   }
-  const modifications = Object.entries(champs).filter(([k, v]) => !avant || (avant[k] ?? null) !== v).map(([champ, apres]) => ({ champ, avant: avant?.[champ] ?? null, apres }));
+  const modifications = Object.entries(champs).filter(([k, v]) => !avant || (avant[k] ?? null) !== v)
+    .map(([champ, apres]) => ({ champ, avant: champ === "notes" ? masquerMontants(avant?.["notes"]) : avant?.[champ] ?? null, apres: apres ?? "vidé" }));
+  const notesChiffrees = modifications.some((m) => m.champ === "notes") && masquerMontants(avant?.["notes"]) !== (avant?.["notes"] ?? null);
   if (!modifications.length) throw new ToolError("Aucune différence avec la fiche actuelle : rien à modifier.");
   return { affaireId: null, snapshot: null, payload: { mode: "conversation", sous_traitant_id: id, champs, attendu: avant?.["updated_at"] ?? null },
     vue: { action: id ? "correction" : "creation", fiche: champs["nom"], modifications, doublons,
-      effets: ["Aucun tarif n'est lu ni écrit.", ...(doublons.homonymes.length || doublons.meme_siret.length ? ["Fiche proche déjà au carnet : le signaler à l'utilisateur avant de confirmer."] : [])] } };
+      effets: ["Aucun tarif n'est lu ni écrit.", ...(notesChiffrees ? ["Les notes actuelles contiennent un montant (masqué ici) : les remplacer ou les vider l'efface de la fiche."] : []), ...(doublons.homonymes.length || doublons.meme_siret.length ? ["Fiche proche déjà au carnet : le signaler à l'utilisateur avant de confirmer."] : [])] } };
 }
 
 // ---------------------------------------------------------------- Suivi d'un chantier

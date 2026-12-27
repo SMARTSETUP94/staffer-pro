@@ -1,6 +1,6 @@
 -- PROPOSITION — NON APPLIQUÉE
 -- Connecteur Claude, lot « chef de projet » et socle « collègues IA » (version 2.15.0).
--- PARTIE A — UNIQUEMENT DES AJOUTS : 5 tables, leurs index, politiques et déclencheurs, fonctions nouvelles, 1 drapeau éteint.
+-- PARTIE A — UNIQUEMENT DES AJOUTS : 6 tables, leurs index, politiques et déclencheurs, fonctions nouvelles, 1 drapeau éteint.
 -- Aucune fonction existante redéfinie, aucune table existante modifiée, aucune ligne existante touchée.
 -- Peut s'appliquer seule : les lectures du connecteur et l'écran « Collègues IA » fonctionnent alors ; les écritures du connecteur attendent la partie B.
 
@@ -230,12 +230,26 @@ CREATE INDEX agents_ia_travaux_agent_idx ON public.agents_ia_travaux (agent_id, 
 CREATE INDEX agents_ia_travaux_affaire_idx ON public.agents_ia_travaux (affaire_id);
 CREATE INDEX agents_ia_travaux_statut_idx ON public.agents_ia_travaux (statut, prepare_le DESC);
 
-REVOKE ALL ON TABLE public.agents_ia, public.agents_ia_taches, public.agents_ia_travaux FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON TABLE public.agents_ia, public.agents_ia_taches, public.agents_ia_travaux TO authenticated;
-GRANT ALL ON TABLE public.agents_ia, public.agents_ia_taches, public.agents_ia_travaux TO service_role;
+-- Trace des réglages, ajout seulement. agent_id vide : « Tout suspendre », qui concerne tous les agents.
+CREATE TABLE public.agents_ia_journal (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  agent_id uuid REFERENCES public.agents_ia(id),
+  evenement text NOT NULL CHECK (evenement IN ('cree', 'modifie', 'statut', 'niveau', 'tout_suspendre')),
+  avant jsonb,
+  apres jsonb,
+  fait_par uuid NOT NULL,
+  fait_le timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CONSTRAINT agents_ia_journal_agent CHECK ((evenement = 'tout_suspendre') = (agent_id IS NULL))
+);
+CREATE INDEX agents_ia_journal_agent_idx ON public.agents_ia_journal (agent_id, fait_le DESC);
+
+REVOKE ALL ON TABLE public.agents_ia, public.agents_ia_taches, public.agents_ia_travaux, public.agents_ia_journal FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON TABLE public.agents_ia, public.agents_ia_taches, public.agents_ia_travaux, public.agents_ia_journal TO authenticated;
+GRANT ALL ON TABLE public.agents_ia, public.agents_ia_taches, public.agents_ia_travaux, public.agents_ia_journal TO service_role;
 ALTER TABLE public.agents_ia ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.agents_ia_taches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.agents_ia_travaux ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.agents_ia_journal ENABLE ROW LEVEL SECURITY;
 
 -- Agents et niveaux : tout compte connecté ayant un rôle non désactivé.
 CREATE POLICY agents_ia_lire ON public.agents_ia FOR SELECT TO authenticated USING (
@@ -246,6 +260,7 @@ CREATE POLICY agents_ia_taches_lire ON public.agents_ia_taches FOR SELECT TO aut
 CREATE POLICY agents_ia_travaux_lire ON public.agents_ia_travaux FOR SELECT TO authenticated USING (
   CASE WHEN affaire_id IS NULL THEN (SELECT public.is_admin())
        ELSE EXISTS (SELECT 1 FROM public.affaires a WHERE a.id = agents_ia_travaux.affaire_id) END);
+CREATE POLICY agents_ia_journal_lire ON public.agents_ia_journal FOR SELECT TO authenticated USING ((SELECT public.is_admin()));
 
 -- ------------------------------------------------------------------ A4. Socle « collègues IA » : règles en base
 
@@ -271,6 +286,10 @@ END $function$;
 CREATE FUNCTION public.agents_ia_sans_suppression() RETURNS trigger
 LANGUAGE plpgsql SET search_path TO '' AS $function$
 BEGIN RAISE EXCEPTION 'Collègues IA : aucune suppression'; END $function$;
+
+CREATE FUNCTION public.agents_ia_journal_immuable() RETURNS trigger
+LANGUAGE plpgsql SET search_path TO '' AS $function$
+BEGIN RAISE EXCEPTION 'Journal des collègues IA : ajout seulement'; END $function$;
 
 CREATE FUNCTION public.agents_ia_reglage_garde() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
@@ -319,12 +338,14 @@ CREATE TRIGGER agents_ia_travaux_sans_effacement BEFORE DELETE ON public.agents_
 CREATE TRIGGER agents_ia_sans_truncate BEFORE TRUNCATE ON public.agents_ia FOR EACH STATEMENT EXECUTE FUNCTION public.agents_ia_sans_suppression();
 CREATE TRIGGER agents_ia_taches_sans_truncate BEFORE TRUNCATE ON public.agents_ia_taches FOR EACH STATEMENT EXECUTE FUNCTION public.agents_ia_sans_suppression();
 CREATE TRIGGER agents_ia_travaux_sans_truncate BEFORE TRUNCATE ON public.agents_ia_travaux FOR EACH STATEMENT EXECUTE FUNCTION public.agents_ia_sans_suppression();
+CREATE TRIGGER agents_ia_journal_sans_effacement BEFORE UPDATE OR DELETE ON public.agents_ia_journal FOR EACH ROW EXECUTE FUNCTION public.agents_ia_journal_immuable();
+CREATE TRIGGER agents_ia_journal_sans_truncate BEFORE TRUNCATE ON public.agents_ia_journal FOR EACH STATEMENT EXECUTE FUNCTION public.agents_ia_journal_immuable();
 
 -- ------------------------------------------------------------------ A5. Socle « collègues IA » : réglages (écran Paramètres)
 
 CREATE FUNCTION public.agent_ia_enregistrer(_id uuid, _code text, _nom text, _metier text, _description text, _responsable_id uuid, _adresse_mail text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
-DECLARE v_id uuid;
+DECLARE v_id uuid; v_avant jsonb; v_apres jsonb;
 BEGIN
   PERFORM public.agents_ia_assert_admin();
   IF _responsable_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = _responsable_id AND ur.status IS DISTINCT FROM 'desactive') THEN
@@ -334,10 +355,18 @@ BEGIN
     VALUES (btrim(_code), btrim(_nom), btrim(coalesce(_metier, '')), btrim(coalesce(_description, '')), _responsable_id, nullif(btrim(coalesce(_adresse_mail, '')), ''), auth.uid(), auth.uid())
     RETURNING id INTO v_id;
   ELSE
+    SELECT jsonb_build_object('code', x.code, 'nom', x.nom, 'metier', x.metier, 'description', x.description, 'responsable_id', x.responsable_id, 'adresse_mail', x.adresse_mail)
+    INTO v_avant FROM public.agents_ia x WHERE x.id = _id FOR UPDATE;
     UPDATE public.agents_ia SET nom = btrim(_nom), metier = btrim(coalesce(_metier, '')), description = btrim(coalesce(_description, '')),
       responsable_id = _responsable_id, adresse_mail = nullif(btrim(coalesce(_adresse_mail, '')), ''), modifie_le = now(), modifie_par = auth.uid()
     WHERE id = _id AND code = btrim(_code) RETURNING id INTO v_id;
     IF v_id IS NULL THEN RAISE EXCEPTION 'Agent introuvable (le code ne se change pas)'; END IF;
+  END IF;
+  SELECT jsonb_build_object('code', x.code, 'nom', x.nom, 'metier', x.metier, 'description', x.description, 'responsable_id', x.responsable_id, 'adresse_mail', x.adresse_mail)
+  INTO v_apres FROM public.agents_ia x WHERE x.id = v_id;
+  IF v_avant IS DISTINCT FROM v_apres THEN
+    INSERT INTO public.agents_ia_journal (agent_id, evenement, avant, apres, fait_par)
+    VALUES (v_id, CASE WHEN _id IS NULL THEN 'cree' ELSE 'modifie' END, v_avant, v_apres, auth.uid());
   END IF;
   RETURN v_id;
 END $function$;
@@ -351,26 +380,43 @@ BEGIN
   IF a.id IS NULL THEN RAISE EXCEPTION 'Agent introuvable'; END IF;
   IF _statut = 'en_service' AND a.responsable_id IS NULL THEN RAISE EXCEPTION 'Choisir d''abord la personne qui en répond'; END IF;
   UPDATE public.agents_ia SET statut = _statut, modifie_le = now(), modifie_par = auth.uid() WHERE id = _id;
+  IF a.statut IS DISTINCT FROM _statut THEN
+    INSERT INTO public.agents_ia_journal (agent_id, evenement, avant, apres, fait_par)
+    VALUES (_id, 'statut', jsonb_build_object('statut', a.statut), jsonb_build_object('statut', _statut), auth.uid());
+  END IF;
 END $function$;
 
 CREATE FUNCTION public.agent_ia_tache_regler(_agent uuid, _tache text, _niveau integer, _plafond integer) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE v_avant jsonb; v_apres jsonb;
 BEGIN
   PERFORM public.agents_ia_assert_admin();
   IF NOT EXISTS (SELECT 1 FROM public.agents_ia WHERE id = _agent) THEN RAISE EXCEPTION 'Agent introuvable'; END IF;
   IF _niveau = 3 AND btrim(_tache) NOT IN ('trier_demandes', 'relever_confirmations', 'rappeler_echeances', 'mettre_a_jour_suivi') THEN
     RAISE EXCEPTION 'Cette tâche ne peut pas être faite sans accord d''une personne'; END IF;
+  SELECT jsonb_build_object('tache', t.tache, 'niveau', t.niveau, 'plafond_jour', t.plafond_jour)
+  INTO v_avant FROM public.agents_ia_taches t WHERE t.agent_id = _agent AND t.tache = btrim(_tache) FOR UPDATE;
   INSERT INTO public.agents_ia_taches (agent_id, tache, niveau, plafond_jour, modifie_par)
   VALUES (_agent, btrim(_tache), _niveau, _plafond, auth.uid())
   ON CONFLICT (agent_id, tache) DO UPDATE SET niveau = excluded.niveau, plafond_jour = excluded.plafond_jour, modifie_le = now(), modifie_par = auth.uid();
+  v_apres := jsonb_build_object('tache', btrim(_tache), 'niveau', _niveau, 'plafond_jour', _plafond);
+  IF v_avant IS DISTINCT FROM v_apres THEN
+    INSERT INTO public.agents_ia_journal (agent_id, evenement, avant, apres, fait_par)
+    VALUES (_agent, 'niveau', v_avant, v_apres, auth.uid());
+  END IF;
 END $function$;
 
 -- « Tout suspendre » : coupe le drapeau (et tout ciblage). Aucun agent ni travail modifié.
 CREATE FUNCTION public.agents_ia_tout_suspendre() RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
+DECLARE v_avant jsonb;
 BEGIN
   PERFORM public.agents_ia_assert_admin();
+  SELECT jsonb_build_object('allume', f.enabled_globally, 'personnes_ciblees', to_jsonb(f.enabled_for_user_ids), 'roles_cibles', to_jsonb(f.enabled_for_roles))
+  INTO v_avant FROM public.feature_flags f WHERE f.flag_key = 'agents_ia_v1' FOR UPDATE;
   UPDATE public.feature_flags SET enabled_globally = false, enabled_for_user_ids = '{}', enabled_for_roles = '{}' WHERE flag_key = 'agents_ia_v1';
+  INSERT INTO public.agents_ia_journal (agent_id, evenement, avant, apres, fait_par)
+  VALUES (NULL, 'tout_suspendre', v_avant, jsonb_build_object('allume', false, 'personnes_ciblees', '[]'::jsonb, 'roles_cibles', '[]'::jsonb), auth.uid());
 END $function$;
 
 -- ------------------------------------------------------------------ A6. Socle « collègues IA » : dépôt et décision
@@ -409,7 +455,7 @@ END $function$;
 
 CREATE FUNCTION public.travail_ia_deposer(_agent text, _affaire uuid, _tache text, _titre text, _resume text, _contenu jsonb, _actions jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
-DECLARE a public.agents_ia; t public.agents_ia_taches; e jsonb; w public.agents_ia_travaux; n integer; liste jsonb := coalesce(_actions, '[]'::jsonb);
+DECLARE a public.agents_ia; t public.agents_ia_taches; e jsonb; w public.agents_ia_travaux; n integer; liste jsonb := coalesce(_actions, '[]'::jsonb); refus text;
 BEGIN
   PERFORM public.mcp_assert_legacy_oauth_write('travail_ia_deposer');
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Utilisateur connecté requis' USING ERRCODE = '42501'; END IF;
@@ -431,7 +477,12 @@ BEGIN
     IF jsonb_typeof(e) <> 'object' OR coalesce(e->>'outil', '') !~ '^[a-z0-9_]{2,60}$' OR jsonb_typeof(e->'arguments') IS DISTINCT FROM 'object'
       OR EXISTS (SELECT 1 FROM jsonb_object_keys(e) k WHERE k NOT IN ('outil', 'arguments')) THEN RAISE EXCEPTION 'Action mal formée : { outil, arguments }'; END IF;
     IF e->'arguments' ? 'confirmation_id' THEN RAISE EXCEPTION 'Une action proposée ne porte jamais de confirmation'; END IF;
+    refus := public.suivi_contenu_refus(e->'arguments');
+    IF refus IS NOT NULL THEN RAISE EXCEPTION 'Aucun montant dans un travail IA : %', refus; END IF;
   END LOOP;
+  -- Un travail est lisible par qui voit l'affaire, atelier compris : aucun montant.
+  refus := coalesce(public.suivi_contenu_refus(to_jsonb(_titre)), public.suivi_contenu_refus(to_jsonb(_resume)), public.suivi_contenu_refus(_contenu));
+  IF refus IS NOT NULL THEN RAISE EXCEPTION 'Aucun montant dans un travail IA : %', refus; END IF;
   INSERT INTO public.agents_ia_travaux (agent_id, affaire_id, tache, titre, resume, contenu, actions, prepare_par)
   VALUES (a.id, _affaire, t.tache, btrim(_titre), btrim(_resume), _contenu, liste, auth.uid()) RETURNING * INTO w;
   RETURN jsonb_build_object('travail_id', w.id, 'statut', w.statut, 'expire_le', w.expire_le);
@@ -439,7 +490,7 @@ END $function$;
 
 CREATE FUNCTION public.travail_ia_decider(_travail uuid, _decision text, _motif text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $function$
-DECLARE w public.agents_ia_travaux; v_motif text := nullif(btrim(coalesce(_motif, '')), '');
+DECLARE w public.agents_ia_travaux; v_motif text := nullif(btrim(coalesce(_motif, '')), ''); refus text;
 BEGIN
   PERFORM public.mcp_assert_legacy_oauth_write('travail_ia_decider');
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Utilisateur connecté requis' USING ERRCODE = '42501'; END IF;
@@ -457,6 +508,8 @@ BEGIN
   IF w.expire_le <= now() THEN RAISE EXCEPTION 'Travail expiré : il ne se décide plus'; END IF;
   IF _decision NOT IN ('accepte', 'corrige', 'refuse') THEN RAISE EXCEPTION 'Décision : accepte, corrige ou refuse'; END IF;
   IF _decision = 'refuse' AND (v_motif IS NULL OR length(v_motif) < 3) THEN RAISE EXCEPTION 'Motif obligatoire pour refuser'; END IF;
+  refus := public.suivi_contenu_refus(to_jsonb(v_motif));
+  IF refus IS NOT NULL THEN RAISE EXCEPTION 'Aucun montant dans un travail IA : %', refus; END IF;
   UPDATE public.agents_ia_travaux SET statut = _decision, decide_par = auth.uid(), decide_le = now(), motif = v_motif WHERE id = w.id;
   RETURN jsonb_build_object('travail_id', w.id, 'statut', _decision, 'execute', false);
 END $function$;
@@ -518,8 +571,12 @@ BEGIN
   IF jsonb_typeof(champs) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'Champs obligatoires'; END IF;
   FOR k IN SELECT jsonb_object_keys(champs) LOOP
     IF k NOT IN ('nom', 'type', 'contact_nom', 'email', 'telephone', 'adresse', 'siret', 'notes') THEN RAISE EXCEPTION 'Champ interdit : %', k; END IF;
+    -- null vide un champ facultatif d'une fiche existante ; jamais le nom ni le type.
+    IF jsonb_typeof(champs->k) = 'null' AND v_id IS NOT NULL AND k NOT IN ('nom', 'type') THEN CONTINUE; END IF;
     IF jsonb_typeof(champs->k) <> 'string' OR btrim(champs->>k) = '' THEN RAISE EXCEPTION 'Valeur vide refusée pour %', k; END IF;
   END LOOP;
+  -- « [montant] » est le masque de la lecture : l'écrire effacerait le vrai montant de la fiche.
+  IF strpos(coalesce(champs->>'notes', ''), '[montant]') > 0 THEN RAISE EXCEPTION 'Les notes contiennent « [montant] » : les corriger depuis l''écran'; END IF;
   IF NOT champs ? 'nom' OR NOT champs ? 'type' THEN RAISE EXCEPTION 'Nom et type obligatoires'; END IF;
   IF champs ? 'email' AND champs->>'email' !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' THEN RAISE EXCEPTION 'E-mail invalide'; END IF;
   IF champs ? 'siret' AND champs->>'siret' !~ '^[0-9]{14}$' THEN RAISE EXCEPTION 'SIRET invalide (14 chiffres attendus)'; END IF;
@@ -533,8 +590,12 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'Sous-traitant introuvable'; END IF;
   IF v_maj IS DISTINCT FROM (_p->>'attendu')::timestamptz THEN RAISE EXCEPTION 'Données changées: demander un nouvel aperçu'; END IF;
   UPDATE sous_traitants SET nom = champs->>'nom', type = (champs->>'type')::public.sous_traitant_type,
-    contact_nom = coalesce(champs->>'contact_nom', contact_nom), email = coalesce(champs->>'email', email), telephone = coalesce(champs->>'telephone', telephone),
-    adresse = coalesce(champs->>'adresse', adresse), siret = coalesce(champs->>'siret', siret), notes = coalesce(champs->>'notes', notes)
+    contact_nom = CASE WHEN champs ? 'contact_nom' THEN champs->>'contact_nom' ELSE contact_nom END,
+    email = CASE WHEN champs ? 'email' THEN champs->>'email' ELSE email END,
+    telephone = CASE WHEN champs ? 'telephone' THEN champs->>'telephone' ELSE telephone END,
+    adresse = CASE WHEN champs ? 'adresse' THEN champs->>'adresse' ELSE adresse END,
+    siret = CASE WHEN champs ? 'siret' THEN champs->>'siret' ELSE siret END,
+    notes = CASE WHEN champs ? 'notes' THEN champs->>'notes' ELSE notes END
   WHERE id = v_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Modification refusée'; END IF;
   RETURN jsonb_build_object('sous_traitant_id', v_id, 'cree', false);
@@ -575,7 +636,7 @@ END $function$;
 REVOKE ALL ON FUNCTION public.chef_projet_lectures_pretes(), public.mcp_chef_projet_pret(), public.fabrication_avancement_lire(uuid),
   public.chantier_suivis_historique_immuable(), public.suivi_contenu_refus(jsonb), public.chantier_suivi_droit(uuid), public.chantier_suivi_etat(uuid, text),
   public.chantier_suivi_enregistrer(uuid, text, jsonb, integer), public.agents_ia_actifs(), public.agents_ia_compte_agent(), public.agents_ia_assert_admin(),
-  public.agents_ia_sans_suppression(), public.agents_ia_reglage_garde(), public.agents_ia_travaux_garde(),
+  public.agents_ia_sans_suppression(), public.agents_ia_journal_immuable(), public.agents_ia_reglage_garde(), public.agents_ia_travaux_garde(),
   public.agent_ia_enregistrer(uuid, text, text, text, text, uuid, text), public.agent_ia_statut(uuid, text), public.agent_ia_tache_regler(uuid, text, integer, integer),
   public.agents_ia_tout_suspendre(), public.agents_ia_voit_affaire(uuid), public.agents_ia_peut_deposer(uuid), public.travail_ia_depot_etat(text, text),
   public.travail_ia_deposer(text, uuid, text, text, text, jsonb, jsonb), public.travail_ia_decider(uuid, text, text),

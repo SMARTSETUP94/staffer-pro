@@ -4,8 +4,8 @@ import serveur from "../index";
 import { PAS_PRETE, REFUS_AUTONOMIE } from "../charge-affaires";
 import { apercuTerminer, chefProjetReadEnabled, chefProjetReadSchemas, chefProjetWriteEnabled, chefProjetWriteSchemas, LECTURE_PAS_PRETE, readChefProjet, runChefProjet } from "../chef-projet";
 import { colleguesWriteSchemas, readCollegues, refusDepot, runCollegues } from "../collegues-ia";
-import { etatTravail, peutFaireSeul } from "@/lib/agents-ia";
-import { contenuRefus, tailleJsonb, villeDepuisAdresse } from "@/lib/suivi-chantier";
+import { decrireJournal, etatTravail, peutFaireSeul, type LigneJournal } from "@/lib/agents-ia";
+import { contenuRefus, masquerMontants, tailleJsonb, villeDepuisAdresse } from "@/lib/suivi-chantier";
 
 type Reponse = { data: unknown; error: unknown; count?: number };
 /** Requête chaînable : toute méthode rend la requête, l'attente rend la réponse ; les appels sont notés. */
@@ -144,6 +144,50 @@ describe("Sous-traitants", () => {
   });
 });
 
+describe("Sous-traitants : montants des notes et champs vidés", () => {
+  it("tout montant écrit devient « [montant] », le reste est conservé", () => {
+    for (const [texte, attendu] of [["1 200 €", "[montant]"], ["450 EUR/jour", "[montant]/jour"], ["35€/h", "[montant]/h"], ["1.250,00 € HT", "[montant] HT"],
+      ["1\u202f200\u00a0€", "[montant]"], ["de 300 à 400 euros", "de [montant]"], ["€450 la tournée", "[montant] la tournée"], ["EUR 1 200", "[montant]"],
+      ["env.450 €", "env.[montant]"], ["12€50 le colis", "[montant] le colis"], ["2 k€ par mois", "[montant] par mois"], ["forfait 900 HT", "forfait [montant] HT"],
+      ["Devis du 12/03 - 450 €", "Devis du 12/03 - [montant]"]])
+      expect(masquerMontants(texte), texte).toBe(attendu);
+    const sans = "Tél. 06 12 34 56 78, 2 camions, ouvert 24h/24, moteur 3, zone Europe";
+    expect(masquerMontants(sans)).toBe(sans);
+    expect(masquerMontants(null)).toBeNull();
+  });
+  it("la lecture masque les montants des notes", async () => {
+    const fiche = { id: "s", nom: "Transports Fictifs", type: "transport", notes: "Journée à 1 200 €, puis 35€/h", actif: true };
+    const { ctx } = contexte({ sous_traitants: { data: [fiche], error: null } });
+    expect(corps(await readChefProjet(ctx, "sous_traitants_rechercher", {})).rows[0].notes).toBe("Journée à [montant], puis [montant]/h");
+  });
+  const ST_ID = "33333333-3333-3333-3333-333333333333";
+  const fiche = { id: ST_ID, nom: "Transports Fictifs", type: "transport", contact_nom: "Jeanne Fictive", email: null, telephone: "01 00 00 00 00", adresse: null, siret: null, notes: "Journée 450 €", updated_at: "2026-01-01" };
+  const table = () => ({ sous_traitants: { data: fiche, error: null } });
+  const base = { sous_traitant_id: ST_ID, nom: fiche.nom, type: "transport", mode: "conversation" };
+  it("null vide un champ : l'aperçu montre « vidé », la demande garde null ; jamais nom ni type", async () => {
+    const { ctx, db } = contexte({ sous_traitants: { data: [], error: null } });
+    db.from.mockImplementation((t: string) => {
+      const q = requete(t, { data: [], error: null }, []);
+      return new Proxy(q, { get: (o, m: string) => m === "select" ? (c: string) => c.includes("updated_at") ? requete(t, table().sous_traitants, []) : o : o[m] });
+    });
+    const r = corps(await runChefProjet(ctx, "sous_traitant_enregistrer", { ...base, contact_nom: null, telephone: null, notes: null, email: null }));
+    expect(r.modifications).toEqual([{ champ: "contact_nom", avant: "Jeanne Fictive", apres: "vidé" }, { champ: "telephone", avant: "01 00 00 00 00", apres: "vidé" },
+      { champ: "notes", avant: "Journée [montant]", apres: "vidé" }]);
+    expect(r.effets.join(" ")).toMatch(/efface de la fiche/);
+    const charge = (db.rpc.mock.calls.find((c) => c[0] === "mcp_write_preview")![1] as { _payload: { champs: Record<string, unknown> } })._payload.champs;
+    expect(charge).toMatchObject({ contact_nom: null, telephone: null, notes: null });
+    const s = z.object(chefProjetWriteSchemas.sous_traitant_enregistrer);
+    expect(s.safeParse({ ...base, contact_nom: null, email: null, telephone: null, adresse: null, siret: null, notes: null }).success).toBe(true);
+    expect(s.safeParse({ ...base, nom: null }).success).toBe(false);
+    expect(s.safeParse({ ...base, type: null }).success).toBe(false);
+  });
+  it("des notes reprenant « [montant] » sont refusées avant tout aperçu", async () => {
+    const { ctx, db } = contexte();
+    expect(corps(await runChefProjet(ctx, "sous_traitant_enregistrer", { ...base, notes: "Journée [montant]" })).error).toMatch(/effacerait le vrai montant/);
+    expect(db.rpc).not.toHaveBeenCalledWith("mcp_write_preview", expect.anything());
+  });
+});
+
 describe("Suivi d'un chantier", () => {
   it("un montant est refusé avant tout aperçu", async () => {
     for (const contenu of [{ prix: 1 }, { montantHT: 1 }, { lignes: [{ coût: 2 }] }, { note: "300 €" }, { note: "300EUR" }]) {
@@ -181,6 +225,26 @@ describe("Collègues IA", () => {
     expect(peutFaireSeul("devis_finaliser")).toBe(false);
     expect(etatTravail("a_valider", "2020-01-01T00:00:00Z")).toBe("expire");
     expect(etatTravail("accepte", "2020-01-01T00:00:00Z")).toBe("accepte");
+  });
+  it("aucun montant dans un travail : refus au dépôt (titre, résumé, contenu, actions) et sur le motif", async () => {
+    const depot = { agent: "assistante", tache: "preparer", titre: "t", resume: "r", contenu: {}, mode: "conversation" };
+    const rpcs = { travail_ia_depot_etat: { data: { actifs: true, nom: "x", statut: "en_service", niveau: 1, plafond: 20, deposes_aujourdhui: 0 }, error: null } };
+    for (const extra of [{ titre: "300 €" }, { resume: "300 EUR" }, { contenu: { prix: 1 } }, { actions: [{ outil: "facturation_demander", arguments: { montant_ht: 10 } }] }]) {
+      const { ctx, db } = contexte({}, rpcs);
+      expect(corps(await runCollegues(ctx, "travail_ia_deposer", { ...depot, ...extra })).error, JSON.stringify(extra)).toMatch(/Aucun montant dans un travail IA/);
+      expect(db.rpc).not.toHaveBeenCalledWith("mcp_write_preview", expect.anything());
+    }
+    const { ctx, db } = contexte({ agents_ia_travaux: { data: { id: P, affaire_id: null, titre: "t", resume: "r", actions: [], statut: "a_valider", expire_le: "2999-01-01" }, error: null } });
+    expect(corps(await runCollegues(ctx, "travail_ia_decider", { travail_id: P, decision: "refuse", motif: "900 € de trop", mode: "conversation" })).error).toMatch(/Aucun montant dans un travail IA/);
+    expect(db.rpc).not.toHaveBeenCalledWith("mcp_write_preview", expect.anything());
+  });
+  it("le journal des réglages se lit en clair", () => {
+    const l = (evenement: LigneJournal["evenement"], avant: Record<string, unknown> | null, apres: Record<string, unknown> | null) =>
+      decrireJournal({ id: "j", agent_id: "a", evenement, avant, apres, fait_par: "u", fait_le: "2026-01-01" }, () => "Personne Fictive");
+    expect(l("statut", { statut: "projet" }, { statut: "en_service" })).toBe("Statut : En projet → En service");
+    expect(l("niveau", { tache: "trier_demandes", niveau: 1, plafond_jour: 20 }, { tache: "trier_demandes", niveau: 3, plafond_jour: 5 }))
+      .toBe("« Trier les demandes » : Prépare → Fait seul, maximum par jour 20 → 5");
+    expect(l("modifie", { nom: "A", responsable_id: null }, { nom: "B", responsable_id: "u" })).toBe("Fiche modifiée : nom : « A » → « B » ; personne qui en répond : vide → Personne Fictive");
   });
   it("décision : motif obligatoire pour refuser, travail déjà décidé refusé", async () => {
     const travail = (statut: string) => ({ agents_ia_travaux: { data: { id: P, affaire_id: null, titre: "t", resume: "r", actions: [], statut, expire_le: "2999-01-01" }, error: null } });

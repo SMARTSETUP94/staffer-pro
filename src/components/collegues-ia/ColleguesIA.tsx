@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { tableAbsente } from "@/lib/bons-commande";
-import { CODE_AGENT, etatTravail, LIBELLE_TRAVAIL, libelleTache, NIVEAUX_IA, peutFaireSeul, STATUTS_AGENT, TACHES_SEULES, type StatutAgent } from "@/lib/agents-ia";
+import { CODE_AGENT, etatTravail, LIBELLE_TRAVAIL, libelleTache, NIVEAUX_IA, peutFaireSeul, STATUTS_AGENT, TACHES_SEULES, decrireJournal, type LigneJournal, type StatutAgent } from "@/lib/agents-ia";
 
 /** Tables et fonctions de la partie A, pas encore dans les types générés. */
 const db = supabase as unknown as {
@@ -117,7 +117,7 @@ export function ColleguesIA() {
         </ul>
         <div className="min-w-0">
           {choisi === "nouveau" ? <Fiche key="nouveau" agent={null} onCree={setChoisi} />
-            : agent ? <div className="space-y-4" key={agent.id}><Fiche agent={agent} onCree={setChoisi} /><Niveaux agent={agent} taches={d.taches.filter((t) => t.agent_id === agent.id)} /></div>
+            : agent ? <div className="space-y-4" key={agent.id}><Fiche agent={agent} onCree={setChoisi} /><Niveaux agent={agent} taches={d.taches.filter((t) => t.agent_id === agent.id)} /><Journal agentId={agent.id} /></div>
             : <p className="text-sm text-muted-foreground">Choisir un collègue pour voir sa fiche et ses niveaux.</p>}
         </div>
       </div>
@@ -242,6 +242,41 @@ function Niveaux({ agent, taches }: { agent: Agent; taches: Tache[] }) {
         {manquantes.length > 0 && <div className="flex flex-wrap gap-2">
           {manquantes.map((t) => <Button key={t.code} size="sm" variant="ghost" disabled={action.isPending} onClick={() => regler(t.code, 1, 20, "Tâche ajoutée, niveau 1")}><Plus className="mr-1 h-3 w-3" />{t.libelle}</Button>)}
         </div>}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Les 20 derniers réglages du collègue, « Tout suspendre » compris (il les concerne tous). */
+async function chargerJournal(agentId: string) {
+  const r = await db.from("agents_ia_journal").select("id,agent_id,evenement,avant,apres,fait_par,fait_le")
+    .or(`agent_id.eq.${agentId},agent_id.is.null`).order("fait_le", { ascending: false }).order("id").limit(20);
+  if (r.error) throw new Error(r.error.message);
+  const lignes = (r.data ?? []) as LigneJournal[];
+  const ids = [...new Set(lignes.flatMap((l) => [l.fait_par, l.avant?.["responsable_id"], l.apres?.["responsable_id"]]).filter(Boolean))] as string[];
+  const p = ids.length ? await db.from("profiles").select("id,full_name").in("id", ids) : { data: [], error: null };
+  if (p.error) throw new Error(p.error.message);
+  return { lignes, noms: Object.fromEntries((p.data ?? []).map((x: { id: string; full_name: string | null }) => [x.id, x.full_name ?? "Personne sans nom"])) as Record<string, string> };
+}
+
+function Journal({ agentId }: { agentId: string }) {
+  const q = useQuery({ queryKey: [...CLE, "journal", agentId], queryFn: () => chargerJournal(agentId), retry: false });
+  const nom = (id: string) => q.data?.noms[id] ?? "une personne";
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">Derniers réglages</CardTitle></CardHeader>
+      <CardContent>
+        {q.isError ? <p className="text-sm text-destructive">Chargement impossible : {q.error.message}</p>
+          : !q.data ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Chargement du journal" />
+          : !q.data.lignes.length ? <p className="text-sm text-muted-foreground">Aucun réglage enregistré.</p>
+          : <ul className="divide-y" aria-label="Derniers réglages">
+              {q.data.lignes.map((l) => (
+                <li key={l.id} className="py-2">
+                  <p className="break-words text-sm">{decrireJournal(l, nom)}</p>
+                  <p className="text-xs text-muted-foreground">{nom(l.fait_par)}, le {new Date(l.fait_le).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</p>
+                </li>
+              ))}
+            </ul>}
       </CardContent>
     </Card>
   );

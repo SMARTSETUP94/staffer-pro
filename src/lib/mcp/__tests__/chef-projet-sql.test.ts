@@ -175,7 +175,7 @@ describe("Migrations : ajouts seuls, puis redéfinitions gardées", () => {
     const noms = [...A.matchAll(/^CREATE FUNCTION public\.(\w+)/gm)].map(m => m[1]!);
     expect(noms.length).toBeGreaterThan(25);
     expect(await value<number>("SELECT count(*)::int result FROM pg_proc WHERE proname=ANY($1::text[]) AND has_function_privilege('anon',oid,'EXECUTE')", [noms])).toBe(0);
-    for (const t of ["chantier_suivis", "chantier_suivis_historique", "agents_ia", "agents_ia_taches", "agents_ia_travaux"]) {
+    for (const t of ["chantier_suivis", "chantier_suivis_historique", "agents_ia", "agents_ia_taches", "agents_ia_travaux", "agents_ia_journal"]) {
       const d = await value<any>(`SELECT jsonb_build_object('ecrire', has_table_privilege('authenticated','${t}','INSERT') OR has_table_privilege('authenticated','${t}','UPDATE') OR has_table_privilege('authenticated','${t}','DELETE'),
         'anon', has_table_privilege('anon','${t}','SELECT'), 'rls', (SELECT relrowsecurity FROM pg_class WHERE relname='${t}')) result`);
       expect(d).toEqual({ ecrire: false, anon: false, rls: true });
@@ -252,6 +252,18 @@ describe("Sous-traitants", () => {
     expect((await enregistrer({ ...p, attendu: "2000-01-01T00:00:00Z" })).error).toMatch(/Données changées/);
     expect(await enregistrer(p)).toMatchObject({ statut: "executed", cree: false });
     expect(await value<any>("SELECT jsonb_build_object('t',telephone,'j',tarif_jour_eur,'n',notes) result FROM sous_traitants WHERE id=$1", [ST])).toEqual({ t: "01 00 00 00 00", j: 500, n: "Ponctuel" });
+  });
+  it("null vide un champ facultatif, jamais le nom ni le type ; le masque « [montant] » ne s'écrit pas", async () => {
+    const attendu = await value<string>("SELECT updated_at::text result FROM sous_traitants WHERE id=$1", [ST]);
+    const fiche = { nom: "Transports Fictifs", type: "transport" };
+    const p = { sous_traitant_id: ST, attendu };
+    for (const champs of [{ ...fiche, nom: null }, { ...fiche, type: null }])
+      expect((await enregistrer({ ...p, champs })).error).toMatch(/Valeur vide refusée/);
+    expect((await enregistrer({ champs: { ...fiche, notes: null } })).error).toMatch(/Valeur vide refusée pour notes/);
+    expect((await enregistrer({ ...p, champs: { ...fiche, notes: "Forfait [montant]" } })).error).toMatch(/\[montant\]/);
+    expect(await enregistrer({ ...p, champs: { ...fiche, adresse: null, siret: null, notes: null } })).toMatchObject({ statut: "executed", cree: false });
+    expect(await value<any>("SELECT jsonb_build_object('a',adresse,'s',siret,'n',notes,'nom',nom,'j',tarif_jour_eur) result FROM sous_traitants WHERE id=$1", [ST]))
+      .toEqual({ a: null, s: null, n: null, nom: "Transports Fictifs", j: 500 });
   });
   it("un commercial n'a pas le droit de l'écran : refusé", async () => {
     expect((await enregistrer({}, COM)).error).toMatch(/chef d'équipe ou admin/);
@@ -336,6 +348,40 @@ describe("Collègues IA : réglages", () => {
   });
 });
 
+describe("Collègues IA : journal des réglages", () => {
+  const journal = () => value<any[]>("SELECT coalesce(jsonb_agg(jsonb_build_object('e',evenement,'a',avant,'p',apres,'qui',fait_par,'agent',agent_id IS NOT NULL) ORDER BY fait_le), '[]'::jsonb) result FROM agents_ia_journal");
+  it("création, fiche, statut, niveau et « Tout suspendre » tracés avec avant, après et auteur ; rien si rien ne change", async () => {
+    const id = await agent("assistante_chantier", 1, 2);
+    await jeton(ADMIN);
+    const fiche = "SELECT agent_ia_enregistrer($1,'assistante_chantier',$2,'suivi','',$3,'ia@fictive.test')::text result";
+    await appel(fiche, [id, "Nouveau nom", ADMIN]);
+    await appel(fiche, [id, "Nouveau nom", ADMIN]);
+    await appel("SELECT agent_ia_tache_regler($1,'preparer_relance',2,5)::text result", [id]);
+    await appel("SELECT agent_ia_tache_regler($1,'preparer_relance',2,5)::text result", [id]);
+    await appel("SELECT agent_ia_statut($1,'en_service')::text result", [id]);
+    await allumer(); await jeton(ADMIN);
+    await appel("SELECT agents_ia_tout_suspendre()::text result");
+    const l = await journal();
+    expect(l.map((x) => x.e)).toEqual(["cree", "niveau", "statut", "modifie", "niveau", "tout_suspendre"]);
+    expect(l.every((x) => x.qui === ADMIN)).toBe(true);
+    expect(l[0]).toMatchObject({ a: null, p: { nom: "Collègue fictif" } });
+    expect(l[2]).toMatchObject({ a: { statut: "projet" }, p: { statut: "en_service" } });
+    expect(l[3]).toMatchObject({ a: { nom: "Collègue fictif" }, p: { nom: "Nouveau nom" } });
+    expect(l[4]).toMatchObject({ a: { niveau: 1, plafond_jour: 2 }, p: { niveau: 2, plafond_jour: 5 } });
+    expect(l[5]).toMatchObject({ agent: false, a: { allume: true }, p: { allume: false } });
+  });
+  it("ni modification ni effacement, même par la base ; lu par les seuls administrateurs ; aucune écriture directe", async () => {
+    await agent();
+    for (const sql of ["UPDATE agents_ia_journal SET fait_par=gen_random_uuid()", "DELETE FROM agents_ia_journal", "TRUNCATE agents_ia_journal"])
+      expect(await echecBase(sql), sql).toMatch(/ajout seulement/);
+    const vus = () => appel<number>("SELECT count(*)::int result FROM agents_ia_journal");
+    await jeton(ADMIN); expect(await vus()).toEqual({ ok: true, r: 3 });
+    for (const qui of [COM, PROJ, ATELIER]) { await jeton(qui); expect(await vus()).toEqual({ ok: true, r: 0 }); }
+    await jeton(ADMIN);
+    expect(await echec("INSERT INTO agents_ia_journal(evenement,fait_par) VALUES ('tout_suspendre',$1) RETURNING id result", [ADMIN])).toMatch(/permission denied/);
+  });
+});
+
 describe("Collègues IA : dépôt et décision", () => {
   it("drapeau éteint : aucun dépôt et aucune décision", async () => {
     await agent();
@@ -375,6 +421,17 @@ describe("Collègues IA : dépôt et décision", () => {
     expect((await deposer({ actions: [{ outil: "x", arguments: {}, autre: 1 }] })).error).toMatch(/mal formée/);
     expect((await deposer({ actions: [{ outil: "devis_finaliser", arguments: { confirmation_id: "c" } }] })).error).toMatch(/jamais de confirmation/);
     expect(await nb("agents_ia_travaux")).toBe(0);
+  });
+  it("aucun montant dans un travail : titre, résumé, contenu, arguments des actions et motif", async () => {
+    await agent("assistante_chantier", 1, 20); await allumer();
+    for (const extra of [{ titre: "Relance 1 200 €" }, { resume: "Environ 450 EUR" }, { contenu: { montant: 3 } }, { contenu: { texte: "35€/h" } },
+      { actions: [{ outil: "budget_client_enregistrer", arguments: { montant_ht: 1200 } }] }, { actions: [{ outil: "x_note", arguments: {} }, { outil: "ajouter_note_chantier", arguments: { texte: "300 euros" } }] }])
+      expect((await deposer(extra)).error, JSON.stringify(extra)).toMatch(/Aucun montant dans un travail IA/);
+    expect(await nb("agents_ia_travaux")).toBe(0);
+    const d = await deposer();
+    expect((await decider(d.travail_id, "refuse", { motif: "Trop cher : 900 €" })).error).toMatch(/Aucun montant dans un travail IA/);
+    expect((await decider(d.travail_id, "accepte", { motif: "Vu pour 900 EUR" })).error).toMatch(/Aucun montant dans un travail IA/);
+    expect(await value<string>("SELECT statut result FROM agents_ia_travaux WHERE id=$1", [d.travail_id])).toBe("a_valider");
   });
   it("un compte d'agent dépose pour lui seul et ne décide jamais", async () => {
     const id = await agent(); await agent("autre_agent"); await allumer();

@@ -8,7 +8,7 @@ import { lireAffaire, resumeAffaire } from "./suivi";
 import { BUDGET_REPONSE, ecritureLot, ecritureOuverte, LECTURE_PAS_PRETE, lectureLot, octets, pagination, type Preparation } from "./chef-projet";
 import { tableAbsente } from "@/lib/bons-commande";
 import { CODE_AGENT, etatTravail, libelleNiveau, STATUTS_TRAVAIL } from "@/lib/agents-ia";
-import { tailleJsonb } from "@/lib/suivi-chantier";
+import { contenuRefus, tailleJsonb } from "@/lib/suivi-chantier";
 
 /**
  * Socle « collègues IA » : lecture des agents et de leurs travaux, dépôt d'un travail à valider et décision humaine.
@@ -25,16 +25,24 @@ export type ColleguesReadName = keyof typeof colleguesReadSchemas;
 const action = z.object({ outil: z.string().regex(/^[a-z0-9_]{2,60}$/), arguments: z.record(z.string(), z.unknown()) }).strict();
 export const colleguesWriteSchemas = {
   travail_ia_deposer: { agent: codeAgent.describe("Code de l'agent (agents_ia_lister)."), affaire_id: uuid.optional(), tache: z.string().trim().min(2).max(80),
-    titre: z.string().trim().min(1).max(200), resume: z.string().trim().min(1).max(2000), contenu: z.record(z.string(), z.unknown()).describe("Le travail préparé, 60 000 caractères au plus."),
+    titre: z.string().trim().min(1).max(200), resume: z.string().trim().min(1).max(2000), contenu: z.record(z.string(), z.unknown()).describe("Le travail préparé, 60 000 caractères au plus. Aucun montant, ni ici, ni dans le titre, le résumé ou les actions."),
     actions: z.array(action).max(20).optional().describe("Gestes proposés { outil, arguments }, jamais exécutés par le dépôt ni par l'acceptation. Sans confirmation_id."),
     mode: z.enum(["conversation", "autonomie"]).describe("Obligatoire. Seul dépôt du lot permis en autonomie : il laisse un travail à valider par une personne."), ...confirmationSchema },
-  travail_ia_decider: { travail_id: uuid, decision: z.enum(["accepte", "corrige", "refuse"]), motif: z.string().trim().min(3).max(1000).optional().describe("Obligatoire pour refuse."),
+  travail_ia_decider: { travail_id: uuid, decision: z.enum(["accepte", "corrige", "refuse"]), motif: z.string().trim().min(3).max(1000).optional().describe("Obligatoire pour refuse. Aucun montant."),
     mode: modeSchema, ...confirmationSchema },
 } as const;
 export type ColleguesWriteName = keyof typeof colleguesWriteSchemas;
 
 export const colleguesReadEnabled = (c: McpAppContext) => c.caps.has("api.mcp");
 export const colleguesWriteEnabled = (c: McpAppContext) => ecritureOuverte(c);
+
+/** Un travail est lisible par qui voit l'affaire, atelier compris : aucun montant. La base refait le contrôle. */
+function refuserMontants(...valeurs: unknown[]) {
+  for (const v of valeurs) {
+    const r = contenuRefus(v);
+    if (r) throw new ToolError(`Aucun montant dans un travail IA : ${r}.`.slice(0, 250));
+  }
+}
 
 const echec = (error: { code?: string; message?: string }, message: string) => new ToolError(tableAbsente(error) || fonctionAbsente(error) ? LECTURE_PAS_PRETE : message);
 async function noms(db: any, ids: (string | null)[]) {
@@ -122,6 +130,7 @@ async function preparerDepot(db: any, args: Record<string, any>): Promise<Prepar
   if (refus) throw new ToolError(refus);
   const actions = (args["actions"] ?? []) as { outil: string; arguments: Record<string, unknown> }[];
   if (actions.some((a) => "confirmation_id" in a.arguments)) throw new ToolError("Une action proposée ne porte jamais de confirmation_id.");
+  refuserMontants(args["titre"], args["resume"], args["contenu"], ...actions.map((a) => a.arguments));
   if (tailleJsonb(args["contenu"]) > 60_000 || tailleJsonb(actions) > 60_000) throw new ToolError("Contenu ou actions trop longs (60 000 caractères au plus).");
   const affaireId = (args["affaire_id"] ?? null) as string | null;
   const aff = affaireId ? await lireAffaire(db, affaireId) : null;
@@ -138,6 +147,7 @@ async function preparerDecision(db: any, args: Record<string, any>): Promise<Pre
   if (etat !== "a_valider") throw new ToolError(etat === "expire" ? "Travail expiré : il ne se décide plus." : "Travail déjà décidé.");
   const motif = (args["motif"] ?? null) as string | null;
   if (args["decision"] === "refuse" && !motif) throw new ToolError("Motif obligatoire pour refuser.");
+  refuserMontants(motif);
   return { affaireId: r.data.affaire_id, snapshot: null,
     payload: { mode: "conversation", travail_id: r.data.id, affaire_id: r.data.affaire_id, decision: args["decision"], motif },
     vue: { titre: r.data.titre, resume: r.data.resume, actions_proposees: r.data.actions, decision: args["decision"], motif,

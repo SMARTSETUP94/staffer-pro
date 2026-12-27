@@ -41,6 +41,7 @@ describe("écran Collègues IA", () => {
       expire_le: "2026-01-16T10:00:00Z", decide_par: "u", decide_le: "2026-01-03T10:00:00Z", motif: "Hors sujet" }], error: null };
     base.tables["profiles"] = { data: [{ id: "u", full_name: "Personne Fictive" }], error: null };
     base.tables["feature_flags"] = { data: { enabled_globally: false }, error: null };
+    base.tables["agents_ia_journal"] = { data: [{ id: "j", agent_id: "a", evenement: "statut", avant: { statut: "en_service" }, apres: { statut: "suspendu" }, fait_par: "u", fait_le: "2026-01-04T10:00:00Z" }], error: null };
     afficher();
     expect(await screen.findByText("Tri fictif")).toBeInTheDocument();
     expect(screen.getByText(/Décidé par Personne Fictive le .* — Hors sujet/)).toBeInTheDocument();
@@ -49,5 +50,7 @@ describe("écran Collègues IA", () => {
     fireEvent.click(screen.getByRole("button", { name: /Collègue fictif/ }));
     expect(screen.getByText("Obligatoire pour la mise en service.")).toBeInTheDocument();
     expect(screen.getByText("Aucune tâche : ce collègue ne peut rien déposer.")).toBeInTheDocument();
+    expect(await screen.findByText("Statut : En service → Suspendu")).toBeInTheDocument();
+    expect(screen.getByText(/Personne Fictive, le 4 janv\. 2026/)).toBeInTheDocument();
   });
 });

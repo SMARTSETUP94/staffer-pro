@@ -24,6 +24,22 @@ export function contenuRefus(valeur: unknown): string | null {
   return null;
 }
 
+export const MASQUE_MONTANT = "[montant]";
+const ESPACE = String.raw`[ \u00a0\u202f\t]*`;
+const NOMBRE = String.raw`(?<!\d)(?<!\d[.,])(?:\d{1,3}(?:[ \u00a0\u202f.,']\d{3})+|\d+)(?:[.,]\d+)?`;
+const DEVISE = String.raw`(?:€(?:uros?)?|(?:eur|euros?)(?!\p{L}))`;
+/** Montant écrit avec sa devise (devant ou derrière, fourchette comprise), ou nombre suivi de HT / TTC. */
+const MONTANT = new RegExp([
+  String.raw`(?:(?<!/)${NOMBRE}${ESPACE}(?:à|-|–|—)${ESPACE})?${NOMBRE}(?:${ESPACE}[km](?=${ESPACE}(?:€|eur)))?${ESPACE}${DEVISE}(?:\d{2}(?!\d))?`,
+  String.raw`(?:€|(?<!\p{L})(?:eur|euros?)(?!\p{L}))${ESPACE}${NOMBRE}(?:${ESPACE}[km](?!\p{L}))?`,
+  String.raw`${NOMBRE}(?=${ESPACE}(?:[km]${ESPACE})?(?:h\.?t|t\.?t\.?c)(?!\p{L}))`,
+].join("|"), "giu");
+
+/** Remplace tout montant écrit dans un texte libre par « [montant] ». Un nombre sans devise ni HT/TTC n'est pas reconnu. */
+export function masquerMontants(texte: string | null | undefined): string | null {
+  return texte == null ? null : texte.replace(MONTANT, MASQUE_MONTANT);
+}
+
 /** Longueur du texte tel que la base le mesure (un espace après chaque « : » et « , »). */
 export function tailleJsonb(valeur: unknown): number {
   if (Array.isArray(valeur)) return 2 + valeur.reduce<number>((n, v) => n + tailleJsonb(v), 0) + 2 * Math.max(0, valeur.length - 1);

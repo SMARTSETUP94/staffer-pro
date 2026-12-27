@@ -463,4 +463,5 @@
 ## Connecteur Claude — lot « chef de projet » et « collègues IA » (27/12), version 2.15.0
 - [x] Avancement atelier, terminer / rouvrir / traiter un signalement, sous-traitants (sans tarif), suivi partagé d'un chantier, collègues IA (lectures, dépôt, décision), écran Paramètres › Collègues IA.
 - [x] Propositions docs/propositions/mcp-chef-projet-a-additif.sql et -b-a-approuver.sql (non appliquées), essayées sur base jetable ; essai périmé du relevé smart@ remis à jour.
+- [x] Retours de relecture : aucun montant dans un travail IA, journal des réglages, montants masqués dans les notes sous-traitants, champs vidables (partie B inchangée).
 - [ ] En attente de la relecture de Gabin : appliquer A puis B ; publication seulement sur sa demande.

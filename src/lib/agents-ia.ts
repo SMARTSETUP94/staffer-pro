@@ -26,3 +26,33 @@ export const LIBELLE_TRAVAIL: Record<StatutTravail, string> = { a_valider: "À v
 export const etatTravail = (statut: string, expireLe: string, maintenant = Date.now()): StatutTravail =>
   statut === "a_valider" && Date.parse(expireLe) <= maintenant ? "expire" : (statut as StatutTravail);
 export const CODE_AGENT = /^[a-z_]{2,40}$/;
+
+export type LigneJournal = { id: string; agent_id: string | null; evenement: "cree" | "modifie" | "statut" | "niveau" | "tout_suspendre";
+  avant: Record<string, unknown> | null; apres: Record<string, unknown> | null; fait_par: string; fait_le: string };
+const CHAMPS_FICHE: Record<string, string> = { nom: "nom", metier: "métier", description: "description", responsable_id: "personne qui en répond", adresse_mail: "adresse mail" };
+
+/** Une ligne du journal des réglages, en clair. « nom » donne le nom d'une personne. */
+export function decrireJournal(l: LigneJournal, nom: (id: string) => string): string {
+  const avant = l.avant ?? {}, apres = l.apres ?? {};
+  const statut = (v: unknown) => STATUTS_AGENT[v as StatutAgent] ?? String(v);
+  switch (l.evenement) {
+    case "cree": return "Fiche créée";
+    case "statut": return `Statut : ${statut(avant["statut"])} → ${statut(apres["statut"])}`;
+    case "tout_suspendre": return "Tout suspendu : collègues IA éteints";
+    case "niveau": {
+      const tache = libelleTache(String(apres["tache"])), niveau = libelleNiveau(Number(apres["niveau"])), max = apres["plafond_jour"];
+      if (!l.avant) return `Tâche ajoutée « ${tache} » : ${niveau}, ${max} par jour au plus`;
+      const changements = [
+        ...(avant["niveau"] !== apres["niveau"] ? [`${libelleNiveau(Number(avant["niveau"]))} → ${niveau}`] : []),
+        ...(avant["plafond_jour"] !== max ? [`maximum par jour ${avant["plafond_jour"]} → ${max}`] : []),
+      ];
+      return `« ${tache} » : ${changements.join(", ")}`;
+    }
+    case "modifie": {
+      const valeur = (k: string, v: unknown) => !v ? "vide" : k === "responsable_id" ? nom(String(v)) : `« ${String(v)} »`;
+      const changements = Object.entries(CHAMPS_FICHE).filter(([k]) => (avant[k] ?? null) !== (apres[k] ?? null))
+        .map(([k, libelle]) => k === "description" ? "description modifiée" : `${libelle} : ${valeur(k, avant[k])} → ${valeur(k, apres[k])}`);
+      return `Fiche modifiée : ${changements.join(" ; ")}`;
+    }
+  }
+}
