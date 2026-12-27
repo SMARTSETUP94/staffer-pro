@@ -7985,6 +7985,65 @@ export type Database = {
         }
         Relationships: []
       }
+      mcp_acces_personnes: {
+        Row: {
+          accorde_le: string
+          accorde_par: string | null
+          ecriture: boolean
+          lecture: boolean
+          motif: string | null
+          retire_le: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accorde_le?: string
+          accorde_par?: string | null
+          ecriture?: boolean
+          lecture?: boolean
+          motif?: string | null
+          retire_le?: string | null
+          user_id: string
+        }
+        Update: {
+          accorde_le?: string
+          accorde_par?: string | null
+          ecriture?: boolean
+          lecture?: boolean
+          motif?: string | null
+          retire_le?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_acces_personnes_journal: {
+        Row: {
+          apres: Json | null
+          avant: Json | null
+          fait_le: string
+          fait_par: string | null
+          id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          apres?: Json | null
+          avant?: Json | null
+          fait_le?: string
+          fait_par?: string | null
+          id?: never
+          user_id: string
+        }
+        Update: {
+          apres?: Json | null
+          avant?: Json | null
+          fait_le?: string
+          fait_par?: string | null
+          id?: never
+          user_id?: string
+        }
+        Relationships: []
+      }
       mcp_audit_log: {
         Row: {
           affaire_id: string | null
@@ -13143,6 +13202,24 @@ export type Database = {
         }
         Returns: Json
       }
+      mcp_acces_compte_admis: { Args: { _user_id: string }; Returns: boolean }
+      mcp_acces_personne_actif: {
+        Args: { _cap: string; _user_id: string }
+        Returns: boolean
+      }
+      mcp_acces_personne_definir: {
+        Args: {
+          _ecriture: boolean
+          _lecture: boolean
+          _motif?: string
+          _user_id: string
+        }
+        Returns: Json
+      }
+      mcp_acces_personnes_pret: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       mcp_assert_legacy_oauth_write: {
         Args: { _fn: string }
         Returns: undefined
@@ -13277,6 +13354,10 @@ export type Database = {
       }
       mcp_heures_pretes: { Args: Record<PropertyKey, never>; Returns: boolean }
       mcp_mes_heures: { Args: { _au: string; _du: string }; Returns: Json }
+      mcp_mon_acces_personne: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       mcp_note_de_frais_confirme: {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
