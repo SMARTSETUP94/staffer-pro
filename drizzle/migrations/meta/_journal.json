@@ -1352,6 +1352,13 @@
       "when": 1798333542363,
       "tag": "0192_metiers_lecture_membres",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1798335467919,
+      "tag": "0193_charge_affaires_suite_additif",
+      "breakpoints": true
     }
   ]
 }

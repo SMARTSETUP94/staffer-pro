@@ -319,6 +319,56 @@ export type Database = {
           },
         ]
       }
+      affaire_budgets_client: {
+        Row: {
+          affaire_id: string
+          annonce_le: string | null
+          montant_ht: number
+          source: string | null
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          annonce_le?: string | null
+          montant_ht: number
+          source?: string | null
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          affaire_id?: string
+          annonce_le?: string | null
+          montant_ht?: number
+          source?: string | null
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affaire_budgets_client_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affaire_budgets_client_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "affaire_budgets_client_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       affaire_commentaires: {
         Row: {
           affaire_id: string
@@ -1097,6 +1147,8 @@ export type Database = {
           notes: string | null
           numero: string
           opportunite_source: Json | null
+          perte_detail: string | null
+          perte_raison: string | null
           phase: Database["public"]["Enums"]["affaire_phase"]
           responsable_demontage_id: string | null
           responsable_montage_id: string | null
@@ -1163,6 +1215,8 @@ export type Database = {
           notes?: string | null
           numero: string
           opportunite_source?: Json | null
+          perte_detail?: string | null
+          perte_raison?: string | null
           phase?: Database["public"]["Enums"]["affaire_phase"]
           responsable_demontage_id?: string | null
           responsable_montage_id?: string | null
@@ -1228,6 +1282,8 @@ export type Database = {
           notes?: string | null
           numero?: string
           opportunite_source?: Json | null
+          perte_detail?: string | null
+          perte_raison?: string | null
           phase?: Database["public"]["Enums"]["affaire_phase"]
           responsable_demontage_id?: string | null
           responsable_montage_id?: string | null
@@ -6230,6 +6286,110 @@ export type Database = {
           },
         ]
       }
+      facturation_demandes: {
+        Row: {
+          affaire_id: string
+          annulee_le: string | null
+          annulee_par: string | null
+          bon_commande_id: string | null
+          demandee_le: string
+          demandee_par: string
+          devis_id: string | null
+          facture_numero: string | null
+          facturee_le: string | null
+          facturee_par: string | null
+          id: string
+          libelle: string | null
+          motif_annulation: string | null
+          nature: string
+          note: string | null
+          periode: string | null
+          pourcentage: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          annulee_le?: string | null
+          annulee_par?: string | null
+          bon_commande_id?: string | null
+          demandee_le?: string
+          demandee_par: string
+          devis_id?: string | null
+          facture_numero?: string | null
+          facturee_le?: string | null
+          facturee_par?: string | null
+          id?: string
+          libelle?: string | null
+          motif_annulation?: string | null
+          nature: string
+          note?: string | null
+          periode?: string | null
+          pourcentage?: number | null
+        }
+        Update: {
+          affaire_id?: string
+          annulee_le?: string | null
+          annulee_par?: string | null
+          bon_commande_id?: string | null
+          demandee_le?: string
+          demandee_par?: string
+          devis_id?: string | null
+          facture_numero?: string | null
+          facturee_le?: string | null
+          facturee_par?: string | null
+          id?: string
+          libelle?: string | null
+          motif_annulation?: string | null
+          nature?: string
+          note?: string | null
+          periode?: string | null
+          pourcentage?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "facturation_demandes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "facturation_demandes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "facturation_demandes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "facturation_demandes_bon_commande_id_fkey"
+            columns: ["bon_commande_id"]
+            isOneToOne: false
+            referencedRelation: "affaire_bons_commande"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "facturation_demandes_devis_id_fkey"
+            columns: ["devis_id"]
+            isOneToOne: false
+            referencedRelation: "devis"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "facturation_demandes_devis_id_fkey"
+            columns: ["devis_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["devis_id"]
+          },
+        ]
+      }
       feature_flags: {
         Row: {
           created_at: string
@@ -8718,6 +8878,97 @@ export type Database = {
           },
         ]
       }
+      rappels_commerciaux: {
+        Row: {
+          affaire_id: string | null
+          client_id: string
+          created_at: string
+          created_by: string
+          echeance: string | null
+          fait_le: string | null
+          fait_par: string | null
+          id: string
+          note: string | null
+          objet: string
+          responsable_id: string | null
+          resultat: string | null
+          satisfaction: number | null
+          type: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id?: string | null
+          client_id: string
+          created_at?: string
+          created_by: string
+          echeance?: string | null
+          fait_le?: string | null
+          fait_par?: string | null
+          id?: string
+          note?: string | null
+          objet: string
+          responsable_id?: string | null
+          resultat?: string | null
+          satisfaction?: number | null
+          type: string
+          updated_at?: string
+        }
+        Update: {
+          affaire_id?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string
+          echeance?: string | null
+          fait_le?: string | null
+          fait_par?: string | null
+          id?: string
+          note?: string | null
+          objet?: string
+          responsable_id?: string | null
+          resultat?: string | null
+          satisfaction?: number | null
+          type?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rappels_commerciaux_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rappels_commerciaux_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "rappels_commerciaux_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rappels_commerciaux_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rappels_commerciaux_responsable_id_fkey"
+            columns: ["responsable_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       relances_reports: {
         Row: {
           affaire_id: string
@@ -9292,6 +9543,94 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "staffing_plan"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      stockage_periodes: {
+        Row: {
+          affaire_id: string
+          annule_le: string | null
+          annule_par: string | null
+          created_at: string
+          created_by: string
+          debut: string
+          devis_id: string | null
+          emplacement: string | null
+          fin: string
+          id: string
+          motif_annulation: string | null
+          note: string | null
+          periodicite: string | null
+          surface_m2: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          annule_le?: string | null
+          annule_par?: string | null
+          created_at?: string
+          created_by: string
+          debut: string
+          devis_id?: string | null
+          emplacement?: string | null
+          fin: string
+          id?: string
+          motif_annulation?: string | null
+          note?: string | null
+          periodicite?: string | null
+          surface_m2?: number | null
+        }
+        Update: {
+          affaire_id?: string
+          annule_le?: string | null
+          annule_par?: string | null
+          created_at?: string
+          created_by?: string
+          debut?: string
+          devis_id?: string | null
+          emplacement?: string | null
+          fin?: string
+          id?: string
+          motif_annulation?: string | null
+          note?: string | null
+          periodicite?: string | null
+          surface_m2?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stockage_periodes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stockage_periodes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "stockage_periodes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stockage_periodes_devis_id_fkey"
+            columns: ["devis_id"]
+            isOneToOne: false
+            referencedRelation: "devis"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stockage_periodes_devis_id_fkey"
+            columns: ["devis_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["devis_id"]
           },
         ]
       }
@@ -10573,6 +10912,15 @@ export type Database = {
         }
         Returns: Json
       }
+      budget_client_enregistrer: {
+        Args: {
+          _affaire_id: string
+          _annonce_le?: string
+          _montant_ht: number
+          _source?: string
+        }
+        Returns: Json
+      }
       can_saisie_on_affaire: {
         Args: { _affaire_id: string; _date: string }
         Returns: boolean
@@ -10606,6 +10954,7 @@ export type Database = {
         Args: { _client_id: string; _motif: string; _pennylane_id: string }
         Returns: undefined
       }
+      clients_suivi_lire: { Args: Record<PropertyKey, never>; Returns: Json }
       compute_affaire_typologie: { Args: { num: string }; Returns: string }
       consume_mcp_rate_limit: {
         Args: { _arguments?: Json; _tool?: string }
@@ -12018,6 +12367,31 @@ export type Database = {
         Args: { _metier: number; _piece: string }
         Returns: Json
       }
+      facturation_demande_annuler: {
+        Args: { _id: string; _motif: string }
+        Returns: Json
+      }
+      facturation_demande_creer: {
+        Args: {
+          _affaire_id: string
+          _bon_commande_id?: string
+          _devis_id?: string
+          _libelle?: string
+          _nature: string
+          _note?: string
+          _periode?: string
+          _pourcentage?: number
+        }
+        Returns: Json
+      }
+      facturation_demande_facturer: {
+        Args: { _date: string; _id: string; _numero: string }
+        Returns: Json
+      }
+      facturation_suivi_lire: {
+        Args: { _etat?: string; _limit?: number; _offset?: number }
+        Returns: Json
+      }
       fournisseur_tarif_enregistrer: { Args: { _f: Json }; Returns: string }
       get_active_contrat_template_id: {
         Args: Record<PropertyKey, never>
@@ -12445,6 +12819,14 @@ export type Database = {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }
+      mcp_budget_client_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_charge_affaires_2_prete: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       mcp_charge_affaires_garde: {
         Args: { _cles: string[]; _p: Json; _tool: string }
         Returns: undefined
@@ -12526,6 +12908,22 @@ export type Database = {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }
+      mcp_facturation_demander_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_facturation_etat: {
+        Args: { _affaire_id: string; _verrou?: boolean }
+        Returns: Json
+      }
+      mcp_note_de_frais_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_opportunite_raison_perte_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
       mcp_opportunite_signer_confirme: {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
@@ -12535,6 +12933,14 @@ export type Database = {
         Args: { _cap: string; _id: string }
         Returns: undefined
       }
+      mcp_rappel_commercial_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_rappel_empreinte: {
+        Args: { _p: Json; _verrou?: boolean }
+        Returns: string
+      }
       mcp_safe_diff: { Args: { _diff: Json }; Returns: Json }
       mcp_signature_contexte: {
         Args: {
@@ -12543,6 +12949,14 @@ export type Database = {
           _dessinateur: string
           _prefix: number
         }
+        Returns: Json
+      }
+      mcp_stockage_etat: {
+        Args: { _affaire_id: string; _verrou?: boolean }
+        Returns: Json
+      }
+      mcp_stockage_periode_confirme: {
+        Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }
       mcp_terrain_ouvert: { Args: { _tool: string }; Returns: boolean }
@@ -12585,6 +12999,14 @@ export type Database = {
       objet_matches_user_metier: {
         Args: { _objet_id: string }
         Returns: boolean
+      }
+      opportunite_perte_raison_enregistrer: {
+        Args: { _affaire_id: string; _detail?: string; _raison: string }
+        Returns: Json
+      }
+      opportunites_perdues_lire: {
+        Args: { _depuis?: string; _limit?: number; _offset?: number }
+        Returns: Json
       }
       opportunites_planning_lire: {
         Args: Record<PropertyKey, never>
@@ -12780,6 +13202,49 @@ export type Database = {
         Args: { _dispos: string; _employe: string }
         Returns: undefined
       }
+      rappel_commercial_creer: {
+        Args: {
+          _affaire_id?: string
+          _client_id: string
+          _echeance?: string
+          _note?: string
+          _objet: string
+          _responsable_id?: string
+          _type: string
+        }
+        Returns: Json
+      }
+      rappel_commercial_modifier: {
+        Args: {
+          _echeance?: string
+          _id: string
+          _note?: string
+          _objet?: string
+          _responsable_id?: string
+        }
+        Returns: Json
+      }
+      rappel_commercial_terminer: {
+        Args: {
+          _id: string
+          _note?: string
+          _resultat: string
+          _satisfaction?: number
+          _suite_echeance?: string
+          _suite_objet?: string
+        }
+        Returns: Json
+      }
+      rappels_commerciaux_lire: {
+        Args: {
+          _client_id?: string
+          _etat?: string
+          _limit?: number
+          _offset?: number
+          _type?: string
+        }
+        Returns: Json
+      }
       refresh_affaire_equipe_historique: {
         Args: { _affaire_id: string }
         Returns: undefined
@@ -12947,6 +13412,24 @@ export type Database = {
           personnes: Json
         }[]
       }
+      stockage_periode_annuler: {
+        Args: { _id: string; _motif: string }
+        Returns: Json
+      }
+      stockage_periode_enregistrer: {
+        Args: {
+          _affaire_id: string
+          _debut: string
+          _devis_id?: string
+          _emplacement?: string
+          _fin: string
+          _note?: string
+          _periodicite?: string
+          _surface_m2?: number
+        }
+        Returns: Json
+      }
+      stockages_suivi_lire: { Args: Record<PropertyKey, never>; Returns: Json }
       submit_quiz_answer: {
         Args: { p_answer_index: number; p_quiz_id: string }
         Returns: Json
@@ -12964,6 +13447,7 @@ export type Database = {
           numero: string
         }[]
       }
+      suivi_jeton_admis: { Args: Record<PropertyKey, never>; Returns: boolean }
       sync_equipes_from_plan:
         | { Args: { p_plan_id: string; p_user_id?: string }; Returns: Json }
         | {
@@ -13042,6 +13526,10 @@ export type Database = {
       valider_etape: {
         Args: { _commentaire?: string; _etape_id: string }
         Returns: Json
+      }
+      voit_montants_clients: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
     }
     Enums: {

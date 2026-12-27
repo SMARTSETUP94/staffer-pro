@@ -456,4 +456,5 @@
 ## Connecteur Claude — lot « chargé d'affaires, suite » (27/12), version 2.14.0
 - [x] 7 lectures et 6 écritures confirmées, budget/perte/téléphone ajoutés aux lectures existantes ; écrans : budget et raison de perte, page « À facturer », rappels client, période de stockage et échéances.
 - [x] Propositions docs/propositions/mcp-charge-affaires-2-a-additif.sql et -2-b-a-approuver.sql (non appliquées), essayées sur base jetable.
-- [ ] En attente de l'accord de Gabin : appliquer la partie A puis la partie B, puis publier.
+- [x] 27/12 : partie A approuvée et appliquée à l'identique (0193, SHA-256 5eb03b86…) ; aucune ligne écrite.
+- [ ] En attente de l'accord de Gabin : appliquer la partie B, puis publier.
