@@ -13269,6 +13269,14 @@ export type Database = {
         Args: { _affaire_id: string; _verrou?: boolean }
         Returns: Json
       }
+      mcp_heures_analyser: { Args: { _p: Json }; Returns: Json }
+      mcp_heures_empreinte: { Args: { _lignes: Json }; Returns: string }
+      mcp_heures_enregistrer_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_heures_pretes: { Args: Record<PropertyKey, never>; Returns: boolean }
+      mcp_mes_heures: { Args: { _au: string; _du: string }; Returns: Json }
       mcp_note_de_frais_confirme: {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json

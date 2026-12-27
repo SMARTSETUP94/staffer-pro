@@ -470,6 +470,7 @@
 
 ## Connecteur Claude — lot « heures » (27/12), version 2.16.0
 - [x] Lecture mes_heures, écriture heures_enregistrer (aperçu puis confirmation), notification groupée.
-- [x] Propositions docs/propositions/mcp-heures-a-additif.sql et -b-a-approuver.sql (non appliquées), essayées sur base jetable.
-- [ ] Relecture et accord de Gabin avant d'appliquer A puis B ; publication par Gabin.
+- [x] Propositions docs/propositions/mcp-heures-a-additif.sql et -b-a-approuver.sql, essayées sur base jetable.
+- [x] Partie A appliquée le 27/12 (drizzle/migrations/0197_heures_additif.sql, identique à la proposition) : 5 fonctions nouvelles, aucune donnée touchée.
+- [ ] Partie B en attente de l'accord de Gabin (non appliquée) ; publication par Gabin.
 - [ ] Décision de Gabin : le connecteur n'est ouvert qu'aux administrateurs et commerciaux ; les chefs d'équipe ne peuvent pas encore s'en servir.
