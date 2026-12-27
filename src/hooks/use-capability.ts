@@ -5,6 +5,9 @@
  * `public.user_roles` via la fonction SQL `current_user_has_capability(_cap_key)`
  * (SECURITY DEFINER).
  *
+ * Seule exception aux rôles : l'accès au connecteur Claude donné à une
+ * personne (voir src/lib/mcp-acces.ts).
+ *
  * Stratégie : un seul appel batch `useCapabilities()` charge toutes les caps
  * accordées de l'utilisateur (jointure user_roles × role_capabilities) en
  * une requête, puis on lit en O(1) via `useCapability("planning.edit")`.
@@ -18,6 +21,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { lireCapsAccesPersonne } from "@/lib/mcp-acces";
 
 export function useCapabilitiesSet(): { data: Set<string>; isLoading: boolean } {
   const { user, loading, roles } = useAuth();
@@ -60,7 +64,8 @@ export function useCapabilitiesSet(): { data: Set<string>; isLoading: boolean } 
         return new Set<string>();
       }
 
-      return new Set((caps ?? []).map((c) => c.capability));
+      // Accès au connecteur Claude donné à la personne : s'ajoute au rôle (api.mcp, api.mcp.write seulement).
+      return new Set([...(caps ?? []).map((c) => c.capability), ...(await lireCapsAccesPersonne(supabase))]);
     },
   });
 

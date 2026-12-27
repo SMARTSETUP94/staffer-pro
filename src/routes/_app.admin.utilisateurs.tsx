@@ -43,6 +43,7 @@ import { withAuthRetry } from "@/lib/with-auth-retry";
 import { PageHeader } from "@/components/PageHeader";
 import { BulkInviteDialog } from "@/components/admin/BulkInviteDialog";
 import { UserCapsDebugModal } from "@/components/admin/UserCapsDebugModal";
+import { AccesClaudeCard } from "@/components/admin/AccesClaudeCard";
 import { format, formatDistanceToNow } from "date-fns";
 import { fr } from "date-fns/locale";
 import { roleLabel } from "@/lib/labels";
@@ -101,7 +102,7 @@ const STATUS_META: Record<
 
 function UtilisateursPage() {
   const navigate = useNavigate();
-  const { loading, user: currentUser } = useAuth();
+  const { loading, user: currentUser, roles: mesRoles } = useAuth();
   const { data: caps, isLoading: capsLoading } = useCapabilitiesSet();
   const canAdmin = caps.has("section.admin");
   const [users, setUsers] = useState<UserRow[]>([]);
@@ -575,6 +576,8 @@ function UtilisateursPage() {
           )}
         </CardContent>
       </Card>
+
+      {mesRoles.includes("admin") && !loadingUsers && <AccesClaudeCard users={filtered} />}
 
       {/* Dialog d'invitation */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>

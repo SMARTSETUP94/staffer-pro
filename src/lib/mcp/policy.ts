@@ -1,6 +1,7 @@
 import { ToolError, type CreateAppContextInput } from "@lovable.dev/mcp-js";
 import { supabaseForUser } from "./supabase";
 import { MAX_RESPONSE_BYTES, TOOL_CAPS, type ToolName } from "./config";
+import { lireCapsAccesPersonne } from "@/lib/mcp-acces";
 
 export type McpAppContext = { db: ReturnType<typeof supabaseForUser>; userId: string; clientId: string; caps: Set<string>; canWrite?: boolean; writeScopes?: Set<string>; roles?: Set<string>; heuresPretes?: boolean };
 export async function createAppContext({ auth }: CreateAppContextInput): Promise<McpAppContext> {
@@ -18,10 +19,12 @@ export async function createAppContext({ auth }: CreateAppContextInput): Promise
   if (roles.error) throw new ToolError("Droits indisponibles");
   const caps = await db.from("role_capabilities").select("capability,scope").in("role", (roles.data ?? []).map(r => r.role)).eq("granted", true);
   if (caps.error) throw new ToolError("Droits indisponibles");
+  // Accès donné à la personne (s'ajoute au rôle, jamais l'inverse) : seulement api.mcp et api.mcp.write, portée globale.
+  const personnel = await lireCapsAccesPersonne(db);
   const writeFlag = await db.rpc("is_feature_flag_enabled", { _flag_key: "mcp_v2_write" });
-  const effectiveCaps = new Set((caps.data ?? []).map(r => r.capability));
+  const effectiveCaps = new Set([...(caps.data ?? []).map(r => r.capability), ...personnel]);
   const writeCaps = ["action.create_opportunite", "action.edit_opportunite", "section.affaires", "logistique.etape.edit", "devis.rediger", "clients.update", "action.sign_opportunite"];
-  const writeScopes = new Set((caps.data ?? []).filter(r => r.scope === "all").map(r => r.capability));
+  const writeScopes = new Set([...(caps.data ?? []).filter(r => r.scope === "all").map(r => r.capability), ...personnel]);
   // « heures_enregistrer » n'est proposé que si la base est prête ; sonde absente ou en erreur : non proposé.
   let heuresPretes = false;
   if (!writeFlag.error && writeFlag.data === true && writeScopes.has("api.mcp.write")) {

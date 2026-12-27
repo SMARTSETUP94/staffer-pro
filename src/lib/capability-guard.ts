@@ -17,6 +17,7 @@
  */
 import { redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { lireCapsAccesPersonne } from "@/lib/mcp-acces";
 
 const CAP_DENIED_KEY = "lovable_cap_denied";
 const TTL_MS = 5 * 60_000;
@@ -63,7 +64,8 @@ async function loadCaps(userId: string): Promise<Set<string> | null> {
     return null;
   }
 
-  const set = new Set((caps ?? []).map((c) => c.capability));
+  // Même règle que useCapability : l'accès personnel au connecteur s'ajoute aux droits du rôle.
+  const set = new Set([...(caps ?? []).map((c) => c.capability), ...(await lireCapsAccesPersonne(supabase))]);
   cache.set(userId, { caps: set, ts: Date.now() });
   return set;
 }

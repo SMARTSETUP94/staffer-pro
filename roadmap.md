@@ -474,3 +474,10 @@
 - [x] Partie A appliquée le 27/12 (drizzle/migrations/0197_heures_additif.sql, identique à la proposition) : 5 fonctions nouvelles, aucune donnée touchée.
 - [ ] Partie B en attente de l'accord de Gabin (non appliquée) ; publication par Gabin.
 - [ ] Décision de Gabin : le connecteur n'est ouvert qu'aux administrateurs et commerciaux ; les chefs d'équipe ne peuvent pas encore s'en servir.
+
+## Connecteur Claude — lot 2.17 « accès personne par personne » (27/12)
+- [x] Propositions docs/propositions/mcp-acces-personnes-a-additif.sql et -b-a-approuver.sql, essayées sur base jetable.
+- [x] Droits personnels pris en compte (connecteur et écrans), interrupteurs dans Administration › Utilisateurs, page d'autorisation au droit réel.
+- [ ] Accord de Gabin pour appliquer A.
+- [ ] Publication par Gabin, puis accord pour appliquer B (reprise de Patrick) — dans cet ordre.
+- [ ] D'ici là, ne pas modifier les rôles de Patrick (le rôle provisoire serait retiré).

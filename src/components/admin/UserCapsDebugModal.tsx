@@ -115,7 +115,7 @@ export function UserCapsDebugModal({ open, onOpenChange, targetUserId, targetLab
                           key={c.capability}
                           variant="outline"
                           className={`gap-1 ${SCOPE_COLOR[c.scope_resolved] ?? SCOPE_COLOR.none}`}
-                          title={`scope: ${c.scope_resolved} · roles: ${(c.source_roles ?? []).join(", ")}`}
+                          title={`scope: ${c.scope_resolved} · ${c.source_roles?.length ? `roles: ${c.source_roles.join(", ")}` : "accès personnel"}`}
                         >
                           <span className="font-mono text-[10px]">{c.capability}</span>
                           <span className="text-[9px] opacity-70">{c.scope_resolved}</span>
