@@ -7,6 +7,9 @@
  * passer par ce module afin d'éviter la divergence entre surfaces.
  *
  * Voir mem://constraints/heures-saisie-source-unique pour la garde-fou.
+ *
+ * Le connecteur Claude écrit ces mêmes colonnes en base (mcp_heures_enregistrer_confirme,
+ * docs/propositions/mcp-heures-a-additif.sql) : les deux doivent évoluer ensemble (essai des colonnes).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase as defaultClient } from "@/integrations/supabase/client";

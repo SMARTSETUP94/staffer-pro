@@ -467,3 +467,9 @@
 - [x] Partie A appliquée le 27/12 (drizzle/migrations/0195_chef_projet_additif.sql, identique à la proposition) : 6 tables vides, `agents_ia_v1` éteint.
 - [x] Partie B appliquée le 27/12 avec l'accord de Gabin (drizzle/migrations/0196_chef_projet_b.sql, identique à la proposition) : 4 fonctions complétées ; `agents_ia_v1` reste éteint.
 - [ ] Publication : par Gabin.
+
+## Connecteur Claude — lot « heures » (27/12), version 2.16.0
+- [x] Lecture mes_heures, écriture heures_enregistrer (aperçu puis confirmation), notification groupée.
+- [x] Propositions docs/propositions/mcp-heures-a-additif.sql et -b-a-approuver.sql (non appliquées), essayées sur base jetable.
+- [ ] Relecture et accord de Gabin avant d'appliquer A puis B ; publication par Gabin.
+- [ ] Décision de Gabin : le connecteur n'est ouvert qu'aux administrateurs et commerciaux ; les chefs d'équipe ne peuvent pas encore s'en servir.
