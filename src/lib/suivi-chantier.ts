@@ -5,11 +5,13 @@ export const SUIVI_CARACTERES_MAX = 90_000;
 
 const MOT_MONTANT = /(^| )(prix|montant|taux|cout|tarif)/;
 const TEXTE_MONTANT = /€|(^|[^\p{L}])(eur|euros?)($|[^\p{L}])/iu;
+/** Nombre suivi de HT / TTC : un montant même sans devise. */
+const NOMBRE_HT = /\d[\s\u00a0\u202f]*(?:[km][\s\u00a0\u202f]*)?(?:h\.?t|t\.?t\.?c)(?!\p{L})/iu;
 const motsDeCle = (k: string) => k.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[^\p{L}]+/gu, " ").toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
 
 /** Première raison de refuser un contenu (montant), ou null. */
 export function contenuRefus(valeur: unknown): string | null {
-  if (typeof valeur === "string") return TEXTE_MONTANT.test(valeur) ? "texte contenant « € » ou « EUR »" : null;
+  if (typeof valeur === "string") return TEXTE_MONTANT.test(valeur) ? "texte contenant « € » ou « EUR »" : NOMBRE_HT.test(valeur) ? "nombre suivi de « HT » ou « TTC »" : null;
   if (Array.isArray(valeur)) {
     for (const v of valeur) { const r = contenuRefus(v); if (r) return r; }
     return null;

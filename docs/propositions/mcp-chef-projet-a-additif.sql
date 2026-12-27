@@ -99,7 +99,7 @@ CREATE TRIGGER chantier_suivis_historique_sans_effacement BEFORE UPDATE OR DELET
 CREATE TRIGGER chantier_suivis_historique_sans_truncate BEFORE TRUNCATE ON public.chantier_suivis_historique
   FOR EACH STATEMENT EXECUTE FUNCTION public.chantier_suivis_historique_immuable();
 
--- Refus des montants : clé commençant par prix, montant, taux, cout ou tarif (mots d'une clé composée compris), ou texte avec € / EUR / euro(s).
+-- Refus des montants : clé commençant par prix, montant, taux, cout ou tarif (mots d'une clé composée compris), texte avec € / EUR / euro(s), ou nombre suivi de HT / TTC.
 CREATE FUNCTION public.suivi_contenu_refus(_j jsonb) RETURNS text
 LANGUAGE plpgsql IMMUTABLE SET search_path TO '' AS $function$
 DECLARE k text; v jsonb; r text; t text;
@@ -120,6 +120,7 @@ BEGIN
   ELSIF jsonb_typeof(_j) = 'string' THEN
     t := _j #>> '{}';
     IF strpos(t, '€') > 0 OR t ~* '(^|[^[:alpha:]])(eur|euros?)($|[^[:alpha:]])' THEN RETURN 'texte contenant « € » ou « EUR »'; END IF;
+    IF t ~* '[0-9][\s\u00a0\u202f]*([km][\s\u00a0\u202f]*)?(h\.?t|t\.?t\.?c)($|[^[:alpha:]])' THEN RETURN 'nombre suivi de « HT » ou « TTC »'; END IF;
   END IF;
   RETURN NULL;
 END $function$;

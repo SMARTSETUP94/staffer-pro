@@ -190,13 +190,13 @@ describe("Sous-traitants : montants des notes et champs vidés", () => {
 
 describe("Suivi d'un chantier", () => {
   it("un montant est refusé avant tout aperçu", async () => {
-    for (const contenu of [{ prix: 1 }, { montantHT: 1 }, { lignes: [{ coût: 2 }] }, { note: "300 €" }, { note: "300EUR" }]) {
+    for (const contenu of [{ prix: 1 }, { montantHT: 1 }, { lignes: [{ coût: 2 }] }, { note: "300 €" }, { note: "300EUR" }, { note: "Forfait 900 HT" }, { note: "900ttc" }]) {
       expect(contenuRefus(contenu), JSON.stringify(contenu)).not.toBeNull();
       const { ctx, db } = contexte({ affaires: { data: AFF, error: null } });
       expect(corps(await runChefProjet(ctx, "chantier_suivi_enregistrer", { affaire_id: AFF.id, sujet: "achats", contenu, revision_attendue: 0, mode: "conversation" })).error).toMatch(/Aucun montant/);
       expect(db.rpc).not.toHaveBeenCalledWith("mcp_write_preview", expect.anything());
     }
-    expect(contenuRefus({ fournisseur: "Europe Bois", pieces: ["moteur", "bateaux"], quantite: 12 })).toBeNull();
+    expect(contenuRefus({ fournisseur: "Europe Bois", pieces: ["moteur", "bateaux"], quantite: 12, note: "Ligne HT à 8 h, tél. 06 12 34 56 78, 3 htm" })).toBeNull();
   });
   it("révision dépassée : refus « modifié entre-temps », rien de préparé", async () => {
     const { ctx, db } = contexte({ affaires: { data: AFF, error: null } }, { chantier_suivi_etat: { data: { revision: 4, contenu: {} }, error: null } });
@@ -229,13 +229,14 @@ describe("Collègues IA", () => {
   it("aucun montant dans un travail : refus au dépôt (titre, résumé, contenu, actions) et sur le motif", async () => {
     const depot = { agent: "assistante", tache: "preparer", titre: "t", resume: "r", contenu: {}, mode: "conversation" };
     const rpcs = { travail_ia_depot_etat: { data: { actifs: true, nom: "x", statut: "en_service", niveau: 1, plafond: 20, deposes_aujourdhui: 0 }, error: null } };
-    for (const extra of [{ titre: "300 €" }, { resume: "300 EUR" }, { contenu: { prix: 1 } }, { actions: [{ outil: "facturation_demander", arguments: { montant_ht: 10 } }] }]) {
+    for (const extra of [{ titre: "300 €" }, { resume: "300 EUR" }, { resume: "Forfait 900 HT" }, { contenu: { prix: 1 } }, { actions: [{ outil: "facturation_demander", arguments: { montant_ht: 10 } }] }]) {
       const { ctx, db } = contexte({}, rpcs);
       expect(corps(await runCollegues(ctx, "travail_ia_deposer", { ...depot, ...extra })).error, JSON.stringify(extra)).toMatch(/Aucun montant dans un travail IA/);
       expect(db.rpc).not.toHaveBeenCalledWith("mcp_write_preview", expect.anything());
     }
     const { ctx, db } = contexte({ agents_ia_travaux: { data: { id: P, affaire_id: null, titre: "t", resume: "r", actions: [], statut: "a_valider", expire_le: "2999-01-01" }, error: null } });
     expect(corps(await runCollegues(ctx, "travail_ia_decider", { travail_id: P, decision: "refuse", motif: "900 € de trop", mode: "conversation" })).error).toMatch(/Aucun montant dans un travail IA/);
+    expect(corps(await runCollegues(ctx, "travail_ia_decider", { travail_id: P, decision: "refuse", motif: "900 HT de trop", mode: "conversation" })).error).toMatch(/Aucun montant dans un travail IA/);
     expect(db.rpc).not.toHaveBeenCalledWith("mcp_write_preview", expect.anything());
   });
   it("le journal des réglages se lit en clair", () => {

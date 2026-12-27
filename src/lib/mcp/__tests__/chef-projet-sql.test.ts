@@ -282,9 +282,9 @@ describe("Suivi partagé d'un chantier", () => {
     expect(await echecBase("DELETE FROM chantier_suivis_historique")).toMatch(/ajout seulement/);
   });
   it("aucun montant : clés et textes refusés, mots voisins acceptés", async () => {
-    for (const contenu of [{ prix: 1 }, { montantHT: 1 }, { lignes: [{ coût_unitaire: 2 }] }, { total_tarifs: 3 }, { Taux: 1 }, { note: "environ 300 €" }, { note: "300EUR" }, { liste: ["quinze euros"] }, { "1 200 €": true }])
+    for (const contenu of [{ prix: 1 }, { montantHT: 1 }, { lignes: [{ coût_unitaire: 2 }] }, { total_tarifs: 3 }, { Taux: 1 }, { note: "environ 300 €" }, { note: "300EUR" }, { liste: ["quinze euros"] }, { "1 200 €": true }, { note: "Forfait 900 HT" }, { note: "1.250,00 ttc" }, { note: "2\u00a0k H.T." }])
       expect((await suivi("achats", contenu, 0)).error, JSON.stringify(contenu)).toMatch(/Aucun montant dans le suivi/);
-    expect(await suivi("achats", { fournisseur: "Europe Bois", pieces: ["moteur", "bateaux"], quantite: 12 }, 0)).toMatchObject({ revision: 1 });
+    expect(await suivi("achats", { fournisseur: "Europe Bois", pieces: ["moteur", "bateaux"], quantite: 12, note: "Ligne HT à 8 h, tél. 06 12 34 56 78, 3 htm" }, 0)).toMatchObject({ revision: 1 });
     expect(await nb("chantier_suivis")).toBe(1);
   });
   it("chef de projet de l'affaire : oui ; autre commercial : non ; atelier : non ; pas d'écriture directe", async () => {
@@ -424,13 +424,15 @@ describe("Collègues IA : dépôt et décision", () => {
   });
   it("aucun montant dans un travail : titre, résumé, contenu, arguments des actions et motif", async () => {
     await agent("assistante_chantier", 1, 20); await allumer();
-    for (const extra of [{ titre: "Relance 1 200 €" }, { resume: "Environ 450 EUR" }, { contenu: { montant: 3 } }, { contenu: { texte: "35€/h" } },
+    for (const extra of [{ titre: "Relance 1 200 €" }, { resume: "Environ 450 EUR" }, { titre: "Forfait 900 HT" }, { contenu: { lignes: [{ texte: "900 TTC" }] } },
+      { actions: [{ outil: "ajouter_note_chantier", arguments: { texte: "Forfait 900 HT" } }] }, { contenu: { montant: 3 } }, { contenu: { texte: "35€/h" } },
       { actions: [{ outil: "budget_client_enregistrer", arguments: { montant_ht: 1200 } }] }, { actions: [{ outil: "x_note", arguments: {} }, { outil: "ajouter_note_chantier", arguments: { texte: "300 euros" } }] }])
       expect((await deposer(extra)).error, JSON.stringify(extra)).toMatch(/Aucun montant dans un travail IA/);
     expect(await nb("agents_ia_travaux")).toBe(0);
     const d = await deposer();
     expect((await decider(d.travail_id, "refuse", { motif: "Trop cher : 900 €" })).error).toMatch(/Aucun montant dans un travail IA/);
     expect((await decider(d.travail_id, "accepte", { motif: "Vu pour 900 EUR" })).error).toMatch(/Aucun montant dans un travail IA/);
+    expect((await decider(d.travail_id, "refuse", { motif: "Forfait 900 HT trop élevé" })).error).toMatch(/Aucun montant dans un travail IA/);
     expect(await value<string>("SELECT statut result FROM agents_ia_travaux WHERE id=$1", [d.travail_id])).toBe("a_valider");
   });
   it("un compte d'agent dépose pour lui seul et ne décide jamais", async () => {
