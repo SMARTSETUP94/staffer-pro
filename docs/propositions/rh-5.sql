@@ -1,0 +1,3 @@
+-- RH, partie 5 : les contrats signés ailleurs se rangent dans le dossier « rh/ » du rangement privé des contrats. Lecture et dépôt : RH et administrateurs. Ni remplacement ni suppression.
+CREATE POLICY rh_contrats_fichiers_lire ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'contrats-intermittents' AND (storage.foldername(name))[1] = 'rh' AND public.heures_int_total() AND auth.jwt()->>'client_id' IS NULL);
+CREATE POLICY rh_contrats_fichiers_deposer ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'contrats-intermittents' AND (storage.foldername(name))[1] = 'rh' AND public.heures_int_total() AND auth.jwt()->>'client_id' IS NULL);
