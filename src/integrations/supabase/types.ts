@@ -12960,6 +12960,7 @@ export type Database = {
       archive_affaire: { Args: { _affaire_id: string }; Returns: undefined }
       atelier_bilan_lire: { Args: Record<PropertyKey, never>; Returns: Json }
       atelier_compte: { Args: Record<PropertyKey, never>; Returns: number }
+      atelier_empreinte: { Args: { _actions: Json }; Returns: string }
       atelier_enregistrer: {
         Args: { _actions: Json; _essai?: boolean }
         Returns: Json
@@ -15382,6 +15383,20 @@ export type Database = {
         Returns: undefined
       }
       mcp_assert_write: { Args: { _tool: string }; Returns: string }
+      mcp_atelier_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_atelier_lire: {
+        Args: {
+          _affaire?: string
+          _date?: string
+          _metier?: number
+          _vue: string
+        }
+        Returns: Json
+      }
+      mcp_atelier_pret: { Args: Record<PropertyKey, never>; Returns: boolean }
       mcp_bon_de_commande_confirme: {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json

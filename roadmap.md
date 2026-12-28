@@ -6,6 +6,9 @@
 - [ ] À essayer par Gabin après publication : cocher, donner du travail, « Raconter mon tour » (aucune écriture faite sur la vraie base).
 - [ ] À confirmer : un chef qui est aussi chef de projet d'un chantier peut y cocher le métier d'un autre chef.
 - [ ] Essais navigateur du menu adaptés, non lancés (comptes d'essai nécessaires).
+- [x] Connecteur Claude 2.19.0 : lecture de l'atelier (migration 0206, envoi 7). À publier par Gabin.
+- [ ] Partie B à approuver (docs/propositions/atelier-b-a-approuver.sql) : écriture par Claude et journal IA.
+- [ ] Avec la partie B : autoriser le distributeur du connecteur (`GRANT EXECUTE ON FUNCTION public.mcp_atelier_confirme(uuid, jsonb) TO mcp_business_rls;`), sinon toute confirmation est refusée.
 
 ## RH : contrats, signatures, paie (lot 2.19)
 - [x] Base : migrations 0203 et 0204 (envoi 9) appliquées et relues ; identique aux cinq fichiers rh-1 à rh-5 corrigés (cc7beab7…), vérifié sur banc. Écrans, menu, redirections, documentation.

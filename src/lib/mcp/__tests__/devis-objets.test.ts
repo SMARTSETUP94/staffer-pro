@@ -61,6 +61,6 @@ describe("devis_objets_rechercher (connecteur)", () => {
     expect(outil.annotations.readOnlyHint).toBe(true);
     expect(outil.description).toMatch(/Aucun prix, taux, coût ni montant/);
     expect(s.instructions).toContain("devis_objets_rechercher");
-    expect(s.version).toBe("2.18.0");
+    expect(s.version).toBe("2.19.0");
   });
 });

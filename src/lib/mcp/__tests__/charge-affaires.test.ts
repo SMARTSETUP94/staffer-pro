@@ -97,9 +97,9 @@ describe("chargé d'affaires : schémas et droits", () => {
     const seul = banc({ caps: ["api.mcp.write", "devis.rediger"] }).ctx;
     expect(NOMS.filter(n => chargeAffairesEnabled(seul, n))).toEqual(["devis_finaliser", "devis_marquer_envoye", "bon_de_commande_enregistrer"]);
   });
-  it("serveur : version 2.18.0, huit outils décrits, règle générale dans les consignes", () => {
+  it("serveur : version 2.19.0, huit outils décrits, règle générale dans les consignes", () => {
     const s = server as any;
-    expect(s.version).toBe("2.18.0");
+    expect(s.version).toBe("2.19.0");
     const noms = s.tools.map((t: any) => t.name);
     for (const n of [...NOMS, "fiche_client", "devis_controles"]) expect(noms).toContain(n);
     for (const t of s.tools.filter((t: any) => NOMS.includes(t.name))) {

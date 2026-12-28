@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.18.0",
+      "version": "2.19.0",
       "title": "Project Shift"
     },
     "tools": [
@@ -6804,6 +6804,564 @@
             "mode",
             "jour",
             "lignes"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null,
+        "conditional": true
+      },
+      {
+        "name": "atelier",
+        "title": "L'atelier",
+        "description": "Lire l'atelier : ce qui part et ce qui reste à faire par métier, qui travaille où, ce qui bloque, les matières demandées ou en route, les machines, les pièces d'un chantier avec leur état. Les droits sont ceux de Staffing. Aucun prix ni taux ; une absence est indiquée sans raison.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "vue": {
+              "type": "string",
+              "enum": [
+                "jour",
+                "pieces",
+                "matieres",
+                "semaine",
+                "libres",
+                "machines",
+                "bilan",
+                "compte"
+              ],
+              "description": "jour : chantiers, équipe, blocages, matières, machines ; pieces : les pièces d'un chantier (affaire_id) ; matieres ; semaine : qui est où et ce qui reste à faire (date = lundi) ; libres : qui peut venir (metier_id, date) ; machines : machines, tours de sécurité, accueils ; bilan : temps du devis et reprises ; compte : combien de choses pressent."
+            },
+            "date": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "Par défaut aujourd'hui (heure de Paris)."
+            },
+            "affaire_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "metier_id": {
+              "type": "number",
+              "enum": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                9
+              ],
+              "description": "1 menuiserie, 2 métallerie, 3 peinture, 4 numérique, 5 tapisserie, 9 impression UV"
+            }
+          },
+          "required": [
+            "vue"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "atelier_enregistrer",
+        "title": "Noter un geste d'atelier",
+        "description": "De 1 à 80 gestes d'atelier, tout ou rien : donner ou retirer du travail, cocher ou rouvrir une pièce, signaler un blocage ou un manque et y répondre, commander, recevoir, demander un renfort, lancer, ranger ou clore un chantier, poser une période, noter un contrôle, une reprise, l'état d'une machine, prévenir le projet, dire si le temps du devis était juste. Lire d'abord avec atelier. Uniquement quand la personne le demande dans la conversation. Premier appel : aperçu joué à blanc avec la phrase de chaque geste, les alertes et confirmation_id ; après son accord, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Un chef ne coche que son métier. Une réponse de contrôle n'est jamais devinée. mode obligatoire : autonomie est toujours refusé.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "conversation",
+                "autonomie"
+              ],
+              "description": "Obligatoire. « conversation » = l'utilisateur vient de demander ce geste précis dans la conversation. « autonomie » (tâche planifiée, initiative, consigne donnée à l'avance) est toujours refusé."
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "geste": {
+                    "type": "string",
+                    "enum": [
+                      "travail",
+                      "retirer",
+                      "fini",
+                      "rouvrir",
+                      "bloque",
+                      "repondre",
+                      "manque",
+                      "commande",
+                      "recu",
+                      "matiere_annuler",
+                      "renfort",
+                      "renfort_regler",
+                      "lancer",
+                      "clore",
+                      "reprendre",
+                      "ranger",
+                      "note",
+                      "priorite",
+                      "periode",
+                      "pieces_du_devis",
+                      "controle",
+                      "reprise",
+                      "machine",
+                      "entretien",
+                      "prevenir",
+                      "temps"
+                    ]
+                  },
+                  "affaire_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "piece_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/affaire_id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pieces": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/properties/actions/items/properties/affaire_id/anyOf/0"
+                    },
+                    "minItems": 1,
+                    "maxItems": 400
+                  },
+                  "metier_id": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          1,
+                          2,
+                          3,
+                          4,
+                          5,
+                          9
+                        ],
+                        "description": "1 menuiserie, 2 métallerie, 3 peinture, 4 numérique, 5 tapisserie, 9 impression UV"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "1 menuiserie, 2 métallerie, 3 peinture, 4 numérique, 5 tapisserie, 9 impression UV"
+                  },
+                  "id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/affaire_id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Signalement, matière, renfort ou machine visés."
+                  },
+                  "personnes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "#/properties/actions/items/properties/affaire_id/anyOf/0"
+                        },
+                        "origine": {
+                          "type": "string",
+                          "enum": [
+                            "employe",
+                            "dispos"
+                          ],
+                          "default": "employe"
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 40
+                  },
+                  "jours": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            "minItems": 1,
+                            "maxItems": 70
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 60
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "travail, retirer : la liste des dates ; prevenir (retard) : un nombre de jours."
+                  },
+                  "remplacer": {
+                    "type": "boolean",
+                    "description": "travail : remplace ce qui était prévu à l'atelier ces jours-là."
+                  },
+                  "du": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/jours/anyOf/0/anyOf/0/items"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "au": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/jours/anyOf/0/anyOf/0/items"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pour_le": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/jours/anyOf/0/anyOf/0/items"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "promis_le": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/jours/anyOf/0/anyOf/0/items"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "retour_le": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/jours/anyOf/0/anyOf/0/items"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "le": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/jours/anyOf/0/anyOf/0/items"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "texte": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "quantite": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "fournisseur": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "place": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "zone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "motif": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "bloque : plan_manquant_illisible, cote_a_verifier, matiere_manquante ou piece_a_refaire ; rouvrir : la raison, en clair."
+                  },
+                  "etat": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "complet",
+                          "partiel",
+                          "abime",
+                          "marche",
+                          "surveiller",
+                          "arret"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "statut": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "trouve",
+                          "annule"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "quoi": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "retard",
+                          "question",
+                          "date"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decision": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "refaire",
+                          "reparer"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cause": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "casse",
+                          "plan",
+                          "debit",
+                          "matiere",
+                          "finition",
+                          "transport",
+                          "client",
+                          "autre"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "heures": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 400
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "avis": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "juste",
+                          "court",
+                          "long"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "nombre": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bloque": {
+                    "type": "boolean"
+                  },
+                  "valeur": {
+                    "type": "boolean"
+                  },
+                  "annuler": {
+                    "type": "boolean"
+                  },
+                  "genre": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "depart",
+                          "revue",
+                          "ronde"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "texte": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "etat": {
+                          "type": "string",
+                          "enum": [
+                            "bon",
+                            "a_reprendre",
+                            "sans_objet"
+                          ]
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      },
+                      "required": [
+                        "texte",
+                        "etat"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 40,
+                    "description": "controle : la réponse de la personne à chaque point, jamais devinée."
+                  }
+                },
+                "required": [
+                  "geste"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 80
+            },
+            "confirmation_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Omettre pour obtenir l’aperçu ; renvoyer les mêmes arguments avec cet identifiant après accord humain, sous 10 minutes."
+            }
+          },
+          "required": [
+            "mode",
+            "actions"
           ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"

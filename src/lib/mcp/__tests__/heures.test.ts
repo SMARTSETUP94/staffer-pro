@@ -23,9 +23,9 @@ const ID = "11111111-1111-4111-8111-111111111111";
 const equipe = z.object(heuresEquipeEnregistrerSchema).strict();
 const moi = z.object(heuresMoiEnvoyerSchema).strict();
 
-describe("Serveur MCP 2.18.0 : heures", () => {
+describe("Serveur MCP 2.19.0 : heures", () => {
   it("lecture et deux écritures, l'ancien outil retiré, la consigne", () => {
-    expect(s.version).toBe("2.18.0");
+    expect(s.version).toBe("2.19.0");
     for (const n of [
       "mes_heures",
       "heures_affaire",
