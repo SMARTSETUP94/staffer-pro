@@ -59,6 +59,7 @@ import { Route as AppMesMissionsRouteImport } from './routes/_app.mes-missions'
 import { Route as AppMesNotesDeFraisRouteImport } from './routes/_app.mes-notes-de-frais'
 import { Route as AppMesPropositionsRouteImport } from './routes/_app.mes-propositions'
 import { Route as AppMesSwapsRouteImport } from './routes/_app.mes-swaps'
+import { Route as AppMonAtelierRouteImport } from './routes/_app.mon-atelier'
 import { Route as AppMonEquipeTypeRouteImport } from './routes/_app.mon-equipe-type'
 import { Route as AppNotificationsRouteImport } from './routes/_app.notifications'
 import { Route as AppNouvelleDemandeLogistiqueRouteImport } from './routes/_app.nouvelle-demande-logistique'
@@ -418,6 +419,11 @@ const AppMesPropositionsRoute = AppMesPropositionsRouteImport.update({
 const AppMesSwapsRoute = AppMesSwapsRouteImport.update({
   id: '/mes-swaps',
   path: '/mes-swaps',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMonAtelierRoute = AppMonAtelierRouteImport.update({
+  id: '/mon-atelier',
+  path: '/mon-atelier',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMonEquipeTypeRoute = AppMonEquipeTypeRouteImport.update({
@@ -1062,6 +1068,7 @@ export interface FileRoutesByFullPath {
   '/mes-notes-de-frais': typeof AppMesNotesDeFraisRoute
   '/mes-propositions': typeof AppMesPropositionsRoute
   '/mes-swaps': typeof AppMesSwapsRoute
+  '/mon-atelier': typeof AppMonAtelierRoute
   '/mon-equipe-type': typeof AppMonEquipeTypeRoute
   '/notifications': typeof AppNotificationsRoute
   '/nouvelle-demande-logistique': typeof AppNouvelleDemandeLogistiqueRoute
@@ -1220,6 +1227,7 @@ export interface FileRoutesByTo {
   '/mes-notes-de-frais': typeof AppMesNotesDeFraisRoute
   '/mes-propositions': typeof AppMesPropositionsRoute
   '/mes-swaps': typeof AppMesSwapsRoute
+  '/mon-atelier': typeof AppMonAtelierRoute
   '/mon-equipe-type': typeof AppMonEquipeTypeRoute
   '/notifications': typeof AppNotificationsRoute
   '/nouvelle-demande-logistique': typeof AppNouvelleDemandeLogistiqueRoute
@@ -1380,6 +1388,7 @@ export interface FileRoutesById {
   '/_app/mes-notes-de-frais': typeof AppMesNotesDeFraisRoute
   '/_app/mes-propositions': typeof AppMesPropositionsRoute
   '/_app/mes-swaps': typeof AppMesSwapsRoute
+  '/_app/mon-atelier': typeof AppMonAtelierRoute
   '/_app/mon-equipe-type': typeof AppMonEquipeTypeRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/nouvelle-demande-logistique': typeof AppNouvelleDemandeLogistiqueRoute
@@ -1543,6 +1552,7 @@ export interface FileRouteTypes {
     | '/mes-notes-de-frais'
     | '/mes-propositions'
     | '/mes-swaps'
+    | '/mon-atelier'
     | '/mon-equipe-type'
     | '/notifications'
     | '/nouvelle-demande-logistique'
@@ -1701,6 +1711,7 @@ export interface FileRouteTypes {
     | '/mes-notes-de-frais'
     | '/mes-propositions'
     | '/mes-swaps'
+    | '/mon-atelier'
     | '/mon-equipe-type'
     | '/notifications'
     | '/nouvelle-demande-logistique'
@@ -1860,6 +1871,7 @@ export interface FileRouteTypes {
     | '/_app/mes-notes-de-frais'
     | '/_app/mes-propositions'
     | '/_app/mes-swaps'
+    | '/_app/mon-atelier'
     | '/_app/mon-equipe-type'
     | '/_app/notifications'
     | '/_app/nouvelle-demande-logistique'
@@ -2347,6 +2359,13 @@ declare module '@tanstack/react-router' {
       path: '/mes-swaps'
       fullPath: '/mes-swaps'
       preLoaderRoute: typeof AppMesSwapsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/mon-atelier': {
+      id: '/_app/mon-atelier'
+      path: '/mon-atelier'
+      fullPath: '/mon-atelier'
+      preLoaderRoute: typeof AppMonAtelierRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/mon-equipe-type': {
@@ -3273,6 +3292,7 @@ interface AppRouteChildren {
   AppMesNotesDeFraisRoute: typeof AppMesNotesDeFraisRoute
   AppMesPropositionsRoute: typeof AppMesPropositionsRoute
   AppMesSwapsRoute: typeof AppMesSwapsRoute
+  AppMonAtelierRoute: typeof AppMonAtelierRoute
   AppMonEquipeTypeRoute: typeof AppMonEquipeTypeRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppNouvelleDemandeLogistiqueRoute: typeof AppNouvelleDemandeLogistiqueRoute
@@ -3385,6 +3405,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMesNotesDeFraisRoute: AppMesNotesDeFraisRoute,
   AppMesPropositionsRoute: AppMesPropositionsRoute,
   AppMesSwapsRoute: AppMesSwapsRoute,
+  AppMonAtelierRoute: AppMonAtelierRoute,
   AppMonEquipeTypeRoute: AppMonEquipeTypeRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppNouvelleDemandeLogistiqueRoute: AppNouvelleDemandeLogistiqueRoute,

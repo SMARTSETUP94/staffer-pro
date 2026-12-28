@@ -29,7 +29,7 @@ export function Aujourdhui({ jour, choix, aller, onJour }: { jour: string | null
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <NavigationJour libelle={j.jour === j.aujourdhui ? `Aujourd'hui, ${jourLong(j.jour)}` : jourLong(j.jour)} precedent="Jour précédent" suivant="Jour suivant" onAvant={() => onJour(ajouterJours(j.jour, -1))} onApres={() => onJour(ajouterJours(j.jour, 1))} />
-        <div className="flex w-full gap-2 sm:w-auto">{j.jour !== j.aujourdhui && <Button variant="outline" className="h-12 flex-1" onClick={() => onJour(null)}>Aujourd'hui</Button>}<Button variant="outline" className="h-12 flex-1" onClick={() => setPoint(true)}><MessageSquareText aria-hidden="true" />Point du matin</Button>{j.moi.staffer && <Button className="h-12 flex-1" onClick={() => setTour(true)}><Mic aria-hidden="true" />Raconter mon tour</Button>}</div>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">{j.jour !== j.aujourdhui && <Button variant="outline" className="h-12 flex-1" onClick={() => onJour(null)}>Aujourd'hui</Button>}<Button variant="outline" className="h-12 flex-1" onClick={() => setPoint(true)}><MessageSquareText aria-hidden="true" />Point du matin</Button>{j.moi.staffer && <Button className="h-12 flex-1" onClick={() => setTour(true)}><Mic aria-hidden="true" />Raconter mon tour</Button>}</div>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="space-y-4">

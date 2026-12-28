@@ -14,6 +14,7 @@ import {
   Clock,
   Truck,
   FileQuestion,
+  Hammer,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -26,6 +27,7 @@ import {
 } from "@/components/ui/command";
 import { supabase } from "@/integrations/supabase/client";
 import { usePreview } from "@/lib/preview-context";
+import { useAuth } from "@/lib/auth-context";
 import { useModuleHeures } from "@/hooks/use-module-heures";
 
 interface SearchAffaire {
@@ -39,13 +41,19 @@ interface SearchEmploye {
   nom: string;
 }
 
+const ROLES_ATELIER: readonly string[] = ["admin", "chef_chantier", "atelier_chef", "bureau_etude", "commercial", "logistique"];
+const isAdminOuChef = (role: string) => role === "admin" || role === "chef_chantier";
+
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [affaires, setAffaires] = useState<SearchAffaire[]>([]);
   const [employes, setEmployes] = useState<SearchEmploye[]>([]);
   const navigate = useNavigate();
-  const { effectiveRole } = usePreview();
+  const { effectiveRole, isEmployePreview } = usePreview();
+  const { roles } = useAuth();
+  // Le rôle effectif ne distingue que admin, chef et employé : les autres se lisent sur le compte.
+  const voitAtelier = !isEmployePreview && (isAdminOuChef(effectiveRole) || roles.some((r) => ROLES_ATELIER.includes(r)));
   const isAdminOrChef = effectiveRole === "admin" || effectiveRole === "chef_chantier";
   const { ouvert: moduleHeures } = useModuleHeures();
 
@@ -90,8 +98,10 @@ export function CommandPalette() {
   }, [query, open, isAdminOrChef]);
 
   const navItems = useMemo(() => {
+    const atelier = voitAtelier ? [{ label: "Mon atelier", to: "/mon-atelier", icon: Hammer }] : [];
     if (effectiveRole === "employe") {
       return [
+        ...atelier,
         { label: "Mes heures", to: "/mes-heures", icon: Clock },
         // L4d : pas de route /profil dédiée — cf. mem://debts/profil-route-manquante
         { label: "Mon profil", to: "/", icon: Users },
@@ -99,6 +109,7 @@ export function CommandPalette() {
     }
     return [
       { label: "Tableau de bord", to: "/", icon: LayoutDashboard },
+      ...atelier,
       { label: "Planning", to: "/planning", icon: Calendar },
       { label: "Chantiers", to: "/affaires", icon: Building2 },
       { label: "Employés", to: "/employes", icon: Users },
@@ -118,7 +129,7 @@ export function CommandPalette() {
         ? [{ label: "Paramètres utilisateurs", to: "/admin/utilisateurs", icon: Settings }]
         : []),
     ];
-  }, [effectiveRole, moduleHeures]);
+  }, [effectiveRole, moduleHeures, voitAtelier]);
 
   const go = (to: string) => {
     setOpen(false);

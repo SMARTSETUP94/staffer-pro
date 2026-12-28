@@ -15,4 +15,5 @@ test("Atelier métier voit Fabrication, pas Pilotage/RH/Admin/Opportunités", as
   await expect(page.getByRole("link", { name: /^RH/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Feature flags/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Utilisateurs/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Mon atelier" })).toHaveCount(0);
 });

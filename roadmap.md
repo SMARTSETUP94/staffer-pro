@@ -1,9 +1,11 @@
 # Roadmap
 
-## Mon atelier (lot 2.20) — en cours
-- [x] Envois 1 et 2 : base appliquée (migration 0205, ajouts seulement), relue, essais sur banc.
-- [ ] Envois 3 à 6 attendus de Gabin ; l'envoi 6 branche la page (les notifications y renvoient déjà).
-- [ ] Jamais essayé avec un compte connecté sur la vraie base.
+## Mon atelier (lot 2.20) — écrans branchés
+- [x] Base (migration 0205, ajouts seulement), écrans des envois 3 à 6, menu, pastille, palette, essais, documentation ; vus à 360, 390 et 1 366 px et ouverts sur la vraie base en lecture seule.
+- [ ] À publier par Gabin.
+- [ ] À essayer par Gabin après publication : cocher, donner du travail, « Raconter mon tour » (aucune écriture faite sur la vraie base).
+- [ ] À confirmer : un chef qui est aussi chef de projet d'un chantier peut y cocher le métier d'un autre chef.
+- [ ] Essais navigateur du menu adaptés, non lancés (comptes d'essai nécessaires).
 
 ## RH : contrats, signatures, paie (lot 2.19)
 - [x] Base : migrations 0203 et 0204 (envoi 9) appliquées et relues ; identique aux cinq fichiers rh-1 à rh-5 corrigés (cc7beab7…), vérifié sur banc. Écrans, menu, redirections, documentation.

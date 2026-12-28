@@ -12,4 +12,5 @@ test("Chef voit Production + Équipes, pas Admin", async ({ page }) => {
   // Admin items invisibles
   await expect(page.getByRole("link", { name: /Feature flags/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Permissions/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Mon atelier" }).first()).toBeVisible();
 });

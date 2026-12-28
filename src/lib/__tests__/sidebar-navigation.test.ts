@@ -38,7 +38,7 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
       const previous = new Set(["/", ...capabilities.flatMap(cap => before[cap] ?? [])]);
       if (!quoteRoles.has(role)) previous.delete("/devis-staffing");
       const current = visibleSidebarSections(new Set(capabilities), quoteRoles.has(role), [role]).flatMap(s => s.items.map(i => i.url));
-      expect(current.filter(url => !previous.has(url))).toEqual([...(quoteRoles.has(role) ? ["/facturation"] : []), ...(["admin", "commercial", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/ecrans-atelier"] : []), ...(["admin", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/apercu-ecrans"] : []), ...(role === "admin" ? ["/parametres/comptes-ecran", "/parametres/lieux", "/parametres/import-personnel", "/parametres/charges-patronales", "/parametres/collegues-ia"] : [])]);
+      expect(current.filter(url => !previous.has(url))).toEqual([...(quoteRoles.has(role) ? ["/facturation"] : []), ...(capabilities.includes("section.affaires") ? ["/mon-atelier"] : []), ...(["admin", "commercial", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/ecrans-atelier"] : []), ...(["admin", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/apercu-ecrans"] : []), ...(role === "admin" ? ["/parametres/comptes-ecran", "/parametres/lieux", "/parametres/import-personnel", "/parametres/charges-patronales", "/parametres/collegues-ia"] : [])]);
       expect(current).not.toContain("/liste-chantiers");
       expect(current).not.toContain("/jalonnements");
       expect(current).toContain("/demandes-logistique");
@@ -70,9 +70,18 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
   });
   it("l'aperçu des écrans suit Écrans atelier dans Plannings, sans le rôle commercial", () => {
     const urls = (role: string) => visibleSidebarSections(new Set(["section.affaires"]), false, [role]).find(s => s.label === "Plannings")?.items.map(i => i.url) ?? [];
-    expect(urls("admin").slice(0, 2)).toEqual(["/ecrans-atelier", "/apercu-ecrans"]);
+    expect(urls("admin").slice(0, 3)).toEqual(["/mon-atelier", "/ecrans-atelier", "/apercu-ecrans"]);
     expect(urls("commercial")).not.toContain("/apercu-ecrans");
     expect(urls("logistique")).not.toContain("/apercu-ecrans");
+  });
+  it("« Mon atelier » : en tête des Plannings, jamais pour une tablette ou un compte métier seul", () => {
+    const urls = (roles: string[], caps = ["section.affaires"]) => visibleSidebarSections(new Set(caps), false, roles).find(s => s.label === "Plannings")?.items.map(i => i.url) ?? [];
+    expect(urls(["atelier_chef"])[0]).toBe("/mon-atelier");
+    expect(urls(["ecran_atelier"])).not.toContain("/mon-atelier");
+    expect(urls(["atelier_metier"])).not.toContain("/mon-atelier");
+    expect(urls(["ecran_atelier", "atelier_metier"])).not.toContain("/mon-atelier");
+    expect(urls(["atelier_metier", "atelier_chef"])).toContain("/mon-atelier");
+    expect(urls(["chef_chantier"], [])).not.toContain("/mon-atelier");
   });
   it("ne montre pas les contrats sans leur capacité", () => {
     const sections = visibleSidebarSections(new Set(["section.equipes"]), false, ["chef_chantier"]);

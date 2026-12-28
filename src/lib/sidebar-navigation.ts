@@ -1,4 +1,4 @@
-import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, type LucideIcon } from "lucide-react";
+import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, Hammer, type LucideIcon } from "lucide-react";
 
 import { apercuAutorise } from "@/lib/fabrication/apercu";
 
@@ -19,6 +19,7 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Documents par affaire", url: "/documents-affaires", icon: FileText, cap: "section.affaires" },
   ] },
   { label: "Plannings", items: [
+    { title: "Mon atelier", url: "/mon-atelier", icon: Hammer, cap: "section.affaires" },
     { title: "Écrans atelier", url: "/ecrans-atelier", icon: Monitor, cap: "section.affaires" },
     { title: "Aperçu des écrans", url: "/apercu-ecrans", icon: MonitorPlay, cap: "section.affaires" },
     { title: "Planning atelier", url: "/planning-atelier", icon: GanttChart, cap: "section.affaires" },
@@ -63,6 +64,8 @@ export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean
     && (item.url !== "/apercu-ecrans" || apercuAutorise(roles))
     // Qui a la page RH prépare les contrats lui-même.
     && (item.url !== "/contrats-demandes" || !caps.has("section.contrats_rh"))
+    // La journée du chef d'atelier : rien pour une tablette ou un compte métier seul.
+    && (item.url !== "/mon-atelier" || !roles.length || roles.some(role => role !== "ecran_atelier" && role !== "atelier_metier"))
     // Montants : jamais pour un compte d'atelier seul.
     && (item.url !== "/facturation" || !roles.length || roles.some(role => !["atelier_chef", "atelier_metier", "ecran_atelier"].includes(role)))
     && (item.url !== "/ecrans-atelier" || (!roles.includes("ecran_atelier") && !roles.includes("atelier_metier") && roles.some(role => ["admin", "bureau_etude", "commercial", "chef_chantier", "atelier_chef"].includes(role))))
