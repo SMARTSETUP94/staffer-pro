@@ -7,7 +7,6 @@ ALTER TABLE public.employes ADD COLUMN IF NOT EXISTS est_cadre boolean NOT NULL 
   ADD COLUMN IF NOT EXISTS email text, ADD COLUMN IF NOT EXISTS statut_contrat public.statut_contrat_type, ADD COLUMN IF NOT EXISTS agence_interim text;
 ALTER TABLE public.affaires ADD COLUMN IF NOT EXISTS lieu text, ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS email text;
-CREATE TABLE IF NOT EXISTS public.devis_postes(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), devis_id uuid, heures_prevues numeric);
 ALTER TYPE public.notification_type ADD VALUE IF NOT EXISTS 'system';
 
 CREATE FUNCTION extensions.digest(bytea, text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT sha256($1)$$;

@@ -76,6 +76,11 @@ BEGIN
 END $$;
 
 -- Heures par chantier, dans le mois et depuis le début, à côté du devis ; avec ce qui est sans contrat signé.
+-- Heures du devis : celles des devis signés, une seule version par devis (la plus haute), figées à la validation. Avenants, lots et option retenue s'ajoutent.
+CREATE FUNCTION public.rh_int_devis_heures(_affaire uuid) RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT trim_scale(sum(h.value::numeric)) FROM (SELECT DISTINCT ON (coalesce(d.famille_id, d.id)) d.totaux_snapshot AS t FROM public.devis d
+      WHERE d.affaire_id = _affaire AND d.statut_redaction::text = 'signe' AND d.supprime_le IS NULL AND NOT coalesce(d.est_modele, false) ORDER BY coalesce(d.famille_id, d.id), d.version DESC, d.created_at DESC) q,
+    jsonb_each_text(coalesce(q.t->'heures_metier', '{}'::jsonb)) h WHERE h.value ~ '^\d+(\.\d+)?$' $$;
 CREATE FUNCTION public.rh_heures_chantiers(_mois date) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' SET jit TO 'off' AS $$
 DECLARE m date := date_trunc('month', _mois)::date; f date := (date_trunc('month', _mois) + interval '1 month - 1 day')::date;
 BEGIN
@@ -85,7 +90,7 @@ BEGIN
     SELECT jsonb_build_object('mois', m, 'chantiers', coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'numero', a.numero, 'nom', a.nom, 'validees', trim_scale(t.v), 'a_valider', trim_scale(t.a), 'prevues', trim_scale(t.p), 'personnes', t.n,
       'metiers', (SELECT jsonb_agg(jsonb_build_object('metier', coalesce(z.metier, 'Sans métier'), 'heures', trim_scale(z.h), 'personnes', z.n) ORDER BY z.h DESC) FROM (SELECT j.metier, sum(j.faites + j.prevues) AS h, count(DISTINCT j.employe_id) AS n FROM j WHERE j.affaire_id = t.affaire_id GROUP BY 1) z),
       'detail', (SELECT jsonb_agg(jsonb_build_object('personne', e.prenom || ' ' || e.nom, 'metier', z.metier, 'validees', trim_scale(z.v), 'a_valider', trim_scale(z.a), 'prevues', trim_scale(z.p), 'jours', z.n) ORDER BY e.nom, e.prenom) FROM (SELECT j.employe_id, max(j.metier) AS metier, sum(j.validees) AS v, sum(j.faites - j.validees) AS a, sum(j.prevues) AS p, count(DISTINCT j.jour) AS n FROM j WHERE j.affaire_id = t.affaire_id GROUP BY 1) z JOIN public.employes e ON e.id = z.employe_id),
-      'cumul', (SELECT coalesce(trim_scale(sum(l.heures)), 0) FROM public.heures_int_toutes l WHERE l.affaire_id = a.id AND l.statut = 'valide'), 'devis', (SELECT trim_scale(sum(dp.heures_prevues)) FROM public.devis d JOIN public.devis_postes dp ON dp.devis_id = d.id WHERE d.affaire_id = a.id),
+      'cumul', (SELECT coalesce(trim_scale(sum(l.heures)), 0) FROM public.heures_int_toutes l WHERE l.affaire_id = a.id AND l.statut = 'valide'), 'devis', public.rh_int_devis_heures(a.id),
       'sans_contrat_personnes', (SELECT count(DISTINCT s.employe_id) FROM s WHERE s.affaire_id = a.id), 'sans_contrat_heures', (SELECT coalesce(trim_scale(sum(s.faites + s.prevues)), 0) FROM s WHERE s.affaire_id = a.id)) ORDER BY t.v + t.a + t.p DESC, a.numero) FILTER (WHERE a.id IS NOT NULL), '[]'::jsonb),
       'hors_chantier', (SELECT coalesce(trim_scale(sum(j.faites)), 0) FROM j WHERE j.affaire_id IS NULL)) FROM t LEFT JOIN public.affaires a ON a.id = t.affaire_id);
 END $$;

@@ -7,11 +7,10 @@ import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 // par-dessus la même préparation que les heures de l'équipe. Personnes, chantiers et taux inventés.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
-// Appliqué en base : les parties 1 à 4 (0203). La partie 5 (rangement des fichiers) attend un accord :
-// on essaie sa version corrigée, telle qu'elle est proposée.
+// Ce qui est appliqué en base : les parties 1 à 4 (0203), puis la correction (0204) avec la partie 5.
 const MIGRATION = [
   "drizzle/migrations/0203_rh_contrats_paie.sql",
-  "docs/propositions/rh-5-corrige.sql",
+  "drizzle/migrations/0204_rh_correction_heures_fichiers.sql",
 ]
   .map(lire)
   .join("\n");
@@ -34,7 +33,8 @@ const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}
 const ADMIN = u(1),
   RH = u(2),
   CHEF = u(3),
-  CO = u(4);
+  CO = u(4),
+  EMPLOYE = u(5);
 const C1 = u(100),
   C2 = u(101);
 const INES = u(200),
@@ -165,9 +165,9 @@ beforeAll(async () => {
   await db.exec(lire("docs/propositions/heures-equipe-b-a-approuver.sql"));
   await db.exec(lire("src/lib/__tests__/banc-rh.sql"));
 
-  const comptes = [ADMIN, RH, CHEF, CO];
+  const comptes = [ADMIN, RH, CHEF, CO, EMPLOYE];
   await db.exec(`INSERT INTO metiers(id,libelle,code,ordre) VALUES (1,'Construction','construction',1);
-    INSERT INTO user_roles(user_id,role) VALUES ('${ADMIN}','admin'),('${RH}','rh'),('${CHEF}','chef_chantier'),('${CO}','commercial');
+    INSERT INTO user_roles(user_id,role) VALUES ('${ADMIN}','admin'),('${RH}','rh'),('${CHEF}','chef_chantier'),('${CO}','commercial'),('${EMPLOYE}','employe');
     INSERT INTO profiles(id,full_name) SELECT x::uuid,'Compte fictif' FROM unnest(ARRAY['${comptes.join("','")}']) x;
     INSERT INTO affaires(id,numero,nom,phase,statut,lieu) VALUES ('${C1}','7014','Plateau fictif','signe','en_cours','Hall fictif'),('${C2}','7020','Vitrine fictive','signe','en_cours',NULL);
     INSERT INTO employes(id,prenom,nom,metier_principal_id,statut_contrat,poste_principal,taux_horaire_brut,date_naissance,telephone) VALUES
@@ -218,7 +218,7 @@ describe("Mise en place", () => {
       `SELECT p.proname n, has_function_privilege('anon',p.oid,'execute') anon, has_function_privilege('authenticated',p.oid,'execute') compte
        FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND (p.proname LIKE 'rh\\_%' OR p.proname LIKE 'contrat\\_public\\_%')`,
     );
-    expect(rows).toHaveLength(65);
+    expect(rows).toHaveLength(66);
     for (const f of rows) {
       const attendu = f.n.startsWith("contrat_public_")
         ? [true, true]
@@ -269,24 +269,76 @@ describe("Accès", () => {
     }
   });
   it("les autres rangements de fichiers restent lisibles et ouverts au dépôt", async () => {
-    for (const qui of [CHEF, CO, RH]) {
+    let attendus = 0;
+    for (const qui of [EMPLOYE, CHEF, CO, RH]) {
       expect(
         await refus(
           qui,
           "INSERT INTO storage.objects(bucket_id,name) VALUES ('photos','a/b.jpg') RETURNING 1 result",
         ),
       ).toBeNull();
+      attendus++;
       expect(
-        await refus(qui, "SELECT count(*) result FROM storage.objects WHERE bucket_id='photos'"),
-      ).toBeNull();
+        await ok<number>(
+          qui,
+          "SELECT count(*)::int result FROM storage.objects WHERE bucket_id='photos'",
+        ),
+      ).toBe(attendus);
     }
   });
-  it("le rangement « rh/ » : RH oui, chef et connecteur non", async () => {
+  it("le rangement « rh/ » : RH et administrateur oui, les autres et le connecteur non", async () => {
     const depot =
       "INSERT INTO storage.objects(bucket_id,name) VALUES ('contrats-intermittents','rh/x/signe.pdf') RETURNING 1 result";
-    expect(await refus(CHEF, depot)).toMatch(/row-level security/);
+    const vus = "SELECT count(*)::int result FROM storage.objects";
+    for (const qui of [EMPLOYE, CHEF, CO])
+      expect(await refus(qui, depot)).toMatch(/row-level security/);
     expect(await refus(RH, depot, [], "claude")).toMatch(/row-level security/);
     expect(await refus(RH, depot)).toBeNull();
+    expect(await refus(ADMIN, depot)).toBeNull();
+    expect(await ok<number>(RH, vus)).toBe(2);
+    for (const qui of [EMPLOYE, CHEF, CO]) expect(await ok<number>(qui, vus)).toBe(0);
+  });
+  it("une seule fonction du lot est appelée par une règle, et les comptes peuvent l'exécuter", async () => {
+    const { rows } = await db.query<{ n: string; compte: boolean }>(
+      `SELECT DISTINCT p.proname n, has_function_privilege('authenticated',p.oid,'execute') compte
+       FROM pg_depend d JOIN pg_proc p ON p.oid=d.refobjid
+       WHERE d.classid='pg_policy'::regclass AND d.refclassid='pg_proc'::regclass
+       AND (p.proname LIKE 'rh\\_%' OR p.proname LIKE 'contrat\\_public\\_%')`,
+    );
+    expect(rows).toEqual([{ n: "rh_fichiers_autorises", compte: true }]);
+  });
+});
+
+describe("Heures du devis, par chantier", () => {
+  const devis = (
+    affaire: string,
+    famille: number,
+    version: number,
+    statut: string,
+    heures: Record<string, number>,
+  ) =>
+    db.query(
+      "INSERT INTO devis(affaire_id,famille_id,version,statut_redaction,totaux_snapshot) VALUES ($1,$2,$3,$4,$5::jsonb)",
+      [affaire, u(famille), version, statut, JSON.stringify({ heures_metier: heures })],
+    );
+  const heuresDevis = async (affaire: string) => {
+    await prevoir(INES, "2027-03-09", affaire);
+    const r = await ok<{ chantiers: { id: string; devis: number | null }[] }>(
+      RH,
+      "SELECT rh_heures_chantiers('2027-03-01') result",
+    );
+    return r.chantiers.find((c) => c.id === affaire)!.devis;
+  };
+  it("deux versions signées comptent une fois, l'avenant signé s'ajoute, le brouillon non", async () => {
+    await devis(C1, 900, 1, "signe", { "1": 10, "2": 5 });
+    await devis(C1, 900, 2, "signe", { "1": 12, "2": 6 });
+    await devis(C1, 901, 1, "signe", { "1": 4 });
+    await devis(C1, 902, 1, "brouillon", { "1": 100 });
+    expect(await heuresDevis(C1)).toBe(22);
+  });
+  it("sans devis signé : pas d'heures de devis", async () => {
+    await devis(C2, 903, 1, "brouillon", { "1": 100 });
+    expect(await heuresDevis(C2)).toBeNull();
   });
 });
 

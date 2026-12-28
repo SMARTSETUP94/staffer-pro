@@ -15031,6 +15031,10 @@ export type Database = {
         Args: { _champs: Json; _employe: string }
         Returns: Json
       }
+      rh_fichiers_autorises: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       rh_heures_chantiers: { Args: { _mois: string }; Returns: Json }
       rh_int_adresse: {
         Args: {
@@ -15061,6 +15065,7 @@ export type Database = {
         Returns: string
       }
       rh_int_dates: { Args: { _d: string }; Returns: string }
+      rh_int_devis_heures: { Args: { _affaire: string }; Returns: number }
       rh_int_ecart: { Args: { _a: string; _b: string }; Returns: number }
       rh_int_ferie: { Args: { _d: string }; Returns: boolean }
       rh_int_garde: { Args: Record<PropertyKey, never>; Returns: undefined }

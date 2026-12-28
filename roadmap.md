@@ -1,9 +1,11 @@
 # Roadmap
 
 ## RH : contrats, signatures, paie (lot 2.19)
-- [x] Base : migration 0203 (rh-1 à rh-4) appliquée et relue. Écrans, menu, redirections, essais, documentation.
-- [ ] Partie 5 (rangement « rh/ ») non appliquée : rh-5.sql bloquerait tous les fichiers. Faire approuver docs/propositions/rh-5-corrige.sql, puis l'appliquer. D'ici là, seuls les administrateurs déposent un contrat signé ailleurs.
+- [x] Base : migrations 0203 et 0204 (envoi 9) appliquées et relues ; identique aux cinq fichiers rh-1 à rh-5 corrigés (cc7beab7…), vérifié sur banc. Écrans, menu, redirections, documentation.
 - [ ] À publier par Gabin.
+- [ ] À vérifier par Gabin : une photo ou un document existant s'ouvre toujours, et un nouveau dépôt passe.
+- [ ] À décider : refuser aussi le connecteur Claude sur les trois fonctions du lien de signature (relecture ; le lien et la date de naissance restent exigés).
+- [ ] Essais navigateur adaptés, non lancés (comptes d'essai nécessaires).
 - [ ] Modèle 2027 et avenant à valider par la RH ou un conseil avant activation.
 - [ ] Signature par lien fermée tant que Gabin ne l'ouvre pas.
 

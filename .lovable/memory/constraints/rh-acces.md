@@ -10,6 +10,7 @@ Lot 2.19, demandé par Gabin le 28/12/2026.
 - Un jeton de connecteur Claude est toujours refusé ; aucun outil Claude, rien sur les écrans d'atelier.
 - Les chefs voient des états (contrat fait ou non), jamais un taux, un montant ni une date de naissance.
 - L'ancien module contrats_intermittents reste en place, gelé ; ne rien supprimer.
+- Heures du devis par chantier : devis signés rédigés dans Staffing uniquement, une seule version par devis (la plus haute) ; avenants, lots et option retenue s'ajoutent, un brouillon ne compte pas.
 - Signature par lien fermée tant que Gabin ne l'ouvre pas.
 - Modèle 2027 et avenant : à valider par la RH ou un conseil avant activation.
 
