@@ -5283,6 +5283,58 @@ export type Database = {
           },
         ]
       }
+      equipe_demandes: {
+        Row: {
+          demande_le: string
+          demande_par: string
+          employe_id: string
+          etape_id: string
+          id: string
+          jour: string
+          statut: string
+          traite_le: string | null
+          traite_par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          demande_le?: string
+          demande_par: string
+          employe_id: string
+          etape_id: string
+          id?: string
+          jour: string
+          statut?: string
+          traite_le?: string | null
+          traite_par?: string | null
+        }
+        Update: {
+          demande_le?: string
+          demande_par?: string
+          employe_id?: string
+          etape_id?: string
+          id?: string
+          jour?: string
+          statut?: string
+          traite_le?: string | null
+          traite_par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "equipe_demandes_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "equipe_demandes_etape_id_fkey"
+            columns: ["etape_id"]
+            isOneToOne: false
+            referencedRelation: "affaire_etapes_logistiques"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fabrication_affichages: {
         Row: {
           affaire_id: string
@@ -6854,6 +6906,302 @@ export type Database = {
         }
         Relationships: []
       }
+      heures_chefs: {
+        Row: {
+          employe_id: string
+          id: string
+          maj_le: string
+          maj_par: string | null
+          metier_id: number | null
+          perimetre: string
+          remplacant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          employe_id: string
+          id?: string
+          maj_le?: string
+          maj_par?: string | null
+          metier_id?: number | null
+          perimetre: string
+          remplacant_id?: string | null
+        }
+        Update: {
+          employe_id?: string
+          id?: string
+          maj_le?: string
+          maj_par?: string | null
+          metier_id?: number | null
+          perimetre?: string
+          remplacant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "heures_chefs_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "heures_chefs_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "metiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "heures_chefs_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_atelier_charge_jour"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "heures_chefs_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "heures_chefs_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_objet_heures_consolidees"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "heures_chefs_remplacant_id_fkey"
+            columns: ["remplacant_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      heures_hors_chantier: {
+        Row: {
+          code: string
+          cree_le: string
+          duree_pause_minutes: number
+          employe_id: string
+          heure_debut: string | null
+          heure_fin: string | null
+          heures: number
+          heures_nuit: number
+          id: string
+          jour: string
+          maj_le: string
+          motif_rejet: string | null
+          retire_le: string | null
+          saisi_par: string | null
+          source: string | null
+          statut: Database["public"]["Enums"]["heures_statut"]
+          valide_le: string | null
+          valide_par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          cree_le?: string
+          duree_pause_minutes?: number
+          employe_id: string
+          heure_debut?: string | null
+          heure_fin?: string | null
+          heures?: number
+          heures_nuit?: number
+          id?: string
+          jour: string
+          maj_le?: string
+          motif_rejet?: string | null
+          retire_le?: string | null
+          saisi_par?: string | null
+          source?: string | null
+          statut?: Database["public"]["Enums"]["heures_statut"]
+          valide_le?: string | null
+          valide_par?: string | null
+        }
+        Update: {
+          code?: string
+          cree_le?: string
+          duree_pause_minutes?: number
+          employe_id?: string
+          heure_debut?: string | null
+          heure_fin?: string | null
+          heures?: number
+          heures_nuit?: number
+          id?: string
+          jour?: string
+          maj_le?: string
+          motif_rejet?: string | null
+          retire_le?: string | null
+          saisi_par?: string | null
+          source?: string | null
+          statut?: Database["public"]["Enums"]["heures_statut"]
+          valide_le?: string | null
+          valide_par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "heures_hors_chantier_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      heures_journal: {
+        Row: {
+          action: string
+          detail: NonNullable<Json>
+          employe_id: string | null
+          id: number
+          jour: string | null
+          le: string
+          ligne_id: string | null
+          par: string | null
+          par_connecteur: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          detail?: NonNullable<Json>
+          employe_id?: string | null
+          id?: never
+          jour?: string | null
+          le?: string
+          ligne_id?: string | null
+          par?: string | null
+          par_connecteur?: boolean
+        }
+        Update: {
+          action?: string
+          detail?: NonNullable<Json>
+          employe_id?: string | null
+          id?: never
+          jour?: string | null
+          le?: string
+          ligne_id?: string | null
+          par?: string | null
+          par_connecteur?: boolean
+        }
+        Relationships: []
+      }
+      heures_journees: {
+        Row: {
+          employe_id: string
+          envoye_le: string | null
+          jour: string
+          maj_le: string
+          mot: string | null
+          repas_non_fourni: boolean
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          employe_id: string
+          envoye_le?: string | null
+          jour: string
+          maj_le?: string
+          mot?: string | null
+          repas_non_fourni?: boolean
+          source: string
+        }
+        Update: {
+          employe_id?: string
+          envoye_le?: string | null
+          jour?: string
+          maj_le?: string
+          mot?: string | null
+          repas_non_fourni?: boolean
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "heures_journees_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      heures_mois: {
+        Row: {
+          arrete: boolean
+          arrete_le: string
+          arrete_par: string | null
+          mois: string
+        }
+        ComputedFields: never
+        Insert: {
+          arrete?: boolean
+          arrete_le?: string
+          arrete_par?: string | null
+          mois: string
+        }
+        Update: {
+          arrete?: boolean
+          arrete_le?: string
+          arrete_par?: string | null
+          mois?: string
+        }
+        Relationships: []
+      }
+      heures_options: {
+        Row: {
+          cle: string
+          maj_le: string
+          maj_par: string | null
+          valeur: string
+        }
+        ComputedFields: never
+        Insert: {
+          cle: string
+          maj_le?: string
+          maj_par?: string | null
+          valeur: string
+        }
+        Update: {
+          cle?: string
+          maj_le?: string
+          maj_par?: string | null
+          valeur?: string
+        }
+        Relationships: []
+      }
+      heures_regimes: {
+        Row: {
+          employe_id: string
+          maj_le: string
+          maj_par: string | null
+          regime: string
+        }
+        ComputedFields: never
+        Insert: {
+          employe_id: string
+          maj_le?: string
+          maj_par?: string | null
+          regime: string
+        }
+        Update: {
+          employe_id?: string
+          maj_le?: string
+          maj_par?: string | null
+          regime?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "heures_regimes_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: true
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       heures_saisies: {
         Row: {
           affaire_id: string
@@ -6874,13 +7222,16 @@ export type Database = {
           heures_nuit: number
           heures_reelles: number | null
           id: string
+          lieu: string | null
           metier_id: number | null
           motif_rejet: string | null
           motif_rejet_lu_le: string | null
           rejete_le: string | null
           rejete_par: string | null
+          retire_le: string | null
           saisi_par: string | null
           saisi_par_chef: boolean
+          source: string | null
           statut: Database["public"]["Enums"]["heures_statut"]
           updated_at: string
           valide_le: string | null
@@ -6906,13 +7257,16 @@ export type Database = {
           heures_nuit?: number
           heures_reelles?: number | null
           id?: string
+          lieu?: string | null
           metier_id?: number | null
           motif_rejet?: string | null
           motif_rejet_lu_le?: string | null
           rejete_le?: string | null
           rejete_par?: string | null
+          retire_le?: string | null
           saisi_par?: string | null
           saisi_par_chef?: boolean
+          source?: string | null
           statut?: Database["public"]["Enums"]["heures_statut"]
           updated_at?: string
           valide_le?: string | null
@@ -6937,13 +7291,16 @@ export type Database = {
           heures_nuit?: number
           heures_reelles?: number | null
           id?: string
+          lieu?: string | null
           metier_id?: number | null
           motif_rejet?: string | null
           motif_rejet_lu_le?: string | null
           rejete_le?: string | null
           rejete_par?: string | null
+          retire_le?: string | null
           saisi_par?: string | null
           saisi_par_chef?: boolean
+          source?: string | null
           statut?: Database["public"]["Enums"]["heures_statut"]
           updated_at?: string
           valide_le?: string | null
@@ -7119,6 +7476,42 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      heures_telephones: {
+        Row: {
+          decide_le: string | null
+          decide_par: string | null
+          demande_le: string
+          intervenant_id: string
+          jeton_hash: string
+          statut: string
+        }
+        ComputedFields: never
+        Insert: {
+          decide_le?: string | null
+          decide_par?: string | null
+          demande_le?: string
+          intervenant_id: string
+          jeton_hash: string
+          statut?: string
+        }
+        Update: {
+          decide_le?: string | null
+          decide_par?: string | null
+          demande_le?: string
+          intervenant_id?: string
+          jeton_hash?: string
+          statut?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "heures_telephones_intervenant_id_fkey"
+            columns: ["intervenant_id"]
+            isOneToOne: true
+            referencedRelation: "dispos_intervenants"
             referencedColumns: ["id"]
           },
         ]
@@ -10434,6 +10827,31 @@ export type Database = {
       }
     }
     Views: {
+      heures_int_toutes: {
+        Row: {
+          affaire_id: string | null
+          code: string | null
+          debut: string | null
+          employe_id: string | null
+          etape: string | null
+          fin: string | null
+          genre: string | null
+          heures: number | null
+          id: string | null
+          jour: string | null
+          lieu: string | null
+          maj: string | null
+          motif: string | null
+          nuit: number | null
+          pause: number | null
+          source: string | null
+          statut: string | null
+          valide_le: string | null
+          valide_par: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       planning_terrain_historique: {
         Row: {
           affaire_id: string | null
@@ -11076,13 +11494,16 @@ export type Database = {
           heures_nuit: number
           heures_reelles: number | null
           id: string
+          lieu: string | null
           metier_id: number | null
           motif_rejet: string | null
           motif_rejet_lu_le: string | null
           rejete_le: string | null
           rejete_par: string | null
+          retire_le: string | null
           saisi_par: string | null
           saisi_par_chef: boolean
+          source: string | null
           statut: Database["public"]["Enums"]["heures_statut"]
           updated_at: string
           valide_le: string | null
@@ -12330,6 +12751,10 @@ export type Database = {
           taux_horaire_charge: number
         }[]
       }
+      equipe_demande_traiter: {
+        Args: { _accepter: boolean; _id: string }
+        Returns: Json
+      }
       etape_for_metier: {
         Args: { metier: string }
         Returns: Database["public"]["Enums"]["fabrication_etape_type"]
@@ -12872,6 +13297,241 @@ export type Database = {
         }
         Returns: boolean
       }
+      heures_affaire_totaux: { Args: { _affaire: string }; Returns: Json }
+      heures_annee_lire: { Args: { _an: number }; Returns: Json }
+      heures_chantiers: { Args: { _recherche?: string }; Returns: Json }
+      heures_chef_definir: {
+        Args: {
+          _employe: string
+          _metier: number
+          _perimetre: string
+          _remplacant?: string
+        }
+        Returns: Json
+      }
+      heures_equipe_compte: { Args: Record<PropertyKey, never>; Returns: Json }
+      heures_equipe_empreinte: { Args: { _actions: Json }; Returns: string }
+      heures_equipe_enregistrer: {
+        Args: { _actions: Json; _essai?: boolean }
+        Returns: Json
+      }
+      heures_equipe_jour: { Args: { _jour: string }; Returns: Json }
+      heures_equipe_personnes: { Args: { _jour: string }; Returns: Json }
+      heures_equipe_prochaine: { Args: { _lundi?: string }; Returns: Json }
+      heures_equipe_semaine: { Args: { _lundi: string }; Returns: Json }
+      heures_int_acces: {
+        Args: { _jeton: string }
+        Returns: Record<string, unknown>
+      }
+      heures_int_appliquer: { Args: { _actions: Json }; Returns: Json }
+      heures_int_aujourdhui: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      heures_int_calcul: {
+        Args: { _debut: string; _fin: string; _pause: number }
+        Returns: Record<string, unknown>
+      }
+      heures_int_chantiers: { Args: { _recherche: string }; Returns: Json }
+      heures_int_compte_actif: { Args: { _uid: string }; Returns: boolean }
+      heures_int_dispo: {
+        Args: { _employe: string; _jour: string }
+        Returns: string
+      }
+      heures_int_droit: {
+        Args: {
+          _affaire: string
+          _chef: string
+          _employe: string
+          _remplacant: string
+        }
+        Returns: string
+      }
+      heures_int_ecrire: {
+        Args: {
+          _employe: string
+          _id: string
+          _jour: string
+          _source: string
+          _statut: string
+          _v: Json
+        }
+        Returns: string
+      }
+      heures_int_ecriture: {
+        Args: { _essai: boolean; _outil: string }
+        Returns: undefined
+      }
+      heures_int_envoyer: {
+        Args: {
+          _employe: string
+          _jour: string
+          _lignes: Json
+          _mot: string
+          _repas: boolean
+          _source: string
+        }
+        Returns: undefined
+      }
+      heures_int_lieu: {
+        Args: { _employe: string; _lieu: string }
+        Returns: string
+      }
+      heures_int_lignes: {
+        Args: { _au: string; _du: string; _employe?: string }
+        Returns: {
+          affaire_id: string
+          chef: string
+          chef_nom: string
+          chef_titre: string
+          code: string
+          debut: string
+          droit: string
+          employe_id: string
+          etape: string
+          fin: string
+          genre: string
+          heures: number
+          id: string
+          jour: string
+          lieu: string
+          maj: string
+          motif: string
+          nuit: number
+          pause: number
+          prevu: Json
+          source: string
+          statut: string
+        }[]
+      }
+      heures_int_ma_fiche: { Args: Record<PropertyKey, never>; Returns: string }
+      heures_int_nom: { Args: { _uid: string }; Returns: string }
+      heures_int_personne: { Args: { _employe: string }; Returns: Json }
+      heures_int_peut_valider: {
+        Args: {
+          _affaire: string
+          _employe: string
+          _etape: string
+          _jour: string
+          _lieu: string
+        }
+        Returns: boolean
+      }
+      heures_int_prevu: {
+        Args: { _au: string; _du: string; _employe?: string }
+        Returns: {
+          affaire_id: string
+          code: string
+          debut: string
+          employe_id: string
+          etape: string
+          fin: string
+          heures: number
+          jour: string
+          lieu: string
+          nuit: number
+          pause: number
+          sur: boolean
+        }[]
+      }
+      heures_int_regime: { Args: { _employe: string }; Returns: string }
+      heures_int_semaine: {
+        Args: { _employe: string; _jour: string }
+        Returns: Json
+      }
+      heures_int_total: { Args: Record<PropertyKey, never>; Returns: boolean }
+      heures_int_valideur: {
+        Args: {
+          _affaire: string
+          _employe: string
+          _etape: string
+          _jour: string
+          _lieu: string
+        }
+        Returns: {
+          chef: string
+          nom: string
+          remplacant: string
+          titre: string
+        }[]
+      }
+      heures_int_verifier: {
+        Args: { _employe: string; _jour: string; _l: Json }
+        Returns: Json
+      }
+      heures_module_version: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      heures_moi: { Args: { _jour?: string }; Returns: Json }
+      heures_moi_envoyer: {
+        Args: {
+          _essai?: boolean
+          _jour: string
+          _lignes: Json
+          _mot?: string
+          _repas?: boolean
+        }
+        Returns: Json
+      }
+      heures_mois_arreter: {
+        Args: { _arreter: boolean; _mois: string }
+        Returns: Json
+      }
+      heures_mois_lire: { Args: { _mois: string }; Returns: Json }
+      heures_option_definir: {
+        Args: { _cle: string; _valeur: string }
+        Returns: Json
+      }
+      heures_peut_lire: {
+        Args: {
+          _affaire: string
+          _employe: string
+          _etape: string
+          _jour: string
+          _lieu: string
+        }
+        Returns: boolean
+      }
+      heures_peut_valider: {
+        Args: {
+          _affaire: string
+          _employe: string
+          _etape: string
+          _jour: string
+          _lieu: string
+        }
+        Returns: boolean
+      }
+      heures_public_chantiers: {
+        Args: { _jeton: string; _recherche?: string }
+        Returns: Json
+      }
+      heures_public_demander: { Args: { _jeton: string }; Returns: Json }
+      heures_public_envoyer: {
+        Args: {
+          _jeton: string
+          _jour: string
+          _lignes: Json
+          _mot?: string
+          _repas?: boolean
+        }
+        Returns: Json
+      }
+      heures_public_moi: {
+        Args: { _jeton: string; _jour?: string }
+        Returns: Json
+      }
+      heures_regime_definir: {
+        Args: { _employe: string; _regime: string }
+        Returns: undefined
+      }
+      heures_reglages: { Args: Record<PropertyKey, never>; Returns: Json }
+      heures_telephones_decider: {
+        Args: { _confirmer: boolean; _ids: string[] }
+        Returns: Json
+      }
+      heures_voit_tout: { Args: Record<PropertyKey, never>; Returns: boolean }
       ia_appels_purger: { Args: Record<PropertyKey, never>; Returns: number }
       import_clients_bulk: { Args: { payload: Json }; Returns: Json }
       import_devis_atomique:
@@ -13364,6 +14024,27 @@ export type Database = {
       mcp_heures_analyser: { Args: { _p: Json }; Returns: Json }
       mcp_heures_empreinte: { Args: { _lignes: Json }; Returns: string }
       mcp_heures_enregistrer_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_heures_equipe_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_heures_equipe_prete: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      mcp_heures_lire: {
+        Args: {
+          _affaire?: string
+          _date?: string
+          _recherche?: string
+          _vue: string
+        }
+        Returns: Json
+      }
+      mcp_heures_moi_confirme: {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }
