@@ -20,7 +20,7 @@ describe("secours Gemini", () => {
     expect(MODELE_HAIKU).toBe("anthropic/claude-haiku-5-5");
     expect(MODELE_SONNET).toBe("anthropic/claude-sonnet-5");
     expect(MODELE_SECOURS).toBe("google/gemini-3-flash-preview");
-    for (const usage of ["tri_mails", "extraction_logistique", "jalonnement", "planning_import", "assistant_etapes", "images_devis", "enrichissement_client", "mail_client"] as const) expect(MODELES_PAR_USAGE[usage]).toBe(MODELE_HAIKU);
+    for (const usage of ["tri_mails", "extraction_logistique", "jalonnement", "planning_import", "assistant_etapes", "tour_atelier", "images_devis", "enrichissement_client", "mail_client"] as const) expect(MODELES_PAR_USAGE[usage]).toBe(MODELE_HAIKU);
     expect(MODELES_PAR_USAGE.documents_fournisseurs).toBe(MODELE_SONNET);
     expect(MODELES_PAR_USAGE.notes_frais).toBe(MODELE_SONNET);
     expect(MODELE_IA).toBe(MODELE_HAIKU);
