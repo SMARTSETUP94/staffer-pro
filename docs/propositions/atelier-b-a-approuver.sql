@@ -100,3 +100,6 @@ EXCEPTION WHEN OTHERS THEN IF _tool LIKE 'devis\_%' THEN INSERT INTO devis_mcp_j
 -- B4. Journal des appels IA.
 ALTER TABLE public.ia_appels DROP CONSTRAINT ia_appels_usage_check;
 ALTER TABLE public.ia_appels ADD CONSTRAINT ia_appels_usage_check CHECK (usage = ANY (ARRAY['tri_mails','extraction_logistique','jalonnement','documents_fournisseurs','images_devis','notes_frais','enrichissement_client','mail_client','planning_import','banc_essai','assistant_etapes','tour_atelier']));
+
+-- B5. L'écriture confirmée s'exécute sous le rôle du distributeur du connecteur : lui seul reçoit le droit d'appeler la confirmation.
+GRANT EXECUTE ON FUNCTION public.mcp_atelier_confirme(uuid, jsonb) TO mcp_business_rls;
