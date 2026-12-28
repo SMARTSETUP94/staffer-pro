@@ -233,7 +233,9 @@ export function duree(heures: number | null | undefined): string {
     m = Math.abs(min) % 60;
   const signe = min < 0 ? "−" : "";
   if (!h && m) return `${signe}${m} min`;
-  return `${signe}${h} h${m ? ` ${String(m).padStart(2, "0")}` : ""}`;
+  // 2 778 h 15 : une espace fine entre les milliers.
+  const milliers = String(h).replace(/\B(?=(\d{3})+$)/g, "\u202f");
+  return `${signe}${milliers} h${m ? ` ${String(m).padStart(2, "0")}` : ""}`;
 }
 export const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 export const deMinutes = (n: number) => {
@@ -241,6 +243,12 @@ export const deMinutes = (n: number) => {
   return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
 };
 export const decaler = (hhmm: string, quarts: number) => deMinutes(minutes(hhmm) + 15 * quarts);
+/** Les choix proposés : 0 h à 23 h 45, et 0 min à 5 h de pause. */
+export const QUARTS = Array.from({ length: 96 }, (_, i) => deMinutes(i * 15));
+export const PAUSES = Array.from({ length: 21 }, (_, i) => i * 15);
+/** « d'Omar », « de Jade », « de Yanis ». */
+export const dePrenom = (prenom: string) =>
+  `${/^(?:[aeiouàâäéèêëîïôöùûüœæ]|y(?![aeiouàâéèêëîï])|h(?![aoà]))/i.test(prenom) ? "d'" : "de "}${prenom}`;
 /** « 08:00 » → « 8 h » ; « 08:15 » → « 8 h 15 ». */
 export function heureTexte(hhmm: string | null | undefined): string {
   if (!hhmm) return "";
@@ -351,9 +359,12 @@ const DEBUT_DEFAUT = "08:00",
 export function ligneNeuve(
   cle: string,
   choix: { affaire?: AffaireRef; code?: string },
+  /** Fin de la dernière ligne du jour : la nouvelle commence là, sans pause. */
+  apres?: string | null,
 ): LigneBrouillon {
   const code = choix.code ?? null;
   const avec = code ? codeAvecHoraires(code) : true;
+  const suite = avec && apres ? apres : null;
   return {
     cle,
     affaire: choix.affaire ?? null,
@@ -361,9 +372,9 @@ export function ligneNeuve(
     lieu: code ? null : "atelier",
     etape: null,
     chef: null,
-    debut: avec ? DEBUT_DEFAUT : null,
-    fin: avec ? FIN_DEFAUT : null,
-    pause: avec ? PAUSE_DEFAUT : 0,
+    debut: avec ? (suite ?? DEBUT_DEFAUT) : null,
+    fin: avec ? (suite ? (suite < FIN_DEFAUT ? FIN_DEFAUT : decaler(suite, 4)) : FIN_DEFAUT) : null,
+    pause: avec && !suite ? PAUSE_DEFAUT : 0,
     ajoutee: true,
   };
 }
@@ -612,7 +623,7 @@ export const gestesValiderSemaine = (p: PersonneSemaine, jour?: string): Geste[]
   );
 
 export const messageRelanceHeures = (prenom: string, manques: string[], lien: string) =>
-  `Bonjour ${prenom}, il manque vos heures de ${personnesPrenom([...manques].sort().map(jourCourt))}. Vous pouvez les envoyer ici : ${lien} Merci !`;
+  `Bonjour ${prenom}, il manque vos heures ${manques.length > 1 ? "des" : "du"} ${personnesPrenom([...manques].sort().map(jourCourt))}. Vous pouvez les envoyer ici : ${lien} Merci !`;
 export const messageRelanceDispos = (lundi: string, lien: string) =>
   `Bonjour, il me manque vos dispos de la semaine prochaine (${duAu(lundi).toLowerCase()}). C'est ici, 20 secondes : ${lien} Merci !`;
 

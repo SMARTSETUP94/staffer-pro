@@ -56,8 +56,16 @@ function cellule(p: PersonneSemaine, jour: string) {
       sous: codes[0]!.statut === "soumis" ? "à valider" : "",
       classe: "bg-[#efe6d2] text-stone-800",
     };
-  if (saisies.some((x) => x.statut === "soumis"))
+  if (saisies.some((x) => x.statut === "soumis" && x.droit === "valider"))
     return { texte: duree(h), sous: "à valider", classe: "bg-sky-500/20 text-sky-950" };
+  // Ma part est validée, l'autre attend son chef : rien à faire ici.
+  const reste = saisies.find((x) => x.statut === "soumis");
+  if (reste)
+    return {
+      texte: duree(h),
+      sous: reste.chef ? `reste chez ${reste.chef}` : "reste à valider",
+      classe: "bg-muted text-muted-foreground",
+    };
   if (saisies.length)
     return { texte: duree(h), sous: "validé", classe: "bg-emerald-500/20 text-emerald-950" };
   if (p.manques.includes(jour))

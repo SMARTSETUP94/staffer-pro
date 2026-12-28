@@ -3,11 +3,14 @@ import {
   brouillonDuJour,
   calculHeures,
   csv,
+  dePrenom,
   duree,
   ecartPrevu,
   gestesDuJour,
   horaires,
+  ligneNeuve,
   lignesAEnvoyer,
+  messageRelanceHeures,
   personnesLibres,
   alertesSemaine,
   cleLigne,
@@ -261,5 +264,38 @@ describe("Semaine et semaine prochaine", () => {
         ["=1+1", 7.5],
       ]),
     ).toBe("\uFEFFNom;Total\r\n'=1+1;7,5");
+  });
+});
+
+describe("Retouches d'écran", () => {
+  it("« d' » ou « de » devant un prénom", () => {
+    expect(["Omar", "Yanis", "Yves", "Hugo", "Hamza", "Élise"].map(dePrenom)).toEqual([
+      "d'Omar",
+      "de Yanis",
+      "d'Yves",
+      "d'Hugo",
+      "de Hamza",
+      "d'Élise",
+    ]);
+  });
+  it("un deuxième chantier commence où le premier finit, sans pause", () => {
+    const neuve = (apres?: string) => {
+      const l = ligneNeuve("c", { affaire: AFF }, apres);
+      return [l.debut, l.fin, l.pause];
+    };
+    expect(neuve("12:00")).toEqual(["12:00", "17:00", 0]);
+    expect(neuve("18:00")).toEqual(["18:00", "19:00", 0]);
+    expect(neuve()).toEqual(["08:00", "17:00", 60]);
+  });
+  it("les milliers d'heures sont séparés par une espace fine", () => {
+    expect(duree(2778.25)).toBe("2\u202f778 h 15");
+  });
+  it("relance : « du » pour un jour, « des » pour plusieurs", () => {
+    expect(messageRelanceHeures("Nina", ["2027-02-09"], "lien")).toBe(
+      "Bonjour Nina, il manque vos heures du mardi 9. Vous pouvez les envoyer ici : lien Merci !",
+    );
+    expect(messageRelanceHeures("Nina", ["2027-02-10", "2027-02-09"], "lien")).toBe(
+      "Bonjour Nina, il manque vos heures des mardi 9 et mercredi 10. Vous pouvez les envoyer ici : lien Merci !",
+    );
   });
 });

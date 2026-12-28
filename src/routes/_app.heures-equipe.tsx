@@ -4,7 +4,7 @@ import { requireCapability } from "@/lib/capability-guard";
 import { useModuleHeures } from "@/hooks/use-module-heures";
 import { useAuth } from "@/lib/auth-context";
 import { lundiDe, ajouterJours } from "@/lib/dispos";
-import { aujourdhuiParisIso } from "@/lib/heures-equipe";
+import { aujourdhuiParisIso, dePrenom } from "@/lib/heures-equipe";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useLectureHeures } from "@/components/heures-equipe/commun";
@@ -82,7 +82,7 @@ function Contenu() {
         eyebrow="Équipes / Heures de l'équipe"
         title={
           moi.data?.prenom && !total
-            ? `Heures de l'équipe de ${moi.data.prenom}`
+            ? `Heures de l'équipe ${dePrenom(moi.data.prenom)}`
             : "Heures de l'équipe"
         }
       />

@@ -19,7 +19,6 @@ import {
   horairesModifies,
   jourLong,
   nomCode,
-  pauseTexte,
   personnesPrenom,
   pluriel,
   resumeJour,
@@ -58,6 +57,18 @@ type Bloc = {
   lignes: LigneFeuille[];
 };
 
+const cleEtape = (l: LigneFeuille) => [l.etape, l.prevu?.debut, l.prevu?.fin].join("|");
+/** La ligne dont l'étape et les horaires prévus sont ceux du plus grand nombre. */
+function plusPartagee(lignes: LigneFeuille[]): LigneFeuille | undefined {
+  const nb = new Map<string, number>();
+  const avec = lignes.filter((l) => l.prevu?.debut);
+  for (const l of avec) nb.set(cleEtape(l), (nb.get(cleEtape(l)) ?? 0) + 1);
+  return avec.reduce<LigneFeuille | undefined>(
+    (m, l) => (!m || nb.get(cleEtape(l))! > nb.get(cleEtape(m))! ? l : m),
+    undefined,
+  );
+}
+
 function blocs(lignes: LigneFeuille[]): Bloc[] {
   const map = new Map<string, Bloc>();
   for (const l of lignes) {
@@ -86,8 +97,10 @@ function blocs(lignes: LigneFeuille[]): Bloc[] {
     b.lignes.push(l);
   }
   for (const b of map.values()) {
-    const p = b.lignes.find((l) => l.prevu?.debut)?.prevu;
-    const quoi = b.lignes.find((l) => l.etape)?.etape ?? (b.lieu ? LIEU[b.lieu] : "");
+    // Deux étapes le même jour (la livraison et le montage) : le titre suit la plus partagée.
+    const modele = plusPartagee(b.lignes);
+    const p = modele?.prevu;
+    const quoi = modele?.etape ?? (b.lieu ? LIEU[b.lieu] : "");
     b.sous = [quoi, p?.debut ? `prévu de ${heureTexte(p.debut)} à ${heureTexte(p.fin)}` : ""]
       .filter(Boolean)
       .join(", ");
@@ -276,8 +289,11 @@ function Feuille({ data }: { data: JourEquipe }) {
       )}
 
       {groupes.map((g) => {
-        const modele = g.lignes.find((l) => l.id && l.statut !== "rejete" && l.debut);
         const cibles = g.lignes.filter((l) => !l.id && modifiable(l) && l.affaire);
+        // D'abord quelqu'un de la même étape : le chauffeur n'a pas les horaires des monteurs.
+        const envoyes = g.lignes.filter((l) => l.id && l.statut !== "rejete" && l.debut);
+        const modele =
+          envoyes.find((l) => cibles[0] && cleEtape(l) === cleEtape(cibles[0])) ?? envoyes[0];
         const la = g.lignes.filter((l) => (l.droit === "valider" ? saisie(l).on : !!l.id));
         const total = la.reduce(
           (a, l) =>
@@ -412,9 +428,19 @@ function Feuille({ data }: { data: JourEquipe }) {
                                   >
                                     −
                                   </Button>
-                                  <output className="w-16 text-center font-semibold tabular-nums">
-                                    {champ === "pause" ? pauseTexte(s.pause) : heureTexte(s[champ])}
-                                  </output>
+                                  {champ === "pause" ? (
+                                    <ChoixPause
+                                      label={`Pause de ${l.prenom}`}
+                                      valeur={s.pause}
+                                      onChange={(v) => regler(l, { pause: v, on: true })}
+                                    />
+                                  ) : (
+                                    <ChoixHeure
+                                      label={`${libelle} de ${l.prenom}`}
+                                      valeur={s[champ]!}
+                                      onChange={(v) => regler(l, { [champ]: v, on: true })}
+                                    />
+                                  )}
                                   <Button
                                     variant="outline"
                                     className="h-11 w-11 text-xl"
@@ -746,7 +772,7 @@ function Ajouter({
 
   const ajouter = (p: PersonneDuJour) => {
     if (!affaire) return;
-    const modele = bloc?.lignes.find((l) => l.prevu?.debut)?.prevu;
+    const modele = plusPartagee(bloc?.lignes ?? []);
     const lieu = bloc?.lieu ?? "terrain";
     onAjouter({
       ...p,
@@ -755,7 +781,7 @@ function Ajouter({
       affaire,
       code: null,
       lieu,
-      etape: bloc?.lignes.find((l) => l.etape)?.etape ?? null,
+      etape: (modele ?? bloc?.lignes.find((l) => l.etape))?.etape ?? null,
       debut: null,
       fin: null,
       pause: null,
@@ -764,7 +790,7 @@ function Ajouter({
       statut: null,
       motif: null,
       source: null,
-      prevu: modele ?? null,
+      prevu: modele?.prevu ?? null,
       chef: null,
       chef_titre: null,
       droit: "valider",

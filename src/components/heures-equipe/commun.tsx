@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { deMinutes, duree, heureTexte, pluriel, type Geste } from "@/lib/heures-equipe";
+import { duree, heureTexte, PAUSES, pluriel, QUARTS, type Geste } from "@/lib/heures-equipe";
 
 /** Une erreur de la base porte déjà une phrase lisible. */
 export async function rpcHeures<T>(nom: string, args?: Record<string, unknown>): Promise<T> {
@@ -57,6 +57,7 @@ type Resultat = {
   repas: number;
   equipe: number;
 };
+const lignes = (n: number, mot: string) => `${pluriel(n, "ligne")} ${mot}${n > 1 ? "s" : ""}`;
 /** Tout ou rien : un refus n'enregistre rien et son message est affiché tel quel. */
 export function useGestes(apres?: () => void) {
   const rafraichir = useRafraichirHeures();
@@ -67,9 +68,9 @@ export function useGestes(apres?: () => void) {
     },
     onSuccess: async (r) => {
       const bilan = [
-        r.validees && pluriel(r.validees, "ligne validée"),
+        r.validees && lignes(r.validees, "validée"),
         r.corrigees && pluriel(r.corrigees, "correction"),
-        r.saisies && pluriel(r.saisies, "ligne saisie"),
+        r.saisies && lignes(r.saisies, "saisie"),
         r.demandees && "correction demandée",
         r.equipe && "demandé à la logistique",
         !r.validees && !r.corrigees && !r.saisies && r.repas && "repas noté",
@@ -84,8 +85,6 @@ export function useGestes(apres?: () => void) {
   });
 }
 
-export const QUARTS = Array.from({ length: 96 }, (_, i) => deMinutes(i * 15));
-export const PAUSES = Array.from({ length: 21 }, (_, i) => i * 15);
 const CHAMP =
   "h-11 rounded-lg border border-input bg-card px-2 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60";
 export function ChoixHeure({

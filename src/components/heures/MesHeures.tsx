@@ -24,6 +24,8 @@ import {
   nomCode,
   nomJour,
   pauseTexte,
+  PAUSES,
+  QUARTS,
   repasPossible,
   totauxBrouillon,
   type AffaireRef,
@@ -132,6 +134,13 @@ export function MesHeures({
   }, [charger, adaptateur.cle]);
 
   const courant = semaine?.jours.find((x) => x.jour === jour) ?? null;
+  // Déjà envoyée et rien de changé depuis : le bouton le dit, il ne demande pas de recommencer.
+  const dejaEnvoye =
+    !!courant?.envoye_le &&
+    !!brouillon &&
+    courant.lignes.length > 0 &&
+    courant.lignes.every((l) => l.statut !== "rejete") &&
+    JSON.stringify(brouillon) === JSON.stringify(brouillonDuJour(courant));
   const modifier = (f: (b: Brouillon) => Brouillon) => {
     if (!brouillon || !courant) return;
     const b = f(brouillon);
@@ -156,7 +165,9 @@ export function MesHeures({
         choix.code === "non_travaille"
           ? b.lignes.filter((l) => l.statut === "valide")
           : b.lignes.filter((l) => l.code !== "non_travaille");
-      return { ...b, lignes: [...restent, ligneNeuve(cle, choix)] };
+      // La nouvelle ligne commence où la dernière finit.
+      const fin = restent.filter((l) => l.debut && l.fin).at(-1)?.fin;
+      return { ...b, lignes: [...restent, ligneNeuve(cle, choix, fin)] };
     });
     setOuverte(!choix.code || CODES.find((c) => c.code === choix.code)?.horaires ? cle : null);
     setVue("jour");
@@ -374,7 +385,12 @@ export function MesHeures({
                         ["Pause", "pause"],
                       ] as const
                     ).map(([libelle, champ]) => {
-                      const valeur = champ === "pause" ? pauseTexte(l.pause) : heureTexte(l[champ]);
+                      const poser = (v: string) =>
+                        changer(l.cle, (x) => ({
+                          ...x,
+                          [champ]: champ === "pause" ? Number(v) : v,
+                          sur: undefined,
+                        }));
                       const regler = (q: number) =>
                         changer(l.cle, (x) =>
                           champ === "pause"
@@ -396,12 +412,29 @@ export function MesHeures({
                           >
                             −
                           </button>
-                          <output
+                          {/* Toucher l'heure ouvre la roulette du téléphone : pas besoin de vingt appuis. */}
+                          <select
                             aria-label={libelle}
-                            className="w-[86px] text-center text-lg font-semibold tabular-nums"
+                            value={champ === "pause" ? l.pause : l[champ]!}
+                            onChange={(e) => poser(e.target.value)}
+                            className="h-12 w-[92px] cursor-pointer appearance-none rounded-xl bg-transparent text-center text-lg font-semibold tabular-nums underline decoration-dotted decoration-1 underline-offset-4 [text-align-last:center] focus-visible:outline-2 focus-visible:outline-offset-2"
                           >
-                            {valeur}
-                          </output>
+                            {champ === "pause"
+                              ? (PAUSES.includes(l.pause) ? PAUSES : [l.pause, ...PAUSES]).map(
+                                  (p) => (
+                                    <option key={p} value={p}>
+                                      {pauseTexte(p)}
+                                    </option>
+                                  ),
+                                )
+                              : (QUARTS.includes(l[champ]!) ? QUARTS : [l[champ]!, ...QUARTS]).map(
+                                  (q) => (
+                                    <option key={q} value={q}>
+                                      {heureTexte(q)}
+                                    </option>
+                                  ),
+                                )}
+                          </select>
                           <button
                             type="button"
                             aria-label={`${libelle} : un quart d'heure de plus`}
@@ -538,12 +571,18 @@ export function MesHeures({
                 <div className="mx-auto max-w-[560px]">
                   <button
                     type="button"
-                    disabled={envoi || brouillon.lignes.every((l) => l.statut === "valide")}
+                    disabled={
+                      envoi || dejaEnvoye || brouillon.lignes.every((l) => l.statut === "valide")
+                    }
                     onClick={() => void envoyer()}
                     className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-su-bleu px-5 text-base font-semibold text-su-carte hover:bg-su-profond disabled:opacity-60"
                   >
                     {envoi && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {tot.total > 0 ? `C'est ça, envoyer ${duree(tot.total)}` : "C'est ça, envoyer"}
+                    {dejaEnvoye
+                      ? `Déjà envoyé${tot.total > 0 ? ` : ${duree(tot.total)}` : ""}`
+                      : tot.total > 0
+                        ? `C'est ça, envoyer ${duree(tot.total)}`
+                        : "C'est ça, envoyer"}
                   </button>
                 </div>
               </div>

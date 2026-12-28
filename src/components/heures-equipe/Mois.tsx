@@ -61,10 +61,11 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
       setOccupe(false);
     }
   };
-  const personnes = (q.data?.personnes ?? []).map((p) => ({
-    p,
-    b: bilanMois(p, q.data!.du, q.data!.au),
-  }));
+  const personnes = (q.data?.personnes ?? []).map((p) => {
+    const b = bilanMois(p, q.data!.du, q.data!.au);
+    return { p, b, complet: !p.manques.length && b.reste <= 0 && !b.lignesAValider };
+  });
+  const aCompleter = personnes.filter((x) => !x.complet).length;
 
   return (
     <div className="space-y-4">
@@ -143,8 +144,21 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
         erreur={q.error}
         vide={personnes.length ? null : "Aucune heure ni prévu ce mois-ci."}
       >
-        <ul className="space-y-3">
-          {personnes.map(({ p, b }) => (
+        <p className="flex flex-wrap items-baseline gap-x-3">
+          <strong className="text-lg">
+            {pluriel(personnes.length, "personne")},{" "}
+            {duree(personnes.reduce((t, x) => t + x.b.total, 0))}
+          </strong>
+          <span
+            className={aCompleter ? "font-medium text-amber-800" : "font-medium text-emerald-800"}
+          >
+            {aCompleter
+              ? `${pluriel(aCompleter, "personne")} à compléter`
+              : "Tout est validé, aucun jour ne manque."}
+          </span>
+        </p>
+        <ul className="space-y-2">
+          {personnes.map(({ p, b, complet }) => (
             <li
               key={p.employe_id}
               className="space-y-2 rounded-xl border border-border bg-card p-3 sm:p-4"
@@ -157,6 +171,11 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
                     {p.matricule ? ` · ${p.matricule}` : ""}
                   </span>
                 </div>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-medium ${complet ? "bg-emerald-500/15 text-emerald-800" : "bg-amber-500/20 text-amber-900"}`}
+                >
+                  {complet ? "Complet" : "À compléter"}
+                </span>
                 <label className="flex items-center gap-2 text-sm">
                   <span className="sr-only">Régime de {p.personne}</span>
                   <select
@@ -199,9 +218,19 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
               {b.inter && (
                 <>
                   <p className="text-sm">
-                    Normales {duree(b.inter.normales)} · 25 % {duree(b.inter.hs25)} · 50 %{" "}
-                    {duree(b.inter.hs50)} · disponibilité {duree(b.inter.dispo)} · nuit{" "}
-                    {duree(b.inter.nuit)} · férié payé double {duree(b.inter.ferie100)}
+                    {(
+                      [
+                        ["Normales", b.inter.normales],
+                        ["25 %", b.inter.hs25],
+                        ["50 %", b.inter.hs50],
+                        ["disponibilité", b.inter.dispo],
+                        ["nuit", b.inter.nuit],
+                        ["férié payé double", b.inter.ferie100],
+                      ] as const
+                    )
+                      .filter(([, h]) => h > 0)
+                      .map(([mot, h]) => `${mot} ${duree(h)}`)
+                      .join(" · ")}
                   </p>
                   {b.inter.contrats.length > 0 && (
                     <ul className="text-[13px] text-muted-foreground">
@@ -223,22 +252,25 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
                     .join(", ")}
                 </p>
               )}
-              <p className="text-[13px] text-muted-foreground">
-                {pluriel(p.repas.length, "repas demandé")} ·{" "}
-                {p.manques.length
-                  ? `jours manquants : ${p.manques.map(dateCourte).sort().join(", ")}`
-                  : "aucun jour manquant"}{" "}
-                ·{" "}
-                {b.reste > 0 ? (
-                  <strong className="text-amber-800">reste à valider {duree(b.reste)}</strong>
-                ) : b.lignesAValider > 0 ? (
-                  <strong className="text-amber-800">
-                    {pluriel(b.lignesAValider, "ligne")} à valider
-                  </strong>
-                ) : (
-                  "tout est validé"
-                )}
-              </p>
+              {(p.repas.length > 0 || !complet) && (
+                <p className="text-[13px] text-muted-foreground">
+                  {[
+                    p.repas.length ? pluriel(p.repas.length, "repas demandé") : "",
+                    p.manques.length
+                      ? `jours manquants : ${p.manques.map(dateCourte).sort().join(", ")}`
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}{" "}
+                  {b.reste > 0 ? (
+                    <strong className="text-amber-800">reste à valider {duree(b.reste)}</strong>
+                  ) : b.lignesAValider > 0 ? (
+                    <strong className="text-amber-800">
+                      {pluriel(b.lignesAValider, "ligne")} à valider
+                    </strong>
+                  ) : null}
+                </p>
+              )}
             </li>
           ))}
         </ul>
