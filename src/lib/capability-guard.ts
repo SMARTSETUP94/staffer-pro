@@ -95,6 +95,15 @@ export async function requireCapability(capKey: string): Promise<void> {
   }
 }
 
+/** Comme requireCapability, quand l'un des droits suffit. */
+export async function requireUneCapability(capKeys: string[]): Promise<void> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user) return;
+  const caps = await loadCaps(session.user.id);
+  if (caps === null || capKeys.some((k) => caps.has(k))) return;
+  await requireCapability(capKeys[0]!);
+}
+
 /**
  * Consommé par `_app.tsx` (AppGuard) au mount/changement de route.
  * Retourne la cap refusée si présente, puis nettoie le flag.

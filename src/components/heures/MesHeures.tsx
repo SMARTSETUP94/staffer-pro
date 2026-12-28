@@ -1,0 +1,821 @@
+/**
+ * « Mes heures » : la journée déjà remplie avec le prévu, des réglages au quart d'heure, un seul bouton pour envoyer.
+ * Partagé entre /dispos (jeton du téléphone) et /mes-heures (compte). Toutes les règles sont en base.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { ajouterJours, JOURS_COURT, lundiDe } from "@/lib/dispos";
+import {
+  brouillonDuJour,
+  calculHeures,
+  CODES,
+  decaler,
+  duAu,
+  duree,
+  etatJourPerso,
+  heureTexte,
+  horaires,
+  jourCourt,
+  jourLong,
+  joursManquants,
+  LIBELLE_ETAT,
+  ligneNeuve,
+  lignesAEnvoyer,
+  nomCode,
+  nomJour,
+  pauseTexte,
+  repasPossible,
+  totauxBrouillon,
+  type AffaireRef,
+  type Brouillon,
+  type EtatJour,
+  type JourPerso,
+  type LigneBrouillon,
+  type SemainePerso,
+} from "@/lib/heures-equipe";
+import type { AdaptateurHeures } from "./adaptateurs-heures";
+
+const CARTE = "rounded-xl border border-su-filet bg-su-carte px-4 py-3.5";
+const BOUTON =
+  "min-h-[48px] rounded-[10px] border border-su-filet bg-su-carte px-4 text-[15px] font-semibold text-su-texte focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-su-bleu";
+const LIEN =
+  "min-h-[44px] text-[15px] font-medium text-su-second underline focus-visible:outline-2 focus-visible:outline-su-bleu";
+const TITRE = "font-sora text-2xl font-semibold leading-tight";
+
+type Vue = "jour" | "semaine" | "choix" | "absence" | "envoye";
+
+const empreinte = (j: JourPerso) =>
+  JSON.stringify([j.envoye_le, j.lignes.map((l) => [l.id, l.statut, l.debut, l.fin, l.pause])]);
+const titreLigne = (l: { affaire: AffaireRef | null; code: string | null }) =>
+  l.affaire ? `${l.affaire.numero} ${l.affaire.nom}` : nomCode(l.code);
+const estFige = (j: JourPerso) =>
+  j.ferme || (j.lignes.length > 0 && j.lignes.every((l) => l.statut === "valide"));
+const COULEUR_ETAT: Record<EtatJour, string> = {
+  valide: "text-emerald-700",
+  envoye: "text-su-profond",
+  manque: "text-su-orange",
+  revoir: "text-su-orange",
+  auj: "text-su-second",
+  "": "text-su-second",
+};
+
+export function MesHeures({
+  adaptateur,
+  rappelDispos,
+  avecPiedFixe = true,
+}: {
+  adaptateur: AdaptateurHeures;
+  /** Sur /dispos seulement : les dispos de la semaine prochaine ne sont pas données. */
+  rappelDispos?: { limite: string; aller: () => void } | null;
+  avecPiedFixe?: boolean;
+}) {
+  const [prenom, setPrenom] = useState("");
+  const [semaine, setSemaine] = useState<SemainePerso | null>(null);
+  const [jour, setJour] = useState<string | null>(null);
+  const [vue, setVue] = useState<Vue>("jour");
+  const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
+  const [ouverte, setOuverte] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const [charge, setCharge] = useState(true);
+  const [envoi, setEnvoi] = useState(false);
+  const adRef = useRef(adaptateur);
+  adRef.current = adaptateur;
+
+  const cleStockage = useCallback((d: string) => `heures-brouillon:${adRef.current.cle}:${d}`, []);
+  const ouvrirJour = useCallback(
+    (s: SemainePerso, d: string) => {
+      const j = s.jours.find((x) => x.jour === d);
+      if (!j) return;
+      let b = brouillonDuJour(j);
+      try {
+        const garde = JSON.parse(sessionStorage.getItem(cleStockage(d)) ?? "null") as {
+          e: string;
+          b: Brouillon;
+        } | null;
+        if (garde && garde.e === empreinte(j) && !estFige(j)) b = garde.b;
+      } catch {
+        /* stockage indisponible */
+      }
+      setJour(d);
+      setBrouillon(b);
+      setOuverte(null);
+      setErreur(null);
+    },
+    [cleStockage],
+  );
+
+  const charger = useCallback(
+    async (cible?: string) => {
+      setCharge(true);
+      setErreur(null);
+      try {
+        const r = await adRef.current.charger(cible);
+        setPrenom(r.prenom);
+        setSemaine(r.semaine);
+        const d =
+          cible && r.semaine.jours.some((x) => x.jour === cible)
+            ? cible
+            : r.semaine.jours.some((x) => x.jour === r.semaine.aujourdhui)
+              ? r.semaine.aujourdhui
+              : r.semaine.lundi;
+        ouvrirJour(r.semaine, d);
+      } catch (e) {
+        setErreur((e as Error).message);
+      } finally {
+        setCharge(false);
+      }
+    },
+    [ouvrirJour],
+  );
+  useEffect(() => {
+    void charger();
+  }, [charger, adaptateur.cle]);
+
+  const courant = semaine?.jours.find((x) => x.jour === jour) ?? null;
+  const modifier = (f: (b: Brouillon) => Brouillon) => {
+    if (!brouillon || !courant) return;
+    const b = f(brouillon);
+    setBrouillon(b);
+    try {
+      sessionStorage.setItem(
+        cleStockage(courant.jour),
+        JSON.stringify({ e: empreinte(courant), b }),
+      );
+    } catch {
+      /* ignore */
+    }
+  };
+  const changer = (cle: string, f: (l: LigneBrouillon) => LigneBrouillon) =>
+    modifier((b) => ({ ...b, lignes: b.lignes.map((l) => (l.cle === cle ? f(l) : l)) }));
+
+  const ajouter = (choix: { affaire?: AffaireRef; code?: string }) => {
+    const cle = `ajout-${Date.now()}`;
+    modifier((b) => {
+      // « Je n'ai pas travaillé » ne va avec aucune autre ligne.
+      const restent =
+        choix.code === "non_travaille"
+          ? b.lignes.filter((l) => l.statut === "valide")
+          : b.lignes.filter((l) => l.code !== "non_travaille");
+      return { ...b, lignes: [...restent, ligneNeuve(cle, choix)] };
+    });
+    setOuverte(!choix.code || CODES.find((c) => c.code === choix.code)?.horaires ? cle : null);
+    setVue("jour");
+  };
+
+  const envoyer = async () => {
+    if (!brouillon || !courant) return;
+    setEnvoi(true);
+    setErreur(null);
+    try {
+      const s = await adRef.current.envoyer(
+        courant.jour,
+        lignesAEnvoyer(brouillon),
+        repasPossible(brouillon) && brouillon.repas,
+        brouillon.mot.trim(),
+      );
+      try {
+        sessionStorage.removeItem(cleStockage(courant.jour));
+      } catch {
+        /* ignore */
+      }
+      setSemaine(s);
+      const j = s.jours.find((x) => x.jour === courant.jour);
+      if (j) setBrouillon(brouillonDuJour(j));
+      setVue("envoye");
+      window.scrollTo(0, 0);
+    } catch (e) {
+      setErreur((e as Error).message);
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
+  const allerAu = (d: string) => {
+    if (semaine) {
+      ouvrirJour(semaine, d);
+      setVue("jour");
+      window.scrollTo(0, 0);
+    }
+  };
+
+  if (!semaine || !brouillon || !courant) {
+    return (
+      <div className="py-10">
+        {charge ? (
+          <div className="flex justify-center">
+            <Loader2
+              className="h-6 w-6 animate-spin text-su-second"
+              aria-label="Chargement de vos heures"
+            />
+          </div>
+        ) : (
+          <div className={`${CARTE} space-y-3`} role="alert">
+            <p>{erreur ?? "Lecture des heures impossible."}</p>
+            <button type="button" className={BOUTON} onClick={() => void charger()}>
+              Réessayer
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const fige = estFige(courant);
+  const tot = totauxBrouillon(brouillon);
+  const rejet = courant.lignes.find((l) => l.statut === "rejete");
+  const valideur = courant.lignes.find((l) => l.chef)?.chef;
+  const toutValide =
+    courant.lignes.length > 0 && courant.lignes.every((l) => l.statut === "valide");
+
+  return (
+    <div className="space-y-3.5 text-su-texte">
+      {erreur && (
+        <p
+          role="alert"
+          className="rounded-xl border border-su-orange bg-su-carte px-4 py-3 text-[15px]"
+        >
+          {erreur}
+        </p>
+      )}
+
+      {vue === "jour" && (
+        <>
+          <div className="flex items-baseline justify-between gap-3">
+            <h1 className={TITRE}>Bonjour {prenom}</h1>
+            <button
+              type="button"
+              className="min-h-[44px] text-[15px] font-medium text-su-profond underline"
+              onClick={() => setVue("semaine")}
+            >
+              Ma semaine
+            </button>
+          </div>
+          <div role="group" aria-label="Les jours de la semaine" className="grid grid-cols-7 gap-1">
+            {semaine.jours.map((j, i) => {
+              const etat = etatJourPerso(j, semaine.aujourdhui);
+              const on = j.jour === courant.jour;
+              return (
+                <button
+                  key={j.jour}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${jourLong(j.jour)}${etat ? `, ${LIBELLE_ETAT[etat]}` : ""}`}
+                  onClick={() => ouvrirJour(semaine, j.jour)}
+                  className={`flex min-h-[64px] min-w-0 flex-col items-center justify-center rounded-[10px] border ${on ? "border-su-bleu bg-su-bleu text-su-carte" : "border-su-filet bg-su-carte"}`}
+                >
+                  <span className="text-xs">{JOURS_COURT[i]}</span>
+                  <span className="text-[17px] font-semibold leading-tight">
+                    {Number(j.jour.slice(8))}
+                  </span>
+                  <span
+                    className={`text-[10px] font-semibold ${on ? "text-su-carte" : COULEUR_ETAT[etat]}`}
+                  >
+                    {LIBELLE_ETAT[etat] || "\u00a0"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <h2 className="pt-0.5 font-sora text-lg font-semibold">{jourLong(courant.jour)}</h2>
+          {rejet && (
+            <p className="rounded-xl border border-su-orange bg-su-carte px-4 py-3 text-[15px]">
+              <strong>Votre chef demande une correction.</strong> {rejet.motif}
+            </p>
+          )}
+          {toutValide && (
+            <p className="rounded-xl border border-su-filet bg-su-carte px-4 py-3 text-[15px]">
+              Validé{valideur ? ` par ${valideur}` : ""}. Une erreur ? Voyez avec votre chef.
+            </p>
+          )}
+          {!toutValide && courant.ferme && (
+            <p className="rounded-xl border border-su-filet bg-su-carte px-4 py-3 text-[15px]">
+              {courant.jour > semaine.aujourdhui
+                ? "Cette journée n'est pas encore passée."
+                : "Cette journée est fermée. Voyez avec la RH."}
+            </p>
+          )}
+
+          {brouillon.lignes.map((l) => {
+            const c = calculHeures(l.debut, l.fin, l.pause);
+            const lectureSeule = fige || l.statut === "valide";
+            const sous = [
+              l.etape,
+              l.lieu && l.affaire
+                ? l.lieu === "atelier"
+                  ? "à l'atelier"
+                  : l.lieu === "terrain"
+                    ? "sur place"
+                    : "au bureau"
+                : null,
+              l.chef ? `chef : ${l.chef}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            const nom = titreLigne(l);
+            return (
+              <section key={l.cle} aria-label={nom} className={`${CARTE} space-y-2.5`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <strong className="block text-[17px] font-semibold">{nom}</strong>
+                    {sous && <span className="block text-[15px] text-su-second">{sous}</span>}
+                    {l.statut === "valide" && (
+                      <span className="block text-sm font-semibold text-emerald-700">Validé</span>
+                    )}
+                  </div>
+                  {l.debut && (
+                    <span className="whitespace-nowrap font-sora text-2xl font-semibold leading-none">
+                      {duree(c.total)}
+                    </span>
+                  )}
+                </div>
+                {ouverte !== l.cle && (
+                  <div className="flex items-center justify-between gap-3">
+                    <span>
+                      {l.debut ? horaires(l.debut, l.fin, l.pause) : "Journée sans horaire"}
+                      {l.sur === false && (
+                        <span className="block text-sm text-su-second">
+                          Horaire supposé : à vérifier.
+                        </span>
+                      )}
+                    </span>
+                    {!lectureSeule &&
+                      (l.debut ? (
+                        <button
+                          type="button"
+                          className={BOUTON}
+                          aria-label={`Changer ${nom}`}
+                          onClick={() => setOuverte(l.cle)}
+                        >
+                          Changer
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={LIEN}
+                          aria-label={`Retirer ${nom}`}
+                          onClick={() =>
+                            modifier((b) => ({
+                              ...b,
+                              lignes: b.lignes.filter((x) => x.cle !== l.cle),
+                            }))
+                          }
+                        >
+                          Retirer
+                        </button>
+                      ))}
+                  </div>
+                )}
+                {ouverte === l.cle && l.debut && l.fin && !lectureSeule && (
+                  <div className="space-y-2">
+                    {(
+                      [
+                        ["Début", "debut"],
+                        ["Fin", "fin"],
+                        ["Pause", "pause"],
+                      ] as const
+                    ).map(([libelle, champ]) => {
+                      const valeur = champ === "pause" ? pauseTexte(l.pause) : heureTexte(l[champ]);
+                      const regler = (q: number) =>
+                        changer(l.cle, (x) =>
+                          champ === "pause"
+                            ? {
+                                ...x,
+                                pause: Math.min(300, Math.max(0, x.pause + 15 * q)),
+                                sur: undefined,
+                              }
+                            : { ...x, [champ]: decaler(x[champ]!, q), sur: undefined },
+                        );
+                      return (
+                        <div key={champ} className="flex items-center gap-2">
+                          <span className="flex-1 font-medium">{libelle}</span>
+                          <button
+                            type="button"
+                            aria-label={`${libelle} : un quart d'heure de moins`}
+                            onClick={() => regler(-1)}
+                            className={`${BOUTON} h-12 w-12 px-0 text-[22px]`}
+                          >
+                            −
+                          </button>
+                          <output
+                            aria-label={libelle}
+                            className="w-[86px] text-center text-lg font-semibold tabular-nums"
+                          >
+                            {valeur}
+                          </output>
+                          <button
+                            type="button"
+                            aria-label={`${libelle} : un quart d'heure de plus`}
+                            onClick={() => regler(1)}
+                            className={`${BOUTON} h-12 w-12 px-0 text-[22px]`}
+                          >
+                            +
+                          </button>
+                        </div>
+                      );
+                    })}
+                    {l.ajoutee && l.affaire && (
+                      <div role="group" aria-label="Lieu" className="flex gap-2">
+                        {(
+                          [
+                            ["atelier", "À l'atelier"],
+                            ["terrain", "Sur place"],
+                          ] as const
+                        ).map(([v, libelle]) => (
+                          <button
+                            key={v}
+                            type="button"
+                            aria-pressed={l.lieu === v}
+                            onClick={() => changer(l.cle, (x) => ({ ...x, lieu: v }))}
+                            className={`${BOUTON} flex-1 ${l.lieu === v ? "border-su-bleu bg-su-bleu text-su-carte" : ""}`}
+                          >
+                            {libelle}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="flex justify-between gap-3">
+                      <button
+                        type="button"
+                        className={LIEN}
+                        onClick={() =>
+                          modifier((b) => ({
+                            ...b,
+                            lignes: b.lignes.filter((x) => x.cle !== l.cle),
+                          }))
+                        }
+                      >
+                        Retirer
+                      </button>
+                      <button
+                        type="button"
+                        className={`${BOUTON} border-su-bleu text-su-profond`}
+                        onClick={() => setOuverte(null)}
+                      >
+                        C'est bon
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {c.nuit > 0 && (
+                  <span className="block text-sm font-medium text-su-profond">
+                    Dont {duree(c.nuit)} de nuit, compté tout seul
+                  </span>
+                )}
+                {l.code === "maladie" && (
+                  <span className="block text-[15px] text-su-second">
+                    Envoyez votre arrêt de travail à la RH sous 48 heures.
+                  </span>
+                )}
+              </section>
+            );
+          })}
+
+          {brouillon.lignes.length === 0 && !fige && (
+            <p className="text-su-second">
+              Rien n'est prévu au planning ce jour-là. Ajoutez le chantier où vous étiez.
+            </p>
+          )}
+          {brouillon.lignes.length === 0 && fige && (
+            <p className="text-su-second">Aucune heure ce jour-là.</p>
+          )}
+
+          {!fige && (
+            <>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className={`${BOUTON} flex-1 font-medium`}
+                  onClick={() => setVue("choix")}
+                >
+                  Autre chantier
+                </button>
+                <button
+                  type="button"
+                  className={`${BOUTON} flex-1 font-medium`}
+                  onClick={() => setVue("absence")}
+                >
+                  Pas sur un chantier
+                </button>
+              </div>
+              {brouillon.lignes.length > 0 && (
+                <section className={`${CARTE} py-1.5`}>
+                  <label className="flex min-h-[56px] items-center gap-3">
+                    <input
+                      type="checkbox"
+                      className="h-6 w-6 flex-none accent-su-bleu"
+                      checked={repasPossible(brouillon) && brouillon.repas}
+                      disabled={!repasPossible(brouillon)}
+                      onChange={(e) => modifier((b) => ({ ...b, repas: e.target.checked }))}
+                    />
+                    <span className="flex flex-col">
+                      <span className="font-medium">Pas de repas fourni sur place</span>
+                      <span className="text-sm text-su-second">
+                        {repasPossible(brouillon)
+                          ? "Cochez si vous avez payé votre repas."
+                          : "Possible à partir de 7 h de travail, hors nuit."}
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex flex-col gap-1 border-t border-su-vide pb-3 pt-2.5 font-medium">
+                    Un mot pour le chef, si besoin
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={brouillon.mot}
+                      onChange={(e) => modifier((b) => ({ ...b, mot: e.target.value }))}
+                      className="min-h-[46px] w-full rounded-[10px] border border-su-filet bg-su-carte px-3 text-base font-normal"
+                    />
+                  </label>
+                </section>
+              )}
+              <div
+                className={
+                  avecPiedFixe
+                    ? "fixed inset-x-0 bottom-0 z-10 border-t border-su-filet bg-su-carte px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3"
+                    : "sticky bottom-0 bg-su-carte py-3"
+                }
+              >
+                <div className="mx-auto max-w-[560px]">
+                  <button
+                    type="button"
+                    disabled={envoi || brouillon.lignes.every((l) => l.statut === "valide")}
+                    onClick={() => void envoyer()}
+                    className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-su-bleu px-5 text-base font-semibold text-su-carte hover:bg-su-profond disabled:opacity-60"
+                  >
+                    {envoi && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {tot.total > 0 ? `C'est ça, envoyer ${duree(tot.total)}` : "C'est ça, envoyer"}
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {vue === "semaine" && (
+        <>
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h1 className={TITRE}>Ma semaine</h1>
+              <span className="text-[15px] text-su-second">{duAu(semaine.lundi)}</span>
+            </div>
+            <span className="whitespace-nowrap font-sora text-[28px] font-semibold leading-none">
+              {duree(semaine.total)}
+            </span>
+          </div>
+          <div className="flex justify-between gap-2">
+            <button
+              type="button"
+              className={LIEN}
+              disabled={charge}
+              onClick={() => void charger(ajouterJours(semaine.lundi, -7))}
+            >
+              Semaine précédente
+            </button>
+            {semaine.lundi < lundiDe(semaine.aujourdhui) && (
+              <button
+                type="button"
+                className={LIEN}
+                disabled={charge}
+                onClick={() => void charger(ajouterJours(semaine.lundi, 7))}
+              >
+                Semaine suivante
+              </button>
+            )}
+          </div>
+          <div className="overflow-hidden rounded-xl border border-su-filet bg-su-carte">
+            {semaine.jours.map((j) => {
+              const etat = etatJourPerso(j, semaine.aujourdhui);
+              const lignes = j.lignes.length ? j.lignes : j.prevu;
+              const quoi = lignes.length
+                ? lignes.map((l) => titreLigne(l)).join(", ") + (j.lignes.length ? "" : " (prévu)")
+                : "Rien de prévu";
+              const h = j.lignes.reduce((a, l) => a + Number(l.heures), 0);
+              return (
+                <button
+                  key={j.jour}
+                  type="button"
+                  onClick={() => allerAu(j.jour)}
+                  className="flex min-h-[64px] w-full items-center gap-3 border-b border-su-vide px-4 py-2 text-left last:border-0"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <strong className="text-base font-semibold">{jourLong(j.jour)}</strong>
+                    <span className="truncate text-[15px] text-su-second">{quoi}</span>
+                  </span>
+                  <span className="flex flex-col items-end">
+                    <span className="whitespace-nowrap text-[17px] font-semibold">
+                      {j.lignes.length ? duree(h) : ""}
+                    </span>
+                    <span className={`text-xs font-semibold ${COULEUR_ETAT[etat]}`}>
+                      {LIBELLE_ETAT[etat]}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[15px] text-su-second">
+            Touchez un jour pour le compléter ou le corriger.
+          </p>
+          <button type="button" className={`${LIEN} w-full`} onClick={() => setVue("jour")}>
+            Retour
+          </button>
+        </>
+      )}
+
+      {vue === "choix" && (
+        <ChoixChantier
+          chercher={adaptateur.chantiers}
+          onPrendre={(affaire) => ajouter({ affaire })}
+          onRetour={() => setVue("jour")}
+        />
+      )}
+
+      {vue === "absence" && (
+        <>
+          <h1 className={TITRE}>Pas sur un chantier, {nomJour(courant.jour)} ?</h1>
+          <p className="text-su-second">Choisissez, le bon code part tout seul à la RH.</p>
+          <div className="space-y-2">
+            {CODES.map((m) => (
+              <button
+                key={m.code}
+                type="button"
+                onClick={() => ajouter({ code: m.code })}
+                className="flex min-h-[64px] w-full flex-col justify-center rounded-xl border border-su-filet bg-su-carte px-4 py-2 text-left"
+              >
+                <strong className="text-base font-semibold">{m.nom}</strong>
+                <span className="text-[15px] text-su-second">{m.sous}</span>
+              </button>
+            ))}
+          </div>
+          <button type="button" className={`${LIEN} w-full`} onClick={() => setVue("jour")}>
+            Retour
+          </button>
+        </>
+      )}
+
+      {vue === "envoye" && (
+        <>
+          <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden className="mt-4">
+            <circle cx="32" cy="32" r="32" className="fill-su-bleu" />
+            <path
+              d="M19 33l9 9 17-19"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="text-su-carte"
+            />
+          </svg>
+          <h1 className={TITRE}>C'est envoyé, merci {prenom}</h1>
+          <section className={`${CARTE} flex items-center justify-between gap-3`}>
+            <span className="min-w-0">
+              <strong className="block font-semibold">{jourLong(courant.jour)}</strong>
+              {courant.lignes.map((l) => (
+                <span key={l.id} className="block text-[15px] text-su-second">
+                  {titreLigne(l)}
+                  {l.debut ? `, ${horaires(l.debut, l.fin, l.pause)}` : ""}
+                </span>
+              ))}
+            </span>
+            <span className="whitespace-nowrap font-sora text-2xl font-semibold">
+              {duree(courant.lignes.reduce((a, l) => a + Number(l.heures), 0))}
+            </span>
+          </section>
+          <p className="text-su-second">
+            Votre chef valide en fin de semaine. Vous pouvez corriger jusque-là.
+          </p>
+          {joursManquants(semaine)
+            .slice(0, 3)
+            .map((j) => (
+              <section
+                key={j.jour}
+                className="space-y-3 rounded-xl border border-su-orange bg-su-carte px-4 py-3.5"
+              >
+                <span className="block">
+                  <strong className="font-semibold">Il manque {jourCourt(j.jour)}.</strong> Au
+                  planning :{" "}
+                  {j.prevu
+                    .filter((p) => p.affaire)
+                    .map((p) => titreLigne(p))
+                    .join(", ")}
+                  .
+                </span>
+                <button
+                  type="button"
+                  className="min-h-[48px] w-full rounded-[10px] bg-su-texte text-[15px] font-semibold text-su-carte"
+                  onClick={() => allerAu(j.jour)}
+                >
+                  Compléter {nomJour(j.jour)}
+                </button>
+              </section>
+            ))}
+          {rappelDispos && (
+            <section className={`${CARTE} space-y-3`}>
+              <span className="block">
+                <strong className="font-semibold">Et la semaine prochaine ?</strong> Vos dispos sont
+                à donner avant {rappelDispos.limite}.
+              </span>
+              <button
+                type="button"
+                className={`${BOUTON} w-full border-su-bleu text-su-profond`}
+                onClick={rappelDispos.aller}
+              >
+                Donner mes dispos
+              </button>
+            </section>
+          )}
+          <button type="button" className={`${LIEN} w-full`} onClick={() => setVue("jour")}>
+            Revoir ma journée
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ChoixChantier({
+  chercher,
+  onPrendre,
+  onRetour,
+}: {
+  chercher: (q?: string) => Promise<AffaireRef[]>;
+  onPrendre: (a: AffaireRef) => void;
+  onRetour: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const [liste, setListe] = useState<AffaireRef[] | null>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const recherche = useMemo(() => (q.trim().length >= 3 ? q.trim() : ""), [q]);
+  const chercherRef = useRef(chercher);
+  chercherRef.current = chercher;
+  useEffect(() => {
+    let annule = false;
+    const t = setTimeout(
+      () => {
+        chercherRef
+          .current(recherche || undefined)
+          .then((l) => {
+            if (!annule) {
+              setListe(l);
+              setErreur(null);
+            }
+          })
+          .catch((e: Error) => {
+            if (!annule) setErreur(e.message);
+          });
+      },
+      recherche ? 300 : 0,
+    );
+    return () => {
+      annule = true;
+      clearTimeout(t);
+    };
+  }, [recherche]);
+  return (
+    <>
+      <h1 className={TITRE}>Sur quel chantier ?</h1>
+      <label className="flex flex-col gap-1.5 font-medium">
+        Numéro ou nom
+        <input
+          type="search"
+          value={q}
+          maxLength={60}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Ex. 7020 ou vitrine"
+          className="min-h-[50px] w-full rounded-[10px] border border-su-filet bg-su-carte px-3.5 text-base font-normal"
+        />
+      </label>
+      {erreur && (
+        <p role="alert" className="text-su-orange">
+          {erreur}
+        </p>
+      )}
+      {!liste && !erreur && <Loader2 className="mx-auto h-5 w-5 animate-spin text-su-second" />}
+      <div className="space-y-2">
+        {liste?.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            onClick={() => onPrendre(a)}
+            className="flex min-h-[64px] w-full flex-col justify-center rounded-xl border border-su-filet bg-su-carte px-4 py-2 text-left"
+          >
+            <strong className="text-base font-semibold">{a.nom}</strong>
+            <span className="text-[15px] text-su-second">{a.numero}</span>
+          </button>
+        ))}
+        {liste?.length === 0 && (
+          <p className="text-su-second">
+            {recherche
+              ? "Aucun chantier trouvé."
+              : "Aucun chantier au planning ces jours-ci : tapez au moins 3 lettres ou chiffres."}
+          </p>
+        )}
+      </div>
+      <button type="button" className={`${LIEN} w-full`} onClick={onRetour}>
+        Retour
+      </button>
+    </>
+  );
+}

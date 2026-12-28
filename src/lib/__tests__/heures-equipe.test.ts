@@ -1,0 +1,261 @@
+import { describe, expect, it } from "vitest";
+import {
+  brouillonDuJour,
+  calculHeures,
+  csv,
+  duree,
+  ecartPrevu,
+  gestesDuJour,
+  horaires,
+  lignesAEnvoyer,
+  personnesLibres,
+  alertesSemaine,
+  cleLigne,
+  saisieInitiale,
+  repasPossible,
+  totauxBrouillon,
+  type Besoin,
+  type JourPerso,
+  type LigneFeuille,
+  type PersonneProchaine,
+  type PersonneSemaine,
+} from "../heures-equipe";
+
+const AFF = { id: "a1", numero: "7014", nom: "Plateau télé" };
+
+describe("Durées et horaires", () => {
+  it("en toutes lettres", () => {
+    expect([duree(8), duree(7.5), duree(0.5), duree(0)]).toEqual([
+      "8 h",
+      "7 h 30",
+      "30 min",
+      "0 h",
+    ]);
+    expect(horaires("08:00", "17:00", 60)).toBe("8 h à 17 h, pause 1 h");
+    expect(horaires("20:15", "01:00", 0)).toBe("20 h 15 à 1 h, sans pause");
+  });
+  it("même calcul que la base : lendemain et nuit de minuit à 6 h", () => {
+    expect(calculHeures("08:00", "17:00", 60)).toEqual({ total: 8, nuit: 0 });
+    expect(calculHeures("18:00", "01:30", 0)).toEqual({ total: 7.5, nuit: 1.5 });
+    expect(calculHeures("04:00", "12:00", 30)).toEqual({ total: 7.5, nuit: 2 });
+    expect(calculHeures("22:00", "07:00", 60)).toEqual({ total: 8, nuit: 6 });
+    expect(calculHeures(null, null, 0)).toEqual({ total: 0, nuit: 0 });
+  });
+  it("écart avec le prévu", () => {
+    expect(ecartPrevu(9, { heures: 8 })).toBe("1 h de plus que prévu");
+    expect(ecartPrevu(7.5, { heures: 8 })).toBe("30 min de moins que prévu");
+    expect(ecartPrevu(8, { heures: 8 })).toBe("comme prévu");
+    expect(ecartPrevu(8, null)).toBeNull();
+  });
+});
+
+const jour = (x: Partial<JourPerso> = {}): JourPerso => ({
+  jour: "2027-01-05",
+  ferme: false,
+  repas_non_fourni: false,
+  mot: null,
+  envoye_le: null,
+  lignes: [],
+  prevu: [],
+  ...x,
+});
+
+describe("Ma journée", () => {
+  it("rien d'envoyé : remplie avec le prévu ; les congés partent sans horaire", () => {
+    const b = brouillonDuJour(
+      jour({
+        prevu: [
+          {
+            affaire: AFF,
+            code: null,
+            lieu: "terrain",
+            etape: "Montage",
+            chef: "Raoul",
+            debut: "08:00",
+            fin: "17:00",
+            pause: 60,
+            heures: 8,
+            nuit: 0,
+            sur: true,
+          },
+          { affaire: null, code: "conge", lieu: null, etape: null, chef: null },
+        ],
+      }),
+    );
+    expect(lignesAEnvoyer(b)).toEqual([
+      {
+        affaire_id: "a1",
+        debut: "08:00",
+        fin: "17:00",
+        pause: 60,
+        lieu: "terrain",
+        etape: "Montage",
+      },
+      { code: "conge" },
+    ]);
+    expect(totauxBrouillon(b)).toEqual({ total: 8, nuit: 0 });
+    expect(repasPossible(b)).toBe(true);
+  });
+  it("déjà envoyée : seulement ce qui est enregistré ; les lignes validées restent hors de l'envoi", () => {
+    const l = {
+      genre: "affaire" as const,
+      affaire: AFF,
+      code: null,
+      lieu: "atelier" as const,
+      etape: null,
+      debut: "08:00",
+      fin: "12:00",
+      pause: 0,
+      heures: 4,
+      nuit: 0,
+      motif: null,
+      chef: null,
+    };
+    const b = brouillonDuJour(
+      jour({
+        envoye_le: "x",
+        lignes: [
+          { ...l, id: "v", statut: "valide", affaire: { ...AFF, id: "a2" } },
+          { ...l, id: "s", statut: "soumis" },
+        ],
+        prevu: [{ affaire: AFF, code: null, lieu: "terrain", etape: null, chef: null }],
+      }),
+    );
+    expect(b.lignes.map((x) => x.id)).toEqual(["v", "s"]);
+    expect(lignesAEnvoyer(b)).toEqual([
+      { affaire_id: "a1", debut: "08:00", fin: "12:00", pause: 0, lieu: "atelier" },
+    ]);
+  });
+});
+
+const base = {
+  personne: "Nina Test",
+  prenom: "Nina",
+  metier: null,
+  metier_id: null,
+  regime: "permanent",
+  apprenti: false,
+  genre: "affaire" as const,
+  affaire: AFF,
+  code: null,
+  lieu: "terrain" as const,
+  etape: "Montage",
+  motif: null,
+  source: "telephone",
+  chef: null,
+  chef_titre: null,
+  droit: "valider" as const,
+  ailleurs: false,
+  repas_non_fourni: false,
+  mot: null,
+  dispo: null,
+  prevu: { debut: "08:00", fin: "17:00", pause: 60, heures: 8 },
+};
+const feuille = (x: Partial<LigneFeuille>): LigneFeuille => {
+  const l = {
+    ...base,
+    employe_id: "e1",
+    id: null,
+    debut: null,
+    fin: null,
+    pause: null,
+    heures: null,
+    nuit: null,
+    statut: null,
+    ...x,
+  } as LigneFeuille;
+  return { ...l, cle: cleLigne(l) };
+};
+
+describe("Feuille du jour", () => {
+  const recue = feuille({
+    id: "l1",
+    debut: "08:00",
+    fin: "17:00",
+    pause: 60,
+    heures: 8,
+    statut: "soumis",
+  });
+  const rien = feuille({ employe_id: "e2" });
+  it("une personne qui a envoyé est cochée, une personne sans envoi non", () => {
+    expect([saisieInitiale(recue).on, saisieInitiale(rien).on]).toEqual([true, false]);
+  });
+  it("valider, corriger, saisir ; une ligne reçue non cochée n'est pas touchée", () => {
+    expect(gestesDuJour("2027-01-05", [recue, rien], {})).toEqual([{ type: "valider", id: "l1" }]);
+    expect(
+      gestesDuJour("2027-01-05", [recue, rien], {
+        [recue.cle]: { ...saisieInitiale(recue), fin: "18:00", repas: true },
+        [rien.cle]: { ...saisieInitiale(rien), on: true },
+      }),
+    ).toEqual([
+      { type: "corriger", id: "l1", debut: "08:00", fin: "18:00", pause: 60 },
+      {
+        type: "saisir",
+        employe_id: "e2",
+        jour: "2027-01-05",
+        affaire_id: "a1",
+        debut: "08:00",
+        fin: "17:00",
+        pause: 60,
+        lieu: "terrain",
+        etape: "Montage",
+      },
+      { type: "repas", employe_id: "e1", jour: "2027-01-05", valeur: true },
+    ]);
+    expect(
+      gestesDuJour("2027-01-05", [recue], {
+        [recue.cle]: { ...saisieInitiale(recue), on: false, fin: "18:00" },
+      }),
+    ).toEqual([]);
+    expect(gestesDuJour("2027-01-05", [{ ...recue, droit: "voir" }], {})).toEqual([]);
+  });
+});
+
+describe("Semaine et semaine prochaine", () => {
+  it("alertes de la semaine", () => {
+    const p = {
+      manques: ["2027-01-05"],
+      plus_46: true,
+      plus_12: true,
+      lignes: [{ jour: "2027-01-07", droit: "voir", statut: "soumis", heures: 13 }],
+    } as unknown as PersonneSemaine;
+    expect(alertesSemaine(p)).toEqual(["il manque mardi", "plus de 46 h", "plus de 12 h jeudi"]);
+  });
+  it("libres : dispo qui convient à l'horaire, rien de prévu, pas d'absence", () => {
+    const p = (id: string, x: Partial<PersonneProchaine["jours"][number]>): PersonneProchaine =>
+      ({
+        employe_id: id,
+        personne: id,
+        prenom: id,
+        jours: [{ jour: "2027-01-12", dispo: "journee", absence: null, prevu: [], ...x }],
+      }) as unknown as PersonneProchaine;
+    const equipe = [
+      p("libre", {}),
+      p("tout", { dispo: "tout" }),
+      p("soir", { dispo: "soiree" }),
+      p("pris", { prevu: ["7014"] }),
+      p("absent", { absence: "conge" }),
+      p("muet", { dispo: null }),
+      p("deja", {}),
+    ];
+    const b = {
+      jour: "2027-01-12",
+      soir: false,
+      prevus: [{ employe_id: "deja" }],
+      demandes: [],
+    } as unknown as Besoin;
+    expect(personnesLibres(b, equipe).map((x) => x.employe_id)).toEqual(["libre", "tout"]);
+    expect(personnesLibres({ ...b, soir: true }, equipe).map((x) => x.employe_id)).toEqual([
+      "tout",
+      "soir",
+    ]);
+  });
+  it("CSV : BOM, point-virgule, virgule décimale, pas de formule", () => {
+    expect(
+      csv([
+        ["Nom", "Total"],
+        ["=1+1", 7.5],
+      ]),
+    ).toBe("\uFEFFNom;Total\r\n'=1+1;7,5");
+  });
+});

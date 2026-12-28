@@ -10,6 +10,7 @@
  */
 import { createFileRoute, useNavigate, type SearchSchemaInput } from "@tanstack/react-router";
 import { requireCapability } from "@/lib/capability-guard";
+import { SiModuleFerme } from "@/components/heures/SiModuleFerme";
 import { useAuth } from "@/lib/auth-context";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, format, isWeekend, startOfWeek } from "date-fns";
@@ -62,7 +63,7 @@ export const Route = createFileRoute("/_app/saisie-pour-equipe")({
   ] }),
   validateSearch: (search: Record<string, unknown> & SearchSchemaInput): z.infer<typeof searchSchema> => searchSchema.parse(search),
   search: { middlewares: [stripSearchParams(SEARCH_DEFAULTS)] },
-  component: SaisiePourEquipePage,
+  component: () => <SiModuleFerme><SaisiePourEquipePage /></SiModuleFerme>,
 });
 
 // fuzzyMatch / filterByTypologie : importés depuis @/lib/saisie-equipe-filter (testés unitairement)

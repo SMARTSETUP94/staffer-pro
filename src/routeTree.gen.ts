@@ -43,6 +43,7 @@ import { Route as AppExportRouteImport } from './routes/_app.export'
 import { Route as AppFacturationRouteImport } from './routes/_app.facturation'
 import { Route as AppFlotteRouteImport } from './routes/_app.flotte'
 import { Route as AppHeuresAnalyseRouteImport } from './routes/_app.heures-analyse'
+import { Route as AppHeuresEquipeRouteImport } from './routes/_app.heures-equipe'
 import { Route as AppImportsRouteImport } from './routes/_app.imports'
 import { Route as AppInboxSmartRouteImport } from './routes/_app.inbox-smart'
 import { Route as AppIncidentAuthRouteImport } from './routes/_app.incident-auth'
@@ -335,6 +336,11 @@ const AppFlotteRoute = AppFlotteRouteImport.update({
 const AppHeuresAnalyseRoute = AppHeuresAnalyseRouteImport.update({
   id: '/heures-analyse',
   path: '/heures-analyse',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppHeuresEquipeRoute = AppHeuresEquipeRouteImport.update({
+  id: '/heures-equipe',
+  path: '/heures-equipe',
   getParentRoute: () => AppRoute,
 } as any)
 const AppImportsRoute = AppImportsRouteImport.update({
@@ -1028,6 +1034,7 @@ export interface FileRoutesByFullPath {
   '/facturation': typeof AppFacturationRoute
   '/flotte': typeof AppFlotteRoute
   '/heures-analyse': typeof AppHeuresAnalyseRoute
+  '/heures-equipe': typeof AppHeuresEquipeRoute
   '/imports': typeof AppImportsRouteWithChildren
   '/inbox-smart': typeof AppInboxSmartRoute
   '/incident-auth': typeof AppIncidentAuthRoute
@@ -1183,6 +1190,7 @@ export interface FileRoutesByTo {
   '/facturation': typeof AppFacturationRoute
   '/flotte': typeof AppFlotteRoute
   '/heures-analyse': typeof AppHeuresAnalyseRoute
+  '/heures-equipe': typeof AppHeuresEquipeRoute
   '/imports': typeof AppImportsRouteWithChildren
   '/inbox-smart': typeof AppInboxSmartRoute
   '/incident-auth': typeof AppIncidentAuthRoute
@@ -1340,6 +1348,7 @@ export interface FileRoutesById {
   '/_app/facturation': typeof AppFacturationRoute
   '/_app/flotte': typeof AppFlotteRoute
   '/_app/heures-analyse': typeof AppHeuresAnalyseRoute
+  '/_app/heures-equipe': typeof AppHeuresEquipeRoute
   '/_app/imports': typeof AppImportsRouteWithChildren
   '/_app/inbox-smart': typeof AppInboxSmartRoute
   '/_app/incident-auth': typeof AppIncidentAuthRoute
@@ -1500,6 +1509,7 @@ export interface FileRouteTypes {
     | '/facturation'
     | '/flotte'
     | '/heures-analyse'
+    | '/heures-equipe'
     | '/imports'
     | '/inbox-smart'
     | '/incident-auth'
@@ -1655,6 +1665,7 @@ export interface FileRouteTypes {
     | '/facturation'
     | '/flotte'
     | '/heures-analyse'
+    | '/heures-equipe'
     | '/imports'
     | '/inbox-smart'
     | '/incident-auth'
@@ -1811,6 +1822,7 @@ export interface FileRouteTypes {
     | '/_app/facturation'
     | '/_app/flotte'
     | '/_app/heures-analyse'
+    | '/_app/heures-equipe'
     | '/_app/imports'
     | '/_app/inbox-smart'
     | '/_app/incident-auth'
@@ -2198,6 +2210,13 @@ declare module '@tanstack/react-router' {
       path: '/heures-analyse'
       fullPath: '/heures-analyse'
       preLoaderRoute: typeof AppHeuresAnalyseRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/heures-equipe': {
+      id: '/_app/heures-equipe'
+      path: '/heures-equipe'
+      fullPath: '/heures-equipe'
+      preLoaderRoute: typeof AppHeuresEquipeRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/imports': {
@@ -3200,6 +3219,7 @@ interface AppRouteChildren {
   AppFacturationRoute: typeof AppFacturationRoute
   AppFlotteRoute: typeof AppFlotteRoute
   AppHeuresAnalyseRoute: typeof AppHeuresAnalyseRoute
+  AppHeuresEquipeRoute: typeof AppHeuresEquipeRoute
   AppImportsRoute: typeof AppImportsRouteWithChildren
   AppInboxSmartRoute: typeof AppInboxSmartRoute
   AppIncidentAuthRoute: typeof AppIncidentAuthRoute
@@ -3310,6 +3330,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppFacturationRoute: AppFacturationRoute,
   AppFlotteRoute: AppFlotteRoute,
   AppHeuresAnalyseRoute: AppHeuresAnalyseRoute,
+  AppHeuresEquipeRoute: AppHeuresEquipeRoute,
   AppImportsRoute: AppImportsRouteWithChildren,
   AppInboxSmartRoute: AppInboxSmartRoute,
   AppIncidentAuthRoute: AppIncidentAuthRoute,

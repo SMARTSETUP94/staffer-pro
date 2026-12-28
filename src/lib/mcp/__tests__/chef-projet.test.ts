@@ -33,10 +33,10 @@ const LECTURES = [["fabrication_avancement", { affaire_id: AFF.id }], ["sous_tra
 const ECRITURES = Object.keys(chefProjetWriteSchemas) as (keyof typeof chefProjetWriteSchemas)[];
 const OUTILS = [...Object.keys(chefProjetReadSchemas), ...ECRITURES, "agents_ia_lister", "travaux_ia_lister", "travail_ia_deposer", "travail_ia_decider"];
 
-describe("Serveur MCP 2.16.0", () => {
+describe("Serveur MCP 2.18.0", () => {
   it("douze outils nouveaux, et la consigne : autonomie refusée sauf pour le dépôt, rien n'est exécuté", () => {
     const s = serveur as unknown as { version: string; instructions: string; tools: { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[] };
-    expect(s.version).toBe("2.16.0");
+    expect(s.version).toBe("2.18.0");
     expect(OUTILS).toHaveLength(12);
     for (const n of OUTILS) expect(s.tools.filter((t) => t.name === n)).toHaveLength(1);
     expect(s.tools.filter((t) => OUTILS.includes(t.name) && t.annotations.destructiveHint)).toHaveLength(0);

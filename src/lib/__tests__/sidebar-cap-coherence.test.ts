@@ -101,8 +101,10 @@ describe("Sidebar ↔ route capability coherence", () => {
       const required = extractRouteRequiredCap(file);
       // Pas de requireCapability route-side → rien à vérifier (legit).
       if (!required) continue;
+      // requireUneCapability([...]) : chacune des caps listées ouvre la route.
+      const aussi = /requireUneCapability\(\[([^\]]+)\]/.exec(fs.readFileSync(file, "utf-8"))?.[1] ?? "";
       // Sidebar OK si la cap route fait partie des caps déclarées (OR logique).
-      if (!caps.includes(required)) {
+      if (!caps.includes(required) && !caps.some((c) => aussi.includes(`"${c}"`))) {
         mismatches.push(
           `  • ${url}\n      sidebar cap = [${caps.map((c) => `"${c}"`).join(", ")}]\n      route requireCapability = "${required}"  (${path.basename(file)})`,
         );

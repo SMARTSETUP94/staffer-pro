@@ -1,4 +1,4 @@
-import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, type LucideIcon } from "lucide-react";
+import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, type LucideIcon } from "lucide-react";
 
 import { apercuAutorise } from "@/lib/fabrication/apercu";
 
@@ -32,6 +32,9 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Disponibilités intervenants", url: "/logistique/dispos", icon: CalendarCheck, cap: "dispos.view" },
   ] },
   { label: "Équipes", items: [
+    // Visibles seulement quand le module « Heures de l'équipe » est ouvert en base.
+    { title: "Heures de l'équipe", url: "/heures-equipe", icon: ClipboardCheck, cap: "action.validate_hours" },
+    { title: "Mes heures", url: "/mes-heures", icon: Timer, cap: "heures.personnelles.saisir" },
     { title: "Employés", url: "/employes", icon: Users, cap: "section.equipes" },
     { title: "Contrats CDDU", url: "/rh/contrats", icon: FileText, cap: "section.contrats_rh" },
     { title: "Valider les notes de frais", url: "/validation-notes-de-frais", icon: Wallet, cap: "section.admin" },
@@ -50,9 +53,11 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Collègues IA", url: "/parametres/collegues-ia", icon: Bot, cap: "section.admin" },
   ] },
 ];
-export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean, roles: readonly string[] = []): NavSection[] {
+const URLS_MODULE_HEURES = ["/heures-equipe", "/mes-heures"];
+export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean, roles: readonly string[] = [], moduleHeures = false): NavSection[] {
   return SIDEBAR_SECTIONS.map(section => ({ ...section, items: section.items.filter(item =>
     (!item.cap || caps.has(item.cap)) && (!item.flag || devisStaffing)
+    && (moduleHeures || !URLS_MODULE_HEURES.includes(item.url))
     && (!["/parametres/comptes-ecran", "/parametres/import-personnel", "/parametres/charges-patronales", "/parametres/collegues-ia"].includes(item.url) || roles.includes("admin"))
     && (item.url !== "/apercu-ecrans" || apercuAutorise(roles))
     // Montants : jamais pour un compte d'atelier seul.

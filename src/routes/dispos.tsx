@@ -7,6 +7,10 @@ import {
   libelleSemaine, libelleEtat, normaliserTelephone, PERMIS_OPTIONS, phraseResume, recapCourt, resumeDispos,
   type JourDispo,
 } from "@/lib/dispos";
+import { useModuleHeures } from "@/hooks/use-module-heures";
+import { MesHeures } from "@/components/heures/MesHeures";
+import { adaptateurJeton } from "@/components/heures/adaptateurs-heures";
+import { horaires, type PrevuPerso, type SemainePerso } from "@/lib/heures-equipe";
 
 export const Route = createFileRoute("/dispos")({
   head: () => ({
@@ -20,8 +24,12 @@ export const Route = createFileRoute("/dispos")({
       { name: "robots", content: "noindex" },
     ],
   }),
+  validateSearch: (s: Record<string, unknown>): { vue?: "heures" | "dispos" } =>
+    s.vue === "heures" || s.vue === "dispos" ? { vue: s.vue } : {},
   component: DisposPage,
 });
+
+type AccesHeures = "session" | "ferme" | "a_demander" | "en_attente" | "refuse" | "ouvert";
 
 const CLE = "setup_dispos_jeton";
 
@@ -63,6 +71,39 @@ function DisposPage() {
   const [semaine, setSemaine] = useState<Semaine | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
+  // Heures : rien tant que le module n'est pas ouvert en base ; ensuite la base dit ce que ce téléphone peut voir.
+  const { ouvert: moduleOuvert } = useModuleHeures();
+  const { vue: vueDemandee } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const [acces, setAcces] = useState<AccesHeures | null>(null);
+  const [planning, setPlanning] = useState<SemainePerso | null>(null);
+  const onglets = moduleOuvert && !!moi && !!jeton && !!acces && acces !== "ferme" && acces !== "session";
+  const vue = onglets ? (vueDemandee ?? (acces === "ouvert" ? "heures" : "dispos")) : "dispos";
+  const allerVue = (v: "heures" | "dispos") => { setErreur(null); void navigate({ search: { vue: v }, replace: true }); };
+  const adaptateur = useMemo(() => (jeton ? adaptateurJeton(jeton) : null), [jeton]);
+  const debutDispos = moi?.semaine.debut;
+
+  useEffect(() => {
+    setAcces(null); setPlanning(null);
+    if (!moduleOuvert || !jeton || !debutDispos) return;
+    let annule = false;
+    void supabase.rpc("heures_public_moi", { _jeton: jeton, _jour: debutDispos }).then(({ data, error }) => {
+      if (annule || error) return;
+      const r = data as unknown as { acces: AccesHeures; semaine?: SemainePerso };
+      setAcces(r.acces);
+      // La semaine des dispos : les jours déjà prévus s'affichent à la place des boutons.
+      setPlanning(r.semaine && r.semaine.lundi === debutDispos ? r.semaine : null);
+    });
+    return () => { annule = true; };
+  }, [moduleOuvert, jeton, debutDispos]);
+
+  const demanderAcces = async () => {
+    if (!jeton) return;
+    const { data, error } = await supabase.rpc("heures_public_demander", { _jeton: jeton });
+    if (error) { setErreur(messageErreur(error)); return; }
+    setErreur(null); setAcces((data as { acces: AccesHeures }).acces);
+  };
+
   const chargerMoi = async (j: string) => {
     const { data, error } = await supabase.rpc("dispos_public_moi", { _jeton: j });
     if (error) { ecrireJeton(null); setJeton(null); setEtat("identite"); return; }
@@ -86,8 +127,16 @@ function DisposPage() {
               <span key={c} className={`h-2.5 w-2.5 rounded-full ${c}`} />
             ))}
           </span>
-          <span className="font-sora text-base font-semibold tracking-wide">SET UP · Dispos</span>
+          <span className="font-sora text-base font-semibold tracking-wide">{onglets ? "SET UP" : "SET UP · Dispos"}</span>
         </header>
+        {onglets && (
+          <div role="group" aria-label="Rubriques" className="mb-4 flex gap-1.5 rounded-xl bg-su-filet/60 p-1">
+            {([["heures", "Mes heures"], ["dispos", "Mes dispos"]] as const).map(([v, libelle]) => (
+              <button key={v} type="button" aria-pressed={vue === v} onClick={() => allerVue(v)}
+                className={`min-h-[44px] flex-1 rounded-lg text-[15px] font-semibold ${vue === v ? "bg-su-carte text-su-texte shadow-sm" : "text-su-second"}`}>{libelle}</button>
+            ))}
+          </div>
+        )}
         {erreur && (
           <p role="alert" className="mb-4 rounded-lg border border-su-orange bg-su-carte px-4 py-3 text-sm">{erreur}</p>
         )}
@@ -99,18 +148,32 @@ function DisposPage() {
             onOk={async (j) => { setErreur(null); ecrireJeton(j); setJeton(j); await chargerMoi(j); }}
           />
         )}
-        {etat === "dispos" && moi && jeton && (
+        {vue === "heures" && acces === "ouvert" && adaptateur && moi && (
+          <MesHeures
+            adaptateur={adaptateur}
+            rappelDispos={!moi.envoye_le && !moi.semaine.close ? { limite: libelleLimite(moi.semaine.heure_limite), aller: () => allerVue("dispos") } : null}
+          />
+        )}
+        {vue === "heures" && acces === "a_demander" && (
+          <Carte className="space-y-3">
+            <p>Vos heures de montage et d'atelier peuvent se saisir ici, depuis ce téléphone.</p>
+            <BoutonPrincipal onClick={() => void demanderAcces()}>Demander l'accès à mes heures</BoutonPrincipal>
+          </Carte>
+        )}
+        {vue === "heures" && acces === "en_attente" && <Carte><p>Demande envoyée. Votre chef confirme ce téléphone, une seule fois.</p></Carte>}
+        {vue === "heures" && acces === "refuse" && <Carte><p>Voyez avec votre chef.</p></Carte>}
+        {vue === "dispos" && etat === "dispos" && moi && jeton && (
           <MesDispos
-            moi={moi} jeton={jeton} onErreur={setErreur}
+            moi={moi} jeton={jeton} onErreur={setErreur} planning={planning}
             onEnvoye={(m) => { setErreur(null); setMoi(m); setEtat("envoye"); window.scrollTo(0, 0); }}
             onQualifs={() => setEtat("qualifs")}
             onPasMoi={() => { ecrireJeton(null); setJeton(null); setMoi(null); setEtat("identite"); }}
           />
         )}
-        {etat === "envoye" && moi && (
+        {vue === "dispos" && etat === "envoye" && moi && (
           <Envoye moi={moi} onModifier={() => setEtat("dispos")} onQualifs={() => setEtat("qualifs")} />
         )}
-        {etat === "qualifs" && moi && jeton && (
+        {vue === "dispos" && etat === "qualifs" && moi && jeton && (
           <Qualifs
             moi={moi} jeton={jeton} onErreur={setErreur}
             onRetour={(m) => { setErreur(null); if (m) setMoi(m); setEtat(moi.envoye_le || moi.semaine.close ? "envoye" : "dispos"); }}
@@ -236,7 +299,8 @@ function Identite({ semaine, onOk, onErreur }: { semaine: Semaine | null; onOk: 
   );
 }
 
-function MesDispos({ moi, jeton, onEnvoye, onErreur, onQualifs, onPasMoi }: {
+function MesDispos({ moi, jeton, onEnvoye, onErreur, onQualifs, onPasMoi, planning }: {
+  planning: SemainePerso | null;
   moi: Moi; jeton: string; onEnvoye: (m: Moi) => void; onErreur: (m: string | null) => void;
   onQualifs: () => void; onPasMoi: () => void;
 }) {
@@ -246,7 +310,13 @@ function MesDispos({ moi, jeton, onEnvoye, onErreur, onQualifs, onPasMoi }: {
   const [jours, setJours] = useState<JourDispo[]>(() => depuis(moi.jours));
   const [note, setNote] = useState(moi.note ?? "");
   const [envoi, setEnvoi] = useState(false);
-  const resume = resumeDispos(jours);
+  const prevusDu = (d: string): PrevuPerso[] => {
+    const j = planning?.jours.find((x) => x.jour === d);
+    if (!j) return [];
+    const lignes = j.lignes.filter((l) => l.affaire).map((l) => ({ ...l, sur: true }) as PrevuPerso);
+    return lignes.length ? lignes : j.prevu.filter((p) => p.affaire);
+  };
+  const resume = resumeDispos(jours.filter((j) => prevusDu(j.jour).length === 0));
 
   const envoyer = async () => {
     setEnvoi(true);
@@ -282,9 +352,12 @@ function MesDispos({ moi, jeton, onEnvoye, onErreur, onQualifs, onPasMoi }: {
         <Carte key={j.jour} className="space-y-3 p-3">
           <div className="flex items-center justify-between">
             <span className="font-sora font-semibold">{libelleJour(j.jour)}</span>
-            <span className="text-sm text-su-second">{libelleEtat(j)}</span>
+            <span className="text-sm text-su-second">{prevusDu(j.jour).length ? "Déjà prévu" : libelleEtat(j)}</span>
           </div>
-          <div className="flex gap-2">
+          {prevusDu(j.jour).map((p, k) => (
+            <p key={k} className="text-[15px] font-medium text-su-profond">{p.affaire!.numero} {p.affaire!.nom}{p.debut ? ` · ${horaires(p.debut, p.fin, p.pause)}` : ""}</p>
+          ))}
+          <div className={prevusDu(j.jour).length ? "hidden" : "flex gap-2"}>
             {(["journee", "soiree"] as const).map((c) => (
               <button key={c} type="button" aria-pressed={j[c]} className={btn(j[c])}
                 onClick={() => setJours((js) => js.map((x, k) => (k === i ? basculer(x, c) : x)))}
@@ -302,6 +375,7 @@ function MesDispos({ moi, jeton, onEnvoye, onErreur, onQualifs, onPasMoi }: {
             className="mt-2 block w-full rounded-lg border border-su-filet bg-su-carte p-3 text-base font-normal text-su-texte" />
         </label>
       </Carte>
+      {planning && <p className="text-[15px] text-su-second">Un jour déjà prévu se remplira tout seul dans vos heures.</p>}
       <button type="button" onClick={onQualifs} className="text-sm text-su-bleu underline">Mes permis et CACES</button>
       <div className="fixed inset-x-0 bottom-0 border-t border-su-filet bg-su-carte px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto max-w-[560px] space-y-2">

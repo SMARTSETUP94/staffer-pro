@@ -24,7 +24,8 @@ test.describe("chef → saisie heures pour employé (BUG #33 anti-régression)",
   }) => {
     await page.goto("/saisie-pour-equipe");
     await expect(
-      page.getByRole("heading", { name: /saisir.*équipe|saisie.*équipe/i }).first(),
+      // Module « Heures de l'équipe » ouvert : l'ancienne page renvoie vers /heures-equipe.
+      page.getByRole("heading", { name: /saisir.*équipe|saisie.*équipe|heures de l'équipe/i }).first(),
     ).toBeVisible({ timeout: 15_000 });
   });
 
@@ -37,7 +38,7 @@ test.describe("chef → saisie heures pour employé (BUG #33 anti-régression)",
     const page = await ctx.newPage();
     await page.goto("/mes-heures");
     // Page se charge sans erreur RLS (sinon bandeau d'erreur)
-    await expect(page.getByRole("heading", { name: /mes heures/i }).first()).toBeVisible({
+    await expect(page.getByRole("heading", { name: /mes heures|^bonjour/i }).first()).toBeVisible({
       timeout: 15_000,
     });
     // Pas d'erreur RLS visible

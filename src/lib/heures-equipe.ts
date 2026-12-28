@@ -1,0 +1,636 @@
+/**
+ * « Heures de l'équipe » : types des réponses de la base et calculs d'affichage purs.
+ * Aucune règle de droit ici : la base décide (fonctions heures_*). Aucun taux ni montant.
+ */
+import { ajouterJours, parseJour } from "@/lib/dispos";
+
+export type Statut = "soumis" | "valide" | "rejete";
+export type AffaireRef = { id: string; numero: string; nom: string };
+export type Lieu = "atelier" | "terrain" | "bureau";
+
+export const CODES = [
+  { code: "atelier", nom: "Atelier ou dépôt", sous: "Sans chantier précis", horaires: true },
+  { code: "ecole", nom: "École ou formation", sous: "Apprentissage, stage", horaires: true },
+  { code: "bureau", nom: "Réunion ou bureau", sous: "Administratif, repérage", horaires: true },
+  {
+    code: "conge",
+    nom: "Congé, RTT ou récupération",
+    sous: "Journée non travaillée",
+    horaires: false,
+  },
+  { code: "maladie", nom: "Arrêt maladie", sous: "Envoyez l'arrêt à la RH", horaires: false },
+  { code: "non_travaille", nom: "Je n'ai pas travaillé", sous: "Rien ce jour-là", horaires: false },
+] as const;
+export const nomCode = (code: string | null | undefined) =>
+  CODES.find((c) => c.code === code)?.nom ?? code ?? "";
+export const codeAvecHoraires = (code: string | null | undefined) =>
+  CODES.find((c) => c.code === code)?.horaires ?? true;
+
+export type PrevuHeures = {
+  debut?: string | null;
+  fin?: string | null;
+  pause?: number | null;
+  heures?: number | null;
+  nuit?: number | null;
+  sur?: boolean | null;
+};
+
+export type LignePerso = {
+  id: string;
+  genre: "affaire" | "code";
+  affaire: AffaireRef | null;
+  code: string | null;
+  lieu: Lieu | null;
+  etape: string | null;
+  debut: string | null;
+  fin: string | null;
+  pause: number;
+  heures: number;
+  nuit: number;
+  statut: Statut;
+  motif: string | null;
+  chef: string | null;
+};
+export type PrevuPerso = PrevuHeures & {
+  affaire: AffaireRef | null;
+  code: string | null;
+  lieu: Lieu | null;
+  etape: string | null;
+  chef: string | null;
+};
+export type JourPerso = {
+  jour: string;
+  ferme: boolean;
+  repas_non_fourni: boolean;
+  mot: string | null;
+  envoye_le: string | null;
+  lignes: LignePerso[];
+  prevu: PrevuPerso[];
+};
+export type SemainePerso = { lundi: string; aujourdhui: string; total: number; jours: JourPerso[] };
+
+export type Droit = "valider" | "voir";
+export type PersonneEquipe = {
+  employe_id: string;
+  personne: string;
+  prenom: string;
+  metier: string | null;
+  metier_id: number | null;
+  regime: string;
+  apprenti: boolean;
+};
+export type LigneJourEquipe = PersonneEquipe & {
+  id: string | null;
+  genre: "affaire" | "code";
+  affaire: AffaireRef | null;
+  code: string | null;
+  lieu: Lieu | null;
+  etape: string | null;
+  debut: string | null;
+  fin: string | null;
+  pause: number | null;
+  heures: number | null;
+  nuit: number | null;
+  statut: Statut | null;
+  motif: string | null;
+  source: string | null;
+  prevu: PrevuHeures | null;
+  chef: string | null;
+  chef_titre: string | null;
+  droit: Droit;
+  ailleurs: boolean;
+  repas_non_fourni: boolean;
+  mot: string | null;
+  dispo: Dispo | null;
+};
+export type JourEquipe = {
+  jour: string;
+  aujourdhui: string;
+  total: boolean;
+  arrete: boolean;
+  lignes: LigneJourEquipe[];
+};
+
+export type LigneSemaineEquipe =
+  | {
+      jour: string;
+      droit: Droit;
+      id: string | null;
+      genre: "affaire" | "code";
+      affaire: AffaireRef | null;
+      code: string | null;
+      lieu: Lieu | null;
+      etape: string | null;
+      debut: string | null;
+      fin: string | null;
+      pause: number | null;
+      heures: number | null;
+      nuit: number | null;
+      statut: Statut | null;
+      motif: string | null;
+      prevu: PrevuHeures | null;
+      chef: string | null;
+    }
+  | {
+      jour: string;
+      droit: "autre";
+      heures: number | null;
+      statut: Statut | null;
+      chef: string | null;
+    };
+export type PersonneSemaine = PersonneEquipe & {
+  total: number;
+  manques: string[];
+  plus_46: boolean;
+  plus_12: boolean;
+  lignes: LigneSemaineEquipe[];
+  journees: Record<string, { repas_non_fourni: boolean; mot: string | null }>;
+};
+export type SemaineEquipe = {
+  lundi: string;
+  aujourdhui: string;
+  total: boolean;
+  personnes: PersonneSemaine[];
+};
+
+export type Dispo = "pas_dispo" | "tout" | "journee" | "soiree";
+export type Besoin = {
+  etape_id: string;
+  etape_maj: string;
+  jour: string;
+  type: string;
+  affaire: AffaireRef;
+  debut: string | null;
+  fin: string | null;
+  soir: boolean;
+  nb_personnes: number | null;
+  nb_prevues: number;
+  manque: number | null;
+  mien: boolean;
+  prevus: { employe_id: string; personne: string }[];
+  demandes: { id: string; employe_id: string; personne: string; par: string | null }[];
+};
+export type PersonneProchaine = PersonneEquipe & {
+  a_repondu: boolean;
+  inscrit: boolean;
+  jours: { jour: string; dispo: Dispo | null; absence: string | null; prevu: string[] }[];
+};
+export type Prochaine = {
+  lundi: string;
+  aujourdhui: string;
+  peut_affecter: boolean;
+  besoins: Besoin[];
+  personnes: PersonneProchaine[];
+};
+export type PersonneDuJour = PersonneEquipe & { dispo: Dispo | null; pris: boolean };
+
+export type Geste =
+  | { type: "valider"; id: string }
+  | {
+      type: "corriger";
+      id: string;
+      debut: string | null;
+      fin: string | null;
+      pause: number;
+      lieu?: Lieu;
+      motif?: string;
+    }
+  | { type: "demander"; id: string; motif: string }
+  | {
+      type: "saisir";
+      employe_id: string;
+      jour: string;
+      affaire_id?: string;
+      code?: string;
+      debut?: string;
+      fin?: string;
+      pause?: number;
+      lieu?: Lieu;
+      etape?: string;
+      repas_non_fourni?: boolean;
+    }
+  | { type: "repas"; employe_id: string; jour: string; valeur: boolean }
+  | { type: "demander_personne"; etape_id: string; jour: string; employe_id: string };
+
+export type Envoi = {
+  affaire_id?: string;
+  code?: string;
+  debut?: string;
+  fin?: string;
+  pause?: number;
+  lieu?: Lieu;
+  etape?: string;
+};
+
+// ---------------------------------------------------------------- Durées et horaires
+
+const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** 8 → « 8 h » ; 7.5 → « 7 h 30 » ; 0.5 → « 30 min ». */
+export function duree(heures: number | null | undefined): string {
+  const min = Math.round((Number(heures) || 0) * 60);
+  const h = Math.floor(Math.abs(min) / 60),
+    m = Math.abs(min) % 60;
+  const signe = min < 0 ? "−" : "";
+  if (!h && m) return `${signe}${m} min`;
+  return `${signe}${h} h${m ? ` ${String(m).padStart(2, "0")}` : ""}`;
+}
+export const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+export const deMinutes = (n: number) => {
+  const x = ((n % 1440) + 1440) % 1440;
+  return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`;
+};
+export const decaler = (hhmm: string, quarts: number) => deMinutes(minutes(hhmm) + 15 * quarts);
+/** « 08:00 » → « 8 h » ; « 08:15 » → « 8 h 15 ». */
+export function heureTexte(hhmm: string | null | undefined): string {
+  if (!hhmm) return "";
+  const h = Number(hhmm.slice(0, 2)),
+    m = hhmm.slice(3, 5);
+  return `${h} h${m !== "00" ? ` ${m}` : ""}`;
+}
+export const pauseTexte = (pause: number | null | undefined) =>
+  pause ? duree(pause / 60) : "0 min";
+/** « 8 h à 17 h, pause 1 h ». */
+export function horaires(
+  debut: string | null | undefined,
+  fin: string | null | undefined,
+  pause: number | null | undefined,
+): string {
+  if (!debut || !fin) return "";
+  return `${heureTexte(debut)} à ${heureTexte(fin)}, ${pause ? `pause ${duree(pause / 60)}` : "sans pause"}`;
+}
+/** Même calcul que heures_int_calcul : fin avant ou égale au début = le lendemain ; nuit de minuit à 6 h. */
+export function calculHeures(
+  debut: string | null | undefined,
+  fin: string | null | undefined,
+  pause: number | null | undefined,
+): { total: number; nuit: number } {
+  if (!debut || !fin) return { total: 0, nuit: 0 };
+  const d = minutes(debut);
+  let f = minutes(fin);
+  if (f <= d) f += 1440;
+  const total = r2((f - d - (pause ?? 0)) / 60);
+  const nuit = r2(
+    (Math.max(0, Math.min(f, 360) - d) + Math.max(0, Math.min(f, 1800) - Math.max(d, 1440))) / 60,
+  );
+  return { total, nuit: Math.max(0, Math.min(nuit, total)) };
+}
+export function ecartPrevu(heures: number, prevu: PrevuHeures | null | undefined): string | null {
+  if (!prevu || prevu.heures === null || prevu.heures === undefined) return null;
+  const d = r2(heures - Number(prevu.heures));
+  if (Math.abs(d) < 0.01) return "comme prévu";
+  return `${duree(Math.abs(d))} de ${d > 0 ? "plus" : "moins"} que prévu`;
+}
+
+// ---------------------------------------------------------------- Dates (heure de Paris fournie par la base)
+
+const JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+const MOIS = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
+const indexJour = (iso: string) => (parseJour(iso).getUTCDay() + 6) % 7;
+export const nomJour = (iso: string) => JOURS[indexJour(iso)]!;
+export const nomMois = (iso: string) => MOIS[parseJour(iso).getUTCMonth()]!;
+const numero = (iso: string) => {
+  const n = parseJour(iso).getUTCDate();
+  return n === 1 ? "1er" : String(n);
+};
+const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** « Mardi 5 janvier ». */
+export const jourLong = (iso: string) =>
+  `${majuscule(nomJour(iso))} ${numero(iso)} ${nomMois(iso)}`;
+/** « mardi 5 ». */
+export const jourCourt = (iso: string) => `${nomJour(iso)} ${numero(iso)}`;
+export const dateCourte = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+/** « Du 4 au 10 janvier ». */
+export function duAu(lundi: string): string {
+  const dim = ajouterJours(lundi, 6);
+  return nomMois(lundi) === nomMois(dim)
+    ? `Du ${numero(lundi)} au ${numero(dim)} ${nomMois(dim)}`
+    : `Du ${numero(lundi)} ${nomMois(lundi)} au ${numero(dim)} ${nomMois(dim)}`;
+}
+export const aujourdhuiParisIso = () =>
+  new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" }).format(new Date());
+
+// ---------------------------------------------------------------- Ma journée
+
+export type LigneBrouillon = {
+  cle: string;
+  id?: string;
+  affaire: AffaireRef | null;
+  code: string | null;
+  lieu: Lieu | null;
+  etape: string | null;
+  chef: string | null;
+  debut: string | null;
+  fin: string | null;
+  pause: number;
+  statut?: Statut;
+  motif?: string | null;
+  sur?: boolean;
+  /** Ligne ajoutée à la main : on demande « À l'atelier » ou « Sur place ». */
+  ajoutee?: boolean;
+};
+export type Brouillon = { lignes: LigneBrouillon[]; repas: boolean; mot: string };
+
+const DEBUT_DEFAUT = "08:00",
+  FIN_DEFAUT = "17:00",
+  PAUSE_DEFAUT = 60;
+
+export function ligneNeuve(
+  cle: string,
+  choix: { affaire?: AffaireRef; code?: string },
+): LigneBrouillon {
+  const code = choix.code ?? null;
+  const avec = code ? codeAvecHoraires(code) : true;
+  return {
+    cle,
+    affaire: choix.affaire ?? null,
+    code,
+    lieu: code ? null : "atelier",
+    etape: null,
+    chef: null,
+    debut: avec ? DEBUT_DEFAUT : null,
+    fin: avec ? FIN_DEFAUT : null,
+    pause: avec ? PAUSE_DEFAUT : 0,
+    ajoutee: true,
+  };
+}
+/** La journée telle qu'elle s'ouvre : ce qui est enregistré, sinon le prévu déjà rempli. */
+export function brouillonDuJour(j: JourPerso): Brouillon {
+  const lignes: LigneBrouillon[] = j.lignes.map((l) => ({
+    cle: l.id,
+    id: l.id,
+    affaire: l.affaire,
+    code: l.code,
+    lieu: l.lieu,
+    etape: l.etape,
+    chef: l.chef,
+    debut: l.debut,
+    fin: l.fin,
+    pause: l.pause ?? 0,
+    statut: l.statut,
+    motif: l.motif,
+  }));
+  if (!j.envoye_le) {
+    for (const [i, p] of j.prevu.entries()) {
+      const code = p.affaire ? null : p.code;
+      if (!p.affaire && !code) continue;
+      const avec = code ? codeAvecHoraires(code) : true;
+      lignes.push({
+        cle: `prevu-${i}`,
+        affaire: p.affaire,
+        code,
+        lieu: p.affaire ? p.lieu : null,
+        etape: p.etape,
+        chef: p.chef,
+        debut: avec ? (p.debut ?? DEBUT_DEFAUT) : null,
+        fin: avec ? (p.fin ?? FIN_DEFAUT) : null,
+        pause: avec ? (p.pause ?? PAUSE_DEFAUT) : 0,
+        sur: p.sur ?? (p.affaire ? false : undefined),
+      });
+    }
+  }
+  return { lignes, repas: j.repas_non_fourni, mot: j.mot ?? "" };
+}
+export function totauxBrouillon(b: Brouillon) {
+  return b.lignes.reduce(
+    (t, l) => {
+      const c = calculHeures(l.debut, l.fin, l.pause);
+      return { total: r2(t.total + c.total), nuit: r2(t.nuit + c.nuit) };
+    },
+    { total: 0, nuit: 0 },
+  );
+}
+export const repasPossible = (b: Brouillon) => {
+  const t = totauxBrouillon(b);
+  return t.total - t.nuit >= 7;
+};
+/** Les lignes envoyées à la base : les validées ne partent que si une autre ligne porte le même chantier (la base les garde telles quelles). */
+export function lignesAEnvoyer(b: Brouillon): Envoi[] {
+  const cle = (l: LigneBrouillon) => l.affaire?.id ?? l.code;
+  const modifiables = new Set(b.lignes.filter((l) => l.statut !== "valide").map(cle));
+  return b.lignes
+    .filter((l) => l.statut !== "valide" || modifiables.has(cle(l)))
+    .map((l) => {
+      const e: Envoi = l.affaire ? { affaire_id: l.affaire.id } : { code: l.code! };
+      if (l.debut && l.fin) {
+        e.debut = l.debut;
+        e.fin = l.fin;
+        e.pause = l.pause;
+      }
+      if (l.affaire && l.lieu) e.lieu = l.lieu;
+      if (l.affaire && l.etape) e.etape = l.etape;
+      return e;
+    });
+}
+export type EtatJour = "valide" | "revoir" | "envoye" | "manque" | "auj" | "";
+export function etatJourPerso(j: JourPerso, aujourdhui: string): EtatJour {
+  if (j.lignes.some((l) => l.statut === "rejete")) return "revoir";
+  if (j.lignes.length && j.lignes.every((l) => l.statut === "valide")) return "valide";
+  if (j.lignes.length) return "envoye";
+  if (j.jour === aujourdhui) return "auj";
+  if (j.jour < aujourdhui && !j.ferme && j.prevu.some((p) => p.affaire)) return "manque";
+  return "";
+}
+export const LIBELLE_ETAT: Record<EtatJour, string> = {
+  valide: "validé",
+  envoye: "envoyé",
+  manque: "manque",
+  revoir: "à revoir",
+  auj: "auj.",
+  "": "",
+};
+export const joursManquants = (s: SemainePerso) =>
+  s.jours.filter((j) => etatJourPerso(j, s.aujourdhui) === "manque");
+
+// ---------------------------------------------------------------- Chef : la journée
+
+export type Saisie = {
+  on: boolean;
+  debut: string | null;
+  fin: string | null;
+  pause: number;
+  repas: boolean;
+  motif?: string;
+};
+/** Ligne de la feuille du jour : une ligne lue, ou ajoutée à la main par le chef. */
+export type LigneFeuille = LigneJourEquipe & { cle: string; ajoutee?: boolean };
+
+export const cleLigne = (
+  l: Pick<LigneJourEquipe, "employe_id" | "id" | "affaire" | "code" | "lieu">,
+) => l.id ?? `${l.employe_id}|${l.affaire?.id ?? l.code}|${l.lieu ?? ""}`;
+export function saisieInitiale(l: LigneFeuille): Saisie {
+  const sans = l.code ? !codeAvecHoraires(l.code) : false;
+  return {
+    on: l.ajoutee ? true : !!l.id && l.statut !== "rejete",
+    debut: sans ? null : (l.debut ?? l.prevu?.debut ?? DEBUT_DEFAUT),
+    fin: sans ? null : (l.fin ?? l.prevu?.fin ?? FIN_DEFAUT),
+    pause: sans ? 0 : (l.pause ?? l.prevu?.pause ?? PAUSE_DEFAUT),
+    repas: l.repas_non_fourni,
+  };
+}
+export const horairesModifies = (l: LigneJourEquipe, s: Saisie) =>
+  !!l.id && (s.debut !== l.debut || s.fin !== l.fin || s.pause !== (l.pause ?? 0));
+export const personnesPrenom = (noms: string[]) =>
+  noms.length <= 1
+    ? (noms[0] ?? "")
+    : `${noms.slice(0, -1).join(", ")} et ${noms[noms.length - 1]}`;
+
+/** Les gestes à enregistrer depuis la feuille du jour. Une ligne reçue non cochée n'est pas touchée. */
+export function gestesDuJour(
+  jour: string,
+  lignes: readonly LigneFeuille[],
+  saisies: Record<string, Saisie>,
+): Geste[] {
+  const gestes: Geste[] = [],
+    repas: Geste[] = [],
+    vus = new Set<string>();
+  for (const l of lignes) {
+    const s = saisies[l.cle] ?? saisieInitiale(l);
+    if (l.droit !== "valider" || !s.on) continue;
+    if (!l.id) {
+      gestes.push({
+        type: "saisir",
+        employe_id: l.employe_id,
+        jour,
+        ...(l.affaire ? { affaire_id: l.affaire.id } : { code: l.code! }),
+        ...(s.debut && s.fin ? { debut: s.debut, fin: s.fin, pause: s.pause } : {}),
+        ...(l.affaire && l.lieu ? { lieu: l.lieu } : {}),
+        ...(l.affaire && l.etape ? { etape: l.etape } : {}),
+        ...(s.repas !== l.repas_non_fourni || l.ajoutee ? { repas_non_fourni: s.repas } : {}),
+      });
+      vus.add(l.employe_id);
+      continue;
+    }
+    if (horairesModifies(l, s))
+      gestes.push({
+        type: "corriger",
+        id: l.id,
+        debut: s.debut,
+        fin: s.fin,
+        pause: s.pause,
+        ...(s.motif?.trim() ? { motif: s.motif.trim() } : {}),
+      });
+    else if (l.statut === "soumis") gestes.push({ type: "valider", id: l.id });
+    if (s.repas !== l.repas_non_fourni && !vus.has(l.employe_id)) {
+      vus.add(l.employe_id);
+      repas.push({ type: "repas", employe_id: l.employe_id, jour, valeur: s.repas });
+    }
+  }
+  return [...gestes, ...repas];
+}
+/** « 4 personnes, 30 h. 3 personnes sans heures ». */
+export function resumeJour(lignes: readonly LigneFeuille[], saisies: Record<string, Saisie>) {
+  const la = new Set<string>(),
+    tous = new Set<string>(),
+    recu = new Set<string>();
+  let total = 0;
+  for (const l of lignes) {
+    const s = saisies[l.cle] ?? saisieInitiale(l);
+    tous.add(l.employe_id);
+    if (l.id) recu.add(l.employe_id);
+    if (s.on) {
+      la.add(l.employe_id);
+      total += calculHeures(s.debut, s.fin, s.pause).total;
+    }
+  }
+  const sans = [...tous].filter((id) => !la.has(id) && !recu.has(id)).length;
+  return { personnes: la.size, total: r2(total), sans };
+}
+export const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+/** « Reçu du téléphone » : ce que la personne a fait, en clair. */
+export function etatRecu(l: LigneJourEquipe): {
+  texte: string;
+  ton: "vert" | "orange" | "gris" | "bleu";
+} {
+  if (l.statut === "valide") return { texte: "Validé", ton: "vert" };
+  if (l.statut === "rejete") return { texte: "Correction demandée", ton: "orange" };
+  if (l.id) {
+    const e = ecartPrevu(Number(l.heures), l.prevu);
+    if (e && e !== "comme prévu") return { texte: e, ton: "orange" };
+    return {
+      texte: l.source === "chef" ? "Saisi par un chef" : e ? "Reçu, comme prévu" : "Reçu",
+      ton: "bleu",
+    };
+  }
+  if (l.ailleurs) return { texte: "A déclaré ailleurs", ton: "orange" };
+  if (l.dispo === "pas_dispo") return { texte: "Avait dit : pas dispo", ton: "orange" };
+  if (l.code) return { texte: nomCode(l.code), ton: "gris" };
+  return { texte: "Rien reçu", ton: "gris" };
+}
+
+// ---------------------------------------------------------------- Chef : la semaine
+
+export function alertesSemaine(p: PersonneSemaine): string[] {
+  const a: string[] = [];
+  if (p.manques.length) a.push(`il manque ${personnesPrenom([...p.manques].sort().map(nomJour))}`);
+  if (p.plus_46) a.push("plus de 46 h");
+  if (p.plus_12) {
+    const parJour = new Map<string, number>();
+    for (const l of p.lignes)
+      if (l.statut === "soumis" || l.statut === "valide")
+        parJour.set(l.jour, (parJour.get(l.jour) ?? 0) + Number(l.heures ?? 0));
+    a.push(
+      `plus de 12 h ${personnesPrenom([...parJour].filter(([, h]) => h > 12).map(([j]) => nomJour(j)))}`.trim(),
+    );
+  }
+  if (p.lignes.some((l) => l.statut === "rejete")) a.push("correction demandée");
+  return a;
+}
+export const gestesValiderSemaine = (p: PersonneSemaine, jour?: string): Geste[] =>
+  p.lignes.flatMap((l) =>
+    l.droit === "valider" &&
+    "id" in l &&
+    l.id &&
+    l.statut === "soumis" &&
+    (!jour || l.jour === jour)
+      ? [{ type: "valider" as const, id: l.id }]
+      : [],
+  );
+
+export const messageRelanceHeures = (prenom: string, manques: string[], lien: string) =>
+  `Bonjour ${prenom}, il manque vos heures de ${personnesPrenom([...manques].sort().map(jourCourt))}. Vous pouvez les envoyer ici : ${lien} Merci !`;
+export const messageRelanceDispos = (lundi: string, lien: string) =>
+  `Bonjour, il me manque vos dispos de la semaine prochaine (${duAu(lundi).toLowerCase()}). C'est ici, 20 secondes : ${lien} Merci !`;
+
+// ---------------------------------------------------------------- Chef : la semaine prochaine
+
+/** Libre : une dispo qui convient à l'horaire, rien de prévu, pas d'absence, pas déjà sur ou demandé pour cette étape. */
+export function personnesLibres(
+  b: Besoin,
+  personnes: readonly PersonneProchaine[],
+): PersonneProchaine[] {
+  const pris = new Set([...b.prevus, ...b.demandes].map((x) => x.employe_id));
+  const convient = b.soir ? ["soiree", "tout"] : ["journee", "tout"];
+  return personnes.filter((p) => {
+    if (pris.has(p.employe_id)) return false;
+    const j = p.jours.find((x) => x.jour === b.jour);
+    return !!j && !j.absence && j.prevu.length === 0 && !!j.dispo && convient.includes(j.dispo);
+  });
+}
+
+// ---------------------------------------------------------------- CSV
+
+/** Point-virgule, BOM, virgule décimale ; les formules de tableur sont neutralisées. */
+export function csv(lignes: (string | number | null | undefined)[][]): string {
+  const cellule = (v: string | number | null | undefined) => {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "number") return String(r2(v)).replace(".", ",");
+    const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+    return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return "\uFEFF" + lignes.map((l) => l.map(cellule).join(";")).join("\r\n");
+}

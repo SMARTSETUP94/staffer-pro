@@ -21,6 +21,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { useMetiers } from "@/hooks/use-metiers";
+import { TotauxAffaire } from "@/components/heures/TotauxAffaire";
 import { getAffaireHeuresReelles } from "@/lib/server-fns/affaire-heures-reelles.functions";
 import type { HeuresReellesRow } from "@/lib/server-fns/affaire-heures-reelles.functions";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -189,6 +190,8 @@ function AffaireEquipePage() {
 
   return (
     <div className="space-y-6">
+      <TotauxAffaire affaireId={affaireId} />
+
       {/* Bloc 1 — Heures réelles */}
       <section className="space-y-3">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

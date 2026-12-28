@@ -44,6 +44,12 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
       expect(current).toContain("/demandes-logistique");
     });
   }
+  it("heures : rien tant que le module est fermé ; ouvert, « Heures de l'équipe » en premier dans Équipes", () => {
+    const caps = new Set(["section.equipes", "action.validate_hours", "heures.personnelles.saisir"]);
+    const urls = (ouvert: boolean) => visibleSidebarSections(caps, false, ["chef_chantier"], ouvert).find((s) => s.label === "Équipes")!.items.map((i) => i.url);
+    expect(urls(false)).toEqual(["/employes"]);
+    expect(urls(true)).toEqual(["/heures-equipe", "/mes-heures", "/employes"]);
+  });
   it("le drapeau Devis reste obligatoire même avec la capacité", () => {
     expect(visibleSidebarSections(new Set(["devis.view"]), false).flatMap(s => s.items.map(i => i.url))).toEqual(["/"]);
   });

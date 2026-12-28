@@ -19,6 +19,13 @@ Source : `src/lib/heures-upsert.ts`. Le payload est construit par
 alimentés (ou explicitement `null`) — interdit l'oubli silencieux d'un champ
 4XXX/5XXX.
 
+## Module « Heures de l'équipe » (lot 2.18)
+
+Quand `heures_module_version()` vaut au moins 2, les nouveaux écrans (`/dispos` onglet « Mes heures », `/mes-heures`,
+`/heures-equipe`) et le connecteur n'écrivent JAMAIS dans `heures_saisies` depuis le code : ils appellent les fonctions
+`heures_*` de la base, qui portent toutes les règles (qui valide, mois arrêté, tout ou rien). Le helper ci-dessus ne
+sert plus qu'aux anciennes surfaces, tant que le module est fermé.
+
 ## Garde-fou
 
 Test `src/lib/__tests__/heures-saisie-source-unique-guard.test.ts` grep

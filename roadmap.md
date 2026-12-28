@@ -1,5 +1,12 @@
 # Roadmap
 
+## Heures de l'équipe (lot 2.18, connecteur 2.18.0) — 28 décembre
+- [x] Partie A appliquée (migration 0201) ; écrans /dispos « Mes heures », /heures-equipe, /mes-heures, totaux par métier sur la fiche chantier, connecteur, essais SQL.
+- [ ] Partie B (docs/propositions/heures-equipe-b-a-approuver.sql) : à appliquer à part après relecture des écrans, puis publication par Gabin. D'ici là le module reste fermé.
+- [ ] Après la partie B : ouvrir les téléphones pour une ou deux équipes (Heures de l'équipe › Réglages).
+- [ ] À décider : la logistique n'a pas accès à la page et ne peut donc pas y accepter les demandes de personnes (seuls les administrateurs le peuvent).
+- [ ] À décider : l'onglet « Swaps à valider » de l'ancienne page de validation devient inaccessible quand le module ouvre (aucune demande à ce jour).
+
 ## Claude Haiku 5.5 à la place de Haiku 4.5 — 30 novembre 14:54
 - [x] Haiku 5.5 sur tous les usages de Haiku 4.5 ; Sonnet 5 et secours Gemini inchangés. Banc avant / après : docs/compte-rendu-banc-haiku-5-5.md.
 - [ ] À publier par Gabin avant le 2 décembre (fin de support de Haiku 4.5).

@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/command";
 import { supabase } from "@/integrations/supabase/client";
 import { usePreview } from "@/lib/preview-context";
+import { useModuleHeures } from "@/hooks/use-module-heures";
 
 interface SearchAffaire {
   id: string;
@@ -45,6 +46,7 @@ export function CommandPalette() {
   const navigate = useNavigate();
   const { effectiveRole } = usePreview();
   const isAdminOrChef = effectiveRole === "admin" || effectiveRole === "chef_chantier";
+  const { ouvert: moduleHeures } = useModuleHeures();
 
   // Raccourci Ctrl+K / Cmd+K
   useEffect(() => {
@@ -100,7 +102,9 @@ export function CommandPalette() {
       { label: "Chantiers", to: "/affaires", icon: Building2 },
       { label: "Employés", to: "/employes", icon: Users },
       { label: "Absences", to: "/absences", icon: CalendarOff },
-      { label: "Validation des heures", to: "/validation-heures", icon: ClipboardCheck },
+      moduleHeures
+        ? { label: "Heures de l'équipe", to: "/heures-equipe", icon: ClipboardCheck }
+        : { label: "Validation des heures", to: "/validation-heures", icon: ClipboardCheck },
       { label: "Véhicules", to: "/flotte", icon: Truck },
       { label: "Demandes transport", to: "/export/demandes-devis", icon: FileQuestion },
       { label: "Import employés", to: "/employes/import", icon: FileUp },
@@ -110,7 +114,7 @@ export function CommandPalette() {
         ? [{ label: "Paramètres utilisateurs", to: "/admin/utilisateurs", icon: Settings }]
         : []),
     ];
-  }, [effectiveRole]);
+  }, [effectiveRole, moduleHeures]);
 
   const go = (to: string) => {
     setOpen(false);

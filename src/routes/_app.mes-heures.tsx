@@ -1,16 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { startOfWeek } from "date-fns";
-import { Clock } from "lucide-react";
+import { Clock, Loader2 } from "lucide-react";
 import { WeekPicker } from "@/components/planning/WeekPicker";
 import { MesHeuresGrid } from "@/components/heures/MesHeuresGrid";
+import { MesHeures } from "@/components/heures/MesHeures";
+import { adaptateurCompte } from "@/components/heures/adaptateurs-heures";
+import { lireModuleHeures, useModuleHeures } from "@/hooks/use-module-heures";
 import { useResolvedEmploye } from "@/hooks/use-resolved-employe";
 import { usePreview } from "@/lib/preview-context";
-import { ScopeSelector, ScopeNotImplementedBanner, type UrlScope } from "@/components/scope/ScopeSelector";
-import { requireCapability } from "@/lib/capability-guard";
+import { useAuth } from "@/lib/auth-context";
+import {
+  ScopeSelector,
+  ScopeNotImplementedBanner,
+  type UrlScope,
+} from "@/components/scope/ScopeSelector";
+import { requireCapability, requireUneCapability } from "@/lib/capability-guard";
 
 export const Route = createFileRoute("/_app/mes-heures")({
-  beforeLoad: () => requireCapability("mes_heures.view"),
+  // Module ouvert : la saisie personnelle suffit aussi (atelier, bureau d'études) ; fermé : règle d'origine.
+  beforeLoad: async () =>
+    (await lireModuleHeures())
+      ? requireUneCapability(["heures.personnelles.saisir", "mes_heures.view"])
+      : requireCapability("mes_heures.view"),
   validateSearch: (s: Record<string, unknown>): { scope?: UrlScope } => {
     const r = s.scope;
     return { scope: r === "team" || r === "all" ? r : "mine" };
@@ -20,6 +32,34 @@ export const Route = createFileRoute("/_app/mes-heures")({
 });
 
 function MesHeuresPage() {
+  const { ouvert, chargement } = useModuleHeures();
+  if (chargement)
+    return (
+      <div className="flex justify-center py-20">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  return ouvert ? <MesHeuresDuModule /> : <MesHeuresGrille />;
+}
+
+function MesHeuresDuModule() {
+  const { user } = useAuth();
+  const { isEmployePreview } = usePreview();
+  const adaptateur = useMemo(() => adaptateurCompte(user?.id ?? ""), [user?.id]);
+  return (
+    <div className="mx-auto max-w-[560px] p-4 sm:p-6">
+      {isEmployePreview ? (
+        <p className="rounded-xl border border-border bg-card p-4 text-sm">
+          L'aperçu « employé » ne montre pas les heures d'une autre personne.
+        </p>
+      ) : (
+        user && <MesHeures adaptateur={adaptateur} avecPiedFixe={false} />
+      )}
+    </div>
+  );
+}
+
+function MesHeuresGrille() {
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
   const { isEmployePreview, previewEmployeId } = usePreview();
   const { employeId } = useResolvedEmploye();

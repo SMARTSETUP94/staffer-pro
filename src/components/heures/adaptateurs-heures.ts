@@ -1,0 +1,107 @@
+/** Les deux façons de lire et d'envoyer ses heures : le jeton du téléphone (/dispos) ou le compte Staffing. */
+import { supabase } from "@/integrations/supabase/client";
+import type { AffaireRef, Envoi, SemainePerso } from "@/lib/heures-equipe";
+
+/** Refus ou message de la base, à afficher tel quel. */
+export class ErreurHeures extends Error {}
+export const RESEAU =
+  "Pas de réseau : votre saisie est gardée sur cet appareil. Réessayez dans un instant.";
+
+export type AdaptateurHeures = {
+  /** Distingue les brouillons gardés sur l'appareil. */
+  cle: string;
+  charger: (jour?: string) => Promise<{ prenom: string; semaine: SemainePerso }>;
+  envoyer: (jour: string, lignes: Envoi[], repas: boolean, mot: string) => Promise<SemainePerso>;
+  chantiers: (recherche?: string) => Promise<AffaireRef[]>;
+};
+
+function verifier(error: { message?: string; code?: string } | null) {
+  if (!error) return;
+  const m = error.message ?? "";
+  if (!error.code && /fetch|network|load failed/i.test(m)) throw new ErreurHeures(RESEAU);
+  throw new ErreurHeures(m || "Lecture des heures impossible, réessayez.");
+}
+
+type ReponseJeton = {
+  acces: string;
+  prenom?: string;
+  semaine?: SemainePerso;
+  erreur?: string;
+  chantiers?: AffaireRef[];
+};
+const ACCES_PERDU = "Cet appareil n'a plus accès à vos heures. Rouvrez la page.";
+
+function lireJetonReponse(data: unknown): ReponseJeton {
+  const r = data as ReponseJeton;
+  if (r.erreur) throw new ErreurHeures(r.erreur);
+  if (r.acces !== "ouvert") throw new ErreurHeures(ACCES_PERDU);
+  return r;
+}
+
+export function adaptateurJeton(jeton: string): AdaptateurHeures {
+  return {
+    cle: `tel-${jeton.slice(0, 8)}`,
+    charger: async (jour) => {
+      const { data, error } = await supabase.rpc("heures_public_moi", {
+        _jeton: jeton,
+        _jour: jour,
+      });
+      verifier(error);
+      const r = lireJetonReponse(data);
+      return { prenom: r.prenom!, semaine: r.semaine! };
+    },
+    envoyer: async (jour, lignes, repas, mot) => {
+      const { data, error } = await supabase.rpc("heures_public_envoyer", {
+        _jeton: jeton,
+        _jour: jour,
+        _lignes: lignes,
+        _repas: repas,
+        _mot: mot,
+      });
+      verifier(error);
+      return lireJetonReponse(data).semaine!;
+    },
+    chantiers: async (recherche) => {
+      const { data, error } = await supabase.rpc("heures_public_chantiers", {
+        _jeton: jeton,
+        _recherche: recherche,
+      });
+      verifier(error);
+      return lireJetonReponse(data).chantiers ?? [];
+    },
+  };
+}
+
+export function adaptateurCompte(userId: string): AdaptateurHeures {
+  const lire = (data: unknown) => {
+    const r = data as { prenom: string | null; semaine: SemainePerso | null };
+    if (!r.semaine)
+      throw new ErreurHeures(
+        "Aucune fiche salarié n'est reliée à votre compte : voyez avec la RH.",
+      );
+    return { prenom: r.prenom ?? "", semaine: r.semaine };
+  };
+  return {
+    cle: `compte-${userId.slice(0, 8)}`,
+    charger: async (jour) => {
+      const { data, error } = await supabase.rpc("heures_moi", { _jour: jour });
+      verifier(error);
+      return lire(data);
+    },
+    envoyer: async (jour, lignes, repas, mot) => {
+      const { data, error } = await supabase.rpc("heures_moi_envoyer", {
+        _jour: jour,
+        _lignes: lignes,
+        _repas: repas,
+        _mot: mot,
+      });
+      verifier(error);
+      return lire(data).semaine;
+    },
+    chantiers: async (recherche) => {
+      const { data, error } = await supabase.rpc("heures_chantiers", { _recherche: recherche });
+      verifier(error);
+      return (data ?? []) as AffaireRef[];
+    },
+  };
+}

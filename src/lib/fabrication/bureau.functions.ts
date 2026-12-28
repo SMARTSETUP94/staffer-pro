@@ -25,7 +25,7 @@ export const lireFabrication = createServerFn({method:'POST'}).middleware([requi
  }
  // Devis refusés après signature dont des pièces restent affichées (bandeau « devis non signé »).
  // Tant que la migration n'existe pas (fonction inconnue, PGRST202 seulement), aucun bandeau supplémentaire.
- const lectureNonSignes=await (context.supabase.rpc.bind(context.supabase) as unknown as (f:string,a:Record<string,unknown>)=>Promise<{data:unknown;error:{message:string;code?:string}|null}>)('fabrication_devis_non_signes_lire',{_affaire:data.affaireId});
+ const lectureNonSignes=await (context.supabase as unknown as {rpc:(f:string,a:Record<string,unknown>)=>Promise<{data:unknown;error:{message:string;code?:string}|null}>}).rpc('fabrication_devis_non_signes_lire',{_affaire:data.affaireId});
  if(lectureNonSignes.error&&lectureNonSignes.error.code!=='PGRST202')throw new Error(lectureNonSignes.error.message);
  const devisNonSignes=lectureNonSignes.error?[]:z.array(z.object({numero:z.string(),numero_retenu:z.string().nullable(),statut_retenu:z.string().nullable()})).parse(lectureNonSignes.data);
  const ecarts:z.infer<typeof ecartSchema>[]=[];

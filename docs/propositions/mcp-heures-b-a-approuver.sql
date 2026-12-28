@@ -1,3 +1,4 @@
+-- REMPLACÉE par heures-equipe-b-a-approuver.sql (lot 2.18). Ne plus appliquer.
 -- PROPOSITION À APPROUVER — NON APPLIQUÉE
 -- Connecteur Claude, lot « heures » (version 2.16.0).
 -- PARTIE B — NON ADDITIVE : à appliquer APRÈS la partie A.

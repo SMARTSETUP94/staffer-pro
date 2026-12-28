@@ -17,7 +17,7 @@ import { mentionAncienNumero } from "@/lib/devis/numero";
 // Les fonctions des devis séparés arrivent avec leur migration ; le client typé ne les connaît pas avant,
 // et tout ce qui en dépend reste masqué tant qu'elles sont absentes (publier avant la migration est sans effet).
 type Rpc = <T>(fn: string, args: Record<string, unknown>) => Promise<{ data: T | null; error: { message: string; code?: string } | null }>;
-const rpc = supabase.rpc.bind(supabase) as unknown as Rpc;
+const rpc = (supabase as unknown as { rpc: Rpc }).rpc.bind(supabase) as Rpc;
 const lots = <T,>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
 /** Type, intitulé, référence et révision des devis donnés. `null` tant que la base ne fournit pas la fonction. */

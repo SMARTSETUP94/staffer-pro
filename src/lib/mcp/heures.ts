@@ -8,49 +8,156 @@ import { ecritureLot, type Preparation } from "./chef-projet";
 import { aujourdhuiParis } from "@/lib/bons-commande";
 
 /**
- * Lot « heures » : lire SES heures, et en enregistrer (les siennes, ou celles de son équipe) par aperçu puis confirmation.
- * Toutes les règles vivent en base (docs/propositions/mcp-heures-a-additif.sql), rejouées sous verrou à la confirmation.
- * Aucun taux, salaire ni coût. Les commentaires d'heures ne vont jamais dans le journal.
+ * Heures par Claude : lire ses heures et celles de son équipe, et les enregistrer par aperçu puis confirmation.
+ * Toutes les règles vivent en base (fonctions heures_* de la migration 0201, les mêmes que les écrans) : qui valide quoi,
+ * tout ou rien, mois arrêté. L'aperçu joue les gestes à blanc (_essai) ; l'empreinte des journées visées est rejouée à la
+ * confirmation. Aucun taux, salaire ni coût. Ni motif ni mot dans le journal.
  */
 const uuid = z.string().uuid();
 export const LECTURE_HEURES_ATTENTE = "Mise à jour de Staffing en attente";
-export const HEURES_CHANGEES = "Données changées : demander un nouvel aperçu et le montrer à l'utilisateur avant de confirmer.";
-export const ETAPES_HEURES = ["Montage", "Démontage", "Rotation", "Permanence", "Finition", "Chargement", "Déchargement", "Traçage"] as const;
-const heure = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure au format HH:MM");
-
-export const ligneHeuresSchema = z.object({
-  employe_id: uuid.optional().describe("Absent : moi (le compte connecté)."),
-  affaire_id: uuid.describe("Affaire signée (rechercher_affaires, ou jours_prevus de mes_heures)."),
-  date: dateSchema,
-  heures: z.number().min(0.25).max(24).multipleOf(0.25).describe("De 0,25 à 24, par quart d'heure."),
-  heures_nuit: z.number().min(0).max(24).optional().describe("Dont heures de nuit."),
-  heure_debut: heure.optional(), heure_fin: heure.optional(),
-  pause_minutes: z.number().int().min(0).max(600).optional(),
-  metier_id: z.number().int().positive().optional(),
-  etape: z.enum(ETAPES_HEURES).optional(),
-  commentaire: z.string().trim().min(1).max(300).optional(),
-}).strict();
+export const HEURES_CHANGEES =
+  "Données changées : demander un nouvel aperçu et le montrer à l'utilisateur avant de confirmer.";
+export const ETAPES_HEURES = [
+  "Montage",
+  "Démontage",
+  "Rotation",
+  "Permanence",
+  "Finition",
+  "Chargement",
+  "Déchargement",
+  "Traçage",
+] as const;
+export const CODES_HEURES = [
+  "atelier",
+  "bureau",
+  "ecole",
+  "conge",
+  "maladie",
+  "non_travaille",
+] as const;
+export const VUES_HEURES = [
+  "moi",
+  "jour",
+  "semaine",
+  "prochaine",
+  "personnes",
+  "chantiers",
+  "compte",
+  "affaire",
+  "mois",
+  "annee",
+  "reglages",
+] as const;
+const quart = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):(00|15|30|45)$/, "Heure au quart d'heure, format HH:MM");
+const pause = z.number().int().min(0).max(300).multipleOf(15);
+const lieu = z.enum(["atelier", "terrain", "bureau"]);
+const motif = z.string().trim().min(1).max(300);
 
 export const mesHeuresSchema = {
   du: dateSchema.optional().describe("Par défaut : lundi de la semaine en cours (heure de Paris)."),
   au: dateSchema.optional().describe("Par défaut : dimanche de la même semaine. 62 jours au plus."),
 };
-export const heuresEnregistrerSchema = {
+
+const champsLigne = {
+  affaire_id: uuid
+    .optional()
+    .describe("Chantier signé (vue « chantiers » ou « jour »). Soit affaire_id, soit code."),
+  code: z
+    .enum(CODES_HEURES)
+    .optional()
+    .describe("Hors chantier. conge, maladie et non_travaille sans horaire."),
+  debut: quart.optional(),
+  fin: quart.optional(),
+  pause: pause.optional().describe("Minutes."),
+  lieu: lieu.optional(),
+  etape: z.enum(ETAPES_HEURES).optional(),
+};
+const unSeulCible = (l: { affaire_id?: string; code?: string }) =>
+  (l.affaire_id === undefined) !== (l.code === undefined);
+const CIBLE = "Indiquer soit affaire_id, soit code";
+export const ligneEnvoiSchema = z.object(champsLigne).strict().refine(unSeulCible, CIBLE);
+
+export const gesteSchema = z.union([
+  z.object({ type: z.literal("valider"), id: uuid }).strict(),
+  z
+    .object({
+      type: z.literal("corriger"),
+      id: uuid,
+      debut: quart,
+      fin: quart,
+      pause,
+      lieu: lieu.optional(),
+      motif: motif.optional().describe("Obligatoire si la ligne était validée."),
+    })
+    .strict(),
+  z.object({ type: z.literal("demander"), id: uuid, motif }).strict(),
+  z
+    .object({
+      type: z.literal("saisir"),
+      employe_id: uuid,
+      jour: dateSchema,
+      ...champsLigne,
+      repas_non_fourni: z.boolean().optional(),
+    })
+    .strict()
+    .refine(unSeulCible, CIBLE),
+  z
+    .object({ type: z.literal("repas"), employe_id: uuid, jour: dateSchema, valeur: z.boolean() })
+    .strict(),
+  z
+    .object({
+      type: z.literal("demander_personne"),
+      etape_id: uuid,
+      jour: dateSchema,
+      employe_id: uuid,
+    })
+    .strict(),
+]);
+
+export const heuresEquipeSchema = {
+  vue: z
+    .enum(VUES_HEURES)
+    .describe(
+      "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi) ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut.",
+    ),
+  date: dateSchema.optional().describe("Par défaut aujourd'hui (heure de Paris)."),
+  affaire_id: uuid.optional(),
+  recherche: z
+    .string()
+    .trim()
+    .max(60)
+    .optional()
+    .describe("Vue « chantiers » : numéro ou nom, 3 caractères au moins."),
+};
+export const heuresEquipeEnregistrerSchema = {
   mode: modeSchema,
-  statut: z.enum(["brouillon", "soumis", "valide"]).describe("Jamais « valide » pour ses propres heures."),
-  remplacer: z.boolean().default(false).describe("Remplacer une ligne brouillon ou soumise déjà saisie. Une ligne validée ou rejetée n'est jamais touchée."),
-  lignes: z.array(ligneHeuresSchema).min(1).max(60)
-    .refine((l) => new Set(l.map((x) => `${x.employe_id ?? "moi"}|${x.date}|${x.affaire_id}`)).size === l.length, "Une seule ligne par personne, jour et affaire"),
+  actions: z.array(gesteSchema).min(1).max(120),
+  ...confirmationSchema,
+} as const;
+export const heuresMoiEnvoyerSchema = {
+  mode: modeSchema,
+  jour: dateSchema,
+  lignes: z
+    .array(ligneEnvoiSchema)
+    .min(1)
+    .max(6)
+    .describe("La journée entière : elle remplace ce qui n'est pas encore validé."),
+  repas_non_fourni: z.boolean().optional(),
+  mot: z.string().trim().max(300).optional().describe("Un mot pour le chef."),
   ...confirmationSchema,
 } as const;
 
-const jour = (iso: string, n: number) => new Date(Date.parse(iso) + n * 86_400_000).toISOString().slice(0, 10);
+const jour = (iso: string, n: number) =>
+  new Date(Date.parse(iso) + n * 86_400_000).toISOString().slice(0, 10);
 /** Semaine en cours (lundi → dimanche) par défaut ; 62 jours au plus. */
 export function periodeHeures(args: { du?: string; au?: string }, aujourdhui = aujourdhuiParis()) {
   const lundi = jour(aujourdhui, -((new Date(`${aujourdhui}T00:00:00Z`).getUTCDay() + 6) % 7));
   const du = args.du ?? (args.au ? jour(args.au, -6) : lundi);
   const au = args.au ?? jour(du, 6);
-  if (au < du || Date.parse(au) - Date.parse(du) > 61 * 86_400_000) throw new ToolError("Période invalide : « au » après « du », 62 jours au plus.");
+  if (au < du || Date.parse(au) - Date.parse(du) > 61 * 86_400_000)
+    throw new ToolError("Période invalide : « au » après « du », 62 jours au plus.");
   return { du, au };
 }
 
@@ -58,43 +165,113 @@ export function readMesHeures(context: McpAppContext, args: Record<string, unkno
   return readTool(context, "mes_heures", args, async () => {
     const { du, au } = periodeHeures(args as { du?: string; au?: string });
     const r = await (context.db as any).rpc("mcp_mes_heures", { _du: du, _au: au });
-    if (r.error) throw new ToolError(fonctionAbsente(r.error) ? LECTURE_HEURES_ATTENTE : "Lecture des heures indisponible");
+    if (r.error)
+      throw new ToolError(
+        fonctionAbsente(r.error) ? LECTURE_HEURES_ATTENTE : "Lecture des heures indisponible",
+      );
     return { du, au, ...(r.data as { rows: unknown[] }) };
   });
 }
 
-const droitHeures = (c: McpAppContext) => c.caps.has("heures.personnelles.saisir") || c.caps.has("heures.equipe.saisir");
-/** Proposé seulement quand la base est prête (témoin lu à la connexion). Les droits fins sont contrôlés en base. */
-export const heuresWriteEnabled = (c: McpAppContext) => c.heuresPretes === true && droitHeures(c);
-
-type Analyse = {
-  lignes: { personne: string; affaire: unknown; date: string; heures: number; metier: string | null; etat: string; raison: string | null; avant: unknown }[];
-  totaux: unknown[]; a_ecrire: number; ignorees: number; avertissements: string[]; empreinte: string;
-};
-
-async function preparer(db: any, args: Record<string, any>): Promise<Preparation> {
-  const demande = { statut: args["statut"], remplacer: args["remplacer"] === true, lignes: args["lignes"] };
-  const payload = (empreinte: string) => ({ mode: "conversation", ...demande, empreinte });
-  if (typeof args["confirmation_id"] === "string") {
-    // Confirmation : l'empreinte de l'aperçu est reprise telle quelle ; la base la recalcule sous verrou et rejoue toutes les règles.
-    const c = await db.from("mcp_write_confirmations").select("snapshot").eq("id", args["confirmation_id"]).maybeSingle();
-    return { affaireId: null, snapshot: null, payload: payload(String(c.data?.snapshot ?? "")), vue: {} };
-  }
-  const r = await db.rpc("mcp_heures_analyser", { _p: demande });
-  if (r.error) throw new ToolError(fonctionAbsente(r.error) ? PAS_PRETE : String(r.error.message ?? "Contrôle des heures indisponible").slice(0, 250));
-  const d = r.data as Analyse;
-  return { affaireId: null, snapshot: d.empreinte, payload: payload(d.empreinte), vue: {
-    statut_demande: demande.statut,
-    lignes: d.lignes.map((l) => ({ personne: l.personne, affaire: l.affaire, date: l.date, heures: l.heures, metier: l.metier, etat: l.etat, raison: l.raison, avant: l.avant })),
-    totaux: d.totaux, a_ecrire: d.a_ecrire, ignorees: d.ignorees, avertissements: d.avertissements,
-  } };
+/** Lecture unique, rendue telle quelle ; les refus viennent de la base et leur message est rendu. */
+export function readHeuresEquipe(context: McpAppContext, args: Record<string, any>) {
+  return readTool(context, "heures_equipe", args, async () => {
+    if (args["vue"] === "affaire" && !args["affaire_id"])
+      throw new ToolError("affaire_id obligatoire pour la vue « affaire ».");
+    const r = await (context.db as any).rpc("mcp_heures_lire", {
+      _vue: args["vue"],
+      _date: args["date"] ?? null,
+      _affaire: args["affaire_id"] ?? null,
+      _recherche: args["recherche"] ?? null,
+    });
+    if (r.error)
+      throw new ToolError(
+        fonctionAbsente(r.error)
+          ? LECTURE_HEURES_ATTENTE
+          : String(r.error.message ?? "Lecture des heures indisponible").slice(0, 250),
+      );
+    return { ...(r.data as Record<string, unknown>), rows: [] };
+  });
 }
 
-export function runHeures(context: McpAppContext, args: Record<string, any>) {
-  return ecritureLot(context, "heures_enregistrer", args, {
-    permis: context.caps.has("api.mcp.write") && context.writeScopes?.has("api.mcp.write") === true && droitHeures(context),
-    refus: "Écriture refusée : droit de saisie des heures et droit d'écriture du connecteur requis",
-    temoin: "mcp_heures_pretes", change: HEURES_CHANGEES,
-    preparer: () => preparer(context.db as any, args),
+/** Proposés seulement quand la base est prête (témoin lu à la connexion). Les droits fins sont contrôlés en base. */
+export const heuresWriteEnabled = (c: McpAppContext) =>
+  c.heuresPretes === true && c.caps.has("api.mcp.write");
+
+type NomEcriture = "heures_equipe_enregistrer" | "heures_moi_envoyer";
+const erreurBase = (e: { code?: string; message?: string }) =>
+  new ToolError(
+    fonctionAbsente(e)
+      ? PAS_PRETE
+      : String(e.message ?? "Contrôle des heures indisponible").slice(0, 250),
+  );
+
+async function preparer(
+  db: any,
+  name: NomEcriture,
+  args: Record<string, any>,
+): Promise<Preparation> {
+  const demande: Record<string, unknown> =
+    name === "heures_equipe_enregistrer"
+      ? { actions: args["actions"] }
+      : {
+          jour: args["jour"],
+          lignes: args["lignes"],
+          repas_non_fourni: args["repas_non_fourni"] === true,
+          ...(args["mot"] ? { mot: args["mot"] } : {}),
+        };
+  const payload = (empreinte: string) => ({ mode: "conversation", ...demande, empreinte });
+  if (typeof args["confirmation_id"] === "string") {
+    // Confirmation : l'empreinte de l'aperçu est reprise telle quelle ; la base la recalcule et rejoue toutes les règles.
+    const c = await db
+      .from("mcp_write_confirmations")
+      .select("snapshot")
+      .eq("id", args["confirmation_id"])
+      .maybeSingle();
+    return {
+      affaireId: null,
+      snapshot: null,
+      payload: payload(String(c.data?.snapshot ?? "")),
+      vue: {},
+    };
+  }
+  const e = await db.rpc("heures_equipe_empreinte", {
+    _actions: name === "heures_equipe_enregistrer" ? args["actions"] : [{ jour: args["jour"] }],
+  });
+  if (e.error) throw erreurBase(e.error);
+  const r =
+    name === "heures_equipe_enregistrer"
+      ? await db.rpc("heures_equipe_enregistrer", { _actions: args["actions"], _essai: true })
+      : await db.rpc("heures_moi_envoyer", {
+          _jour: args["jour"],
+          _lignes: args["lignes"],
+          _repas: args["repas_non_fourni"] === true,
+          _mot: args["mot"] ?? null,
+          _essai: true,
+        });
+  if (r.error) throw erreurBase(r.error);
+  const d = r.data as Record<string, unknown>;
+  const vue =
+    name === "heures_equipe_enregistrer"
+      ? {
+          gestes: d["phrases"],
+          validees: d["validees"],
+          corrigees: d["corrigees"],
+          demandees: d["demandees"],
+          saisies: d["saisies"],
+          repas: d["repas"],
+          equipe: d["equipe"],
+        }
+      : { jour: args["jour"], semaine: d["semaine"] };
+  return { affaireId: null, snapshot: String(e.data), payload: payload(String(e.data)), vue };
+}
+
+export function runHeures(context: McpAppContext, name: NomEcriture, args: Record<string, any>) {
+  return ecritureLot(context, name, args, {
+    permis: context.caps.has("api.mcp.write") && context.writeScopes?.has("api.mcp.write") === true,
+    refus: "Écriture refusée : droit d'écriture du connecteur requis",
+    temoin: "mcp_heures_equipe_prete",
+    change: HEURES_CHANGEES,
+    preparer: () => preparer(context.db as any, name, args),
   });
 }

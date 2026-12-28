@@ -15,7 +15,7 @@ import {
 // La colonne « À relire » et la fonction de retour en brouillon arrivent avec la migration des statuts ;
 // le client typé ne les connaît pas avant, et tout ce qui en dépend reste masqué tant qu'elles sont absentes.
 type Rpc = <T>(fn: string, args: Record<string, unknown>) => Promise<{ data: T | null; error: { message: string; code?: string } | null }>;
-const rpc = supabase.rpc.bind(supabase) as unknown as Rpc;
+const rpc = (supabase as unknown as { rpc: Rpc }).rpc.bind(supabase) as Rpc;
 type Lecture = { select: (c: string) => { in: (c: string, v: string[]) => { not: (c: string, o: string, v: null) => Promise<{ data: { id: string }[] | null; error: unknown }> }; limit: (n: number) => Promise<{ error: unknown }> } };
 const devisLibre = () => supabase.from("devis") as unknown as Lecture;
 const INDISPONIBLE = "Cette action n’est pas encore disponible (mise à jour de la base en attente).";

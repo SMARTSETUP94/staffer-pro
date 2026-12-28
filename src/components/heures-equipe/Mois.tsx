@@ -1,0 +1,314 @@
+/** Le mois (administrateurs et RH) : heures par personne selon son régime, export sans aucun montant, arrêt du mois, année des annualisés. */
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { calculerAnnee } from "@/lib/regles-heures";
+import {
+  bilanMois,
+  nomRegime,
+  REGIMES,
+  lignesCsvMois,
+  type MoisHeures,
+  type AnneeHeures,
+} from "@/lib/heures-mois";
+import { csv, dateCourte, duree, nomMois, pluriel } from "@/lib/heures-equipe";
+import { Etats, NavigationJour, rpcHeures, useLectureHeures, useRafraichirHeures } from "./commun";
+
+const decalerMois = (iso: string, n: number) => {
+  const d = new Date(`${iso.slice(0, 7)}-01T12:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+function telecharger(nom: string, contenu: string) {
+  const url = URL.createObjectURL(new Blob([contenu], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nom;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export function Mois({ date, onDate }: { date: string; onDate: (d: string) => void }) {
+  const mois = `${date.slice(0, 7)}-01`;
+  const q = useLectureHeures<MoisHeures>(["mois", mois], "heures_mois_lire", { _mois: mois });
+  const rafraichir = useRafraichirHeures();
+  const [occupe, setOccupe] = useState(false);
+  const libelle = `${nomMois(mois)} ${mois.slice(0, 4)}`;
+
+  const agir = async (f: () => Promise<unknown>, ok: string) => {
+    setOccupe(true);
+    try {
+      await f();
+      toast.success(ok);
+      await rafraichir();
+    } catch (e) {
+      toast.error((e as Error).message, { duration: 8000 });
+    } finally {
+      setOccupe(false);
+    }
+  };
+  const personnes = (q.data?.personnes ?? []).map((p) => ({
+    p,
+    b: bilanMois(p, q.data!.du, q.data!.au),
+  }));
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <NavigationJour
+          libelle={libelle}
+          precedent="Mois précédent"
+          suivant="Mois suivant"
+          onAvant={() => onDate(decalerMois(mois, -1))}
+          onApres={() => onDate(decalerMois(mois, 1))}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            className="h-11"
+            disabled={!q.data?.personnes.length}
+            onClick={() =>
+              telecharger(`heures-${mois.slice(0, 7)}.csv`, csv(lignesCsvMois(q.data!)))
+            }
+          >
+            Exporter en CSV
+          </Button>
+          {q.data && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button className="h-11" disabled={occupe}>
+                  {q.data.arrete ? "Rouvrir" : "Arrêter le mois"}
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    {q.data.arrete ? `Rouvrir ${libelle} ?` : `Arrêter ${libelle} ?`}
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {q.data.arrete
+                      ? "Les heures de ce mois pourront de nouveau être saisies et corrigées."
+                      : "Plus aucune heure de ce mois ne pourra être saisie ni corrigée tant qu'il n'est pas rouvert."}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="h-11">Annuler</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="h-11"
+                    onClick={() =>
+                      void agir(
+                        () =>
+                          rpcHeures("heures_mois_arreter", {
+                            _mois: mois,
+                            _arreter: !q.data!.arrete,
+                          }),
+                        q.data!.arrete ? "Mois rouvert." : "Mois arrêté.",
+                      )
+                    }
+                  >
+                    {q.data.arrete ? "Rouvrir" : "Arrêter le mois"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </div>
+      </div>
+      <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm font-medium">
+        Calcul à vérifier par la RH avant la paie. Seules les heures validées sont comptées.
+      </p>
+      {q.data?.arrete && (
+        <p className="text-sm text-muted-foreground">
+          Mois arrêté le {dateCourte(q.data.arrete.le.slice(0, 10))}
+          {q.data.arrete.par ? ` par ${q.data.arrete.par}` : ""}.
+        </p>
+      )}
+
+      <Etats
+        chargement={q.isLoading}
+        erreur={q.error}
+        vide={personnes.length ? null : "Aucune heure ni prévu ce mois-ci."}
+      >
+        <ul className="space-y-3">
+          {personnes.map(({ p, b }) => (
+            <li
+              key={p.employe_id}
+              className="space-y-2 rounded-xl border border-border bg-card p-3 sm:p-4"
+            >
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="min-w-0 flex-1 basis-44">
+                  <span className="block font-semibold">{p.personne}</span>
+                  <span className="text-[13px] text-muted-foreground">
+                    {p.metier ?? "Métier non renseigné"}
+                    {p.matricule ? ` · ${p.matricule}` : ""}
+                  </span>
+                </div>
+                <label className="flex items-center gap-2 text-sm">
+                  <span className="sr-only">Régime de {p.personne}</span>
+                  <select
+                    aria-label={`Régime de ${p.personne}`}
+                    disabled={occupe}
+                    value={p.regime_connu ? p.regime : ""}
+                    onChange={(e) =>
+                      e.target.value &&
+                      void agir(
+                        () =>
+                          rpcHeures("heures_regime_definir", {
+                            _employe: p.employe_id,
+                            _regime: e.target.value,
+                          }),
+                        "Régime enregistré.",
+                      )
+                    }
+                    className="h-11 rounded-lg border border-input bg-card px-2"
+                  >
+                    {!p.regime_connu && (
+                      <option value="">À ranger ({nomRegime(p.regime).toLowerCase()})</option>
+                    )}
+                    {REGIMES.map((r) => (
+                      <option key={r.value} value={r.value}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
+                  {!p.regime_connu && (
+                    <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-medium text-amber-900">
+                      à ranger
+                    </span>
+                  )}
+                </label>
+                <span className="whitespace-nowrap text-sm">
+                  {pluriel(b.jours, "jour")} ·{" "}
+                  <strong className="text-base">{duree(b.total)}</strong>
+                </span>
+              </div>
+              {b.inter && (
+                <>
+                  <p className="text-sm">
+                    Normales {duree(b.inter.normales)} · 25 % {duree(b.inter.hs25)} · 50 %{" "}
+                    {duree(b.inter.hs50)} · disponibilité {duree(b.inter.dispo)} · nuit{" "}
+                    {duree(b.inter.nuit)} · férié payé double {duree(b.inter.ferie100)}
+                  </p>
+                  {b.inter.contrats.length > 0 && (
+                    <ul className="text-[13px] text-muted-foreground">
+                      {b.inter.contrats.map((c) => (
+                        <li key={c.du}>
+                          Contrat du {dateCourte(c.du)} au {dateCourte(c.au)} :{" "}
+                          {pluriel(c.jours, "jour")}, {duree(c.total)}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+              {b.semaines46.length > 0 && (
+                <p className="text-sm font-medium text-amber-800">
+                  Au-delà de 46 h :{" "}
+                  {b.semaines46
+                    .map((s) => `semaine du ${dateCourte(s.lundi)} (${duree(s.heures)})`)
+                    .join(", ")}
+                </p>
+              )}
+              <p className="text-[13px] text-muted-foreground">
+                {pluriel(p.repas.length, "repas demandé")} ·{" "}
+                {p.manques.length
+                  ? `jours manquants : ${p.manques.map(dateCourte).sort().join(", ")}`
+                  : "aucun jour manquant"}{" "}
+                ·{" "}
+                {b.reste > 0 ? (
+                  <strong className="text-amber-800">reste à valider {duree(b.reste)}</strong>
+                ) : b.lignesAValider > 0 ? (
+                  <strong className="text-amber-800">
+                    {pluriel(b.lignesAValider, "ligne")} à valider
+                  </strong>
+                ) : (
+                  "tout est validé"
+                )}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </Etats>
+
+      <Annee an={Number(mois.slice(0, 4))} />
+    </div>
+  );
+}
+
+function Annee({ an }: { an: number }) {
+  const [voir, setVoir] = useState(false);
+  const q = useLectureHeures<AnneeHeures>(["annee", an], "heures_annee_lire", { _an: an }, voir);
+  return (
+    <section aria-label={`L'année ${an}`} className="space-y-3 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">L'année {an}, permanents annualisés</h2>
+        {!voir && (
+          <Button variant="outline" className="h-11" onClick={() => setVoir(true)}>
+            Voir l'année
+          </Button>
+        )}
+      </div>
+      {voir && (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Compté sur les heures validées ; une journée de maladie vaut 7 h. À confirmer par la RH.
+          </p>
+          <Etats
+            chargement={q.isLoading}
+            erreur={q.error}
+            vide={
+              q.data?.personnes.length
+                ? null
+                : "Personne n'est rangé en « annualisé » pour l'instant."
+            }
+          >
+            <ul className="space-y-2">
+              {q.data?.personnes.map((p) => {
+                const r = calculerAnnee(
+                  p.semaines,
+                  p.absences
+                    .filter((a) => a.code === "maladie")
+                    .map((a) => ({ jour: a.jour, type: "maladie" as const, heures: 7 })),
+                  { an, entree: p.entree, sortie: p.sortie },
+                );
+                return (
+                  <li
+                    key={p.employe_id}
+                    className="rounded-xl border border-border bg-card p-3 text-sm"
+                  >
+                    <span className="block font-semibold">{p.personne}</span>
+                    <span className="block">
+                      Compteur {duree(r.compteur)} sur {duree(r.seuil)} · reste {duree(r.reste)} ·
+                      au-delà de 46 h : {duree(r.dela)} · repos acquis {duree(r.reposAcquis)}
+                      {r.excedent > 0 ? ` · excédent ${duree(r.excedent)}` : ""}
+                    </span>
+                    {p.a_valider > 0 && (
+                      <span className="block font-medium text-amber-800">
+                        {pluriel(p.a_valider, "ligne")} à valider, non comptée
+                        {p.a_valider > 1 ? "s" : ""}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </Etats>
+        </>
+      )}
+    </section>
+  );
+}

@@ -25,10 +25,10 @@ export async function createAppContext({ auth }: CreateAppContextInput): Promise
   const effectiveCaps = new Set([...(caps.data ?? []).map(r => r.capability), ...personnel]);
   const writeCaps = ["action.create_opportunite", "action.edit_opportunite", "section.affaires", "logistique.etape.edit", "devis.rediger", "clients.update", "action.sign_opportunite"];
   const writeScopes = new Set([...(caps.data ?? []).filter(r => r.scope === "all").map(r => r.capability), ...personnel]);
-  // « heures_enregistrer » n'est proposé que si la base est prête ; sonde absente ou en erreur : non proposé.
+  // Les écritures d'heures ne sont proposées que si la base est prête ; sonde absente ou en erreur : non proposées.
   let heuresPretes = false;
   if (!writeFlag.error && writeFlag.data === true && writeScopes.has("api.mcp.write")) {
-    const pret = await db.rpc("mcp_heures_pretes");
+    const pret = await db.rpc("mcp_heures_equipe_prete");
     heuresPretes = !pret?.error && pret?.data === true;
   }
   return { db, userId, clientId, caps: effectiveCaps, writeScopes, heuresPretes, roles: new Set((roles.data ?? []).map(r => String(r.role))), canWrite: !writeFlag.error && writeFlag.data === true && effectiveCaps.has("api.mcp.write") && writeCaps.some(c => writeScopes.has(c)) };

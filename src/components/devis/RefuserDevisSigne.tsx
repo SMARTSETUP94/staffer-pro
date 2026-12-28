@@ -16,7 +16,7 @@ import {
 
 // Ces fonctions arrivent avec la migration « signé → refusé » ; le client typé ne les connaît pas avant.
 type Rpc = <T>(fn: string, args: Record<string, unknown>) => Promise<{ data: T | null; error: { message: string; code?: string } | null }>;
-const rpc = supabase.rpc.bind(supabase) as unknown as Rpc;
+const rpc = (supabase as unknown as { rpc: Rpc }).rpc.bind(supabase) as Rpc;
 const INDISPONIBLE = "Cette action n’est pas encore disponible (mise à jour de la base en attente).";
 const message = (e: { message: string; code?: string }) => (e.code === "PGRST202" ? INDISPONIBLE : e.message);
 

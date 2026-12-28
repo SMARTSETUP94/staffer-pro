@@ -31,8 +31,7 @@
 
 - Expense report status filtering uses pure filterNotesByStatus; totals use all owned reports.
 
-- Keep the per-job logistics calendar in a dedicated dialog component using the existing logistics hooks and EtapeDialog; shared reads and edits stay consistent with the main planning.
-- Occupied calendar dates come from the pure calendrierChantier helper (testable).
+- Keep the per-job logistics calendar in a dedicated dialog component using the existing logistics hooks and EtapeDialog; shared reads and edits stay consistent with the main planning; occupied dates come from calendrierChantier.
 - Client email suggestions: opt-in reader section + authenticated server fn under RLS; never sends email.
 - New client email drafting goes through the server-only appelerIAZod (usage mail_client) and shared output validation (clientEmailSuggestionSchema); this keeps credentials private and the generated result consistent between server and UI.
 - Legal client prefill uses a dedicated review dialog and the existing authenticated enrichment function; preserve the stored SIRET and derive its SIREN to avoid losing establishment information.
@@ -55,7 +54,7 @@
 
 - Read subdirectory AGENTS.md before edits. Pipeline/UI/MCP share devis_retenu_pipeline: latest eligible revision with previous-positive fallback; quotes of signed sites never enter pipeline totals. pipeline_indicateurs preserves RLS and dated probabilities; UI only sums its rows.
 - Pipeline opportunity filters are applied through the pure passeFiltres helper (src/lib/pipeline-filtres.ts) and edited in a single Filtres sheet; preferences persist per user in localStorage so tiles, column totals and cards stay filtered consistently.
-- /dispos calls only dispos_public_* definer RPCs; tables stay RLS-only.
+- /dispos and team hours call only dispos_public_* / heures_* functions (tables RLS-only); useModuleHeures() keeps hours closed until heures_module_version() ≥ 2.
 - Logistics date changes move linked non-imported assignments transactionally through a table trigger; invalid shortened periods fail atomically, covering UI and RPC paths without copying historical rows.
 - Weekly planning imports use reviewed document extraction and a transactional, chantier-locked RPC over existing logistics stages and assignments; provenance stays on assignments so renamed files cannot create duplicate interventions or overwrite human corrections.
 - Weekly planning filters/Excel rows are pure helpers over the authorized reader; exports lazy-load and build the Blob before the click (mobile activation).
@@ -64,10 +63,7 @@
 - The logistics planning is one page (/logistique) with Étapes, Équipes, Personnes and a read-only chef tab; /logistique/equipes only redirects there. Alerts, qualified needs, WhatsApp texts, team copy and filters are pure helpers in src/lib/logistique/planning-semaine.ts so every view and the tests share one rule set.
 - Logistics form requests: emails_entrants rows via token-gated service-role RPCs; poller never creates steps.
 
-
 - Opportunity planning is read-only, separate from real load: reader opportunites_planning_lire + pure src/lib/opportunites/planning-previsionnel.ts; params are opp_plan_* keys in devis_parametres.
 - Quote-list edits reuse guarded quote/team RPCs and the finalisation dialog; refresh all affair-linked quotes to avoid stale statuses or team holders.
-
-- Fabrication uses guarded physical-piece RPCs; quote budgets remain isolated.
 
 - Screen grids: src/lib/fabrication/AGENTS.md.

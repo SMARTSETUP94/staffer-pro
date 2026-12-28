@@ -14,5 +14,6 @@ export const TOOL_CAPS = {
   fabrication_pieces: "section.affaires",
   personnes_disponibles: "planning.view",
   mes_heures: "heures.personnelles.saisir",
+  heures_equipe: "api.mcp",
 } as const;
 export type ToolName = keyof typeof TOOL_CAPS;

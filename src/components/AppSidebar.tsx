@@ -12,6 +12,8 @@ import { useCapabilitiesSet } from "@/hooks/use-capability";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
 import { visibleSidebarSections } from "@/lib/sidebar-navigation";
 import { useSuiviDisponible } from "@/components/suivi/suivi-client";
+import { useModuleHeures } from "@/hooks/use-module-heures";
+import { useCompteHeures } from "@/hooks/use-compte-heures";
 
 
 
@@ -37,8 +39,11 @@ export function AppSidebar() {
   const { data: caps, isLoading: capsLoading } = useCapabilitiesSet();
   const devisStaffing = useFeatureFlag("devis_staffing_v1");
   const suiviDisponible = useSuiviDisponible();
+  const { ouvert: moduleHeures } = useModuleHeures();
+  const compte = useCompteHeures(moduleHeures && !!caps?.has("action.validate_hours"));
+  const attente = (compte.data?.a_valider ?? 0) + (compte.data?.telephones ?? 0);
   // « À facturer » n'apparaît qu'une fois sa base en place.
-  const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing, roles)
+  const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing, roles, moduleHeures)
     .map((s) => ({ ...s, items: s.items.filter((i) => i.url !== "/facturation" || suiviDisponible) }));
 
   // Un item n'est actif que s'il est la correspondance la plus précise
@@ -100,6 +105,9 @@ export function AppSidebar() {
                         <Link to={item.url} onClick={closeMobile}>
                           <item.icon className="h-4 w-4 shrink-0" />
                           <span className="truncate text-sm font-medium">{item.title}</span>
+                          {item.url === "/heures-equipe" && attente > 0 && !collapsed && (
+                            <span className="ml-auto rounded-full bg-background px-2 text-xs font-semibold text-foreground" aria-label={`${attente} en attente`}>{attente}</span>
+                          )}
 
                         </Link>
                       </SidebarMenuButton>
