@@ -66,6 +66,23 @@ export const datePdf = (s: string | null | undefined) => {
   const [y, m, d] = s.slice(0, 10).split("-");
   return d && m && y ? `${d}/${m}/${y}` : s;
 };
+
+const PAYS_CLIENT_SURCHARGE: Record<string, string> = { KR: "Republic of Korea" };
+/** Pays imprimé dans le PDF client : les codes ISO sont traduits en anglais, les textes libres sont conservés. */
+export function libellePaysClient(pays: string | null | undefined): string {
+  const brut = (pays ?? "").trim();
+  if (!brut || brut.toUpperCase() === "FR") return "France";
+  if (!/^[A-Za-z]{2}$/.test(brut)) return brut;
+  const code = brut.toUpperCase();
+  const surcharge = PAYS_CLIENT_SURCHARGE[code];
+  if (surcharge) return surcharge;
+  try {
+    const libelle = new Intl.DisplayNames(["en"], { type: "region" }).of(code);
+    return libelle && libelle !== "Unknown Region" ? libelle : code;
+  } catch {
+    return code;
+  }
+}
 /** Référence affichée : le numéro porte déjà la version (9484-R2) ou on l'ajoute. */
 export const refDevis = (vc: Pick<DevisClient, "numero" | "version">) => /-R\d+$/.test(vc.numero) || !vc.version ? vc.numero : `${vc.numero}-R${vc.version}`;
 export const avecFiligrane = (statut?: string) => statut === "brouillon" || statut === "a_valider";
@@ -379,7 +396,11 @@ export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: R
   // ── Bloc client
   let y = Math.max(yL, yR) + 5;
   const c = vc.client;
-  const cl = [c?.adresse, [c?.code_postal, c?.ville].filter(Boolean).join(" ") + (c && (c.code_postal || c.ville) ? ` ${c.pays || "France"}` : ""),
+  const paysBrut = c?.pays?.trim() ?? "";
+  const pays = libellePaysClient(paysBrut);
+  const etranger = !!paysBrut && paysBrut.toUpperCase() !== "FR";
+  const ville = [c?.code_postal, c?.ville].filter(Boolean).join(" ");
+  const cl = [c?.adresse, ville ? ville + (etranger ? "" : ` ${pays}`) : "", etranger ? pays : "",
     c?.tva_intracom ? `T.V.A. : ${c.tva_intracom}` : "", vc.client_final ? `Client final : ${vc.client_final}` : ""].map((x) => (x ?? "").trim()).filter(Boolean) as string[];
   const att = vc.contact?.nom?.trim() ? `À l'attention de ${vc.contact.nom.trim()}` : "";
   const xc = W / 2 + 5, wc = W / 2 - M - 5, wt = wc - 9;

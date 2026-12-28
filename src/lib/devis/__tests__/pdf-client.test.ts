@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { construireDevisPdf, reglementDevis, eurPdf, lignesTableau, avecFiligrane, totalAffiche, titreCourt, nomPropreChantier, descriptifClientChapitre, descriptifChapitre, detailObjet, champsClientManquants, ligneOptionRacine, type DevisClient } from "../pdf-client";
+import { construireDevisPdf, reglementDevis, eurPdf, lignesTableau, avecFiligrane, totalAffiche, titreCourt, nomPropreChantier, descriptifClientChapitre, descriptifChapitre, detailObjet, champsClientManquants, ligneOptionRacine, libellePaysClient, type DevisClient } from "../pdf-client";
 
 const base: DevisClient = {
   numero: "D-TEST", version: 2, statut_redaction: "brouillon", libelle: "Totem FIJI", date_devis: "2026-11-03", validite_jours: 30, date_validite: "2026-12-03",
@@ -36,6 +36,20 @@ describe("PDF client devis", () => {
   it("montants au format français", () => {
     expect(eurPdf(19600)).toBe("19 600,00 €");
     expect(eurPdf(-50.5)).toBe("-50,50 €");
+  });
+  it("libellé du pays client : France par défaut, codes ISO en anglais et texte libre conservé", () => {
+    expect(libellePaysClient(null)).toBe("France");
+    expect(libellePaysClient("  ")).toBe("France");
+    expect(libellePaysClient("fr")).toBe("France");
+    expect(libellePaysClient("KR")).toBe("Republic of Korea");
+    expect(libellePaysClient("GB")).toBe("United Kingdom");
+    expect(libellePaysClient("US")).toBe("United States");
+    expect(libellePaysClient("CH")).toBe("Switzerland");
+    expect(libellePaysClient("BE")).toBe("Belgium");
+    expect(libellePaysClient("DE")).toBe("Germany");
+    expect(libellePaysClient("IT")).toBe("Italy");
+    expect(libellePaysClient("ES")).toBe("Spain");
+    expect(libellePaysClient("Corée du Sud")).toBe("Corée du Sud");
   });
   it("détaillé : prix unitaire = total / quantité, dimensions et descriptif", () => {
     const r = lignesTableau(base, base.lignes[0], "detaille");
