@@ -51,6 +51,17 @@ describe("PDF client devis", () => {
     expect(libellePaysClient("ES")).toBe("Spain");
     expect(libellePaysClient("Corée du Sud")).toBe("Corée du Sud");
   });
+  it("TVA à 0 % : mention légale et Net à payer, sans ligne TVA ni Total TTC", () => {
+    const t = texte(construireDevisPdf({ ...base, tva_pct: 0, tva: 0, ttc: 1200 }, "detaille"));
+    expect(t).not.toContain("TVA 0 %");
+    expect(t).not.toContain("Total TTC");
+    expect(t).toContain("TVA non applicable");
+    expect(t).toContain("article 259-1");
+    expect(t).toContain("preneur assujetti");
+    expect(t).toContain("hors de France");
+    expect(t).toContain("Net");
+    expect(t).toContain("payer");
+  });
   it("détaillé : prix unitaire = total / quantité, dimensions et descriptif", () => {
     const r = lignesTableau(base, base.lignes[0], "detaille");
     expect(r[0]).toMatchObject({ qte: "2", pu: "600,00 €", total: "1 200,00 €" });

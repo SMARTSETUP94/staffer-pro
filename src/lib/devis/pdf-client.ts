@@ -605,24 +605,33 @@ export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: R
   if (!eq) {
   // ── Totaux : tableau TVA + encadré
   const remise = Math.abs(Number(vc.remise ?? 0)), net = Number(vc.net_ht ?? vc.total_ht);
+  const tvaZero = Number(vc.tva_pct ?? 20) === 0;
+  const mentionTvaZero = "TVA non applicable – article 259-1° du CGI (prestation de services, preneur assujetti établi hors de France)";
   // Totaux et récapitulatif des options restent sur la même page : s'ils ne tiennent pas, le bloc entier passe.
-  place(52 + (opts2.length ? 12 + opts2.length * 8 : 0));
+  place(52 + (tvaZero ? 14 : 0) + (opts2.length ? 12 + opts2.length * 8 : 0));
   const xT = W - M - 72;
   const ligneTot = (l: string, v: string, fort = false): RowInput => [{ content: l, styles: fort ? { fontStyle: "bold" } : {} }, { content: v, styles: { halign: "right", ...(fort ? { fontStyle: "bold" } : {}) } }];
   autoTable(doc, {
     startY: y, margin: { left: xT, right: M }, tableWidth: 72,
-    body: [ligneTot("Total HT", eurPdf(vc.total_ht)), ...(remise >= 0.005 ? [ligneTot("Remise", eurPdf(-remise))] : []), ligneTot("Total net HT", eurPdf(net), true), ligneTot(`TVA ${Number(vc.tva_pct)} %`, eurPdf(vc.tva)),
-      [{ content: "Total TTC", styles: { fontStyle: "bold", fillColor: C.bleu, textColor: [255, 255, 255], font: H } }, { content: eurPdf(vc.ttc), styles: { halign: "right", fontStyle: "bold", fillColor: C.bleu, textColor: [255, 255, 255], font: H } }]],
+    body: [ligneTot("Total HT", eurPdf(vc.total_ht)), ...(remise >= 0.005 ? [ligneTot("Remise", eurPdf(-remise))] : []), ligneTot("Total net HT", eurPdf(net), true), ...(tvaZero ? [] : [ligneTot(`TVA ${Number(vc.tva_pct)} %`, eurPdf(vc.tva))]),
+      [{ content: tvaZero ? "Net à payer" : "Total TTC", styles: { fontStyle: "bold", fillColor: C.bleu, textColor: [255, 255, 255], font: H } }, { content: eurPdf(tvaZero ? net : vc.ttc), styles: { halign: "right", fontStyle: "bold", fillColor: C.bleu, textColor: [255, 255, 255], font: H } }]],
     styles: { ...tableStyles, fontSize: 9, fillColor: C.fond },
   });
   const finTot = (doc as any).lastAutoTable.finalY;
-  autoTable(doc, {
-    startY: y, margin: { left: M, right: W - xT + 8 },
-    head: [["% TVA", "Base HT", "Montant TVA"]], body: [[`${Number(vc.tva_pct).toFixed(2).replace(".", ",")} %`, eurPdf(net), eurPdf(vc.tva)]],
-    styles: { ...tableStyles, fontSize: 8.6 }, headStyles: { fillColor: C.fond, textColor: C.gris, font: T, fontStyle: "bold" },
-    columnStyles: { 1: { halign: "right" }, 2: { halign: "right" } },
-  });
-  y = Math.max(finTot, (doc as any).lastAutoTable.finalY) + 7;
+  if (tvaZero) {
+    font("t", 7.6, C.gris);
+    const lmTva = doc.splitTextToSize(mentionTvaZero, W - 2 * M);
+    doc.text(lmTva, M, finTot + 4);
+    y = finTot + 4 + lmTva.length * 3.3 + 3;
+  } else {
+    autoTable(doc, {
+      startY: y, margin: { left: M, right: W - xT + 8 },
+      head: [["% TVA", "Base HT", "Montant TVA"]], body: [[`${Number(vc.tva_pct).toFixed(2).replace(".", ",")} %`, eurPdf(net), eurPdf(vc.tva)]],
+      styles: { ...tableStyles, fontSize: 8.6 }, headStyles: { fillColor: C.fond, textColor: C.gris, font: T, fontStyle: "bold" },
+      columnStyles: { 1: { halign: "right" }, 2: { halign: "right" } },
+    });
+    y = Math.max(finTot, (doc as any).lastAutoTable.finalY) + 7;
+  }
   // ── Récapitulatif des options (hors Total HT et hors TVA)
   if (opts2.length) {
     place(10 + opts2.length * 6);
