@@ -1,5 +1,10 @@
 # Roadmap
 
+## RH : contrats, signatures, paie (lot 2.19) — en cours de réception
+- [x] Envois 1, 2, 3 et 5 déposés, empreintes égales ; rien appliqué en base.
+- [ ] Recevoir l'envoi 4 (écrans `src/components/rh` et aides `rh` manquants), puis 6 et 7.
+- [ ] Dès l'envoi 4 : retirer la ligne `exclude` provisoire de tsconfig.json et relancer le typage.
+
 ## Heures de l'équipe (lot 2.18, connecteur 2.18.0) — terminé le 28 décembre
 - [x] Partie A (migration 0201) et partie B (migration 0202) appliquées : module ouvert en base (version 2). Écrans, connecteur, essais.
 - [x] Saisie en cours gardée à la relecture ; lien « échange à valider » dans Semaine prochaine ; retour arrière prêt (docs/propositions/heures-equipe-b-retour.sql, non appliqué).
