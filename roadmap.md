@@ -1,9 +1,14 @@
 # Roadmap
 
-## RH : contrats, signatures, paie (lot 2.19) — en cours de réception
-- [x] Envois 1, 2, 3 et 5 déposés, empreintes égales ; rien appliqué en base.
-- [ ] Recevoir l'envoi 4 (écrans `src/components/rh` et aides `rh` manquants), puis 6 et 7.
+## RH : contrats, signatures, paie (lot 2.19) — base et écrans à terminer
+- [x] Envois 1, 2, 3 et 5 déposés, empreintes égales. Essais sur base d'essai écrits (src/lib/__tests__/rh-sql.test.ts).
+- [ ] Base NON appliquée : rh-5.sql bloquerait la lecture et le dépôt de tous les fichiers. Faire approuver docs/propositions/rh-5-corrige.sql, puis appliquer.
+- [ ] Recevoir les envois 4 et 6 (écrans et aides manquants, rh.test.ts), puis routes, menu, /contrat, captures d'écran.
 - [ ] Dès l'envoi 4 : retirer la ligne `exclude` provisoire de tsconfig.json et relancer le typage.
+- [ ] À l'application : puce AGENTS.md (fonctions rh_* seulement) et exception contrat_public_* dans drizzle/AGENTS.md.
+- [ ] À publier par Gabin.
+- [ ] Modèle 2027 et avenant à valider par la RH ou un conseil avant activation.
+- [ ] Signature par lien fermée tant que Gabin ne l'ouvre pas.
 
 ## Heures de l'équipe (lot 2.18, connecteur 2.18.0) — terminé le 28 décembre
 - [x] Partie A (migration 0201) et partie B (migration 0202) appliquées : module ouvert en base (version 2). Écrans, connecteur, essais.
