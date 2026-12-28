@@ -1394,6 +1394,13 @@
       "when": 1798397499163,
       "tag": "0198_mcp_acces_personnes_a_additif",
       "breakpoints": true
+    },
+    {
+      "idx": 199,
+      "version": "7",
+      "when": 1798471806897,
+      "tag": "0199_devis_client_pays",
+      "breakpoints": true
     }
   ]
 }
