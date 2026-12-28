@@ -27,7 +27,7 @@ test("Poseur voit Mon poste complet, pas Pilotage/Production/Admin", async ({ pa
   await expect(page.getByRole("link", { name: /Planning fab/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Pipeline opportunités/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /^Devis$/i })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Fabrication atelier/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Écrans atelier/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Chantiers/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Feature flags/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Utilisateurs/i })).toHaveCount(0);

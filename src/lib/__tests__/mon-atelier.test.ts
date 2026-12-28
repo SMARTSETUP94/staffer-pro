@@ -53,6 +53,10 @@ describe("à régler", () => {
     const r = aRegler(jour({ equipe: [pers("Bruno", 1), pers("Malo", 1, { apprenti: true }), pers("Rose", 1, { permanent: false }), pers("Élise", 1, { absent: true, travail: [{ affaire_id: "x", metier_id: 1, numero: "7016" }] }), pers("Jade", 3), pers("Omar", 1, { terrain: { numero: "7043", nom: "x", etape: "montage" } })] }), [1]);
     expect(r.map((x) => x.phrase)).toEqual(["Absent aujourd'hui : Élise, prévu sur 7016", "Rien de prévu aujourd'hui pour Bruno et Malo"]); expect(r[0]!.faire.type).toBe("remplacer");
   });
+  it("compte au lieu de réciter tous les prénoms", () => {
+    const n = (k: number) => aRegler(jour({ equipe: ["Ada", "Bo", "Cid", "Dom", "Eva", "Flo", "Gil"].slice(0, k).map((x) => pers(x, 1)) }), [1])[0]!;
+    expect([n(4).phrase, n(4).detail]).toEqual(["Rien de prévu aujourd'hui pour Ada, Bo, Cid et Dom", undefined]); expect([n(5).phrase, n(5).detail]).toEqual(["Rien de prévu aujourd'hui pour 5 personnes", "Ada, Bo, Cid, Dom et Eva"]); expect(n(7).detail).toBe("Ada, Bo, Cid, Dom et 3 autres");
+  });
   it("dit au chef que sa question a une réponse", () => {
     const b: Bloquee = { id: "b1", affaire_id: "id-7015", numero: "7015", chantier: "Vitrines", piece_id: "x", piece: "Vitrine", code: null, motif: "plan_manquant_illisible", note: "La teinte", le: "2027-03-08T08:00:00", par: "Bruno TEST", mien: true, reponse: null, traite_le: null, traite_par: null, metiers: [1] };
     expect(aRegler(jour({ bloquees: [b] }), [1])[0]).toMatchObject({ ton: "rouge", phrase: "7015, « Vitrine » bloquée : plan manquant ou illisible", detail: "La teinte, signalé par Bruno le 08/03" }); expect(aRegler(jour({ bloquees: [{ ...b, traite_le: "2027-03-08", traite_par: "Tom GARNIER", reponse: "RAL 9010" }] }), [1])[0]).toMatchObject({ ton: "info", phrase: "7015, « Vitrine » débloquée par Tom", detail: "RAL 9010" });

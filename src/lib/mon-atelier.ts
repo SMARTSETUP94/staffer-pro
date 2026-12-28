@@ -130,7 +130,7 @@ export function aRegler(j: Journee, metiers: readonly number[]): ARegler[] {
     const eq = j.equipe.filter((p) => p.metier_id !== null && metiers.includes(p.metier_id));
     const abs = eq.filter((p) => p.absent && p.travail.length), libres = eq.filter((p) => !p.absent && !p.travail.length && !p.terrain && p.permanent);
     for (const p of abs) pose(20, { cle: `ab-${p.id}`, ton: "orange", phrase: `Absent aujourd'hui : ${p.prenom}, prévu sur ${les(p.travail.map((t) => t.numero))}`, faire: { type: "remplacer", personne: p } });
-    if (libres.length) pose(30, { cle: "libres", ton: "orange", phrase: `Rien de prévu aujourd'hui pour ${les(libres.map((p) => p.prenom))}`, faire: { type: "equipe" } });
+    if (libres.length) pose(30, { cle: "libres", ton: "orange", phrase: `Rien de prévu aujourd'hui pour ${libres.length > 4 ? `${libres.length} personnes` : les(libres.map((p) => p.prenom))}`, detail: libres.length > 4 ? `${libres.slice(0, 4).map((p) => p.prenom).join(", ")} et ${libres.length > 5 ? `${libres.length - 4} autres` : libres[4]!.prenom}` : undefined, faire: { type: "equipe" } });
   }
   if (j.heures_a_valider) pose(65, { cle: "heures", ton: "info", phrase: `${pluriel(j.heures_a_valider, "journée")} de travail à valider`, faire: { type: "heures" } });
   return r.sort((a, b) => a.p - b.p).map(({ p: _p, ...x }) => x);

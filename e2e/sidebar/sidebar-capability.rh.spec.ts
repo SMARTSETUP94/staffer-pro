@@ -13,7 +13,7 @@ test("RH voit RH/Employés, pas Devis/Opportunités/Fabrication/Admin", async ({
   // Anti-fuite
   await expect(page.getByRole("link", { name: /^Devis$/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Pipeline opportunités/i })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Fabrication atelier/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Écrans atelier/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Feature flags/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Utilisateurs/i })).toHaveCount(0);
 });

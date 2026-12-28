@@ -8,6 +8,7 @@ import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0205_mon_atelier.sql");
+const PHRASE = lire("drizzle/migrations/0207_mon_atelier_phrase.sql");
 const EXISTANT = `SELECT md5(string_agg(md5(pg_get_functiondef(p.oid)), '' order by p.oid::regprocedure::text)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT LIKE 'atelier\\_%'`;
@@ -197,6 +198,7 @@ beforeAll(async () => {
   md5Avant = await value<string>(EXISTANT);
   await db.exec(MIGRATION);
   md5Apres = await value<string>(EXISTANT);
+  await db.exec(PHRASE);
 
   const comptes = [
     [ADMIN, "admin", "actif"],
@@ -250,6 +252,13 @@ afterEach(async () => {
 });
 afterAll(async () => {
   await db.close();
+});
+
+describe("Phrase des pièces cochées", () => {
+  it("compte les pièces avec leur quantité, pas les lignes", async () => {
+    const r = await faire(MENUISERIE, { geste: "fini", pieces: [P1, P2], metier_id: 1 });
+    expect(r.phrases[0]).toBe("7101 Stand inventé, menuiserie : 3 pièces finies");
+  });
 });
 
 describe("Mise en place", () => {

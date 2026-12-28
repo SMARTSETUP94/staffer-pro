@@ -11,7 +11,7 @@ test("Employé desktop : sections restreintes", async ({ page }) => {
   // Vérif anti-fuite : sections non autorisées invisibles
   await expect(page.getByRole("link", { name: /^Devis$/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Feature flags/i })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Fabrication atelier/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Écrans atelier/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Utilisateurs/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Mon atelier" })).toHaveCount(0);
 });
