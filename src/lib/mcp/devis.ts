@@ -150,6 +150,9 @@ export const devisSchemas = {
     remise: z.object({ mode: z.enum(["aucune", "montant", "pct", "net_cible"]), valeur: num.min(0).optional() }).strict().optional(),
     note: z.object({ mode: z.enum(["remplacer", "ajouter"]).describe("ajouter : en fin de note, après une ligne « — Mise à jour du JJ/MM/AAAA (Claude) — »."), texte: z.string().min(1).max(8000) }).strict().optional().describe("Note / hypothèses en tête de l'éditeur (8 000 caractères au maximum au total)."),
     note_mcp_coches: z.array(z.string().min(1).max(2000)).max(200).optional().describe("Points de la note marqués comme traités (texte exact du point)."),
+    tva_pct: z.union([z.literal(20), z.literal(10), z.literal(5.5), z.literal(0)]).optional().describe("Taux de TVA de ce devis seulement ; 0 = non applicable (motif_tva obligatoire)."),
+    motif_tva: z.enum(["hors_ue", "autoliquidation_ue", "autre"]).optional().describe("Avec tva_pct 0 : hors_ue (art. 259-1° du CGI), autoliquidation_ue (art. 283-2 du CGI) ou autre (motif_tva_texte obligatoire)."),
+    motif_tva_texte: z.string().trim().min(1).max(500).optional().describe("Mention imprimée sur le PDF quand motif_tva = autre."),
   }).strict().refine(p => Object.keys(p).length > 0, "Modification vide"), mode, ...confirmationSchema },
   devis_ajouter_photo: { devis_id: uuid, ligne_id: uuid.describe("Objet du devis."),
     document_id: uuid.optional().describe("Image JPG/PNG de la boîte de documents de l'affaire du devis (voir documents_affaire) : copiée dans le devis."), ...sourcesFichier,
@@ -193,7 +196,7 @@ export function resumeTotaux(calcul: unknown) {
   const c = calcul as Record<string, unknown>;
   return { ...Object.fromEntries(TOTAUX.filter(k => k in c).map(k => [k, c[k] as never])), ...margeFiable(c) };
 }
-const CHAMPS_ENTETE = ["id", "numero", "version", "statut_redaction", "libelle", "date_devis", "date_validite", "validite_jours", "client_id", "contact_id", "client_final_id", "remise_mode", "remise_valeur", "note_mcp", "note_mcp_coches", "cree_par_mcp", "modifie_par_humain_le", "updated_at", "numero_progbat"];
+const CHAMPS_ENTETE = ["id", "numero", "version", "statut_redaction", "libelle", "date_devis", "date_validite", "validite_jours", "client_id", "contact_id", "client_final_id", "remise_mode", "remise_valeur", "motif_tva", "motif_tva_texte", "note_mcp", "note_mcp_coches", "cree_par_mcp", "modifie_par_humain_le", "updated_at", "numero_progbat"];
 /** Vue résumée de devis_lire : en-tête, totaux, arbre des lignes ; détail complet seulement pour ligne_ids (coûts déjà masqués par le lecteur). */
 export function resumeDevis(lu: Record<string, any>, ligneIds?: string[]) {
   const d = (lu.devis ?? {}) as Record<string, unknown>;
@@ -523,6 +526,17 @@ export function elementsVises(lu: Record<string, any> | null, args: Record<strin
   ];
 }
 
+export const TVA_PAS_PRETE = "Le réglage de la TVA par Claude attend une mise à jour de la base (proposée, pas encore approuvée) : la régler dans l'éditeur du devis.";
+/** TVA avant / après : mêmes règles de reprise que la base (un taux non nul efface le motif). */
+export function apercuTva(avant: Record<string, any> | null, champs: Record<string, any>) {
+  const taux = champs.tva_pct ?? (avant?.tva_pct == null ? null : Number(avant.tva_pct));
+  const motif = taux === 0 ? champs.motif_tva ?? avant?.motif_tva ?? null : null;
+  return {
+    avant: { tva_pct: avant?.tva_pct == null ? null : Number(avant.tva_pct), motif_tva: avant?.motif_tva ?? null, motif_tva_texte: avant?.motif_tva_texte ?? null },
+    apres: { tva_pct: taux, motif_tva: motif, motif_tva_texte: motif === "autre" ? champs.motif_tva_texte ?? avant?.motif_tva_texte ?? null : null },
+  };
+}
+
 /** Erreur d'une étape RPC : message de la base conservé (jamais de contenu de fichier). */
 const echec = (etape: string, e: { message?: string } | null | undefined) => new ToolError(`${etape} : ${String(e?.message ?? "erreur inconnue").slice(0, 200)}`);
 export async function runDevisWrite(context: McpAppContext, name: DevisWriteName, args: Record<string, any>) {
@@ -559,12 +573,16 @@ export async function runDevisWrite(context: McpAppContext, name: DevisWriteName
     const sim = await context.db.rpc("devis_mcp_simuler", { _tool: dbTool, _payload: payload as never, _affaire_id: affaireId });
     if (sim.error) throw echec("Aperçu indisponible", sim.error);
     const s = sim.data as Record<string, any>;
-    if (s?.error) throw new ToolError(String(s.error));
+    if (s?.error) throw new ToolError(/Champ interdit : (tva_pct|motif_tva)/.test(String(s.error)) ? TVA_PAS_PRETE : String(s.error));
     let vue: Record<string, unknown> = apercu(s);
     if (pointsAvantFinalisation) vue = { ...vue, effet: "Le statut reste « Brouillon » ; la mention « À relire » est posée et la note enregistrée.", points_a_signaler_avant_finalisation: pointsAvantFinalisation };
     if (name === "devis_creer_brouillon" && vue.resultat && typeof vue.resultat === "object") {
       const { devis_id: _id, ...reste } = vue.resultat as Record<string, unknown>;
       vue = { ...vue, resultat: { ...reste, devis_id: "attribué à la confirmation", numero: args.type && args.type !== "principal" ? "attribué à la confirmation : numéro de l'affaire, rang suivant du devis dans l'affaire, R1 (aucun numéro pris dans la suite des opportunités)" : "attribué à la confirmation" } };
+    }
+    if (name === "devis_modifier_entete" && ["tva_pct", "motif_tva", "motif_tva_texte"].some((k) => args.champs?.[k] !== undefined)) {
+      const cur = await (context.db.from("devis") as any).select("tva_pct,motif_tva,motif_tva_texte").eq("id", args.devis_id).maybeSingle();
+      vue = { ...vue, tva: apercuTva(cur.data ?? null, args.champs) };
     }
     if (name === "devis_modifier_entete" && (args.champs?.note || args.champs?.note_mcp_coches)) {
       const cur = await context.db.from("devis").select("note_mcp,note_mcp_coches").eq("id", args.devis_id).maybeSingle();

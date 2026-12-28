@@ -2724,7 +2724,7 @@
       {
         "name": "devis_modifier_entete",
         "title": "Modifier l'en-tête d'un brouillon",
-        "description": "Client, contact, client final, intitulé, date et validité, dates clés de l'affaire, remise (montant, pourcentage ou net souhaité), note / hypothèses (remplacer ou ajouter, 8 000 caractères au maximum) et points de la note cochés. Brouillon uniquement. Premier appel : aperçu avant / après sans écriture ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
+        "description": "Client, contact, client final, intitulé, date et validité, dates clés de l'affaire, remise (montant, pourcentage ou net souhaité), TVA du devis (20, 10, 5,5 % ou non applicable avec motif), note / hypothèses (remplacer ou ajouter, 8 000 caractères au maximum) et points de la note cochés. Brouillon uniquement. Premier appel : aperçu avant / après sans écriture ; après accord, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -2899,6 +2899,31 @@
                   },
                   "maxItems": 200,
                   "description": "Points de la note marqués comme traités (texte exact du point)."
+                },
+                "tva_pct": {
+                  "type": "number",
+                  "enum": [
+                    20,
+                    10,
+                    5.5,
+                    0
+                  ],
+                  "description": "Taux de TVA de ce devis seulement ; 0 = non applicable (motif_tva obligatoire)."
+                },
+                "motif_tva": {
+                  "type": "string",
+                  "enum": [
+                    "hors_ue",
+                    "autoliquidation_ue",
+                    "autre"
+                  ],
+                  "description": "Avec tva_pct 0 : hors_ue (art. 259-1° du CGI), autoliquidation_ue (art. 283-2 du CGI) ou autre (motif_tva_texte obligatoire)."
+                },
+                "motif_tva_texte": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500,
+                  "description": "Mention imprimée sur le PDF quand motif_tva = autre."
                 }
               },
               "additionalProperties": false

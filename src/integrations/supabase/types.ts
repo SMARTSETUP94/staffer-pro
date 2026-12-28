@@ -2884,6 +2884,8 @@ export type Database = {
           modifie_par_humain_id: string | null
           modifie_par_humain_le: string | null
           montant_ht: number | null
+          motif_tva: string | null
+          motif_tva_texte: string | null
           non_retenue_le: string | null
           note_mcp: string | null
           note_mcp_coches: NonNullable<Json>
@@ -2974,6 +2976,8 @@ export type Database = {
           modifie_par_humain_id?: string | null
           modifie_par_humain_le?: string | null
           montant_ht?: number | null
+          motif_tva?: string | null
+          motif_tva_texte?: string | null
           non_retenue_le?: string | null
           note_mcp?: string | null
           note_mcp_coches?: NonNullable<Json>
@@ -3063,6 +3067,8 @@ export type Database = {
           modifie_par_humain_id?: string | null
           modifie_par_humain_le?: string | null
           montant_ht?: number | null
+          motif_tva?: string | null
+          motif_tva_texte?: string | null
           non_retenue_le?: string | null
           note_mcp?: string | null
           note_mcp_coches?: NonNullable<Json>
@@ -12221,6 +12227,15 @@ export type Database = {
           _texte: string
         }
         Returns: Json
+      }
+      devis_tva_modifier: {
+        Args: {
+          _devis_id: string
+          _motif?: string
+          _motif_texte?: string
+          _tva_pct: number
+        }
+        Returns: undefined
       }
       dismiss_inbox_item: { Args: { p_item_key: string }; Returns: undefined }
       dispos_debit: {

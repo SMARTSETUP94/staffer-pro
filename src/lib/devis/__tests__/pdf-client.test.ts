@@ -62,6 +62,17 @@ describe("PDF client devis", () => {
     expect(t).toContain("Net");
     expect(t).toContain("payer");
   });
+  it.each([
+    ["hors_ue", null, "article 259-1", "Autoliquidation"],
+    ["autoliquidation_ue", null, "article 283-2", "article 259-1"],
+    ["autre", "Exonération art. 262 ter", "262 ter", "article 259-1"],
+  ])("TVA à 0 %%, motif %s : la mention imprimée est celle du motif", (motif, libre, attendu, absent) => {
+    const client = { ...base.client!, tva_intracom: "DE123456789" };
+    const t = texte(construireDevisPdf({ ...base, client, tva_pct: 0, tva: 0, ttc: 1200, motif_tva: motif, motif_tva_texte: libre }, "detaille"));
+    expect(t).toContain(attendu);
+    expect(t).not.toContain(absent);
+    expect(t.includes("du client : DE123456789")).toBe(motif === "autoliquidation_ue");
+  });
   it("détaillé : prix unitaire = total / quantité, dimensions et descriptif", () => {
     const r = lignesTableau(base, base.lignes[0], "detaille");
     expect(r[0]).toMatchObject({ qte: "2", pu: "600,00 €", total: "1 200,00 €" });

@@ -27,6 +27,7 @@ import { DevisArbre } from "./DevisArbre";
 import { ObjetPanel } from "./ObjetPanel";
 import { DevisVueClient } from "./DevisVueClient";
 import { DevisInterlocuteurs } from "@/components/devis/DevisInterlocuteurs";
+import { TvaChoix } from "./TvaChoix";
 import { PennylaneTransfert } from "@/components/devis/PennylaneTransfert";
 import { ExportPdfDialog, EnvoiEmailDialog } from "@/components/devis/DevisPdfEnvoi";
 import { ProgbatExportDialog, EnregistrerTransfertDialog } from "@/components/devis/ProgbatTransfert";
@@ -378,6 +379,13 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
               if (ligneId) { setSelected(ligneId); setTimeout(() => document.querySelector(`[data-ligne-id="${ligneId}"]`)?.scrollIntoView({ block: "center" }), 50); }
               else if (cible === "totaux" || cible === "dates") window.scrollTo({ top: 0 }); else document.getElementById("devis-interlocuteurs")?.scrollIntoView({ block: "center" });
             }} />}
+          {!d.devis.est_modele && (
+            <div className="md:ml-auto">
+              <TvaChoix tvaPct={Number(d.calcul.tva_pct ?? 20)} motif={d.devis.motif_tva ?? null} texte={d.devis.motif_tva_texte ?? null}
+                defaut={d.parametres.tva_pct ?? null} readOnly={readOnly}
+                enregistrer={(taux, motif, texte) => call("devis_tva_modifier", { _devis_id: devisId, _tva_pct: taux, _motif: motif, _motif_texte: texte })} />
+            </div>
+          )}
           {d.devis.est_modele && (
             <div className="grid flex-1 gap-2 md:grid-cols-3">
               <Input defaultValue={d.devis.modele_nom ?? ""} placeholder="Nom" disabled={readOnly} onBlur={(e) => void setEntete({ modele_nom: e.target.value })} />
@@ -503,7 +511,7 @@ export function DevisEditeur({ affaireId, devisId }: { affaireId: string | null;
                 }} />
               {calc.remise !== 0 && <Row label="Remise" value={eur(calc.remise)} />}
               {calc.remise !== 0 && <Row label="Total net HT" value={eur(calc.net_ht)} strong />}
-              <Row label={`TVA ${Number(d.calcul.tva_pct)} %`} value={eur(calc.tva)} />
+              <Row label={Number(d.calcul.tva_pct) === 0 ? "TVA non applicable" : `TVA ${String(Number(d.calcul.tva_pct)).replace(".", ",")} %`} value={eur(calc.tva)} />
               <Row label="Total TTC" value={eur(calc.ttc)} strong />
               {calc.options_ht > 0 && <Row label="Options (hors total)" value={eur(calc.options_ht)} />}
             </div>

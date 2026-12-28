@@ -10,8 +10,10 @@ export async function lireDevisClient(sb: SupabaseClient<Database>, devisId: str
   const { data, error } = await sb.rpc("devis_lire_client", { _devis_id: devisId });
   if (error || !data) throw new Error("Devis introuvable ou accès refusé");
   const vc = data as unknown as DevisClient;
-  const pg = await sb.from("devis").select("numero_progbat").eq("id", devisId).maybeSingle();
-  return { ...vc, numero_progbat: pg.data?.numero_progbat ?? null };
+  const pg = await sb.from("devis").select("numero_progbat,motif_tva,motif_tva_texte").eq("id", devisId).maybeSingle();
+  // Sans le motif, le PDF pourrait imprimer la mauvaise mention de TVA : mieux vaut ne rien produire.
+  if (pg.error) throw new Error("Lecture du devis impossible");
+  return { ...vc, numero_progbat: pg.data?.numero_progbat ?? null, motif_tva: pg.data?.motif_tva ?? null, motif_tva_texte: pg.data?.motif_tva_texte ?? null };
 }
 
 /** Vignettes visibles client (images seulement) ; une image illisible est simplement omise. */

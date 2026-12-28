@@ -1,6 +1,7 @@
 import { mentionComplete } from "./separes";
 import { codeAffaireDuNumero } from "./numero";
 import { ligneInterlocuteur } from "./entete-verrou";
+import { mentionTvaZero as mentionTvaZeroDevis } from "./tva";
 /**
  * PDF client d'un devis Staffing (format Set Up Paris), construit uniquement depuis devis_lire_client :
  * aucune heure, taux, coût, prix d'achat, coefficient, marge, ligne interne ni note de Claude n'y figure.
@@ -27,6 +28,8 @@ export type DevisClient = {
   dates: Record<string, string | null> | null; lignes: LigneClient[];
   photos: { ligne_id: string; storage_path: string; thumb_path: string | null; legende: string | null; mime: string | null }[];
   total_ht: number; remise?: number; net_ht?: number; tva: number; tva_pct: number; ttc: number; options_ht?: number;
+  /** Motif de TVA non applicable (tva_pct = 0), saisi sur le devis. */
+  motif_tva?: string | null; motif_tva_texte?: string | null;
   /** Devis séparé (avenant, option, lot) : mention sous le numéro. Absent pour un devis principal. */
   separe?: { type: string; intitule: string | null; reference_numero: string | null } | null;
   /** Champs du modèle ProGBat, affichés seulement s'ils sont fournis par le lecteur client. */
@@ -606,9 +609,11 @@ export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: R
   // ── Totaux : tableau TVA + encadré
   const remise = Math.abs(Number(vc.remise ?? 0)), net = Number(vc.net_ht ?? vc.total_ht);
   const tvaZero = Number(vc.tva_pct ?? 20) === 0;
-  const mentionTvaZero = "TVA non applicable – article 259-1° du CGI (prestation de services, preneur assujetti établi hors de France)";
+  const mentionTvaZero = mentionTvaZeroDevis(vc.motif_tva, vc.motif_tva_texte, vc.client?.tva_intracom);
+  if (tvaZero) font("t", 7.6, C.gris);
+  const lignesTva: string[] = tvaZero ? doc.splitTextToSize(mentionTvaZero, W - 2 * M) : [];
   // Totaux et récapitulatif des options restent sur la même page : s'ils ne tiennent pas, le bloc entier passe.
-  place(52 + (tvaZero ? 14 : 0) + (opts2.length ? 12 + opts2.length * 8 : 0));
+  place(52 + (tvaZero ? Math.max(14, 8 + lignesTva.length * 3.3) : 0) + (opts2.length ? 12 + opts2.length * 8 : 0));
   const xT = W - M - 72;
   const ligneTot = (l: string, v: string, fort = false): RowInput => [{ content: l, styles: fort ? { fontStyle: "bold" } : {} }, { content: v, styles: { halign: "right", ...(fort ? { fontStyle: "bold" } : {}) } }];
   autoTable(doc, {
@@ -620,9 +625,8 @@ export function construireDevisPdf(vc: DevisClient, niveau: NiveauPdf, images: R
   const finTot = (doc as any).lastAutoTable.finalY;
   if (tvaZero) {
     font("t", 7.6, C.gris);
-    const lmTva = doc.splitTextToSize(mentionTvaZero, W - 2 * M);
-    doc.text(lmTva, M, finTot + 4);
-    y = finTot + 4 + lmTva.length * 3.3 + 3;
+    doc.text(lignesTva, M, finTot + 4);
+    y = finTot + 4 + lignesTva.length * 3.3 + 3;
   } else {
     autoTable(doc, {
       startY: y, margin: { left: M, right: W - xT + 8 },
