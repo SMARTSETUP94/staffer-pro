@@ -10,13 +10,13 @@ import { METIERS, parUrgence, titreChantier, type Chantier, type EtatMetier, typ
 
 export const useAtelier = <T,>(cle: readonly unknown[], nom: string, args?: Record<string, unknown>, actif = true) =>
   useQuery({ queryKey: ["mon-atelier", ...cle], queryFn: () => rpcHeures<T>(nom, args), enabled: actif, staleTime: 15_000, retry: false });
-/** Tout ou rien : un refus n'enregistre rien, et la phrase de la base s'affiche telle quelle. */
-export function useGestes(apres?: (r: Retour) => void) {
+/** Tout ou rien : un refus n'enregistre rien, et la phrase de la base s'affiche telle quelle. « retour » ajoute un bouton au message (Annuler). */
+export function useGestes(apres?: (r: Retour) => void, retour?: (gestes: Geste[]) => { label: string; onClick: () => void }) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (gestes: Geste[]) => { if (!gestes.length) throw new Error("Rien à enregistrer."); return rpcHeures<Retour>("atelier_enregistrer", { _actions: gestes }); },
-    onSuccess: async (r) => {
-      if (r.phrases.length) toast.success(r.phrases.slice(0, 3).join(". ") + (r.phrases.length > 3 ? `, et ${r.phrases.length - 3} de plus` : "") + ".");
+    onSuccess: async (r, gestes) => {
+      if (r.phrases.length) toast.success(r.phrases.slice(0, 3).join(". ") + (r.phrases.length > 3 ? `, et ${r.phrases.length - 3} de plus` : "") + ".", retour ? { duration: 8000, action: retour(gestes) } : undefined);
       for (const a of r.alertes.slice(0, 3)) toast.warning(`${a}.`, { duration: 9000 });
       apres?.(r); await Promise.all([qc.invalidateQueries({ queryKey: ["mon-atelier"] }), qc.invalidateQueries({ queryKey: ["atelier-compte"] })]);
     },

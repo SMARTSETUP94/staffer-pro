@@ -5,7 +5,7 @@ import { Champ, CHAMP } from "@/components/rh/commun";
 import { Button } from "@/components/ui/button";
 import { ajouterJours } from "@/lib/dispos";
 import { dateCourte } from "@/lib/heures-equipe";
-import { CAUSES, METIERS, MOTIFS, nomMotif, titreChantier, type Bloquee, type Chantier, type Geste, type Machine, type Matiere, type Motif, type Piece } from "@/lib/mon-atelier";
+import { CAUSES, METIERS, MOTIFS, nomMotif, point, titreChantier, type Bloquee, type Chantier, type Geste, type Machine, type Matiere, type Motif, type Piece } from "@/lib/mon-atelier";
 import { Choix, ChoixChantier, ChoixMetier, Feuille, useGestes, Valider } from "./commun";
 
 const ZONE = "min-h-[88px] w-full rounded-lg border border-input bg-card px-3 py-2 text-[15px] focus-visible:outline-2 focus-visible:outline-ring";
@@ -14,7 +14,7 @@ type Court = Pick<Chantier, "id" | "numero" | "nom">;
 
 export function FeuilleRepondre({ b, onFermer }: Fin & { b: Bloquee }) {
   const [t, setT] = useState(""), g = useGestes(onFermer);
-  return <Feuille titre={`« ${b.piece} » : ${nomMotif(b.motif).toLowerCase()}`} aide={[titreChantier({ numero: b.numero, nom: b.chantier }), b.note, b.par && `signalé par ${b.par}`].filter(Boolean).join(". ")} onFermer={onFermer}>
+  return <Feuille titre={`« ${b.piece} » : ${nomMotif(b.motif).toLowerCase()}`} aide={[titreChantier({ numero: b.numero, nom: b.chantier }), b.note, b.par && `Signalé par ${b.par}`].filter(Boolean).map((x) => point(x!)).join(" ")} onFermer={onFermer}>
     <Champ label="Réponse (facultatif)"><textarea className={ZONE} value={t} maxLength={1000} onChange={(e) => setT(e.target.value)} placeholder="Le plan est corrigé, c'est 1 240 et pas 1 420…" /></Champ>
     <Valider enCours={g.isPending} onClick={() => g.mutate([{ geste: "repondre", id: b.id, texte: t }])}>C'est réglé</Valider>
   </Feuille>;

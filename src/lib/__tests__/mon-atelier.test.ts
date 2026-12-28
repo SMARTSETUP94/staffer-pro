@@ -59,7 +59,8 @@ describe("à régler", () => {
   });
   it("dit au chef que sa question a une réponse", () => {
     const b: Bloquee = { id: "b1", affaire_id: "id-7015", numero: "7015", chantier: "Vitrines", piece_id: "x", piece: "Vitrine", code: null, motif: "plan_manquant_illisible", note: "La teinte", le: "2027-03-08T08:00:00", par: "Bruno TEST", mien: true, reponse: null, traite_le: null, traite_par: null, metiers: [1] };
-    expect(aRegler(jour({ bloquees: [b] }), [1])[0]).toMatchObject({ ton: "rouge", phrase: "7015, « Vitrine » bloquée : plan manquant ou illisible", detail: "La teinte, signalé par Bruno le 08/03" }); expect(aRegler(jour({ bloquees: [{ ...b, traite_le: "2027-03-08", traite_par: "Tom GARNIER", reponse: "RAL 9010" }] }), [1])[0]).toMatchObject({ ton: "info", phrase: "7015, « Vitrine » débloquée par Tom", detail: "RAL 9010" });
+    expect(aRegler(jour({ bloquees: [b] }), [1])[0]).toMatchObject({ ton: "rouge", phrase: "7015, « Vitrine » bloquée : plan manquant ou illisible", detail: "La teinte. Signalé par Bruno le 08/03" }); expect(aRegler(jour({ bloquees: [{ ...b, traite_le: "2027-03-08", traite_par: "Tom GARNIER", reponse: "RAL 9010" }] }), [1])[0]).toMatchObject({ ton: "info", phrase: "7015, « Vitrine » débloquée par Tom", detail: "RAL 9010" });
+    expect(aRegler(jour({ bloquees: [{ ...b, note: "1 m ou 1 m 10 ?" }] }), [1])[0]!.detail).toBe("1 m ou 1 m 10 ? Signalé par Bruno le 08/03");
   });
   it("ne dit rien des équipes un autre jour", () => expect(aRegler(jour({ jour: "2027-03-09", equipe: [pers("Bruno", 1)] }), [1])).toEqual([]));
 });

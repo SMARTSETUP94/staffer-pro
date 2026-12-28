@@ -8,7 +8,7 @@ import { Etats } from "@/components/heures-equipe/commun";
 import { Carte, Pastille } from "@/components/rh/commun";
 import { supabase } from "@/integrations/supabase/client";
 import { dateCourte, pluriel } from "@/lib/heures-equipe";
-import { departTexte, metiersVus, nomMetier, nomMotif, resteDe, titreChantier, versMetier, type Doc, type Journee, type Piece, type PiecesLues } from "@/lib/mon-atelier";
+import { departTexte, metiersVus, nomMetier, nomMotif, point, resteDe, titreChantier, versMetier, type Doc, type Journee, type Piece, type PiecesLues } from "@/lib/mon-atelier";
 import { Barre, ChoixChantier, Feuille, trier, useAtelier, useGestes } from "./commun";
 import { FeuilleControle } from "./Controle";
 import { FeuilleBloquee, FeuilleDecocher, FeuilleLancer, FeuilleManque, FeuillePeriode, FeuillePrevenir, FeuilleRanger, FeuilleRefaire, FeuilleRepondre } from "./feuilles";
@@ -17,12 +17,12 @@ const ouvrirDoc = async (d: Doc) => { const w = window.open("", "_blank"), { dat
 const Docs = ({ docs }: { docs: Doc[] }) => <span className="flex flex-wrap gap-2">{docs.map((d) => <Button key={d.chemin} type="button" variant="outline" size="sm" className="h-10 max-w-full" onClick={() => void ouvrirDoc(d)}><FileText aria-hidden="true" /><span className="truncate">{d.usage === "plan" ? "Plan" : d.usage === "photo" ? "Photo" : "Document"} : {d.nom}</span></Button>)}</span>;
 type F = { t: "bloquee" | "manque" | "refaire" | "menu"; p: Piece } | { t: "decocher"; p: Piece; m: number } | { t: "debloquer"; p: Piece } | { t: "lancer" | "ranger" | "prevenir" | "depart" | "revue" | "clore" | "tout" | "periode" };
 export function Pieces({ chantier, choix, onChantier }: { chantier: string | null; choix: number | "tous" | null; onChantier: (id: string | null) => void }) {
-  const jq = useAtelier<Journee>(["jour", "auj"], "atelier_jour", {}), j = jq.data, [seul, setSeul] = useState(true), [plus, setPlus] = useState(false), [f, setF] = useState<F | null>(null), g = useGestes();
+  const jq = useAtelier<Journee>(["jour", "auj"], "atelier_jour", {}), j = jq.data, [seul, setSeul] = useState(true), [plus, setPlus] = useState(false), [f, setF] = useState<F | null>(null), g = useGestes(), gf = useGestes(undefined, ([x]) => ({ label: "Annuler", onClick: () => g.mutate([{ geste: "rouvrir", piece_id: x.piece_id, metier_id: x.metier_id, annuler: true }]) }));
   const liste = j ? trier(j.chantiers) : [], miensJ = j ? metiersVus(j.moi, choix) : [], c = liste.find((x) => x.id === chantier) ?? (chantier ? undefined : (liste.find((x) => resteDe(x, miensJ) > 0) ?? liste[0])), q = useAtelier<PiecesLues>(["pieces", c?.id], "atelier_pieces", { _affaire: c?.id }, !!c), d = q.data;
   if (!j) return <Etats chargement={jq.isLoading} erreur={jq.error as Error | null}>{null}</Etats>;
   if (!c) return <Etats chargement={false} erreur={null} vide={liste.length ? "Ce chantier n'est plus dans la liste de l'atelier." : "Aucun chantier signé à fabriquer."}>{null}</Etats>;
   const metiers = metiersVus(j.moi, choix), miens = metiers.filter((m) => d?.finir.includes(m)), aFaire = (p: Piece) => p.metiers.some((m) => metiers.includes(m.metier_id) && !m.fini), concernees = d?.pieces.filter((p) => p.metiers.some((m) => metiers.includes(m.metier_id))) ?? [], vues = (seul ? concernees.filter(aFaire) : (d?.pieces ?? [])).sort((a, b) => Number(!!b.bloquee) - Number(!!a.bloquee) || Number(b.metiers.some((m) => metiers.includes(m.metier_id) && !m.fini && m.prete)) - Number(a.metiers.some((m) => metiers.includes(m.metier_id) && !m.fini && m.prete))), fermer = () => setF(null), chef = j.moi.staffer;
-  const finir = (p: Piece, m: number) => g.mutate([{ geste: "fini", piece_id: p.id, metier_id: m }], { onSuccess: () => toast(`« ${p.nom} » cochée.`, { duration: 8000, action: { label: "Annuler", onClick: () => g.mutate([{ geste: "rouvrir", piece_id: p.id, metier_id: m, annuler: true }]) } }) });
+  const finir = (p: Piece, m: number) => gf.mutate([{ geste: "fini", piece_id: p.id, metier_id: m }]);
   const restants = miens.map((m) => ({ m, n: d?.pieces.filter((p) => p.metiers.some((x) => x.metier_id === m && !x.fini)).length ?? 0 })).filter((x) => x.n > 1);
   return (
     <div className="space-y-4">
@@ -52,11 +52,11 @@ export function Pieces({ chantier, choix, onChantier }: { chantier: string | nul
               <div className="flex items-start justify-between gap-2"><span className="min-w-0"><strong className="block text-base leading-snug">{p.nom}{p.quantite > 1 && <span className="ml-1.5 tabular-nums">x {p.quantite}</span>}</strong><span className="block text-sm text-muted-foreground">{[p.code, p.groupe, p.dimensions, p.finition, p.emplacement].filter(Boolean).join(" · ")}</span></span>
                 <Button variant="ghost" size="icon" className="h-11 w-11 flex-none" aria-label={`Autres gestes : ${p.nom}`} onClick={() => setF({ t: "menu", p })}><MoreHorizontal /></Button></div>
               {p.note && <p className="text-sm">{p.note}</p>}
-              {p.bloquee && <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-500/10 p-3 text-sm"><span><strong>{nomMotif(p.bloquee.motif)}</strong>{p.bloquee.note ? ` : ${p.bloquee.note}` : ""}. Signalé le {dateCourte(p.bloquee.le)}</span><Button variant="outline" className="h-10" onClick={() => setF({ t: "debloquer", p })}>C'est réglé</Button></p>}
+              {p.bloquee && <p className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-500/10 p-3 text-sm"><span><strong>{nomMotif(p.bloquee.motif)}</strong>{p.bloquee.note ? ` : ${point(p.bloquee.note)}` : "."} Signalé le {dateCourte(p.bloquee.le)}</span><Button variant="outline" className="h-10" onClick={() => setF({ t: "debloquer", p })}>C'est réglé</Button></p>}
               <p className="flex flex-wrap gap-1.5">{p.metiers.map((m) => <Pastille key={m.metier_id} ton={m.fini ? "ok" : m.prete ? "attente" : "neutre"}>{nomMetier(m.metier_id)}{m.fini ? " : fini" : m.prete ? " : à faire" : " : attend"}</Pastille>)}{p.manques > 0 && <Pastille ton="orange">{pluriel(p.manques, "matière")} à venir</Pastille>}{p.reprises > 0 && <Pastille ton="orange">déjà reprise</Pastille>}</p>
               {p.documents.length > 0 && <Docs docs={p.documents} />}
               {mm.map((m) => m.fini ? <p key={m.metier_id} className="flex items-center justify-between gap-2 text-sm"><span className="flex items-center gap-1.5"><Check className="h-4 w-4 text-emerald-700" aria-hidden="true" />{mm.length > 1 ? `${nomMetier(m.metier_id)} : ` : ""}fini{m.par ? ` par ${m.par.split(" ")[0]}` : ""}{m.le ? ` le ${dateCourte(m.le)}` : ""}</span>{miens.includes(m.metier_id) && <Button variant="ghost" className="h-10 underline" onClick={() => setF({ t: "decocher", p, m: m.metier_id })}>Décocher</Button>}</p>
-                : miens.includes(m.metier_id) ? <Button key={m.metier_id} className="h-12 w-full text-base" variant={m.prete ? "default" : "outline"} disabled={g.isPending} onClick={() => finir(p, m.metier_id)}>{mm.length > 1 ? `Fini ${versMetier(m.metier_id)}` : "Fini"}</Button> : null)}
+                : miens.includes(m.metier_id) ? <Button key={m.metier_id} className="h-12 w-full text-base" variant={m.prete ? "default" : "outline"} disabled={g.isPending || gf.isPending} onClick={() => finir(p, m.metier_id)}>{mm.length > 1 ? `Fini ${versMetier(m.metier_id)}` : "Fini"}</Button> : null)}
             </li>); })}</ul>
         </>}
       </Etats>

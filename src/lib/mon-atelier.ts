@@ -77,6 +77,8 @@ export const listeNoms = les;
 const nbPieces = (n: number) => pluriel(n, "pièce");
 /** Les métiers regardés : les miens, ou tous. */
 export const metiersVus = (moi: Moi, choix: number | "tous" | null) => (choix === "tous" ? METIERS.map((m) => m.id) : typeof choix === "number" ? [choix] : moi.metiers.length ? moi.metiers : METIERS.map((m) => m.id));
+/** Un point à la fin, sauf si la personne a déjà mis le sien. */
+export const point = (s: string) => (/[.!?…]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 export const resteDe = (c: Chantier, metiers: readonly number[]) => c.metiers.filter((m) => metiers.includes(m.metier_id)).reduce((s, m) => s + (m.pieces ?? 0) - (m.finies ?? 0), 0);
 export const heuresRestantes = (c: Chantier, metiers: readonly number[]) => c.metiers.filter((m) => metiers.includes(m.metier_id)).reduce((s, m) => s + m.reste, 0);
 export const toutFini = (c: Chantier) => c.source === "pieces" && c.metiers.length > 0 && c.metiers.every((m) => m.finies === m.pieces);
@@ -105,7 +107,7 @@ export function aRegler(j: Journee, metiers: readonly number[]): ARegler[] {
   const pose = (p: number, x: ARegler) => r.push({ ...x, p });
   for (const b of j.bloquees) {
     if (b.traite_le) { if (b.mien) pose(80, { cle: `vu-${b.id}`, ton: "info", phrase: `${b.numero}, « ${b.piece} » débloquée${b.traite_par ? ` par ${b.traite_par.split(" ")[0]}` : ""}`, detail: b.reponse ?? undefined, faire: { type: "voir", chantier: b.affaire_id } }); }
-    else if (mien(b.metiers) || b.mien || !j.moi.metiers.length) pose(10, { cle: `bl-${b.id}`, ton: "rouge", phrase: `${b.numero}, « ${b.piece} » bloquée : ${nomMotif(b.motif).toLowerCase()}`, detail: [b.note, b.par && `signalé par ${b.par.split(" ")[0]} le ${dateCourte(b.le)}`].filter(Boolean).join(", "), faire: { type: "repondre", signalement: b } });
+    else if (mien(b.metiers) || b.mien || !j.moi.metiers.length) pose(10, { cle: `bl-${b.id}`, ton: "rouge", phrase: `${b.numero}, « ${b.piece} » bloquée : ${nomMotif(b.motif).toLowerCase()}`, detail: [b.note && point(b.note), b.par && `Signalé par ${b.par.split(" ")[0]} le ${dateCourte(b.le)}`].filter(Boolean).join(" "), faire: { type: "repondre", signalement: b } });
   }
   for (const m of j.matieres) {
     if (m.metier_id && !metiers.includes(m.metier_id) && !m.mien && !j.moi.commander) continue;
