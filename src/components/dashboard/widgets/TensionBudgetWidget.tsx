@@ -21,6 +21,15 @@ interface Dep {
   pct_valide: number;
 }
 
+type Ligne = {
+  affaire_id: string | null;
+  numero: string | null;
+  nom: string | null;
+  total_heures_prevues: number | null;
+  total_heures_assignees: number | null;
+  total_heures_reelles_validees: number | null;
+};
+
 export function TensionBudgetWidget() {
   const [deps, setDeps] = useState<Dep[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,14 +37,16 @@ export function TensionBudgetWidget() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // Colonnes en simple chaîne et lignes typées ici : avec le nombre de tables liées aux affaires,
+      // le typage automatique de cette jointure ne s'arrête plus (TS5114).
+      const champs: string =
+        "affaire_id, numero, nom, total_heures_prevues, total_heures_assignees, total_heures_reelles_validees, affaires!inner(statut)";
       const { data } = await supabase
         .from("v_affaire_consommation")
-        .select(
-          "affaire_id, numero, nom, total_heures_prevues, total_heures_assignees, total_heures_reelles_validees, affaires!inner(statut)",
-        )
+        .select(champs)
         .in("affaires.statut", ["en_cours", "prospect"]);
       if (cancelled) return;
-      const dep = (data ?? [])
+      const dep = ((data ?? []) as unknown as Ligne[])
         .filter((r) => Number(r.total_heures_prevues ?? 0) > 0)
         .map((r) => {
           const prev = Number(r.total_heures_prevues ?? 0);

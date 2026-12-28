@@ -1807,6 +1807,564 @@ export type Database = {
           },
         ]
       }
+      atelier_accueils: {
+        Row: {
+          employe_id: string
+          fait_le: string
+          machines: string[]
+          maj_le: string
+          par: string
+          points: NonNullable<Json>
+          signature: string | null
+          signe_le: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          employe_id: string
+          fait_le: string
+          machines?: string[]
+          maj_le?: string
+          par: string
+          points: NonNullable<Json>
+          signature?: string | null
+          signe_le?: string | null
+        }
+        Update: {
+          employe_id?: string
+          fait_le?: string
+          machines?: string[]
+          maj_le?: string
+          par?: string
+          points?: NonNullable<Json>
+          signature?: string | null
+          signe_le?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atelier_accueils_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: true
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atelier_avis: {
+        Row: {
+          affaire_id: string
+          avis: string
+          le: string
+          metier_id: number
+          note: string | null
+          par: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          avis: string
+          le?: string
+          metier_id: number
+          note?: string | null
+          par: string
+        }
+        Update: {
+          affaire_id?: string
+          avis?: string
+          le?: string
+          metier_id?: number
+          note?: string | null
+          par?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atelier_avis_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_avis_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "atelier_avis_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_avis_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "metiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_avis_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_atelier_charge_jour"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_avis_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_avis_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_objet_heures_consolidees"
+            referencedColumns: ["metier_id"]
+          },
+        ]
+      }
+      atelier_chantiers: {
+        Row: {
+          affaire_id: string
+          clos_le: string | null
+          clos_par: string | null
+          date_demandee_le: string | null
+          date_demandee_par: string | null
+          lance_le: string | null
+          lance_par: string | null
+          maj_le: string
+          maj_par: string | null
+          note: string | null
+          priorite_le: string | null
+          priorite_par: string | null
+          zone: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          clos_le?: string | null
+          clos_par?: string | null
+          date_demandee_le?: string | null
+          date_demandee_par?: string | null
+          lance_le?: string | null
+          lance_par?: string | null
+          maj_le?: string
+          maj_par?: string | null
+          note?: string | null
+          priorite_le?: string | null
+          priorite_par?: string | null
+          zone?: string | null
+        }
+        Update: {
+          affaire_id?: string
+          clos_le?: string | null
+          clos_par?: string | null
+          date_demandee_le?: string | null
+          date_demandee_par?: string | null
+          lance_le?: string | null
+          lance_par?: string | null
+          maj_le?: string
+          maj_par?: string | null
+          note?: string | null
+          priorite_le?: string | null
+          priorite_par?: string | null
+          zone?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atelier_chantiers_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_chantiers_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "atelier_chantiers_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: true
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atelier_controles: {
+        Row: {
+          affaire_id: string | null
+          genre: string
+          id: string
+          le: string
+          note: string | null
+          par: string
+          photos: string[]
+          points: NonNullable<Json>
+          resultat: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id?: string | null
+          genre: string
+          id?: string
+          le?: string
+          note?: string | null
+          par: string
+          photos?: string[]
+          points: NonNullable<Json>
+          resultat: string
+        }
+        Update: {
+          affaire_id?: string | null
+          genre?: string
+          id?: string
+          le?: string
+          note?: string | null
+          par?: string
+          photos?: string[]
+          points?: NonNullable<Json>
+          resultat?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atelier_controles_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_controles_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "atelier_controles_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atelier_journal: {
+        Row: {
+          affaire_id: string | null
+          detail: NonNullable<Json>
+          geste: string
+          id: number
+          le: string
+          par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id?: string | null
+          detail?: NonNullable<Json>
+          geste: string
+          id?: never
+          le?: string
+          par?: string | null
+        }
+        Update: {
+          affaire_id?: string | null
+          detail?: NonNullable<Json>
+          geste?: string
+          id?: never
+          le?: string
+          par?: string | null
+        }
+        Relationships: []
+      }
+      atelier_machine_suivi: {
+        Row: {
+          genre: string
+          id: number
+          le: string
+          machine_id: string
+          note: string | null
+          par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          genre: string
+          id?: never
+          le?: string
+          machine_id: string
+          note?: string | null
+          par?: string | null
+        }
+        Update: {
+          genre?: string
+          id?: never
+          le?: string
+          machine_id?: string
+          note?: string | null
+          par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atelier_machine_suivi_machine_id_fkey"
+            columns: ["machine_id"]
+            isOneToOne: false
+            referencedRelation: "atelier_machines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atelier_machines: {
+        Row: {
+          contact: string | null
+          cree_le: string
+          emplacement: string | null
+          entretien_jours: number | null
+          entretien_le: string | null
+          entretien_quoi: string | null
+          etat: string
+          etat_le: string | null
+          etat_note: string | null
+          etat_par: string | null
+          id: string
+          metier_id: number | null
+          nom: string
+          ordre: number
+          retire_le: string | null
+          retour_le: string | null
+          sur_autorisation: boolean
+          atelier_int_machine: Json | null
+        }
+        ComputedFields: "atelier_int_machine"
+        Insert: {
+          contact?: string | null
+          cree_le?: string
+          emplacement?: string | null
+          entretien_jours?: number | null
+          entretien_le?: string | null
+          entretien_quoi?: string | null
+          etat?: string
+          etat_le?: string | null
+          etat_note?: string | null
+          etat_par?: string | null
+          id?: string
+          metier_id?: number | null
+          nom: string
+          ordre?: number
+          retire_le?: string | null
+          retour_le?: string | null
+          sur_autorisation?: boolean
+        }
+        Update: {
+          contact?: string | null
+          cree_le?: string
+          emplacement?: string | null
+          entretien_jours?: number | null
+          entretien_le?: string | null
+          entretien_quoi?: string | null
+          etat?: string
+          etat_le?: string | null
+          etat_note?: string | null
+          etat_par?: string | null
+          id?: string
+          metier_id?: number | null
+          nom?: string
+          ordre?: number
+          retire_le?: string | null
+          retour_le?: string | null
+          sur_autorisation?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atelier_machines_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "metiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_machines_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_atelier_charge_jour"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_machines_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_machines_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_objet_heures_consolidees"
+            referencedColumns: ["metier_id"]
+          },
+        ]
+      }
+      atelier_matieres: {
+        Row: {
+          affaire_id: string | null
+          bloque: boolean
+          commande_le: string | null
+          commande_par: string | null
+          cree_le: string
+          cree_par: string
+          etat: string | null
+          fournisseur: string | null
+          id: string
+          maj_le: string
+          metier_id: number | null
+          piece_id: string | null
+          place: string | null
+          pour_le: string | null
+          promis_le: string | null
+          quantite: string | null
+          recu_le: string | null
+          recu_par: string | null
+          reponse: string | null
+          statut: string
+          texte: string
+          atelier_int_matiere: Json | null
+        }
+        ComputedFields: "atelier_int_matiere"
+        Insert: {
+          affaire_id?: string | null
+          bloque?: boolean
+          commande_le?: string | null
+          commande_par?: string | null
+          cree_le?: string
+          cree_par: string
+          etat?: string | null
+          fournisseur?: string | null
+          id?: string
+          maj_le?: string
+          metier_id?: number | null
+          piece_id?: string | null
+          place?: string | null
+          pour_le?: string | null
+          promis_le?: string | null
+          quantite?: string | null
+          recu_le?: string | null
+          recu_par?: string | null
+          reponse?: string | null
+          statut?: string
+          texte: string
+        }
+        Update: {
+          affaire_id?: string | null
+          bloque?: boolean
+          commande_le?: string | null
+          commande_par?: string | null
+          cree_le?: string
+          cree_par?: string
+          etat?: string | null
+          fournisseur?: string | null
+          id?: string
+          maj_le?: string
+          metier_id?: number | null
+          piece_id?: string | null
+          place?: string | null
+          pour_le?: string | null
+          promis_le?: string | null
+          quantite?: string | null
+          recu_le?: string | null
+          recu_par?: string | null
+          reponse?: string | null
+          statut?: string
+          texte?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atelier_matieres_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_matieres_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "atelier_matieres_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_matieres_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "metiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_matieres_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_atelier_charge_jour"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_matieres_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_matieres_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_objet_heures_consolidees"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_matieres_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      atelier_options: {
+        Row: {
+          cle: string
+          maj_le: string
+          maj_par: string | null
+          valeur: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          cle: string
+          maj_le?: string
+          maj_par?: string | null
+          valeur: NonNullable<Json>
+        }
+        Update: {
+          cle?: string
+          maj_le?: string
+          maj_par?: string | null
+          valeur?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       atelier_planning: {
         Row: {
           affaire_id: string
@@ -1918,6 +2476,202 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_objet_heures_consolidees"
             referencedColumns: ["objet_id"]
+          },
+        ]
+      }
+      atelier_renforts: {
+        Row: {
+          affaire_id: string | null
+          au: string
+          cree_le: string
+          cree_par: string
+          du: string
+          id: string
+          metier_id: number
+          nombre: number
+          note: string | null
+          reponse: string | null
+          statut: string
+          traite_le: string | null
+          traite_par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id?: string | null
+          au: string
+          cree_le?: string
+          cree_par: string
+          du: string
+          id?: string
+          metier_id: number
+          nombre: number
+          note?: string | null
+          reponse?: string | null
+          statut?: string
+          traite_le?: string | null
+          traite_par?: string | null
+        }
+        Update: {
+          affaire_id?: string | null
+          au?: string
+          cree_le?: string
+          cree_par?: string
+          du?: string
+          id?: string
+          metier_id?: number
+          nombre?: number
+          note?: string | null
+          reponse?: string | null
+          statut?: string
+          traite_le?: string | null
+          traite_par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atelier_renforts_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_renforts_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "atelier_renforts_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_renforts_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "metiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_renforts_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_atelier_charge_jour"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_renforts_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_renforts_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_objet_heures_consolidees"
+            referencedColumns: ["metier_id"]
+          },
+        ]
+      }
+      atelier_reprises: {
+        Row: {
+          affaire_id: string
+          cause: string
+          decision: string
+          heures: number | null
+          id: string
+          le: string
+          metier_id: number
+          note: string | null
+          par: string
+          piece_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          cause: string
+          decision: string
+          heures?: number | null
+          id?: string
+          le?: string
+          metier_id: number
+          note?: string | null
+          par: string
+          piece_id?: string | null
+        }
+        Update: {
+          affaire_id?: string
+          cause?: string
+          decision?: string
+          heures?: number | null
+          id?: string
+          le?: string
+          metier_id?: number
+          note?: string | null
+          par?: string
+          piece_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "atelier_reprises_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_reprises_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "atelier_reprises_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_reprises_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "metiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atelier_reprises_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_atelier_charge_jour"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_reprises_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_reprises_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_objet_heures_consolidees"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "atelier_reprises_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_pieces"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -12204,6 +12958,201 @@ export type Database = {
         Returns: Json
       }
       archive_affaire: { Args: { _affaire_id: string }; Returns: undefined }
+      atelier_bilan_lire: { Args: Record<PropertyKey, never>; Returns: Json }
+      atelier_compte: { Args: Record<PropertyKey, never>; Returns: number }
+      atelier_enregistrer: {
+        Args: { _actions: Json; _essai?: boolean }
+        Returns: Json
+      }
+      atelier_int_absent: {
+        Args: { _employe: string; _jour: string }
+        Returns: boolean
+      }
+      atelier_int_acces: { Args: Record<PropertyKey, never>; Returns: boolean }
+      atelier_int_acheteurs: { Args: { _affaire: string }; Returns: string[] }
+      atelier_int_appliquer: { Args: { _actions: Json }; Returns: Json }
+      atelier_int_arrivees: {
+        Args: { _affaire: string; _avant: string[] }
+        Returns: Json
+      }
+      atelier_int_chantier: { Args: { _affaire: string }; Returns: string }
+      atelier_int_chantier_ouvert: {
+        Args: { _affaire: string }
+        Returns: string
+      }
+      atelier_int_chantiers: {
+        Args: { _jour: string }
+        Returns: {
+          affaire_id: string
+          be: string
+          ca: string
+          cp: string
+          date_demandee_le: string
+          depart: string
+          heure: string
+          lance_le: string
+          nom: string
+          note: string
+          numero: string
+          ouvres: number
+          priorite: boolean
+          quoi: string
+          signe_le: string
+          source: string
+          zone: string
+        }[]
+      }
+      atelier_int_chef: { Args: Record<PropertyKey, never>; Returns: boolean }
+      atelier_int_chefs: { Args: { _metier: number }; Returns: string[] }
+      atelier_int_comptes: { Args: { _roles: string[] }; Returns: string[] }
+      atelier_int_depart: {
+        Args: { _affaire: string; _jour: string }
+        Returns: {
+          heure: string
+          le: string
+          quoi: string
+        }[]
+      }
+      atelier_int_ecriture: { Args: { _essai: boolean }; Returns: undefined }
+      atelier_int_equipe: {
+        Args: { _au: string; _du: string }
+        Returns: {
+          apprenti: boolean
+          employe_id: string
+          id: string
+          metier_id: number
+          nom: string
+          origine: string
+          permanent: boolean
+          prenom: string
+        }[]
+      }
+      atelier_int_etapes: {
+        Args: { _affaires: string[] }
+        Returns: {
+          affaire_id: string
+          arrivee: string
+          heures: number
+          metier_id: number
+          par: string
+          piece_id: string
+          prete: boolean
+          quantite: number
+          rang: number
+          statut: string
+          termine_le: string
+        }[]
+      }
+      atelier_int_finir: {
+        Args: { _metier: number; _piece: string }
+        Returns: boolean
+      }
+      atelier_int_garde: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      atelier_int_heures_devis: {
+        Args: { _affaire: string }
+        Returns: {
+          heures: number
+          metier_id: number
+        }[]
+      }
+      atelier_int_jours: { Args: { _au: string; _du: string }; Returns: string }
+      atelier_int_libelle: { Args: { _code: string }; Returns: string }
+      atelier_int_liste_metiers: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      atelier_int_machine: {
+        Args: {
+          _m: Omit<
+            Database["public"]["Tables"]["atelier_machines"]["Row"],
+            Database["public"]["Tables"]["atelier_machines"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      atelier_int_matiere: {
+        Args: {
+          _m: Omit<
+            Database["public"]["Tables"]["atelier_matieres"]["Row"],
+            Database["public"]["Tables"]["atelier_matieres"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      atelier_int_mes_metiers: {
+        Args: Record<PropertyKey, never>
+        Returns: number[]
+      }
+      atelier_int_metier: { Args: { _metier: number }; Returns: string }
+      atelier_int_moi: { Args: Record<PropertyKey, never>; Returns: Json }
+      atelier_int_noter: {
+        Args: { _affaire: string; _detail?: Json; _geste: string }
+        Returns: undefined
+      }
+      atelier_int_peut_finir: {
+        Args: { _affaire: string; _metier: number }
+        Returns: boolean
+      }
+      atelier_int_prevenir: {
+        Args: { _message: string; _qui: string[]; _titre: string }
+        Returns: number
+      }
+      atelier_int_projet: { Args: { _affaire: string }; Returns: string[] }
+      atelier_int_rang: {
+        Args: { _metier: number; _ordre: number }
+        Returns: number
+      }
+      atelier_int_renforts: {
+        Args: { _au: string; _du: string }
+        Returns: Json
+      }
+      atelier_int_role: { Args: { _roles: string[] }; Returns: boolean }
+      atelier_int_rouvrir: {
+        Args: {
+          _annuler: boolean
+          _metier: number
+          _motif: string
+          _piece: string
+        }
+        Returns: boolean
+      }
+      atelier_int_sinon: {
+        Args: { _a: string[]; _b: string[] }
+        Returns: string[]
+      }
+      atelier_int_travaux: {
+        Args: { _affaires: string[] }
+        Returns: {
+          affaire_id: string
+          arrivee: string
+          finies: number
+          heures: number
+          metier_id: number
+          pieces: number
+          pretes: number
+          reste: number
+          source: string
+        }[]
+      }
+      atelier_int_vers: { Args: { _metier: number }; Returns: string }
+      atelier_int_vue_chantiers: { Args: { _jour: string }; Returns: Json }
+      atelier_jour: { Args: { _jour?: string }; Returns: Json }
+      atelier_libres: {
+        Args: { _au: string; _du: string; _metier: number }
+        Returns: Json
+      }
+      atelier_machines_lire: { Args: Record<PropertyKey, never>; Returns: Json }
+      atelier_matieres_lire: { Args: Record<PropertyKey, never>; Returns: Json }
+      atelier_module_version: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      atelier_pieces: { Args: { _affaire: string }; Returns: Json }
+      atelier_reglages: { Args: Record<PropertyKey, never>; Returns: Json }
+      atelier_semaine: { Args: { _lundi?: string }; Returns: Json }
       audit_staffing_divergence: {
         Args: Record<PropertyKey, never>
         Returns: {

@@ -1,5 +1,10 @@
 # Roadmap
 
+## Mon atelier (lot 2.20) — en cours
+- [x] Envois 1 et 2 : base appliquée (migration 0205, ajouts seulement), relue, essais sur banc.
+- [ ] Envois 3 à 6 attendus de Gabin ; l'envoi 6 branche la page (les notifications y renvoient déjà).
+- [ ] Jamais essayé avec un compte connecté sur la vraie base.
+
 ## RH : contrats, signatures, paie (lot 2.19)
 - [x] Base : migrations 0203 et 0204 (envoi 9) appliquées et relues ; identique aux cinq fichiers rh-1 à rh-5 corrigés (cc7beab7…), vérifié sur banc. Écrans, menu, redirections, documentation.
 - [ ] À publier par Gabin.
