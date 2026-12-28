@@ -47,8 +47,8 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
   it("heures : rien tant que le module est fermé ; ouvert, « Heures de l'équipe » en premier dans Équipes", () => {
     const caps = new Set(["section.equipes", "action.validate_hours", "heures.personnelles.saisir"]);
     const urls = (ouvert: boolean) => visibleSidebarSections(caps, false, ["chef_chantier"], ouvert).find((s) => s.label === "Équipes")!.items.map((i) => i.url);
-    expect(urls(false)).toEqual(["/employes"]);
-    expect(urls(true)).toEqual(["/heures-equipe", "/mes-heures", "/employes"]);
+    expect(urls(false)).toEqual(["/employes", "/contrats-demandes"]);
+    expect(urls(true)).toEqual(["/heures-equipe", "/mes-heures", "/employes", "/contrats-demandes"]);
   });
   it("le drapeau Devis reste obligatoire même avec la capacité", () => {
     expect(visibleSidebarSections(new Set(["devis.view"]), false).flatMap(s => s.items.map(i => i.url))).toEqual(["/"]);
@@ -58,7 +58,15 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
   });
   it.each(["admin", "rh"])("%s accède aux contrats avec la capacité existante", role => {
     const sections = visibleSidebarSections(new Set(["section.contrats_rh"]), false, [role]);
-    expect(sections.find(section => section.label === "Équipes")?.items.map(item => item.url)).toContain("/rh/contrats");
+    expect(sections.find(section => section.label === "Équipes")?.items.map(item => item.url)).toContain("/rh");
+  });
+  it("« Demander un contrat » : pour qui valide des heures, caché à qui a la page RH", () => {
+    const urls = (caps: string[]) => visibleSidebarSections(new Set(caps), false, []).flatMap(s => s.items.map(i => i.url));
+    expect(urls(["action.validate_hours"])).toContain("/contrats-demandes");
+    expect(urls(["action.validate_hours"])).not.toContain("/rh");
+    expect(urls(["action.validate_hours", "section.contrats_rh"])).not.toContain("/contrats-demandes");
+    expect(urls(["action.validate_hours", "section.contrats_rh"])).toContain("/rh");
+    expect(urls(["section.equipes"])).not.toContain("/contrats-demandes");
   });
   it("l'aperçu des écrans suit Écrans atelier dans Plannings, sans le rôle commercial", () => {
     const urls = (role: string) => visibleSidebarSections(new Set(["section.affaires"]), false, [role]).find(s => s.label === "Plannings")?.items.map(i => i.url) ?? [];
@@ -68,6 +76,6 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
   });
   it("ne montre pas les contrats sans leur capacité", () => {
     const sections = visibleSidebarSections(new Set(["section.equipes"]), false, ["chef_chantier"]);
-    expect(sections.flatMap(section => section.items.map(item => item.url))).not.toContain("/rh/contrats");
+    expect(sections.flatMap(section => section.items.map(item => item.url))).not.toContain("/rh");
   });
 });

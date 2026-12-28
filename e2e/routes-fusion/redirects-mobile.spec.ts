@@ -14,7 +14,7 @@ const REDIRECTS: Array<[string, string]> = [
   ["/mobile/chef/a-valider", "/aujourdhui"],
   ["/mobile/chef/affaires/00000000-0000-0000-0000-000000000000", "/affaires/00000000-0000-0000-0000-000000000000"],
   ["/mobile/chef/atelier", "/charge-atelier"],
-  ["/mobile/chef/contrats", "/rh/contrats"],
+  ["/mobile/chef/contrats", "/rh?vue=contrats"],
   ["/mobile/chef/dashboard", "/aujourdhui"],
   ["/mobile/chef/equipe", "/employes"],
   ["/mobile/chef/", "/aujourdhui"],

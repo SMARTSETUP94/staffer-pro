@@ -14,6 +14,7 @@ import { visibleSidebarSections } from "@/lib/sidebar-navigation";
 import { useSuiviDisponible } from "@/components/suivi/suivi-client";
 import { useModuleHeures } from "@/hooks/use-module-heures";
 import { useCompteHeures } from "@/hooks/use-compte-heures";
+import { useCompteRh } from "@/hooks/use-compte-rh";
 
 
 
@@ -42,6 +43,8 @@ export function AppSidebar() {
   const { ouvert: moduleHeures } = useModuleHeures();
   const compte = useCompteHeures(moduleHeures && !!caps?.has("action.validate_hours"));
   const attente = (compte.data?.a_valider ?? 0) + (compte.data?.telephones ?? 0);
+  const compteRh = useCompteRh(!!caps?.has("section.contrats_rh"));
+  const pastilles: Record<string, number> = { "/heures-equipe": attente, "/rh": compteRh.data ?? 0 };
   // « À facturer » n'apparaît qu'une fois sa base en place.
   const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing, roles, moduleHeures)
     .map((s) => ({ ...s, items: s.items.filter((i) => i.url !== "/facturation" || suiviDisponible) }));
@@ -105,8 +108,8 @@ export function AppSidebar() {
                         <Link to={item.url} onClick={closeMobile}>
                           <item.icon className="h-4 w-4 shrink-0" />
                           <span className="truncate text-sm font-medium">{item.title}</span>
-                          {item.url === "/heures-equipe" && attente > 0 && !collapsed && (
-                            <span className="ml-auto rounded-full bg-background px-2 text-xs font-semibold text-foreground" aria-label={`${attente} en attente`}>{attente}</span>
+                          {(pastilles[item.url] ?? 0) > 0 && !collapsed && (
+                            <span className="ml-auto rounded-full bg-background px-2 text-xs font-semibold text-foreground" aria-label={`${pastilles[item.url]} en attente`}>{pastilles[item.url]}</span>
                           )}
 
                         </Link>

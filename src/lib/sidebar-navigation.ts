@@ -1,4 +1,4 @@
-import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, type LucideIcon } from "lucide-react";
+import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, type LucideIcon } from "lucide-react";
 
 import { apercuAutorise } from "@/lib/fabrication/apercu";
 
@@ -36,7 +36,8 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Heures de l'équipe", url: "/heures-equipe", icon: ClipboardCheck, cap: "action.validate_hours" },
     { title: "Mes heures", url: "/mes-heures", icon: Timer, cap: "heures.personnelles.saisir" },
     { title: "Employés", url: "/employes", icon: Users, cap: "section.equipes" },
-    { title: "Contrats CDDU", url: "/rh/contrats", icon: FileText, cap: "section.contrats_rh" },
+    { title: "RH", url: "/rh", icon: BriefcaseBusiness, cap: "section.contrats_rh" },
+    { title: "Demander un contrat", url: "/contrats-demandes", icon: FileSignature, cap: "action.validate_hours" },
     { title: "Valider les notes de frais", url: "/validation-notes-de-frais", icon: Wallet, cap: "section.admin" },
   ] },
   { label: "Administration", items: [
@@ -60,6 +61,8 @@ export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean
     && (moduleHeures || !URLS_MODULE_HEURES.includes(item.url))
     && (!["/parametres/comptes-ecran", "/parametres/import-personnel", "/parametres/charges-patronales", "/parametres/collegues-ia"].includes(item.url) || roles.includes("admin"))
     && (item.url !== "/apercu-ecrans" || apercuAutorise(roles))
+    // Qui a la page RH prépare les contrats lui-même.
+    && (item.url !== "/contrats-demandes" || !caps.has("section.contrats_rh"))
     // Montants : jamais pour un compte d'atelier seul.
     && (item.url !== "/facturation" || !roles.length || roles.some(role => !["atelier_chef", "atelier_metier", "ecran_atelier"].includes(role)))
     && (item.url !== "/ecrans-atelier" || (!roles.includes("ecran_atelier") && !roles.includes("atelier_metier") && roles.some(role => ["admin", "bureau_etude", "commercial", "chef_chantier", "atelier_chef"].includes(role))))

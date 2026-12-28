@@ -7,11 +7,14 @@ import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 // par-dessus la même préparation que les heures de l'équipe. Personnes, chantiers et taux inventés.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
-// Pas encore appliquée en base : parties 1 à 4 telles que reçues, partie 5 corrigée.
-// Une fois la migration créée, lire ici son fichier drizzle.
-const MIGRATION = ["rh-1", "rh-2", "rh-3", "rh-4", "rh-5-corrige"]
-  .map((f) => lire(`docs/propositions/${f}.sql`))
-  .join("");
+// Appliqué en base : les parties 1 à 4 (0203). La partie 5 (rangement des fichiers) attend un accord :
+// on essaie sa version corrigée, telle qu'elle est proposée.
+const MIGRATION = [
+  "drizzle/migrations/0203_rh_contrats_paie.sql",
+  "docs/propositions/rh-5-corrige.sql",
+]
+  .map(lire)
+  .join("\n");
 const EXISTANT = `SELECT md5(string_agg(md5(pg_get_functiondef(p.oid)), '' order by p.oid::regprocedure::text)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT LIKE 'rh\\_%' AND p.proname NOT LIKE 'contrat\\_public\\_%'`;
@@ -47,6 +50,7 @@ async function value<T>(sql: string, args: unknown[] = []): Promise<T> {
   return row.result;
 }
 /** Appel par un compte ; sans compte : le rôle anonyme du lien. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function appel<T = any>(qui: string, sql: string, args: unknown[] = [], client?: string) {
   const claims = { role: qui ? "authenticated" : "anon", ...(client ? { client_id: client } : {}) };
   await db.exec(
@@ -61,6 +65,7 @@ async function appel<T = any>(qui: string, sql: string, args: unknown[] = [], cl
     return { ok: false as const, message: String((e as Error).message) };
   }
 }
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function ok<T = any>(qui: string, sql: string, args: unknown[] = []): Promise<T> {
   const r = await appel<T>(qui, sql, args);
   if (!r.ok) throw new Error(r.message);

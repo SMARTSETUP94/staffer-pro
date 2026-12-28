@@ -60,10 +60,10 @@
 - Weekly planning filters/Excel rows are pure helpers over the authorized reader; exports lazy-load and build the Blob before the click (mobile activation).
 - Forwarded client requests use one pure Outlook header resolver across ingestion, reanalysis and backfill; receipt mailbox defines source, original receipt time and transfer headers are preserved, and historical smart rows require mailbox identity proof before reclassification.
 - smart@ is no longer polled (cron removed, route returns 410); Demandes clients reads devis@ only, and unproven pending smart@ requests are soft-dismissed by the pure doitEcarterSmart rule so nothing is deleted.
-- The logistics planning is one page (/logistique) with Étapes, Équipes, Personnes and a read-only chef tab; /logistique/equipes only redirects there. Alerts, qualified needs, WhatsApp texts, team copy and filters are pure helpers in src/lib/logistique/planning-semaine.ts so every view and the tests share one rule set.
 - Logistics form requests: emails_entrants rows via token-gated service-role RPCs; poller never creates steps.
 
 - Opportunity planning is read-only, separate from real load: reader opportunites_planning_lire + pure src/lib/opportunites/planning-previsionnel.ts; params are opp_plan_* keys in devis_parametres.
 - Quote-list edits reuse guarded quote/team RPCs and the finalisation dialog; refresh all affair-linked quotes to avoid stale statuses or team holders.
 
+- HR contracts, signatures and payroll live only behind rh_* / contrat_public_* SECURITY DEFINER functions (rh_* tables: RLS, no policies, no grants); RH and admins only, connector tokens always refused, chefs see states but never rates; the old contrats_intermittents module is frozen and unused.
 - Screen grids: src/lib/fabrication/AGENTS.md.

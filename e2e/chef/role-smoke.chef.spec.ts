@@ -30,7 +30,7 @@ const CHEF_ALLOWED_ROUTES = [
   "/absences",
   "/flotte",
   "/signalements",
-  "/rh/contrats",
+  "/contrats-demandes",
   "/mes-contrats",
   "/export",
   "/ma-semaine",

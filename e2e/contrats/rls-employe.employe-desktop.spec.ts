@@ -1,6 +1,6 @@
 /**
  * E2E 5 — RLS employé.
- *  a) Tente accès /rh/contrats → RoleGuard redirige (pas /rh/contrats).
+ *  a) Tente accès /rh/contrats (ancienne adresse) → garde de capacité, pas la page RH.
  *  b) Onglet mobile /mobile/contrats : ne voit que ses propres contrats
  *     (vérifié indirectement : la page charge sans erreur, et les éléments
  *     visibles ne contiennent pas de noms d'autres employés seedés).
@@ -16,10 +16,10 @@ test.describe("E2E 5 — RLS employé contrats", () => {
     // RoleGuard doit rediriger : URL ne reste pas sur /rh/contrats
     await page.waitForLoadState("domcontentloaded");
     const url = new URL(page.url());
-    expect(url.pathname).not.toBe("/rh/contrats");
+    expect(url.pathname).not.toMatch(/^\/rh/);
     // Et la page ne contient pas le titre admin
     await expect(
-      page.getByRole("heading", { name: /gestion.*contrat.*intermittent|rh.*contrat/i }),
+      page.getByRole("heading", { name: "Ressources humaines" }),
     ).toHaveCount(0);
   });
 

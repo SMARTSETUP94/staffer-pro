@@ -5044,8 +5044,16 @@ export type Database = {
           type_contrat: Database["public"]["Enums"]["contrat_type"]
           updated_at: string
           ville: string | null
+          rh_int_adresse: string | null
+          rh_int_manques: Json | null
+          rh_int_personne: Json | null
+          rh_int_statut_personne: string | null
         }
-        ComputedFields: never
+        ComputedFields:
+          | "rh_int_adresse"
+          | "rh_int_manques"
+          | "rh_int_personne"
+          | "rh_int_statut_personne"
         Insert: {
           a_completer?: boolean
           actif?: boolean
@@ -9757,6 +9765,513 @@ export type Database = {
           },
         ]
       }
+      rh_contrat_chantiers: {
+        Row: {
+          affaire_id: string
+          contrat_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          contrat_id: string
+        }
+        Update: {
+          affaire_id?: string
+          contrat_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_contrat_chantiers_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rh_contrat_chantiers_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "rh_contrat_chantiers_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rh_contrat_chantiers_contrat_id_fkey"
+            columns: ["contrat_id"]
+            isOneToOne: false
+            referencedRelation: "rh_contrats"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rh_contrats: {
+        Row: {
+          annule_le: string | null
+          annule_motif: string | null
+          annule_par: string | null
+          avenant_de: string | null
+          cadre: boolean
+          chantier_texte: string | null
+          classification: string | null
+          cree_le: string
+          cree_par: string | null
+          date_debut: string
+          date_emission: string | null
+          date_fin: string
+          dpae_le: string | null
+          dpae_par: string | null
+          dpae_ref: string | null
+          employe_id: string
+          empreinte: string | null
+          envoye_le: string | null
+          essais: number
+          fichier_signe: string | null
+          fige_le: string | null
+          forfait: boolean
+          genre: string
+          id: string
+          jeton_expire: string | null
+          jeton_hash: string | null
+          lieu: string | null
+          maj_le: string
+          mention_employeur: string | null
+          mode: string | null
+          modele_id: string | null
+          note: string | null
+          numero: string
+          numero_objet: string | null
+          ouvert_le: string | null
+          poste: string | null
+          refus_le: string | null
+          refus_mot: string | null
+          relance_le: string | null
+          relances: number
+          remplace_par: string | null
+          signature_employeur: string | null
+          signature_salarie: string | null
+          signe_employeur_le: string | null
+          signe_employeur_par: string | null
+          signe_salarie_appareil: string | null
+          signe_salarie_ip: string | null
+          signe_salarie_le: string | null
+          source: string
+          taux: number | null
+          texte: string | null
+          rh_int_contrat: Json | null
+          rh_int_statut: string | null
+        }
+        ComputedFields: "rh_int_contrat" | "rh_int_statut"
+        Insert: {
+          annule_le?: string | null
+          annule_motif?: string | null
+          annule_par?: string | null
+          avenant_de?: string | null
+          cadre?: boolean
+          chantier_texte?: string | null
+          classification?: string | null
+          cree_le?: string
+          cree_par?: string | null
+          date_debut: string
+          date_emission?: string | null
+          date_fin: string
+          dpae_le?: string | null
+          dpae_par?: string | null
+          dpae_ref?: string | null
+          employe_id: string
+          empreinte?: string | null
+          envoye_le?: string | null
+          essais?: number
+          fichier_signe?: string | null
+          fige_le?: string | null
+          forfait?: boolean
+          genre?: string
+          id?: string
+          jeton_expire?: string | null
+          jeton_hash?: string | null
+          lieu?: string | null
+          maj_le?: string
+          mention_employeur?: string | null
+          mode?: string | null
+          modele_id?: string | null
+          note?: string | null
+          numero: string
+          numero_objet?: string | null
+          ouvert_le?: string | null
+          poste?: string | null
+          refus_le?: string | null
+          refus_mot?: string | null
+          relance_le?: string | null
+          relances?: number
+          remplace_par?: string | null
+          signature_employeur?: string | null
+          signature_salarie?: string | null
+          signe_employeur_le?: string | null
+          signe_employeur_par?: string | null
+          signe_salarie_appareil?: string | null
+          signe_salarie_ip?: string | null
+          signe_salarie_le?: string | null
+          source?: string
+          taux?: number | null
+          texte?: string | null
+        }
+        Update: {
+          annule_le?: string | null
+          annule_motif?: string | null
+          annule_par?: string | null
+          avenant_de?: string | null
+          cadre?: boolean
+          chantier_texte?: string | null
+          classification?: string | null
+          cree_le?: string
+          cree_par?: string | null
+          date_debut?: string
+          date_emission?: string | null
+          date_fin?: string
+          dpae_le?: string | null
+          dpae_par?: string | null
+          dpae_ref?: string | null
+          employe_id?: string
+          empreinte?: string | null
+          envoye_le?: string | null
+          essais?: number
+          fichier_signe?: string | null
+          fige_le?: string | null
+          forfait?: boolean
+          genre?: string
+          id?: string
+          jeton_expire?: string | null
+          jeton_hash?: string | null
+          lieu?: string | null
+          maj_le?: string
+          mention_employeur?: string | null
+          mode?: string | null
+          modele_id?: string | null
+          note?: string | null
+          numero?: string
+          numero_objet?: string | null
+          ouvert_le?: string | null
+          poste?: string | null
+          refus_le?: string | null
+          refus_mot?: string | null
+          relance_le?: string | null
+          relances?: number
+          remplace_par?: string | null
+          signature_employeur?: string | null
+          signature_salarie?: string | null
+          signe_employeur_le?: string | null
+          signe_employeur_par?: string | null
+          signe_salarie_appareil?: string | null
+          signe_salarie_ip?: string | null
+          signe_salarie_le?: string | null
+          source?: string
+          taux?: number | null
+          texte?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_contrats_avenant_de_fkey"
+            columns: ["avenant_de"]
+            isOneToOne: false
+            referencedRelation: "rh_contrats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rh_contrats_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rh_contrats_modele_id_fkey"
+            columns: ["modele_id"]
+            isOneToOne: false
+            referencedRelation: "rh_modeles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rh_contrats_remplace_par_fkey"
+            columns: ["remplace_par"]
+            isOneToOne: false
+            referencedRelation: "rh_contrats"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rh_demandes: {
+        Row: {
+          chantiers: string[]
+          contrat_id: string | null
+          date_debut: string
+          date_fin: string
+          demande_le: string
+          demande_par: string
+          employe_id: string
+          id: string
+          mot: string | null
+          reponse: string | null
+          statut: string
+          traite_le: string | null
+          traite_par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          chantiers?: string[]
+          contrat_id?: string | null
+          date_debut: string
+          date_fin: string
+          demande_le?: string
+          demande_par: string
+          employe_id: string
+          id?: string
+          mot?: string | null
+          reponse?: string | null
+          statut?: string
+          traite_le?: string | null
+          traite_par?: string | null
+        }
+        Update: {
+          chantiers?: string[]
+          contrat_id?: string | null
+          date_debut?: string
+          date_fin?: string
+          demande_le?: string
+          demande_par?: string
+          employe_id?: string
+          id?: string
+          mot?: string | null
+          reponse?: string | null
+          statut?: string
+          traite_le?: string | null
+          traite_par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_demandes_contrat_id_fkey"
+            columns: ["contrat_id"]
+            isOneToOne: false
+            referencedRelation: "rh_contrats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rh_demandes_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rh_ecartes: {
+        Row: {
+          date_debut: string
+          date_fin: string
+          employe_id: string
+          id: string
+          le: string
+          motif: string
+          par: string | null
+          retire_le: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          date_debut: string
+          date_fin: string
+          employe_id: string
+          id?: string
+          le?: string
+          motif: string
+          par?: string | null
+          retire_le?: string | null
+        }
+        Update: {
+          date_debut?: string
+          date_fin?: string
+          employe_id?: string
+          id?: string
+          le?: string
+          motif?: string
+          par?: string | null
+          retire_le?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_ecartes_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rh_journal: {
+        Row: {
+          action: string
+          contrat_id: string | null
+          detail: NonNullable<Json>
+          employe_id: string | null
+          id: number
+          le: string
+          par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          contrat_id?: string | null
+          detail?: NonNullable<Json>
+          employe_id?: string | null
+          id?: never
+          le?: string
+          par?: string | null
+        }
+        Update: {
+          action?: string
+          contrat_id?: string | null
+          detail?: NonNullable<Json>
+          employe_id?: string | null
+          id?: never
+          le?: string
+          par?: string | null
+        }
+        Relationships: []
+      }
+      rh_modeles: {
+        Row: {
+          active_le: string | null
+          active_par: string | null
+          corps: string
+          cree_le: string
+          cree_par: string | null
+          genre: string
+          id: string
+          nom: string
+          note: string | null
+          statut: string
+        }
+        ComputedFields: never
+        Insert: {
+          active_le?: string | null
+          active_par?: string | null
+          corps: string
+          cree_le?: string
+          cree_par?: string | null
+          genre?: string
+          id?: string
+          nom: string
+          note?: string | null
+          statut?: string
+        }
+        Update: {
+          active_le?: string | null
+          active_par?: string | null
+          corps?: string
+          cree_le?: string
+          cree_par?: string | null
+          genre?: string
+          id?: string
+          nom?: string
+          note?: string | null
+          statut?: string
+        }
+        Relationships: []
+      }
+      rh_options: {
+        Row: {
+          cle: string
+          maj_le: string
+          maj_par: string | null
+          valeur: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          cle: string
+          maj_le?: string
+          maj_par?: string | null
+          valeur: NonNullable<Json>
+        }
+        Update: {
+          cle?: string
+          maj_le?: string
+          maj_par?: string | null
+          valeur?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      rh_paie: {
+        Row: {
+          employe_id: string
+          etape: string
+          le: string
+          mois: string
+          par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          employe_id: string
+          etape: string
+          le?: string
+          mois: string
+          par?: string | null
+        }
+        Update: {
+          employe_id?: string
+          etape?: string
+          le?: string
+          mois?: string
+          par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_paie_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rh_pieces: {
+        Row: {
+          employe_id: string
+          expire_le: string | null
+          maj_le: string
+          maj_par: string | null
+          piece: string
+          recu_le: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          employe_id: string
+          expire_le?: string | null
+          maj_le?: string
+          maj_par?: string | null
+          piece: string
+          recu_le?: string | null
+        }
+        Update: {
+          employe_id?: string
+          expire_le?: string | null
+          maj_le?: string
+          maj_par?: string | null
+          piece?: string
+          recu_le?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rh_pieces_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       role_capabilities: {
         Row: {
           capability: string
@@ -11776,6 +12291,24 @@ export type Database = {
       compute_affaire_typologie: { Args: { num: string }; Returns: string }
       consume_mcp_rate_limit: {
         Args: { _arguments?: Json; _tool?: string }
+        Returns: Json
+      }
+      contrat_public_lire: {
+        Args: { _jeton: string; _naissance?: string }
+        Returns: Json
+      }
+      contrat_public_refuser: {
+        Args: { _jeton: string; _mot: string; _naissance: string }
+        Returns: Json
+      }
+      contrat_public_signer: {
+        Args: {
+          _empreinte: string
+          _jeton: string
+          _lu: boolean
+          _naissance: string
+          _signature: string
+        }
         Returns: Json
       }
       create_contrat_intermittent:
@@ -14444,6 +14977,218 @@ export type Database = {
         }[]
       }
       restore_inbox_item: { Args: { p_item_key: string }; Returns: undefined }
+      rh_accueil: { Args: Record<PropertyKey, never>; Returns: Json }
+      rh_compte: { Args: Record<PropertyKey, never>; Returns: number }
+      rh_contrat_ajuster: {
+        Args: { _ajouter: string[]; _au: string; _du: string; _id: string }
+        Returns: Json
+      }
+      rh_contrat_annuler: {
+        Args: { _id: string; _motif: string }
+        Returns: Json
+      }
+      rh_contrat_avenant: {
+        Args: { _ajouter: string[]; _au: string; _du: string; _id: string }
+        Returns: Json
+      }
+      rh_contrat_lire: { Args: { _id: string }; Returns: Json }
+      rh_contrat_modifier: {
+        Args: { _champs: Json; _id: string }
+        Returns: Json
+      }
+      rh_contrat_note_signe: {
+        Args: { _fichier?: string; _id: string; _le: string }
+        Returns: Json
+      }
+      rh_contrat_rouvrir: { Args: { _id: string }; Returns: Json }
+      rh_contrats_envoyer: {
+        Args: { _ids: string[]; _mode: string }
+        Returns: Json
+      }
+      rh_contrats_figer: { Args: { _ids: string[] }; Returns: Json }
+      rh_contrats_lire: { Args: { _au: string; _du: string }; Returns: Json }
+      rh_contrats_preparer: { Args: { _lignes: Json }; Returns: Json }
+      rh_contrats_signer_employeur: {
+        Args: { _ids: string[]; _signature: string }
+        Returns: Json
+      }
+      rh_demande_chercher: { Args: { _recherche: string }; Returns: Json }
+      rh_demande_refuser: {
+        Args: { _id: string; _reponse: string }
+        Returns: undefined
+      }
+      rh_demander: { Args: { _lignes: Json }; Returns: Json }
+      rh_demandes_lire: { Args: { _du?: string }; Returns: Json }
+      rh_dpae_noter: {
+        Args: { _ids: string[]; _le: string; _ref?: string }
+        Returns: Json
+      }
+      rh_ecarter: {
+        Args: { _au: string; _du: string; _employe: string; _motif: string }
+        Returns: undefined
+      }
+      rh_fiche_completer: {
+        Args: { _champs: Json; _employe: string }
+        Returns: Json
+      }
+      rh_heures_chantiers: { Args: { _mois: string }; Returns: Json }
+      rh_int_adresse: {
+        Args: {
+          _e: Omit<
+            Database["public"]["Tables"]["employes"]["Row"],
+            Database["public"]["Tables"]["employes"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      rh_int_apres_signature: { Args: { _id: string }; Returns: undefined }
+      rh_int_chantiers: { Args: { _ids: string[] }; Returns: Json }
+      rh_int_chevauche: {
+        Args: { _au: string; _du: string; _employe: string; _sauf: string[] }
+        Returns: undefined
+      }
+      rh_int_contrat: {
+        Args: {
+          _c: Omit<
+            Database["public"]["Tables"]["rh_contrats"]["Row"],
+            Database["public"]["Tables"]["rh_contrats"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      rh_int_couverture: {
+        Args: { _employe: string; _jour: string }
+        Returns: string
+      }
+      rh_int_dates: { Args: { _d: string }; Returns: string }
+      rh_int_ecart: { Args: { _a: string; _b: string }; Returns: number }
+      rh_int_ferie: { Args: { _d: string }; Returns: boolean }
+      rh_int_garde: { Args: Record<PropertyKey, never>; Returns: undefined }
+      rh_int_journees: {
+        Args: { _au: string; _du: string }
+        Returns: {
+          affaire_id: string
+          employe_id: string
+          faites: number
+          jour: string
+          prevues: number
+          validees: number
+        }[]
+      }
+      rh_int_jours_an: {
+        Args: { _an: number; _employe: string }
+        Returns: number
+      }
+      rh_int_lien: {
+        Args: { _jeton: string; _naissance: string }
+        Returns: Record<string, unknown>
+      }
+      rh_int_manques: {
+        Args: {
+          _e: Omit<
+            Database["public"]["Tables"]["employes"]["Row"],
+            Database["public"]["Tables"]["employes"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      rh_int_nombre: { Args: { _n: number }; Returns: string }
+      rh_int_noter: {
+        Args: {
+          _action: string
+          _contrat: string
+          _detail?: Json
+          _employe: string
+        }
+        Returns: undefined
+      }
+      rh_int_numero: { Args: { _d: string }; Returns: string }
+      rh_int_option: { Args: { _cle: string }; Returns: Json }
+      rh_int_ouvres_apres: { Args: { _d: string; _n: number }; Returns: string }
+      rh_int_personne: {
+        Args: {
+          _e: Omit<
+            Database["public"]["Tables"]["employes"]["Row"],
+            Database["public"]["Tables"]["employes"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      rh_int_peut_demander: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      rh_int_propositions: { Args: { _au: string; _du: string }; Returns: Json }
+      rh_int_remplir: {
+        Args: { _id: string }
+        Returns: Record<string, unknown>
+      }
+      rh_int_sans_contrat: {
+        Args: { _au: string; _du: string }
+        Returns: {
+          affaire_id: string
+          dpae: boolean
+          employe_id: string
+          etat: string
+          faites: number
+          jour: string
+          prevues: number
+          statut: string
+        }[]
+      }
+      rh_int_signataire: { Args: Record<PropertyKey, never>; Returns: boolean }
+      rh_int_statut: {
+        Args: {
+          _c: Omit<
+            Database["public"]["Tables"]["rh_contrats"]["Row"],
+            Database["public"]["Tables"]["rh_contrats"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      rh_int_statut_personne: {
+        Args: {
+          _e: Omit<
+            Database["public"]["Tables"]["employes"]["Row"],
+            Database["public"]["Tables"]["employes"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      rh_int_valeurs: { Args: { _id: string }; Returns: Json }
+      rh_modele_activer: { Args: { _id: string }; Returns: undefined }
+      rh_modele_enregistrer: {
+        Args: { _corps: string; _genre: string; _id: string; _nom: string }
+        Returns: string
+      }
+      rh_module_version: { Args: Record<PropertyKey, never>; Returns: number }
+      rh_option_definir: {
+        Args: { _cle: string; _valeur: Json }
+        Returns: undefined
+      }
+      rh_paie_lire: { Args: { _mois: string }; Returns: Json }
+      rh_paie_noter: {
+        Args: {
+          _employes: string[]
+          _etape: string
+          _fait: boolean
+          _mois: string
+        }
+        Returns: Json
+      }
+      rh_personnes: { Args: { _toutes?: boolean }; Returns: Json }
+      rh_piece_noter: {
+        Args: {
+          _employe: string
+          _expire: string
+          _piece: string
+          _recu: string
+        }
+        Returns: undefined
+      }
+      rh_reglages: { Args: Record<PropertyKey, never>; Returns: Json }
+      rh_reprise: { Args: { _essai?: boolean; _lignes: Json }; Returns: Json }
+      rh_sans_contrat: { Args: { _au: string; _du: string }; Returns: Json }
       run_staffing_divergence_audit: {
         Args: Record<PropertyKey, never>
         Returns: {

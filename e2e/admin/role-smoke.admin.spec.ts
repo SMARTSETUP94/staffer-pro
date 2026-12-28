@@ -33,7 +33,8 @@ const ADMIN_ALLOWED_ROUTES = [
   // RH & Conformité
   "/employes",
   "/interimaires",
-  "/rh/contrats",
+  "/rh",
+  "/contrats-demandes",
   "/mes-contrats",
   "/absences",
   "/flotte",

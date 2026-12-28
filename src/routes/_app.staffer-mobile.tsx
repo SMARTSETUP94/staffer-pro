@@ -2,8 +2,7 @@
  * Tour 2 — /staffer-mobile : module staffing simplifié mobile-first.
  * Recherche personne + chantier, dates, slot 4h/8h, conflit dispo, contrat auto si éligible.
  */
-import { createFileRoute } from "@tanstack/react-router";
-import { requireCapability } from "@/lib/capability-guard";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, AlertTriangle, CheckCircle2, FileSignature } from "lucide-react";
@@ -21,7 +20,10 @@ import { normalizeForMatch as normalize } from "@/lib/string-normalize";
 import { generateContratV1 } from "@/lib/contrats-signature";
 
 export const Route = createFileRoute("/_app/staffer-mobile")({
-  beforeLoad: () => requireCapability("mobile.staffer_rapide"),
+  // Lot 2.19 : écran retiré (les contrats se préparent dans « RH »). La fonction et le composant restent.
+  beforeLoad: () => {
+    throw redirect({ to: "/planning", replace: true });
+  },
   component: () => (
       <StafferMobile />
   ),

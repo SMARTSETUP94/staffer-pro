@@ -1,14 +1,19 @@
 /**
- * Lot 7.0d — Capabilities RH — CHEF.
+ * Lot 2.19 — RH — CHEF.
  *
- * Chef N'A PAS `rh.hub.view` → /rh/contrats doit être bloqué.
- * `requireCapability` court-circuite la route via redirect(/) avant le loader.
+ * Chef N'A PAS `section.contrats_rh` → /rh et /rh/contrats bloqués ; il demande un contrat
+ * depuis /contrats-demandes.
  */
-import { test } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { assertForbiddenRoutes } from "../helpers/role-smoke";
 
-test.describe("Lot 7.0d — Capabilities RH (CHEF interdit)", () => {
-  test("chef est bloqué sur /rh/contrats (cap rh.hub.view manquante)", async ({ page }) => {
-    await assertForbiddenRoutes(page, ["/rh/contrats"] as const);
+test.describe("RH (CHEF interdit)", () => {
+  test("chef est bloqué sur /rh et /rh/contrats", async ({ page }) => {
+    await assertForbiddenRoutes(page, ["/rh", "/rh/contrats"] as const);
+  });
+
+  test("chef peut demander un contrat", async ({ page }) => {
+    await page.goto("/contrats-demandes");
+    await expect(page.getByRole("heading", { name: "Demander un contrat" })).toBeVisible();
   });
 });

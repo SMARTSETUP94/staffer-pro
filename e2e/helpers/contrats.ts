@@ -5,7 +5,7 @@
  *  - signCanvas : trace une signature simulée (drag souris) sur un <canvas>.
  *  - waitForPdfGenerated : attend qu'un upload Storage `contrats-intermittents`
  *    soit visible côté UI (badge "PDF généré" OU lien iframe preview).
- *  - findContratRow : retrouve une ligne contrat (table /rh/contrats ou
+ *  - findContratRow : retrouve une ligne contrat (ancienne table des contrats ou
  *    liste mobile /mobile/contrats) par texte employé/affaire avec retry.
  *  - mockResendIfNeeded : intercepte le call edge-fn `notify-contrat-email`
  *    quand RESEND_API_KEY n'est pas dispo en CI et capture les payloads.

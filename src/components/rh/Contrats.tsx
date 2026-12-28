@@ -102,7 +102,7 @@ function Ligne({ p, coche, onCoche, fiche, onFiche, onOuvrir }: { p: Proposition
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {p.urgence === "retard" && <Pastille ton="alerte">Déjà commencé</Pastille>}{p.urgence === "urgent" && <Pastille ton="orange">Commence {jourCourt(p.du)}</Pastille>}
-          {p.personne.manques.length > 0 && <Button variant="outline" className="h-11 border-amber-500 text-amber-900" onClick={() => onFiche(!fiche)}>Il manque : {p.personne.manques.join(", ")}</Button>}
+          {p.personne.manques.length > 0 && <Button variant="outline" className="h-auto min-h-11 whitespace-normal py-2 text-left border-amber-500 text-amber-900" onClick={() => onFiche(!fiche)}>Il manque : {p.personne.manques.join(", ")}</Button>}
           {p.genre === "creer" && <Button variant="ghost" className="h-11" onClick={() => setEcarter(!ecarter)}>Pas de contrat</Button>}
           {(p.genre === "allonger" || p.genre === "raccourcir" || (p.genre === "chantier" && p.contrat_statut === "brouillon")) && <Button className="h-11" disabled={action.isPending} onClick={() => action.mutate({ faire: () => rpcRh("rh_contrat_ajuster", { _id: p.contrat_id, _du: p.genre === "chantier" ? p.contrat_du : p.du, _au: p.genre === "chantier" ? p.contrat_au : p.au, _ajouter: p.chantiers.map((c) => c.id) }), ok: "Contrat ajusté au planning." })}>Ajuster le contrat</Button>}
           {p.genre === "chantier" && signe && <Button className="h-11" disabled={action.isPending} onClick={() => action.mutate({ faire: () => rpcRh("rh_contrat_avenant", { _id: p.contrat_id, _du: null, _au: null, _ajouter: p.chantiers.map((c) => c.id) }), ok: "Avenant préparé." })}>Faire un avenant</Button>}

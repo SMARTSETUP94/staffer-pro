@@ -1,11 +1,8 @@
 # Roadmap
 
-## RH : contrats, signatures, paie (lot 2.19) — base et écrans à terminer
-- [x] Envois 1, 2, 3 et 5 déposés, empreintes égales. Essais sur base d'essai écrits (src/lib/__tests__/rh-sql.test.ts).
-- [ ] Base NON appliquée : rh-5.sql bloquerait la lecture et le dépôt de tous les fichiers. Faire approuver docs/propositions/rh-5-corrige.sql, puis appliquer.
-- [x] Reçus : 4a, 4b, 6a, 6b (empreintes égales). Bouche-trous remplacés, écrans RH de nouveau dans le typage, routes /rh, /contrats-demandes et /contrat déposées.
-- [ ] Envoi 7 (mise en place) : base, redirections, menu et pastille, palette, essais, captures d'écran. Ne pas publier avant : les pages RH appellent des fonctions pas encore en base.
-- [ ] À l'application : puce AGENTS.md (fonctions rh_* seulement) et exception contrat_public_* dans drizzle/AGENTS.md.
+## RH : contrats, signatures, paie (lot 2.19)
+- [x] Base : migration 0203 (rh-1 à rh-4) appliquée et relue. Écrans, menu, redirections, essais, documentation.
+- [ ] Partie 5 (rangement « rh/ ») non appliquée : rh-5.sql bloquerait tous les fichiers. Faire approuver docs/propositions/rh-5-corrige.sql, puis l'appliquer. D'ici là, seuls les administrateurs déposent un contrat signé ailleurs.
 - [ ] À publier par Gabin.
 - [ ] Modèle 2027 et avenant à valider par la RH ou un conseil avant activation.
 - [ ] Signature par lien fermée tant que Gabin ne l'ouvre pas.

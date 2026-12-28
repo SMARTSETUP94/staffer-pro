@@ -14,7 +14,7 @@ test("Logistique voit Flotte/Planning véhicules/Transport, pas Devis/RH/Admin",
   // Anti-fuite
   await expect(page.getByRole("link", { name: /^Devis$/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Hub RH/i })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /Contrats CDDU/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^RH/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Feature flags/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Utilisateurs/i })).toHaveCount(0);
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  BriefcaseBusiness,
   Building2,
   Users,
   Calendar,
@@ -105,6 +106,9 @@ export function CommandPalette() {
       moduleHeures
         ? { label: "Heures de l'équipe", to: "/heures-equipe", icon: ClipboardCheck }
         : { label: "Validation des heures", to: "/validation-heures", icon: ClipboardCheck },
+      ...(effectiveRole === "admin" || effectiveRole === "rh"
+        ? [{ label: "RH, contrats et paie", to: "/rh", icon: BriefcaseBusiness }]
+        : []),
       { label: "Véhicules", to: "/flotte", icon: Truck },
       { label: "Demandes transport", to: "/export/demandes-devis", icon: FileQuestion },
       { label: "Import employés", to: "/employes/import", icon: FileUp },
