@@ -77,6 +77,8 @@ export const listeNoms = les;
 const nbPieces = (n: number) => pluriel(n, "pièce");
 /** Les métiers regardés : les miens, ou tous. */
 export const metiersVus = (moi: Moi, choix: number | "tous" | null) => (choix === "tous" ? METIERS.map((m) => m.id) : typeof choix === "number" ? [choix] : moi.metiers.length ? moi.metiers : METIERS.map((m) => m.id));
+/** Les espaces devant : ; ? ! et dans « » ne passent jamais seules à la ligne. */
+export const insec = (s: string) => s.replace(/ ([:;?!»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");
 /** Un point à la fin, sauf si la personne a déjà mis le sien. */
 export const point = (s: string) => (/[.!?…]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
 export const resteDe = (c: Chantier, metiers: readonly number[]) => c.metiers.filter((m) => metiers.includes(m.metier_id)).reduce((s, m) => s + (m.pieces ?? 0) - (m.finies ?? 0), 0);

@@ -7,7 +7,7 @@ import { Etats, NavigationJour } from "@/components/heures-equipe/commun";
 import { Carte, copier } from "@/components/rh/commun";
 import { ajouterJours } from "@/lib/dispos";
 import { dateCourte, jourLong, pluriel } from "@/lib/heures-equipe";
-import { aRegler, arriveChezMoi, departTexte, heureLue, metiersVus, pointDuMatin, quand, titreChantier, toutFini, urgence, versMetier, type ARegler, type Journee } from "@/lib/mon-atelier";
+import { aRegler, arriveChezMoi, departTexte, heureLue, insec, metiersVus, pointDuMatin, quand, titreChantier, toutFini, urgence, versMetier, type ARegler, type Journee } from "@/lib/mon-atelier";
 import { Barre, Feuille, trier, TONS_URGENCE, useAtelier, useGestes } from "./commun";
 import { FeuilleControle } from "./Controle";
 import { Equipe, FeuilleRemplacer } from "./Equipe";
@@ -35,7 +35,7 @@ export function Aujourdhui({ jour, choix, aller, onJour }: { jour: string | null
         <div className="space-y-4">
           <Carte titre={items.length ? `À régler (${items.length})` : "À régler"}>
             {!items.length && <p className="rounded-lg bg-emerald-500/10 p-3 text-[15px]">Rien ne bloque et rien ne presse.</p>}
-            <ul className="space-y-2">{vus.map((x) => <li key={x.cle} className={`flex items-center gap-3 rounded-lg border border-l-4 border-border p-3 ${TONS_URGENCE[x.ton]}`}><span className="min-w-0 flex-1"><strong className="block text-[15px] leading-snug">{x.phrase}</strong>{x.detail && <span className="block text-sm text-muted-foreground">{x.detail}</span>}</span>
+            <ul className="space-y-2">{vus.map((x) => <li key={x.cle} className={`flex items-center gap-3 rounded-lg border border-l-4 border-border p-3 ${TONS_URGENCE[x.ton]}`}><span className="min-w-0 flex-1"><strong className="block text-[15px] leading-snug">{insec(x.phrase)}</strong>{x.detail && <span className="block text-sm text-muted-foreground">{insec(x.detail)}</span>}</span>
               {x.faire.type === "heures" ? <Button asChild variant="outline" className="h-11"><Link to="/heures-equipe">Valider</Link></Button> : <Button variant="outline" className="h-11" disabled={g.isPending} aria-label={`${VERBES[x.faire.type]} : ${x.phrase}`} onClick={() => agir(x)}>{VERBES[x.faire.type]}</Button>}</li>)}</ul>
             {items.length > 6 && <Button variant="ghost" className="h-11 w-full" onClick={() => setTout(!tout)}>{tout ? "Réduire" : items.length === 7 ? "Voir l'autre" : `Voir les ${items.length - 6} autres`}</Button>}
           </Carte>

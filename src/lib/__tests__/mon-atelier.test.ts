@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aRegler, arriveChezMoi, chargeParSemaine, commeHier, departTexte, heureLue, joursOuvres, manqueSemaine, metiersVus, parUrgence, pointDuMatin, pointsManquants, titreChantier, urgence, verdict, type Bloquee, type Chantier, type EtatMetier, type Journee, type Machine, type Matiere, type Personne, type Semaine } from "@/lib/mon-atelier";
+import { aRegler, arriveChezMoi, chargeParSemaine, commeHier, departTexte, heureLue, insec, joursOuvres, manqueSemaine, metiersVus, parUrgence, pointDuMatin, pointsManquants, titreChantier, urgence, verdict, type Bloquee, type Chantier, type EtatMetier, type Journee, type Machine, type Matiere, type Personne, type Semaine } from "@/lib/mon-atelier";
 
 const met = (metier_id: number, pieces: number | null, finies: number | null, plus: Partial<EtatMetier> = {}): EtatMetier => ({ metier_id, pieces, finies, pretes: 0, arrivee: null, heures: 40, reste: pieces === finies && pieces !== null ? 0 : 40, source: pieces === null ? "devis" : "pieces", debut: null, fin: null, ...plus });
 const ch = (numero: string, ouvres: number | null, depart: string | null, metiers: EtatMetier[], plus: Partial<Chantier> = {}): Chantier => ({ id: `id-${numero}`, numero, nom: `${numero}_KIOSQUE_ROND`, depart, quoi: null, heure: null, ouvres, signe_le: null, chef_projet: null, charge_affaires: null, dessinateur: null, lance_le: "2027-03-01", zone: null, note: null, date_demandee_le: null, priorite: false, source: "pieces", metiers, bloquees: 0, manques: 0, equipe: 0, controle: null, revue: null, ...plus });
@@ -29,6 +29,7 @@ describe("l'urgence", () => {
   it("choisit les métiers", () => { const moi = jour().moi; expect(metiersVus(moi, null)).toEqual([1]); expect(metiersVus(moi, 3)).toEqual([3]); expect(metiersVus(moi, "tous")).toHaveLength(6); expect(metiersVus({ ...moi, metiers: [] }, null)).toHaveLength(6); });
 });
 describe("à régler", () => {
+  it("ne laisse pas la ponctuation seule à la ligne", () => expect(insec("7018 : « Poteau » ?")).toBe("7018\u00a0: «\u00a0Poteau\u00a0»\u00a0?"));
   it("met devant ce qui part et n'est pas fini", () => {
     const r = aRegler(jour({ chantiers: [ch("7018", 6, "2027-03-16", [met(1, 31, 0)]), ch("7043", 2, "2027-03-10", [met(1, 5, 2), met(3, 8, 0)])], machines: [machine({ metier_id: 1, etat: "arret", etat_note: "Broche" })] }), [1]);
     expect(r.map((x) => x.cle)).toEqual(["de-id-7043", "mc-e1"]); expect(r[0]!.phrase).toBe("7043 KIOSQUE ROND part mercredi 10/03 : reste 3 pièces"); expect(r[1]!.detail).toBe("Broche, pas de date de retour");
