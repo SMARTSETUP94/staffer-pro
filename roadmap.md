@@ -3,8 +3,9 @@
 ## RH : contrats, signatures, paie (lot 2.19) — base et écrans à terminer
 - [x] Envois 1, 2, 3 et 5 déposés, empreintes égales. Essais sur base d'essai écrits (src/lib/__tests__/rh-sql.test.ts).
 - [ ] Base NON appliquée : rh-5.sql bloquerait la lecture et le dépôt de tous les fichiers. Faire approuver docs/propositions/rh-5-corrige.sql, puis appliquer.
-- [ ] Recevoir les envois 4 et 6 (écrans et aides manquants, rh.test.ts), puis routes, menu, /contrat, captures d'écran.
-- [ ] Dès l'envoi 4 : retirer la ligne `exclude` provisoire de tsconfig.json et relancer le typage.
+- [x] Reçus : 4b, 6a, 6b (empreintes égales). Routes /rh, /contrats-demandes et /contrat déposées.
+- [ ] Recevoir les vrais fichiers qui remplacent les bouche-trous de src/components/rh : vues.ts, commun.tsx, Fiche.tsx, NouveauContrat.tsx, SaisieContrat.tsx, Signature.tsx, TexteContrat.tsx. Ne pas publier avant (la page /rh est vide).
+- [ ] Dès leur arrivée : retirer la ligne `exclude` provisoire de tsconfig.json, relancer le typage, puis menu et captures d'écran.
 - [ ] À l'application : puce AGENTS.md (fonctions rh_* seulement) et exception contrat_public_* dans drizzle/AGENTS.md.
 - [ ] À publier par Gabin.
 - [ ] Modèle 2027 et avenant à valider par la RH ou un conseil avant activation.

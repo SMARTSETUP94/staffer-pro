@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as ApercuEcranCadreRouteImport } from './routes/apercu-ecran-cadre'
 import { Route as AtelierEcranRouteImport } from './routes/atelier-ecran'
+import { Route as ContratRouteImport } from './routes/contrat'
 import { Route as DemandeLogistiqueRouteImport } from './routes/demande-logistique'
 import { Route as DisposRouteImport } from './routes/dispos'
 import { Route as LoginRouteImport } from './routes/login'
@@ -31,6 +32,7 @@ import { Route as AppCandidaturesRouteImport } from './routes/_app.candidatures'
 import { Route as AppChargeRouteImport } from './routes/_app.charge'
 import { Route as AppChargeAtelierRouteImport } from './routes/_app.charge-atelier'
 import { Route as AppClientsRouteImport } from './routes/_app.clients'
+import { Route as AppContratsDemandesRouteImport } from './routes/_app.contrats-demandes'
 import { Route as AppDemandesClientsRouteImport } from './routes/_app.demandes-clients'
 import { Route as AppDemandesLogistiqueRouteImport } from './routes/_app.demandes-logistique'
 import { Route as AppDocumentsAffairesRouteImport } from './routes/_app.documents-affaires'
@@ -181,6 +183,11 @@ const AtelierEcranRoute = AtelierEcranRouteImport.update({
   path: '/atelier-ecran',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContratRoute = ContratRouteImport.update({
+  id: '/contrat',
+  path: '/contrat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DemandeLogistiqueRoute = DemandeLogistiqueRouteImport.update({
   id: '/demande-logistique',
   path: '/demande-logistique',
@@ -275,6 +282,11 @@ const AppChargeAtelierRoute = AppChargeAtelierRouteImport.update({
 const AppClientsRoute = AppClientsRouteImport.update({
   id: '/clients',
   path: '/clients',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppContratsDemandesRoute = AppContratsDemandesRouteImport.update({
+  id: '/contrats-demandes',
+  path: '/contrats-demandes',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDemandesClientsRoute = AppDemandesClientsRouteImport.update({
@@ -1004,6 +1016,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/apercu-ecran-cadre': typeof ApercuEcranCadreRoute
   '/atelier-ecran': typeof AtelierEcranRoute
+  '/contrat': typeof ContratRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
   '/login': typeof LoginRoute
@@ -1022,6 +1035,7 @@ export interface FileRoutesByFullPath {
   '/charge': typeof AppChargeRoute
   '/charge-atelier': typeof AppChargeAtelierRoute
   '/clients': typeof AppClientsRouteWithChildren
+  '/contrats-demandes': typeof AppContratsDemandesRoute
   '/demandes-clients': typeof AppDemandesClientsRoute
   '/demandes-logistique': typeof AppDemandesLogistiqueRoute
   '/documents-affaires': typeof AppDocumentsAffairesRoute
@@ -1161,6 +1175,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/apercu-ecran-cadre': typeof ApercuEcranCadreRoute
   '/atelier-ecran': typeof AtelierEcranRoute
+  '/contrat': typeof ContratRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
   '/login': typeof LoginRoute
@@ -1179,6 +1194,7 @@ export interface FileRoutesByTo {
   '/charge': typeof AppChargeRoute
   '/charge-atelier': typeof AppChargeAtelierRoute
   '/clients': typeof AppClientsRouteWithChildren
+  '/contrats-demandes': typeof AppContratsDemandesRoute
   '/demandes-clients': typeof AppDemandesClientsRoute
   '/demandes-logistique': typeof AppDemandesLogistiqueRoute
   '/documents-affaires': typeof AppDocumentsAffairesRoute
@@ -1318,6 +1334,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/apercu-ecran-cadre': typeof ApercuEcranCadreRoute
   '/atelier-ecran': typeof AtelierEcranRoute
+  '/contrat': typeof ContratRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
   '/login': typeof LoginRoute
@@ -1336,6 +1353,7 @@ export interface FileRoutesById {
   '/_app/charge': typeof AppChargeRoute
   '/_app/charge-atelier': typeof AppChargeAtelierRoute
   '/_app/clients': typeof AppClientsRouteWithChildren
+  '/_app/contrats-demandes': typeof AppContratsDemandesRoute
   '/_app/demandes-clients': typeof AppDemandesClientsRoute
   '/_app/demandes-logistique': typeof AppDemandesLogistiqueRoute
   '/_app/documents-affaires': typeof AppDocumentsAffairesRoute
@@ -1479,6 +1497,7 @@ export interface FileRouteTypes {
     | '/'
     | '/apercu-ecran-cadre'
     | '/atelier-ecran'
+    | '/contrat'
     | '/demande-logistique'
     | '/dispos'
     | '/login'
@@ -1497,6 +1516,7 @@ export interface FileRouteTypes {
     | '/charge'
     | '/charge-atelier'
     | '/clients'
+    | '/contrats-demandes'
     | '/demandes-clients'
     | '/demandes-logistique'
     | '/documents-affaires'
@@ -1636,6 +1656,7 @@ export interface FileRouteTypes {
   to:
     | '/apercu-ecran-cadre'
     | '/atelier-ecran'
+    | '/contrat'
     | '/demande-logistique'
     | '/dispos'
     | '/login'
@@ -1654,6 +1675,7 @@ export interface FileRouteTypes {
     | '/charge'
     | '/charge-atelier'
     | '/clients'
+    | '/contrats-demandes'
     | '/demandes-clients'
     | '/demandes-logistique'
     | '/documents-affaires'
@@ -1792,6 +1814,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/apercu-ecran-cadre'
     | '/atelier-ecran'
+    | '/contrat'
     | '/demande-logistique'
     | '/dispos'
     | '/login'
@@ -1810,6 +1833,7 @@ export interface FileRouteTypes {
     | '/_app/charge'
     | '/_app/charge-atelier'
     | '/_app/clients'
+    | '/_app/contrats-demandes'
     | '/_app/demandes-clients'
     | '/_app/demandes-logistique'
     | '/_app/documents-affaires'
@@ -1952,6 +1976,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   ApercuEcranCadreRoute: typeof ApercuEcranCadreRoute
   AtelierEcranRoute: typeof AtelierEcranRoute
+  ContratRoute: typeof ContratRoute
   DemandeLogistiqueRoute: typeof DemandeLogistiqueRoute
   DisposRoute: typeof DisposRoute
   LoginRoute: typeof LoginRoute
@@ -1993,6 +2018,13 @@ declare module '@tanstack/react-router' {
       path: '/atelier-ecran'
       fullPath: '/atelier-ecran'
       preLoaderRoute: typeof AtelierEcranRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contrat': {
+      id: '/contrat'
+      path: '/contrat'
+      fullPath: '/contrat'
+      preLoaderRoute: typeof ContratRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/demande-logistique': {
@@ -2126,6 +2158,13 @@ declare module '@tanstack/react-router' {
       path: '/clients'
       fullPath: '/clients'
       preLoaderRoute: typeof AppClientsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/contrats-demandes': {
+      id: '/_app/contrats-demandes'
+      path: '/contrats-demandes'
+      fullPath: '/contrats-demandes'
+      preLoaderRoute: typeof AppContratsDemandesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/demandes-clients': {
@@ -3207,6 +3246,7 @@ interface AppRouteChildren {
   AppChargeRoute: typeof AppChargeRoute
   AppChargeAtelierRoute: typeof AppChargeAtelierRoute
   AppClientsRoute: typeof AppClientsRouteWithChildren
+  AppContratsDemandesRoute: typeof AppContratsDemandesRoute
   AppDemandesClientsRoute: typeof AppDemandesClientsRoute
   AppDemandesLogistiqueRoute: typeof AppDemandesLogistiqueRoute
   AppDocumentsAffairesRoute: typeof AppDocumentsAffairesRoute
@@ -3318,6 +3358,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppChargeRoute: AppChargeRoute,
   AppChargeAtelierRoute: AppChargeAtelierRoute,
   AppClientsRoute: AppClientsRouteWithChildren,
+  AppContratsDemandesRoute: AppContratsDemandesRoute,
   AppDemandesClientsRoute: AppDemandesClientsRoute,
   AppDemandesLogistiqueRoute: AppDemandesLogistiqueRoute,
   AppDocumentsAffairesRoute: AppDocumentsAffairesRoute,
@@ -3426,6 +3467,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   ApercuEcranCadreRoute: ApercuEcranCadreRoute,
   AtelierEcranRoute: AtelierEcranRoute,
+  ContratRoute: ContratRoute,
   DemandeLogistiqueRoute: DemandeLogistiqueRoute,
   DisposRoute: DisposRoute,
   LoginRoute: LoginRoute,
