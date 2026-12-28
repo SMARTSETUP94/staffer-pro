@@ -54,7 +54,7 @@
 
 - Read subdirectory AGENTS.md before edits. Pipeline/UI/MCP share devis_retenu_pipeline: latest eligible revision with previous-positive fallback; quotes of signed sites never enter pipeline totals. pipeline_indicateurs preserves RLS and dated probabilities; UI only sums its rows.
 - Pipeline opportunity filters are applied through the pure passeFiltres helper (src/lib/pipeline-filtres.ts) and edited in a single Filtres sheet; preferences persist per user in localStorage so tiles, column totals and cards stay filtered consistently.
-- /dispos and team hours call only dispos_public_* / heures_* functions (tables RLS-only); useModuleHeures() keeps hours closed until heures_module_version() ≥ 2.
+- /dispos and team hours call only dispos_public_* / heures_* functions (tables RLS-only); useModuleHeures() gates on heures_module_version() ≥ 2.
 - Logistics date changes move linked non-imported assignments transactionally through a table trigger; invalid shortened periods fail atomically, covering UI and RPC paths without copying historical rows.
 - Weekly planning imports use reviewed document extraction and a transactional, chantier-locked RPC over existing logistics stages and assignments; provenance stays on assignments so renamed files cannot create duplicate interventions or overwrite human corrections.
 - Weekly planning filters/Excel rows are pure helpers over the authorized reader; exports lazy-load and build the Blob before the click (mobile activation).

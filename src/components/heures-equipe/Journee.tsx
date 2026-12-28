@@ -11,6 +11,7 @@ import {
   codeAvecHoraires,
   decaler,
   duree,
+  empreinteJour,
   etatRecu,
   gestesDuJour,
   heureTexte,
@@ -106,8 +107,17 @@ export function Journee({ date, onDate }: { date: string; onDate: (d: string) =>
         onAvant={() => onDate(ajouterJours(date, -1))}
         onApres={() => onDate(ajouterJours(date, 1))}
       />
-      <Etats chargement={q.isLoading} erreur={q.error}>
-        {q.data && <Feuille key={`${date}-${q.dataUpdatedAt}`} data={q.data} />}
+      {/* Une relecture ratée garde la feuille, et donc les saisies, à l'écran. */}
+      {q.data && q.error && (
+        <p
+          role="alert"
+          className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm"
+        >
+          La relecture a échoué. Vos saisies sont gardées. {q.error.message}
+        </p>
+      )}
+      <Etats chargement={q.isLoading} erreur={q.data ? null : q.error}>
+        {q.data && <Feuille key={empreinteJour(q.data)} data={q.data} />}
       </Etats>
     </div>
   );
@@ -121,6 +131,15 @@ function Feuille({ data }: { data: JourEquipe }) {
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [veille, setVeille] = useState(false);
   const gestes = useGestes();
+  const enregistrer = () =>
+    gestes.mutate(aEnregistrer, {
+      // Après un enregistrement réussi, la base fait foi.
+      onSuccess: () => {
+        setSaisies({});
+        setAjoutees([]);
+        setOuverte(null);
+      },
+    });
 
   const lignes = useMemo(
     () => [...data.lignes.map((l) => ({ ...l, cle: cleLigne(l) })), ...ajoutees],
@@ -588,7 +607,7 @@ function Feuille({ data }: { data: JourEquipe }) {
               <Button
                 className="h-11 px-5"
                 disabled={!aEnregistrer.length || motifManque || gestes.isPending}
-                onClick={() => gestes.mutate(aEnregistrer)}
+                onClick={enregistrer}
               >
                 {motBouton}
               </Button>
@@ -617,7 +636,7 @@ function Feuille({ data }: { data: JourEquipe }) {
           <Button
             className="h-12 w-full text-base"
             disabled={!aEnregistrer.length || motifManque || gestes.isPending}
-            onClick={() => gestes.mutate(aEnregistrer)}
+            onClick={enregistrer}
           >
             {motBouton}
           </Button>

@@ -532,7 +532,7 @@ export function MesHeures({
                 className={
                   avecPiedFixe
                     ? "fixed inset-x-0 bottom-0 z-10 border-t border-su-filet bg-su-carte px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3"
-                    : "sticky bottom-0 bg-su-carte py-3"
+                    : "sticky bottom-0 bg-background py-3"
                 }
               >
                 <div className="mx-auto max-w-[560px]">

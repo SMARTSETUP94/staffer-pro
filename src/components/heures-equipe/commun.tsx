@@ -35,6 +35,9 @@ export const useLectureHeures = <T,>(
     enabled: actif,
     staleTime: 15_000,
     retry: false,
+    // Une relecture au retour du réseau ou de l'onglet ne doit pas effacer une saisie en cours.
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   });
 
 export function useRafraichirHeures() {

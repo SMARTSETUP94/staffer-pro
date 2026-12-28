@@ -471,6 +471,14 @@ export type LigneFeuille = LigneJourEquipe & { cle: string; ajoutee?: boolean };
 export const cleLigne = (
   l: Pick<LigneJourEquipe, "employe_id" | "id" | "affaire" | "code" | "lieu">,
 ) => l.id ?? `${l.employe_id}|${l.affaire?.id ?? l.code}|${l.lieu ?? ""}`;
+/** Ce que la base dit d'une journée : la feuille ne repart de zéro que si cela change. */
+export const empreinteJour = (j: { jour: string; lignes: readonly LigneJourEquipe[] }) =>
+  `${j.jour}\n${j.lignes
+    .map((l) =>
+      [cleLigne(l), l.statut, l.debut, l.fin, l.pause, l.repas_non_fourni, l.droit].join("|"),
+    )
+    .sort()
+    .join("\n")}`;
 export function saisieInitiale(l: LigneFeuille): Saisie {
   const sans = l.code ? !codeAvecHoraires(l.code) : false;
   return {

@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { requireCapability } from "@/lib/capability-guard";
 import { SiModuleFerme } from "@/components/heures/SiModuleFerme";
+import { useModuleHeures } from "@/hooks/use-module-heures";
 import { useEffect, useMemo, useState } from "react";
 import { addDays, format, startOfWeek } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -47,8 +48,44 @@ import { UserCog } from "lucide-react";
 export const Route = createFileRoute("/_app/validation-heures")({
   beforeLoad: () => requireCapability("action.validate_hours"),
   head: () => ({ meta: [{ title: "Valider les heures de l'équipe — Planning chantiers" }] }),
-  component: () => <SiModuleFerme><ValidationHeuresPage /></SiModuleFerme>,
+  validateSearch: (s: Record<string, unknown>): { onglet?: "echanges" } =>
+    s["onglet"] === "echanges" ? { onglet: "echanges" } : {},
+  component: Page,
 });
+
+/** Module ouvert : seul l'onglet des échanges reste ici, le reste est dans « Heures de l'équipe ». */
+function Page() {
+  const { onglet } = Route.useSearch();
+  const { ouvert, chargement } = useModuleHeures();
+  if (onglet === "echanges" && chargement)
+    return (
+      <div className="flex justify-center py-20">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" aria-label="Chargement" />
+      </div>
+    );
+  if (onglet === "echanges" && ouvert) return <EchangesSeuls />;
+  return (
+    <SiModuleFerme>
+      <ValidationHeuresPage ongletInitial={onglet === "echanges" ? "swaps" : "heures"} />
+    </SiModuleFerme>
+  );
+}
+
+function EchangesSeuls() {
+  return (
+    <div className="space-y-4 p-4 sm:p-6">
+      <Link
+        to="/heures-equipe"
+        search={{ vue: "prochaine" }}
+        className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+      >
+        Retour aux heures de l'équipe
+      </Link>
+      <h1 className="text-2xl font-bold">Échanges à valider</h1>
+      <SwapsValidationTab />
+    </div>
+  );
+}
 
 interface SaisieRow {
   id: string;
@@ -71,7 +108,7 @@ interface SaisieRow {
 
 type StatutFilter = "soumis" | "valide" | "rejete" | "all";
 
-function ValidationHeuresPage() {
+function ValidationHeuresPage({ ongletInitial }: { ongletInitial: "heures" | "swaps" }) {
   const { ids: mesAffairesIds, isLoading: mesAffairesLoading } = useMesAffairesChefIds();
   const [onlyMine, setOnlyMine] = useState(false);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date(), { weekStartsOn: 1 }));
@@ -284,7 +321,7 @@ function ValidationHeuresPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="heures" className="space-y-4">
+      <Tabs defaultValue={ongletInitial} className="space-y-4">
         <TabsList>
           <TabsTrigger value="heures" className="gap-1.5">
             <ClipboardCheck className="h-3.5 w-3.5" /> Heures à valider

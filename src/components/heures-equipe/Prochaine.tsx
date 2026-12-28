@@ -1,6 +1,9 @@
 /** La semaine prochaine : où il manque du monde, qui est libre, les dispos de chacun. */
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -59,6 +62,38 @@ const TYPE: Record<string, string> = {
 };
 const titreBesoin = (b: Besoin) => `${TYPE[b.type] ?? b.type} ${b.affaire.numero} ${b.affaire.nom}`;
 
+/**
+ * Les échanges se traitent sur leur écran d'origine. Qui peut les traiter, c'est la base qui le dit ;
+ * sans rien à valider, rien ne s'affiche.
+ */
+function EchangesAValider() {
+  const q = useQuery({
+    queryKey: ["heures-equipe", "echanges"],
+    queryFn: async () => {
+      const droit = await rpcHeures<boolean>("is_chef_or_admin");
+      if (!droit) return 0;
+      const { count, error } = await supabase
+        .from("swap_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("statut", "acceptee_collegue");
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    },
+    retry: false,
+    staleTime: 0,
+  });
+  if (!q.data) return null;
+  return (
+    <Link
+      to="/validation-heures"
+      search={{ onglet: "echanges" }}
+      className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+    >
+      {pluriel(q.data, "échange")} à valider
+    </Link>
+  );
+}
+
 export function Prochaine({ lundi, onDate }: { lundi: string; onDate: (d: string) => void }) {
   const q = useLectureHeures<Donnees>(["prochaine", lundi], "heures_equipe_prochaine", {
     _lundi: lundi,
@@ -102,6 +137,7 @@ export function Prochaine({ lundi, onDate }: { lundi: string; onDate: (d: string
 
   return (
     <div className="space-y-4">
+      <EchangesAValider />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <NavigationJour
           libelle={`${duAu(lundi)} ${ajouterJours(lundi, 6).slice(0, 4)}`}
@@ -167,7 +203,7 @@ export function Prochaine({ lundi, onDate }: { lundi: string; onDate: (d: string
                 {jourLong(besoin.jour)}
                 {besoin.debut ? `, de ${heureTexte(besoin.debut)} à ${heureTexte(besoin.fin)}` : ""}
                 {besoin.nb_personnes != null
-                  ? `, ${pluriel(besoin.nb_personnes, "personne")} demandées`
+                  ? `, ${pluriel(besoin.nb_personnes, "personne")} demandée${besoin.nb_personnes > 1 ? "s" : ""}`
                   : ""}
               </p>
               <p className="mt-1">
