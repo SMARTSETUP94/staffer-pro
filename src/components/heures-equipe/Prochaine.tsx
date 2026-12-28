@@ -104,7 +104,7 @@ export function Prochaine({ lundi, onDate }: { lundi: string; onDate: (d: string
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <NavigationJour
-          libelle={`${duAu(lundi)} ${lundi.slice(0, 4)}`}
+          libelle={`${duAu(lundi)} ${ajouterJours(lundi, 6).slice(0, 4)}`}
           precedent="Semaine précédente"
           suivant="Semaine suivante"
           onAvant={() => onDate(ajouterJours(lundi, -7))}
@@ -130,7 +130,7 @@ export function Prochaine({ lundi, onDate }: { lundi: string; onDate: (d: string
             Aucune étape où il manque du monde cette semaine.
           </p>
         ) : (
-          <div className="flex gap-3 overflow-x-auto pb-1 md:flex-wrap">
+          <div className="flex flex-wrap gap-3">
             {besoins.map((b) => {
               const on = besoin && cle(b) === cle(besoin);
               return (
@@ -139,7 +139,7 @@ export function Prochaine({ lundi, onDate }: { lundi: string; onDate: (d: string
                   type="button"
                   aria-pressed={on}
                   onClick={() => setChoix(cle(b))}
-                  className={`flex w-60 flex-none flex-col items-start gap-0.5 rounded-xl border bg-card p-3 text-left ${on ? "border-primary ring-2 ring-primary/30" : "border-border"}`}
+                  className={`flex w-full flex-col items-start md:w-60 md:flex-none gap-0.5 rounded-xl border bg-card p-3 text-left ${on ? "border-primary ring-2 ring-primary/30" : "border-border"}`}
                 >
                   <strong className="text-[15px]">{jourLong(b.jour)}</strong>
                   <span className="line-clamp-2">{titreBesoin(b)}</span>

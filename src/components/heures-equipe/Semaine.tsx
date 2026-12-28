@@ -119,7 +119,7 @@ export function Semaine({ lundi, onDate }: { lundi: string; onDate: (d: string) 
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <NavigationJour
-          libelle={`${duAu(lundi)} ${lundi.slice(0, 4)}`}
+          libelle={`${duAu(lundi)} ${ajouterJours(lundi, 6).slice(0, 4)}`}
           precedent="Semaine précédente"
           suivant="Semaine suivante"
           onAvant={() => onDate(ajouterJours(lundi, -7))}

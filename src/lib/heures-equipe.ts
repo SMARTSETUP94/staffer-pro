@@ -538,6 +538,8 @@ export function resumeJour(lignes: readonly LigneFeuille[], saisies: Record<stri
     recu = new Set<string>();
   let total = 0;
   for (const l of lignes) {
+    // Les lignes d'un autre chef ne sont pas dans « mes » totaux.
+    if (l.droit !== "valider") continue;
     const s = saisies[l.cle] ?? saisieInitiale(l);
     tous.add(l.employe_id);
     if (l.id) recu.add(l.employe_id);

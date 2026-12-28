@@ -12,6 +12,7 @@ import {
   alertesSemaine,
   cleLigne,
   saisieInitiale,
+  resumeJour,
   repasPossible,
   totauxBrouillon,
   type Besoin,
@@ -208,6 +209,9 @@ describe("Feuille du jour", () => {
       }),
     ).toEqual([]);
     expect(gestesDuJour("2027-01-05", [{ ...recue, droit: "voir" }], {})).toEqual([]);
+    expect(
+      resumeJour([recue, rien, { ...recue, cle: "autre", employe_id: "e3", droit: "voir" }], {}),
+    ).toEqual({ personnes: 1, total: 8, sans: 1 });
   });
 });
 

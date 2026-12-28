@@ -47,7 +47,7 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
   const q = useLectureHeures<MoisHeures>(["mois", mois], "heures_mois_lire", { _mois: mois });
   const rafraichir = useRafraichirHeures();
   const [occupe, setOccupe] = useState(false);
-  const libelle = `${nomMois(mois)} ${mois.slice(0, 4)}`;
+  const libelle = `${nomMois(mois).replace(/^./, (c) => c.toUpperCase())} ${mois.slice(0, 4)}`;
 
   const agir = async (f: () => Promise<unknown>, ok: string) => {
     setOccupe(true);

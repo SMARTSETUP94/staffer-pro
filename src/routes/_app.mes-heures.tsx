@@ -5,6 +5,7 @@ import { Clock, Loader2 } from "lucide-react";
 import { WeekPicker } from "@/components/planning/WeekPicker";
 import { MesHeuresGrid } from "@/components/heures/MesHeuresGrid";
 import { MesHeures } from "@/components/heures/MesHeures";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { adaptateurCompte } from "@/components/heures/adaptateurs-heures";
 import { lireModuleHeures, useModuleHeures } from "@/hooks/use-module-heures";
 import { useResolvedEmploye } from "@/hooks/use-resolved-employe";
@@ -46,14 +47,15 @@ function MesHeuresDuModule() {
   const { user } = useAuth();
   const { isEmployePreview } = usePreview();
   const adaptateur = useMemo(() => adaptateurCompte(user?.id ?? ""), [user?.id]);
+  const mobile = useIsMobile();
   return (
-    <div className="mx-auto max-w-[560px] p-4 sm:p-6">
+    <div className="mx-auto max-w-[560px] p-4 max-md:pb-28 sm:p-6">
       {isEmployePreview ? (
         <p className="rounded-xl border border-border bg-card p-4 text-sm">
           L'aperçu « employé » ne montre pas les heures d'une autre personne.
         </p>
       ) : (
-        user && <MesHeures adaptateur={adaptateur} avecPiedFixe={false} />
+        user && <MesHeures adaptateur={adaptateur} avecPiedFixe={mobile} />
       )}
     </div>
   );

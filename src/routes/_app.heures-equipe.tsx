@@ -86,7 +86,7 @@ function Contenu() {
             : "Heures de l'équipe"
         }
       />
-      <nav aria-label="Vue" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+      <nav aria-label="Vue" className="flex flex-wrap gap-2">
         {vues.map((v) => (
           <Button
             key={v}
