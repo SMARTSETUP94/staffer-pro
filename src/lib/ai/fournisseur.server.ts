@@ -7,7 +7,7 @@
  */
 export type UsageIA =
   | "tri_mails" | "extraction_logistique" | "jalonnement" | "documents_fournisseurs" | "images_devis"
-  | "notes_frais" | "enrichissement_client" | "mail_client" | "planning_import" | "assistant_etapes" | "tour_atelier" | "banc_essai";
+  | "notes_frais" | "enrichissement_client" | "mail_client" | "planning_import" | "assistant_etapes" | "tour_atelier" | "compta_phrase" | "banc_essai";
 
 export const MODELE_SONNET = "anthropic/claude-sonnet-5";
 export const MODELE_HAIKU = "anthropic/claude-haiku-5-5";
@@ -28,6 +28,7 @@ export const MODELES_PAR_USAGE: Record<UsageIA, string> = {
   planning_import: MODELE_HAIKU,
   assistant_etapes: MODELE_HAIKU,
   tour_atelier: MODELE_HAIKU,
+  compta_phrase: MODELE_HAIKU,
   documents_fournisseurs: MODELE_SONNET,
   images_devis: MODELE_HAIKU,
   notes_frais: MODELE_SONNET,
