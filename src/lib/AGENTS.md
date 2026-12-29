@@ -8,3 +8,4 @@
 
 
 - Mon atelier (/mon-atelier, src/lib/mon-atelier*.ts, src/components/mon-atelier): screens call only atelier_* database functions (tables are closed, migration 0205) and every write goes through atelier_enregistrer; the AI only prepares gestures, replayed with _essai until a person confirms, so rights and rules live in the database.
+- Comptabilité (src/lib/compta*.ts, src/components/compta): screens call only compta_* database functions (tables are closed, migration 0209), every write goes through compta_enregistrer and Pennylane only ever receives drafts, so money rules and rights stay in the database.

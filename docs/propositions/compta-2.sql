@@ -157,7 +157,7 @@ BEGIN
 END $$;
 -- Le dossier d'un chantier : tout ce qui s'est vendu, acheté, dépensé, avec les papiers.
 CREATE FUNCTION public.compta_chantier_lire(_affaire uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' SET jit TO 'off' AS $$
-DECLARE a public.affaires; g boolean := public.compta_int_gere(); v boolean := public.compta_int_gere() OR public.voit_montants_clients(); w boolean := public.compta_int_voit(_affaire);
+DECLARE a public.affaires; g boolean := public.compta_int_gere(); v boolean := public.compta_int_voit(_affaire) AND (public.compta_int_gere() OR public.voit_montants_clients()); w boolean := public.compta_int_voit(_affaire);
 BEGIN
   PERFORM public.compta_int_garde(); SELECT * INTO a FROM public.affaires x WHERE x.id = _affaire; IF a.id IS NULL THEN RAISE EXCEPTION 'Chantier introuvable'; END IF;
   RETURN jsonb_build_object('moi', public.compta_int_moi() || jsonb_build_object('couts', w, 'deposer', w OR public.user_can_write_affaire(_affaire, 'section.affaires')), 'aujourdhui', public.heures_int_aujourdhui(), 'affaire', public.compta_int_affaire(a.id) || jsonb_build_object('client', (SELECT coalesce(c.nom, a.client) FROM (SELECT 1) z LEFT JOIN public.clients c ON c.id = a.client_id), 'statut', a.statut, 'phase', a.phase, 'montage', a.date_montage, 'chef_projet', public.heures_int_nom(a.chef_projet_id), 'charge_affaires', public.heures_int_nom(a.charge_affaires_id), 'dessinateur', public.heures_int_nom(a.dessinateur_id)),

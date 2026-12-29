@@ -3271,6 +3271,1005 @@ export type Database = {
           },
         ]
       }
+      compta_accords: {
+        Row: {
+          demande_a: string[]
+          demande_le: string
+          demande_par: string
+          id: string
+          mot: string | null
+          motif: string | null
+          piece_id: string
+          repondu_le: string | null
+          repondu_par: string | null
+          reponse: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          demande_a: string[]
+          demande_le?: string
+          demande_par: string
+          id?: string
+          mot?: string | null
+          motif?: string | null
+          piece_id: string
+          repondu_le?: string | null
+          repondu_par?: string | null
+          reponse?: string | null
+        }
+        Update: {
+          demande_a?: string[]
+          demande_le?: string
+          demande_par?: string
+          id?: string
+          mot?: string | null
+          motif?: string | null
+          piece_id?: string
+          repondu_le?: string | null
+          repondu_par?: string | null
+          reponse?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_accords_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "compta_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compta_ecartes: {
+        Row: {
+          affaire_id: string | null
+          cle: string
+          le: string
+          motif: string
+          par: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id?: string | null
+          cle: string
+          le?: string
+          motif: string
+          par: string
+        }
+        Update: {
+          affaire_id?: string | null
+          cle?: string
+          le?: string
+          motif?: string
+          par?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_ecartes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_ecartes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "compta_ecartes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compta_factures: {
+        Row: {
+          affaire_id: string
+          annulee_le: string | null
+          annulee_motif: string | null
+          annulee_par: string | null
+          attention: string | null
+          avoir_de: string | null
+          bdc: string | null
+          bon_commande_id: string | null
+          client: NonNullable<Json>
+          client_id: string | null
+          conditions: string | null
+          cree_le: string
+          cree_par: string
+          demande_id: string | null
+          devis_id: string | null
+          echeance: string
+          envoyee_le: string | null
+          ht: number
+          id: string
+          le: string
+          lignes: NonNullable<Json>
+          maj_le: string
+          mentions: string | null
+          motif_tva: string | null
+          nature: string
+          note: string | null
+          numero: string | null
+          objet: string
+          origine: string
+          pennylane_detail: string | null
+          pennylane_etat: string | null
+          pennylane_id: string | null
+          pennylane_le: string | null
+          pennylane_lien: string | null
+          periode: string | null
+          pourcentage: number | null
+          statut: string
+          stockage_id: string | null
+          ttc: number
+          tva: number
+          tva_pct: number
+          validee_le: string | null
+          validee_par: string | null
+          compta_int_etat: string | null
+          compta_int_facture: Json | null
+          compta_int_rappel: number | null
+          compta_int_suivre_demande: string | null
+          compta_int_verifs: Json | null
+        }
+        ComputedFields:
+          | "compta_int_etat"
+          | "compta_int_facture"
+          | "compta_int_rappel"
+          | "compta_int_suivre_demande"
+          | "compta_int_verifs"
+        Insert: {
+          affaire_id: string
+          annulee_le?: string | null
+          annulee_motif?: string | null
+          annulee_par?: string | null
+          attention?: string | null
+          avoir_de?: string | null
+          bdc?: string | null
+          bon_commande_id?: string | null
+          client: NonNullable<Json>
+          client_id?: string | null
+          conditions?: string | null
+          cree_le?: string
+          cree_par: string
+          demande_id?: string | null
+          devis_id?: string | null
+          echeance: string
+          envoyee_le?: string | null
+          ht: number
+          id?: string
+          le: string
+          lignes: NonNullable<Json>
+          maj_le?: string
+          mentions?: string | null
+          motif_tva?: string | null
+          nature: string
+          note?: string | null
+          numero?: string | null
+          objet: string
+          origine?: string
+          pennylane_detail?: string | null
+          pennylane_etat?: string | null
+          pennylane_id?: string | null
+          pennylane_le?: string | null
+          pennylane_lien?: string | null
+          periode?: string | null
+          pourcentage?: number | null
+          statut?: string
+          stockage_id?: string | null
+          ttc: number
+          tva: number
+          tva_pct: number
+          validee_le?: string | null
+          validee_par?: string | null
+        }
+        Update: {
+          affaire_id?: string
+          annulee_le?: string | null
+          annulee_motif?: string | null
+          annulee_par?: string | null
+          attention?: string | null
+          avoir_de?: string | null
+          bdc?: string | null
+          bon_commande_id?: string | null
+          client?: NonNullable<Json>
+          client_id?: string | null
+          conditions?: string | null
+          cree_le?: string
+          cree_par?: string
+          demande_id?: string | null
+          devis_id?: string | null
+          echeance?: string
+          envoyee_le?: string | null
+          ht?: number
+          id?: string
+          le?: string
+          lignes?: NonNullable<Json>
+          maj_le?: string
+          mentions?: string | null
+          motif_tva?: string | null
+          nature?: string
+          note?: string | null
+          numero?: string | null
+          objet?: string
+          origine?: string
+          pennylane_detail?: string | null
+          pennylane_etat?: string | null
+          pennylane_id?: string | null
+          pennylane_le?: string | null
+          pennylane_lien?: string | null
+          periode?: string | null
+          pourcentage?: number | null
+          statut?: string
+          stockage_id?: string | null
+          ttc?: number
+          tva?: number
+          tva_pct?: number
+          validee_le?: string | null
+          validee_par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_factures_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_factures_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "compta_factures_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_factures_avoir_de_fkey"
+            columns: ["avoir_de"]
+            isOneToOne: false
+            referencedRelation: "compta_factures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_factures_bon_commande_id_fkey"
+            columns: ["bon_commande_id"]
+            isOneToOne: false
+            referencedRelation: "affaire_bons_commande"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_factures_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_factures_demande_id_fkey"
+            columns: ["demande_id"]
+            isOneToOne: false
+            referencedRelation: "facturation_demandes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_factures_devis_id_fkey"
+            columns: ["devis_id"]
+            isOneToOne: false
+            referencedRelation: "devis"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_factures_devis_id_fkey"
+            columns: ["devis_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["devis_id"]
+          },
+          {
+            foreignKeyName: "compta_factures_stockage_id_fkey"
+            columns: ["stockage_id"]
+            isOneToOne: false
+            referencedRelation: "stockage_periodes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compta_fournisseurs: {
+        Row: {
+          actif: boolean
+          categorie: string | null
+          cle: string
+          compte: string | null
+          compte_charge: string | null
+          cree_le: string
+          cree_par: string | null
+          delai_jours: number | null
+          email: string | null
+          fin_de_mois: boolean
+          id: string
+          maj_le: string
+          mode: string | null
+          nom: string
+          note: string | null
+          pennylane_id: string | null
+          siren: string | null
+          sous_traitant: boolean
+          telephone: string | null
+          tva: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actif?: boolean
+          categorie?: string | null
+          cle: string
+          compte?: string | null
+          compte_charge?: string | null
+          cree_le?: string
+          cree_par?: string | null
+          delai_jours?: number | null
+          email?: string | null
+          fin_de_mois?: boolean
+          id?: string
+          maj_le?: string
+          mode?: string | null
+          nom: string
+          note?: string | null
+          pennylane_id?: string | null
+          siren?: string | null
+          sous_traitant?: boolean
+          telephone?: string | null
+          tva?: string | null
+        }
+        Update: {
+          actif?: boolean
+          categorie?: string | null
+          cle?: string
+          compte?: string | null
+          compte_charge?: string | null
+          cree_le?: string
+          cree_par?: string | null
+          delai_jours?: number | null
+          email?: string | null
+          fin_de_mois?: boolean
+          id?: string
+          maj_le?: string
+          mode?: string | null
+          nom?: string
+          note?: string | null
+          pennylane_id?: string | null
+          siren?: string | null
+          sous_traitant?: boolean
+          telephone?: string | null
+          tva?: string | null
+        }
+        Relationships: []
+      }
+      compta_frais: {
+        Row: {
+          affaire_id: string | null
+          etat: string | null
+          le: string
+          lot_id: string | null
+          note_id: string
+          par: string | null
+          question: string | null
+          rembourse_le: string | null
+          reponse: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id?: string | null
+          etat?: string | null
+          le?: string
+          lot_id?: string | null
+          note_id: string
+          par?: string | null
+          question?: string | null
+          rembourse_le?: string | null
+          reponse?: string | null
+        }
+        Update: {
+          affaire_id?: string | null
+          etat?: string | null
+          le?: string
+          lot_id?: string | null
+          note_id?: string
+          par?: string | null
+          question?: string | null
+          rembourse_le?: string | null
+          reponse?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_frais_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_frais_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "compta_frais_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_frais_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "compta_lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_frais_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: true
+            referencedRelation: "notes_de_frais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compta_journal: {
+        Row: {
+          affaire_id: string | null
+          detail: NonNullable<Json>
+          facture_id: string | null
+          geste: string
+          id: number
+          le: string
+          par: string | null
+          phrase: string | null
+          piece_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id?: string | null
+          detail?: NonNullable<Json>
+          facture_id?: string | null
+          geste: string
+          id?: never
+          le?: string
+          par?: string | null
+          phrase?: string | null
+          piece_id?: string | null
+        }
+        Update: {
+          affaire_id?: string | null
+          detail?: NonNullable<Json>
+          facture_id?: string | null
+          geste?: string
+          id?: never
+          le?: string
+          par?: string | null
+          phrase?: string | null
+          piece_id?: string | null
+        }
+        Relationships: []
+      }
+      compta_lots: {
+        Row: {
+          cree_le: string
+          cree_par: string
+          id: string
+          note: string | null
+          paye_le: string | null
+          paye_par: string | null
+          prevu_le: string
+          statut: string
+          valide_le: string | null
+          valide_par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cree_le?: string
+          cree_par: string
+          id?: string
+          note?: string | null
+          paye_le?: string | null
+          paye_par?: string | null
+          prevu_le: string
+          statut?: string
+          valide_le?: string | null
+          valide_par?: string | null
+        }
+        Update: {
+          cree_le?: string
+          cree_par?: string
+          id?: string
+          note?: string | null
+          paye_le?: string | null
+          paye_par?: string | null
+          prevu_le?: string
+          statut?: string
+          valide_le?: string | null
+          valide_par?: string | null
+        }
+        Relationships: []
+      }
+      compta_manques: {
+        Row: {
+          achat_le: string | null
+          affaire_id: string | null
+          clos_le: string | null
+          cree_le: string
+          cree_par: string
+          demande_a: string
+          fournisseur: string | null
+          id: string
+          montant: number | null
+          piece_id: string | null
+          rappel_le: string | null
+          reponse: string | null
+          statut: string
+          texte: string
+          compta_int_manque: Json | null
+        }
+        ComputedFields: "compta_int_manque"
+        Insert: {
+          achat_le?: string | null
+          affaire_id?: string | null
+          clos_le?: string | null
+          cree_le?: string
+          cree_par: string
+          demande_a: string
+          fournisseur?: string | null
+          id?: string
+          montant?: number | null
+          piece_id?: string | null
+          rappel_le?: string | null
+          reponse?: string | null
+          statut?: string
+          texte: string
+        }
+        Update: {
+          achat_le?: string | null
+          affaire_id?: string | null
+          clos_le?: string | null
+          cree_le?: string
+          cree_par?: string
+          demande_a?: string
+          fournisseur?: string | null
+          id?: string
+          montant?: number | null
+          piece_id?: string | null
+          rappel_le?: string | null
+          reponse?: string | null
+          statut?: string
+          texte?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_manques_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_manques_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "compta_manques_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_manques_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "compta_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compta_options: {
+        Row: {
+          cle: string
+          maj_le: string
+          maj_par: string | null
+          valeur: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          cle: string
+          maj_le?: string
+          maj_par?: string | null
+          valeur: NonNullable<Json>
+        }
+        Update: {
+          cle?: string
+          maj_le?: string
+          maj_par?: string | null
+          valeur?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      compta_papiers: {
+        Row: {
+          chemin: string | null
+          cree_le: string
+          cree_par: string
+          emis_le: string | null
+          empreinte: string | null
+          fichier: string | null
+          fin_le: string | null
+          fournisseur_id: string | null
+          genre: string
+          id: string
+          mime: string | null
+          note: string | null
+          retire_le: string | null
+          titre: string
+        }
+        ComputedFields: never
+        Insert: {
+          chemin?: string | null
+          cree_le?: string
+          cree_par: string
+          emis_le?: string | null
+          empreinte?: string | null
+          fichier?: string | null
+          fin_le?: string | null
+          fournisseur_id?: string | null
+          genre: string
+          id?: string
+          mime?: string | null
+          note?: string | null
+          retire_le?: string | null
+          titre: string
+        }
+        Update: {
+          chemin?: string | null
+          cree_le?: string
+          cree_par?: string
+          emis_le?: string | null
+          empreinte?: string | null
+          fichier?: string | null
+          fin_le?: string | null
+          fournisseur_id?: string | null
+          genre?: string
+          id?: string
+          mime?: string | null
+          note?: string | null
+          retire_le?: string | null
+          titre?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_papiers_fournisseur_id_fkey"
+            columns: ["fournisseur_id"]
+            isOneToOne: false
+            referencedRelation: "compta_fournisseurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compta_pieces: {
+        Row: {
+          annule_le: string | null
+          annule_motif: string | null
+          annule_par: string | null
+          bon_le: string | null
+          bon_motif: string | null
+          bon_par: string | null
+          categorie: string | null
+          chemin: string | null
+          cree_le: string
+          cree_par: string
+          document_id: string | null
+          echeance: string | null
+          empreinte: string | null
+          fichier: string | null
+          fournisseur_id: string
+          genre: string
+          hors_chantier: boolean
+          ht: number | null
+          id: string
+          le: string
+          litige: string | null
+          lot_id: string | null
+          maj_le: string
+          mime: string | null
+          note: string | null
+          numero: string | null
+          objet: string | null
+          parent_id: string | null
+          paye_le: string | null
+          paye_mode: string | null
+          paye_ref: string | null
+          promis_le: string | null
+          recu_le: string | null
+          source: string
+          statut: string
+          ttc: number | null
+          tva: number | null
+          compta_int_attendue: boolean | null
+          compta_int_ecart: Json | null
+          compta_int_piece: Json | null
+        }
+        ComputedFields:
+          | "compta_int_attendue"
+          | "compta_int_ecart"
+          | "compta_int_piece"
+        Insert: {
+          annule_le?: string | null
+          annule_motif?: string | null
+          annule_par?: string | null
+          bon_le?: string | null
+          bon_motif?: string | null
+          bon_par?: string | null
+          categorie?: string | null
+          chemin?: string | null
+          cree_le?: string
+          cree_par: string
+          document_id?: string | null
+          echeance?: string | null
+          empreinte?: string | null
+          fichier?: string | null
+          fournisseur_id: string
+          genre: string
+          hors_chantier?: boolean
+          ht?: number | null
+          id?: string
+          le: string
+          litige?: string | null
+          lot_id?: string | null
+          maj_le?: string
+          mime?: string | null
+          note?: string | null
+          numero?: string | null
+          objet?: string | null
+          parent_id?: string | null
+          paye_le?: string | null
+          paye_mode?: string | null
+          paye_ref?: string | null
+          promis_le?: string | null
+          recu_le?: string | null
+          source?: string
+          statut: string
+          ttc?: number | null
+          tva?: number | null
+        }
+        Update: {
+          annule_le?: string | null
+          annule_motif?: string | null
+          annule_par?: string | null
+          bon_le?: string | null
+          bon_motif?: string | null
+          bon_par?: string | null
+          categorie?: string | null
+          chemin?: string | null
+          cree_le?: string
+          cree_par?: string
+          document_id?: string | null
+          echeance?: string | null
+          empreinte?: string | null
+          fichier?: string | null
+          fournisseur_id?: string
+          genre?: string
+          hors_chantier?: boolean
+          ht?: number | null
+          id?: string
+          le?: string
+          litige?: string | null
+          lot_id?: string | null
+          maj_le?: string
+          mime?: string | null
+          note?: string | null
+          numero?: string | null
+          objet?: string | null
+          parent_id?: string | null
+          paye_le?: string | null
+          paye_mode?: string | null
+          paye_ref?: string | null
+          promis_le?: string | null
+          recu_le?: string | null
+          source?: string
+          statut?: string
+          ttc?: number | null
+          tva?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_pieces_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "affaire_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_pieces_fournisseur_id_fkey"
+            columns: ["fournisseur_id"]
+            isOneToOne: false
+            referencedRelation: "compta_fournisseurs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_pieces_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "compta_lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_pieces_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "compta_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compta_reglements: {
+        Row: {
+          annule_le: string | null
+          annule_par: string | null
+          cree_le: string
+          facture_id: string
+          id: string
+          le: string
+          mode: string | null
+          montant: number
+          par: string | null
+          reference: string | null
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          annule_le?: string | null
+          annule_par?: string | null
+          cree_le?: string
+          facture_id: string
+          id?: string
+          le: string
+          mode?: string | null
+          montant: number
+          par?: string | null
+          reference?: string | null
+          source?: string
+        }
+        Update: {
+          annule_le?: string | null
+          annule_par?: string | null
+          cree_le?: string
+          facture_id?: string
+          id?: string
+          le?: string
+          mode?: string | null
+          montant?: number
+          par?: string | null
+          reference?: string | null
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_reglements_facture_id_fkey"
+            columns: ["facture_id"]
+            isOneToOne: false
+            referencedRelation: "compta_factures"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compta_relances: {
+        Row: {
+          cree_le: string
+          facture_id: string
+          id: string
+          le: string
+          moyen: string
+          niveau: number
+          note: string | null
+          par: string
+          promis_le: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cree_le?: string
+          facture_id: string
+          id?: string
+          le: string
+          moyen: string
+          niveau: number
+          note?: string | null
+          par: string
+          promis_le?: string | null
+        }
+        Update: {
+          cree_le?: string
+          facture_id?: string
+          id?: string
+          le?: string
+          moyen?: string
+          niveau?: number
+          note?: string | null
+          par?: string
+          promis_le?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_relances_facture_id_fkey"
+            columns: ["facture_id"]
+            isOneToOne: false
+            referencedRelation: "compta_factures"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      compta_ventilations: {
+        Row: {
+          affaire_id: string
+          ht: number
+          piece_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          ht: number
+          piece_id: string
+        }
+        Update: {
+          affaire_id?: string
+          ht?: number
+          piece_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compta_ventilations_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_ventilations_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "compta_ventilations_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compta_ventilations_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "compta_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contacts_logistiques: {
         Row: {
           actif: boolean
@@ -9557,8 +10556,10 @@ export type Database = {
           user_id: string
           valide_le: string | null
           valide_par: string | null
+          compta_int_etape: string | null
+          compta_int_frais: Json | null
         }
-        ComputedFields: never
+        ComputedFields: "compta_int_etape" | "compta_int_frais"
         Insert: {
           affaire_id?: string | null
           categorie?: string
@@ -13238,6 +14239,321 @@ export type Database = {
         Returns: undefined
       }
       clients_suivi_lire: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_accueil: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_achats_lire: {
+        Args: {
+          _affaire?: string
+          _fournisseur?: string
+          _limit?: number
+          _offset?: number
+          _recherche?: string
+          _vue?: string
+        }
+        Returns: Json
+      }
+      compta_chantier_lire: { Args: { _affaire: string }; Returns: Json }
+      compta_chantiers_lire: {
+        Args: { _recherche?: string; _tous?: boolean }
+        Returns: Json
+      }
+      compta_compte: { Args: Record<PropertyKey, never>; Returns: number }
+      compta_devis_detail: { Args: { _devis: string }; Returns: Json }
+      compta_devis_lire: {
+        Args: {
+          _limit?: number
+          _offset?: number
+          _recherche?: string
+          _vue?: string
+        }
+        Returns: Json
+      }
+      compta_enregistrer: {
+        Args: { _actions: Json; _essai?: boolean }
+        Returns: Json
+      }
+      compta_facture_lire: { Args: { _id: string }; Returns: Json }
+      compta_facturer_lire: { Args: { _anciens?: boolean }; Returns: Json }
+      compta_factures_lire: {
+        Args: {
+          _limit?: number
+          _offset?: number
+          _recherche?: string
+          _vue?: string
+        }
+        Returns: Json
+      }
+      compta_fichier: { Args: { _genre: string; _id: string }; Returns: Json }
+      compta_fournisseurs_lire: { Args: { _recherche?: string }; Returns: Json }
+      compta_frais_lire: { Args: { _vue?: string }; Returns: Json }
+      compta_int_a_facturer: {
+        Args: { _affaire?: string }
+        Returns: {
+          affaire_id: string
+          ancien: boolean
+          cle: string
+          client_id: string
+          demande_id: string
+          demande_note: string
+          demande_par: string
+          depuis: string
+          devis_id: string
+          ht: number
+          motif: string
+          nature: string
+          periode: string
+          periode_fin: string
+          pourcentage: number
+          stockage_id: string
+        }[]
+      }
+      compta_int_a_moi: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_int_acces: { Args: Record<PropertyKey, never>; Returns: boolean }
+      compta_int_affaire: { Args: { _affaire: string }; Returns: Json }
+      compta_int_appliquer: { Args: { _actions: Json }; Returns: Json }
+      compta_int_attendue: {
+        Args: {
+          _p: Omit<
+            Database["public"]["Tables"]["compta_pieces"]["Row"],
+            Database["public"]["Tables"]["compta_pieces"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      compta_int_chantier: { Args: { _affaire: string }; Returns: string }
+      compta_int_chiffres: { Args: { _affaire: string }; Returns: Json }
+      compta_int_cle: { Args: { _t: string }; Returns: string }
+      compta_int_client: { Args: { _client: string }; Returns: Json }
+      compta_int_comptable: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      compta_int_comptes: { Args: { _roles: string[] }; Returns: string[] }
+      compta_int_deja: {
+        Args: { _devis: string; _sauf?: string }
+        Returns: {
+          acompte: number
+          fabrication: number
+          facture_id: string
+          ht: number
+          le: string
+          nature: string
+          numero: string
+          pourcentage: number
+          prestation: number
+        }[]
+      }
+      compta_int_ecart: {
+        Args: {
+          _p: Omit<
+            Database["public"]["Tables"]["compta_pieces"]["Row"],
+            Database["public"]["Tables"]["compta_pieces"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      compta_int_echeance: {
+        Args: { _conditions: string; _le: string }
+        Returns: string
+      }
+      compta_int_ecriture: { Args: { _essai: boolean }; Returns: undefined }
+      compta_int_etape: {
+        Args: {
+          _n: Omit<
+            Database["public"]["Tables"]["notes_de_frais"]["Row"],
+            Database["public"]["Tables"]["notes_de_frais"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      compta_int_etat: {
+        Args: {
+          _f: Omit<
+            Database["public"]["Tables"]["compta_factures"]["Row"],
+            Database["public"]["Tables"]["compta_factures"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      compta_int_eur: { Args: { _n: number }; Returns: string }
+      compta_int_facture: {
+        Args: {
+          _f: Omit<
+            Database["public"]["Tables"]["compta_factures"]["Row"],
+            Database["public"]["Tables"]["compta_factures"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      compta_int_filtrer: {
+        Args: { _c: Json; _couts: boolean; _ventes: boolean }
+        Returns: Json
+      }
+      compta_int_fournisseur: { Args: { _x: Json }; Returns: string }
+      compta_int_frais: {
+        Args: {
+          _n: Omit<
+            Database["public"]["Tables"]["notes_de_frais"]["Row"],
+            Database["public"]["Tables"]["notes_de_frais"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      compta_int_frais_droit: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      compta_int_garde: { Args: { _gere?: boolean }; Returns: undefined }
+      compta_int_gere: { Args: Record<PropertyKey, never>; Returns: boolean }
+      compta_int_geste_achat: { Args: { x: Json }; Returns: Json }
+      compta_int_geste_vente: { Args: { x: Json }; Returns: Json }
+      compta_int_jour: { Args: { _d: string }; Returns: string }
+      compta_int_lignes: {
+        Args: { _devis: string; _nature: string; _pct: number; _sauf?: string }
+        Returns: Json
+      }
+      compta_int_lignes_sures: { Args: { _lignes: Json }; Returns: Json }
+      compta_int_livre: { Args: { _affaire: string }; Returns: string }
+      compta_int_lots: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_int_manque: {
+        Args: {
+          _m: Omit<
+            Database["public"]["Tables"]["compta_manques"]["Row"],
+            Database["public"]["Tables"]["compta_manques"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      compta_int_mode: { Args: { _m: string }; Returns: string }
+      compta_int_moi: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_int_montant: { Args: { _cle: string; _x: Json }; Returns: number }
+      compta_int_nature: { Args: { _n: string }; Returns: string }
+      compta_int_nature_sure: { Args: { x: Json }; Returns: undefined }
+      compta_int_noter: {
+        Args: {
+          _affaire: string
+          _detail?: Json
+          _facture: string
+          _geste: string
+          _phrase: string
+          _piece: string
+        }
+        Returns: undefined
+      }
+      compta_int_opt: { Args: { _cle: string }; Returns: Json }
+      compta_int_papiers_manquants: {
+        Args: { _fournisseur: string }
+        Returns: Json
+      }
+      compta_int_paye: { Args: { _facture: string }; Returns: number }
+      compta_int_pct: { Args: { _n: number }; Returns: string }
+      compta_int_personne: { Args: { _uid: string }; Returns: Json }
+      compta_int_piece: {
+        Args: {
+          _p: Omit<
+            Database["public"]["Tables"]["compta_pieces"]["Row"],
+            Database["public"]["Tables"]["compta_pieces"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      compta_int_prevenir: {
+        Args: {
+          _lien?: string
+          _message: string
+          _qui: string[]
+          _titre: string
+        }
+        Returns: number
+      }
+      compta_int_projet: { Args: { _affaire: string }; Returns: string[] }
+      compta_int_rappel: {
+        Args: {
+          _f: Omit<
+            Database["public"]["Tables"]["compta_factures"]["Row"],
+            Database["public"]["Tables"]["compta_factures"]["ComputedFields"]
+          >
+        }
+        Returns: number
+      }
+      compta_int_role: { Args: { _roles: string[] }; Returns: boolean }
+      compta_int_signes: {
+        Args: { _affaire?: string }
+        Returns: {
+          affaire_id: string
+          client_id: string
+          devis_id: string
+          fabrication: number
+          genre: string
+          libelle: string
+          livre_le: string
+          motif_tva: string
+          net: number
+          numero: string
+          prestation: number
+          signe_le: string
+          tva_pct: number
+        }[]
+      }
+      compta_int_suivre_demande: {
+        Args: {
+          _f: Omit<
+            Database["public"]["Tables"]["compta_factures"]["Row"],
+            Database["public"]["Tables"]["compta_factures"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      compta_int_taches: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          cle: string
+          exemples: Json
+          montant: number
+          nombre: number
+          presse: boolean
+        }[]
+      }
+      compta_int_total: { Args: { _lignes: Json }; Returns: number }
+      compta_int_ventiler: {
+        Args: { _chantiers: Json; _hors: boolean; _piece: string }
+        Returns: string
+      }
+      compta_int_verifs: {
+        Args: {
+          _f: Omit<
+            Database["public"]["Tables"]["compta_factures"]["Row"],
+            Database["public"]["Tables"]["compta_factures"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      compta_int_voit: { Args: { _affaire: string }; Returns: boolean }
+      compta_int_voit_devis: { Args: { _devis: string }; Returns: boolean }
+      compta_int_voit_piece: { Args: { _piece: string }; Returns: boolean }
+      compta_listes: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_manques_lire: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_mes_questions: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_module_version: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      compta_moi: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_papiers_lire: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_pennylane_a_relire: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      compta_pennylane_rendre: {
+        Args: { _facture: string; _resultat: Json }
+        Returns: Json
+      }
+      compta_pennylane_reserver: { Args: { _facture: string }; Returns: Json }
+      compta_piece_lire: { Args: { _id: string }; Returns: Json }
+      compta_reglages_lire: { Args: Record<PropertyKey, never>; Returns: Json }
+      compta_repondre: {
+        Args: { _note: string; _texte: string }
+        Returns: undefined
+      }
       compute_affaire_typologie: { Args: { num: string }; Returns: string }
       consume_mcp_rate_limit: {
         Args: { _arguments?: Json; _tool?: string }

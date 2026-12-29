@@ -7,8 +7,7 @@ import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 // par-dessus la même préparation que « Mon atelier ». Clients, fournisseurs et personnes inventés.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
-// Pas encore appliquée : les quatre fichiers proposés, mis bout à bout sans rien ajouter.
-const MIGRATION = [1, 2, 3, 4].map((n) => lire(`docs/propositions/compta-${n}.sql`)).join("");
+const MIGRATION = lire("drizzle/migrations/0209_comptabilite.sql");
 const EXISTANT = `SELECT md5(string_agg(md5(pg_get_functiondef(p.oid)), '' order by p.oid::regprocedure::text)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT LIKE 'compta\\_%'`;
@@ -38,7 +37,8 @@ const ADMIN = u(1),
   COUPE = u(6),
   CHEF = u(7),
   CHEF2 = u(8),
-  CHARGE = u(9);
+  CHARGE = u(9),
+  BE = u(10);
 const C1 = u(100),
   C2 = u(101);
 const CL1 = u(200),
@@ -222,6 +222,7 @@ beforeAll(async () => {
     [CHEF, "chef_chantier", "actif"],
     [CHEF2, "chef_chantier", "actif"],
     [CHARGE, "commercial", "actif"],
+    [BE, "bureau_etude", "actif"],
   ];
   // Les droits tels qu'en base ; ceux de la comptable viennent de la migration.
   const droits = [
@@ -235,6 +236,8 @@ beforeAll(async () => {
     ["chef_chantier", "section.affaires", "all"],
     ["chef_chantier", "devis.view", "all"],
     ["rh", "section.affaires", "all"],
+    ["bureau_etude", "section.affaires", "metier"],
+    ["bureau_etude", "devis.view", "all"],
   ];
   await db.exec(`
     INSERT INTO user_roles(user_id,role,status) VALUES ${comptes.map(([i, r, s]) => `('${i}','${r}','${s}')`).join(",")};
@@ -487,15 +490,23 @@ describe("Chef de projet", () => {
     expect(accueil.mes_factures.map((f) => f.numero)).toEqual(["F-1"]);
     expect([accueil.taches, accueil.chiffres]).toEqual([[], null]);
   });
-  // Défaut connu, signalé avant application : le dossier d'un chantier rend les montants vendus à tout chef de chantier.
-  // « it.fails » : l'essai passe tant que le défaut existe ; une fois corrigé, le repasser en « it ».
-  it.fails("le dossier d'un autre chantier ne montre ni devis ni factures", async () => {
+  // Un chantier ne montre ses devis, ses factures, son « vendu » et ses achats qu'à qui y est nommé.
+  it("le dossier d'un autre chantier ne montre ni devis, ni facture, ni vendu, ni achats", async () => {
     await deuxAcomptes();
-    const d = await ok<{ devis: unknown[]; factures: unknown[] }>(
-      CHEF,
-      `SELECT compta_chantier_lire('${C2}') result`,
-    );
-    expect([d.devis, d.factures]).toEqual([[], []]);
+    await creer(COMPTABLE, achat("Bois Fictif", "A-9", 200, C2));
+    type Dossier = { devis: unknown[]; factures: unknown[]; pieces: unknown[]; chiffres: object };
+    const dossier = (qui: string) =>
+      ok<Dossier>(qui, `SELECT compta_chantier_lire('${C2}') result`);
+    // Témoin : la cheffe de projet de ce chantier voit tout cela.
+    const nomme = await dossier(CHEF2);
+    expect([nomme.devis.length, nomme.factures.length, nomme.pieces.length]).toEqual([1, 1, 1]);
+    expect(nomme.chiffres).toMatchObject({ vendu: 5000, achats: 200 });
+    for (const qui of [CHEF, BE]) {
+      const d = await dossier(qui);
+      expect([d.devis, d.factures, d.pieces]).toEqual([[], [], []]);
+      expect(Object.keys(d.chiffres)).not.toContain("vendu");
+      expect(Object.keys(d.chiffres)).not.toContain("achats");
+    }
   });
 });
 

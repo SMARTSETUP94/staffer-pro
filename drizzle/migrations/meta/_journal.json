@@ -1464,6 +1464,13 @@
       "when": 1798532606292,
       "tag": "0208_role_comptable",
       "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1798535182031,
+      "tag": "0209_comptabilite",
+      "breakpoints": true
     }
   ]
 }
