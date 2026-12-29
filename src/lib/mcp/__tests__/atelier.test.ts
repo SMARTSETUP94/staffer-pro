@@ -7,9 +7,9 @@ import { atelierEnregistrerSchema, atelierSchema, atelierWriteEnabled } from "..
 const s = serveur as unknown as { version: string; instructions: string; tools: { name: string; annotations: { readOnlyHint: boolean }; enabled?: (c: unknown) => boolean }[] };
 const ID = "11111111-1111-4111-8111-111111111111", ecrit = z.object(atelierEnregistrerSchema).strict(), lit = z.object(atelierSchema).strict(), gestes = (...actions: unknown[]) => ecrit.safeParse({ mode: "conversation", actions }).success;
 
-describe("Serveur MCP 2.19.0 : atelier", () => {
+describe("Serveur MCP 2.20.0 : atelier", () => {
   it("une lecture, une écriture, la consigne", () => {
-    expect(s.version).toBe("2.19.0"); for (const n of ["atelier", "atelier_enregistrer"]) expect(s.tools.filter((t) => t.name === n)).toHaveLength(1);
+    expect(s.version).toBe("2.20.0"); for (const n of ["atelier", "atelier_enregistrer"]) expect(s.tools.filter((t) => t.name === n)).toHaveLength(1);
     expect(s.tools.find((t) => t.name === "atelier")!.annotations.readOnlyHint).toBe(true); expect(TOOL_CAPS.atelier).toBe("section.affaires");
     expect(s.instructions).toContain("Atelier : atelier_enregistrer, seulement sur demande explicite de la personne dans la conversation, après aperçu et accord, jamais en autonomie.");
   });

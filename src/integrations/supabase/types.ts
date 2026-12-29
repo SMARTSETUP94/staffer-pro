@@ -14267,6 +14267,7 @@ export type Database = {
         }
         Returns: Json
       }
+      compta_empreinte: { Args: { _actions: Json }; Returns: string }
       compta_enregistrer: {
         Args: { _actions: Json; _essai?: boolean }
         Returns: Json
@@ -16745,6 +16746,22 @@ export type Database = {
         Args: { _client_id: string; _verrou?: boolean }
         Returns: Json
       }
+      mcp_compta_confirme: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_compta_lire: {
+        Args: {
+          _id?: string
+          _limit?: number
+          _offset?: number
+          _recherche?: string
+          _sous?: string
+          _vue: string
+        }
+        Returns: Json
+      }
+      mcp_compta_pret: { Args: Record<PropertyKey, never>; Returns: boolean }
       mcp_demandes_empreinte: {
         Args: { _ids: string[]; _verrou?: boolean }
         Returns: string

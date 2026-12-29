@@ -1,3 +1,4 @@
+-- REMPLACÉE par compta-b-a-approuver.sql (même décision pour l'atelier et la comptabilité).
 -- PROPOSITION À APPROUVER PAR GABIN — NON APPLIQUÉE
 -- Lot 2.20 « Mon atelier ». PARTIE B : ce qui change dans l'existant. À appliquer APRÈS les parties 1 à 4.
 --

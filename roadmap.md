@@ -8,9 +8,11 @@
 - [x] Lectures resserrées en **0210** : doublons et pièces liées filtrés par chantier, « L'équipe » dans les frais d'un chantier, compte coupé sans questions ni réponse.
 - [x] « Pièce en face » d'un autre chantier masquée, avec l'écart (**0211**).
 - [x] Envoi 6 bis : montants masqués avant l'IA.
-- [ ] Des sommes passent encore vers l'IA (somme suivie de « j' » ou « m' », collée à des lettres, écriture anglaise, IBAN à tirets) : correction à décider par Gabin avant publication.
+- [ ] Quelques écritures passent encore vers l'IA (« et » entre traits d'union, « milles », nombres collés) : correction à décider par Gabin avant publication.
 - [x] Envoi 10 : écrans branchés (menu, chantier, accueil, notes de frais, recherche, rôle Comptable, invitation) ; vus à 360, 390 et 1 366 px et sur la vraie base en lecture seule.
-- [ ] Envoi 11 : à recevoir. Rien à publier avant.
+- [x] Envoi 6 ter : tout nombre masqué avant l'IA, sauf ce dont le sens est sûr.
+- [x] Envoi 11 : le connecteur Claude lit la comptabilité (version 2.20.0, migration **0212**). Rien de publié.
+- [ ] Partie B à approuver, atelier et comptabilité ensemble (docs/propositions/compta-b-a-approuver.sql) : écriture par Claude, validation des notes de frais par la comptable, journal des appels IA.
 
 ## Mon atelier (lot 2.20) — écrans branchés
 - [x] Base (migration 0205, ajouts seulement), écrans des envois 3 à 6, menu, pastille, palette, essais, documentation ; vus à 360, 390 et 1 366 px et ouverts sur la vraie base en lecture seule.
@@ -19,7 +21,7 @@
 - [ ] À confirmer : un chef qui est aussi chef de projet d'un chantier peut y cocher le métier d'un autre chef.
 - [ ] Essais navigateur du menu adaptés, non lancés (comptes d'essai nécessaires).
 - [x] Connecteur Claude 2.19.0 : lecture de l'atelier (migration 0206, envoi 7). À publier par Gabin.
-- [ ] Partie B à approuver (docs/propositions/atelier-b-a-approuver.sql) : écriture par Claude, journal IA, et le droit du distributeur du connecteur sur `mcp_atelier_confirme` (B5) — plus aucune ligne à ajouter à part.
+- [ ] Partie B à approuver, atelier et comptabilité ensemble (docs/propositions/compta-b-a-approuver.sql, qui remplace atelier-b-a-approuver.sql) : écriture par Claude, journal IA et droit du distributeur du connecteur.
 
 ## RH : contrats, signatures, paie (lot 2.19)
 - [x] Base : migrations 0203 et 0204 (envoi 9) appliquées et relues ; identique aux cinq fichiers rh-1 à rh-5 corrigés (cc7beab7…), vérifié sur banc. Écrans, menu, redirections, documentation.

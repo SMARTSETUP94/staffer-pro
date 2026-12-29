@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.19.0",
+      "version": "2.20.0",
       "title": "Project Shift"
     },
     "tools": [
@@ -7352,6 +7352,992 @@
               },
               "minItems": 1,
               "maxItems": 80
+            },
+            "confirmation_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Omettre pour obtenir l’aperçu ; renvoyer les mêmes arguments avec cet identifiant après accord humain, sous 10 minutes."
+            }
+          },
+          "required": [
+            "mode",
+            "actions"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null,
+        "conditional": true
+      },
+      {
+        "name": "compta",
+        "title": "La comptabilité",
+        "description": "Lire la comptabilité : ce qui attend, les acomptes et les soldes à facturer, les factures aux clients et leurs retards, les devis, commandes et factures des fournisseurs par chantier, les notes de frais, les papiers, l'espace des devis. Les droits sont ceux de Staffing : un chef de projet ne voit que ses chantiers. Aucun salaire, aucune coordonnée bancaire. Tout montant affiché est HT, sauf mention TTC.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "vue": {
+              "type": "string",
+              "enum": [
+                "accueil",
+                "a_facturer",
+                "factures",
+                "facture",
+                "achats",
+                "piece",
+                "frais",
+                "chantiers",
+                "chantier",
+                "devis",
+                "devis_detail",
+                "fournisseurs",
+                "papiers",
+                "listes",
+                "compte"
+              ],
+              "description": "accueil : ce qui attend, chiffres, huit semaines ; a_facturer : acomptes et soldes à préparer ; factures ; facture (id) ; achats ; piece (id) ; frais ; chantiers : vendu, facturé, achats, reste avant heures ; chantier (id) ; devis ; devis_detail (id) ; fournisseurs ; papiers ; listes : chantiers, fournisseurs, personnes ; compte : ce qui presse."
+            },
+            "sous": {
+              "type": "string",
+              "enum": [
+                "valider",
+                "emettre",
+                "suivre",
+                "retard",
+                "payees",
+                "toutes",
+                "controler",
+                "accords",
+                "litiges",
+                "payer",
+                "commandes",
+                "questions",
+                "rembourser",
+                "finies",
+                "signes",
+                "envoyes",
+                "cours",
+                "perdus",
+                "tous",
+                "anciens"
+              ],
+              "description": "factures : valider, emettre, suivre, retard, payees, toutes ; achats : controler, accords, litiges, payer, commandes, payees, toutes ; frais : controler, questions, valider, rembourser, finies ; devis : signes, envoyes, cours, perdus, tous ; a_facturer : anciens ; chantiers : tous."
+            },
+            "recherche": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5000
+            }
+          },
+          "required": [
+            "vue"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "compta_enregistrer",
+        "title": "Préparer un geste de comptabilité",
+        "description": "De 1 à 60 gestes de comptabilité, tout ou rien : préparer, corriger ou valider une facture, noter un règlement ou une relance, enregistrer une pièce de fournisseur, la relier à sa commande, demander ou donner un bon à payer, la bloquer, préparer une liste de paiements, contrôler une note de frais, réclamer un papier. Lire d'abord avec compta. Uniquement quand la personne le demande dans la conversation. Premier appel : aperçu joué à blanc avec la phrase de chaque geste, les alertes et confirmation_id ; après son accord, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Rien n'est envoyé au client, rien n'est payé. Se font seulement dans l'application : émettre une facture, valider ou noter un paiement groupé, valider ou rembourser une note de frais, les réglages, le dépôt dans Pennylane. mode obligatoire : autonomie est toujours refusé.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "conversation",
+                "autonomie"
+              ],
+              "description": "Obligatoire. « conversation » = l'utilisateur vient de demander ce geste précis dans la conversation. « autonomie » (tâche planifiée, initiative, consigne donnée à l'avance) est toujours refusé."
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "geste": {
+                    "type": "string",
+                    "enum": [
+                      "facture_preparer",
+                      "facture_reprise",
+                      "facture_modifier",
+                      "facture_valider",
+                      "facture_devalider",
+                      "facture_envoyee",
+                      "facture_annuler",
+                      "avoir_preparer",
+                      "reglement",
+                      "relance",
+                      "proposition_ecarter",
+                      "proposition_reprendre",
+                      "client_completer",
+                      "bon_client",
+                      "piece_deposer",
+                      "piece_modifier",
+                      "piece_rapprocher",
+                      "piece_annuler",
+                      "accord_demander",
+                      "accord_repondre",
+                      "bon_a_payer",
+                      "piece_litige",
+                      "litige_regler",
+                      "piece_payee",
+                      "paiement_annuler",
+                      "commande_livree",
+                      "commande_close",
+                      "devis_choisir",
+                      "commander",
+                      "fournisseur_enregistrer",
+                      "manque_demander",
+                      "manque_repondre",
+                      "manque_rappeler",
+                      "lot_creer",
+                      "lot_modifier",
+                      "lot_annuler",
+                      "frais_controler"
+                    ]
+                  },
+                  "id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "La facture, la pièce, la demande, la liste ou la note visée."
+                  },
+                  "affaire_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "devis_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "client_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "fournisseur_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "parent_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "La commande ou le devis du même fournisseur."
+                  },
+                  "demande_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "stockage_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "document_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Un document déjà rangé dans le chantier."
+                  },
+                  "manque_id": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "cle": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "proposition_* : la clé rendue par a_facturer."
+                  },
+                  "nature": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "acompte",
+                          "situation",
+                          "solde",
+                          "total",
+                          "periode",
+                          "libre"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "genre": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "devis",
+                          "commande",
+                          "livraison",
+                          "facture",
+                          "avoir"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pourcentage": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0.001,
+                        "maximum": 100
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ht": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 5000000
+                          },
+                          {
+                            "type": "string",
+                            "maxLength": 20
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tva": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/ht/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ttc": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/ht/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "montant": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/ht/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tva_pct": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 30
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "motif_tva": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "le": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "echeance": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/le/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "prevu_le": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/le/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "promis_le": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/le/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "paye_le": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/le/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "achat_le": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/le/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "periode": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/le/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "envoyee_le": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/properties/actions/items/properties/le/anyOf/0"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "numero": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "fournisseur": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "objet": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "texte": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "note": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reference": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "bdc": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "attention": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "mentions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "conditions": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "fabrication",
+                          "prestation"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "categorie": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "matiere",
+                          "quincaillerie",
+                          "peinture",
+                          "tissu",
+                          "impression",
+                          "sous_traitance",
+                          "transport",
+                          "location",
+                          "repas_hotel",
+                          "frais_generaux",
+                          "autre"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "mode": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "virement",
+                          "prelevement",
+                          "carte",
+                          "cheque",
+                          "especes"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "moyen": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "mail",
+                          "telephone",
+                          "courrier"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "niveau": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  },
+                  "etat": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "ok",
+                          "question"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "statut": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "reponse",
+                          "recu",
+                          "sans_suite"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "brouillon_supprime": {
+                    "type": "boolean"
+                  },
+                  "lignes": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "nature": {
+                          "type": "string",
+                          "enum": [
+                            "fabrication",
+                            "prestation",
+                            "acompte"
+                          ]
+                        },
+                        "libelle": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "detail": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 2000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "ht": {
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 20
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "nature",
+                        "libelle",
+                        "ht"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 40
+                  },
+                  "chantiers": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                        },
+                        "ht": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/properties/actions/items/properties/ht/anyOf/0"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 30,
+                    "description": "La part HT de chaque chantier ; un seul chantier : sans montant."
+                  },
+                  "hors_chantier": {
+                    "type": "boolean",
+                    "description": "Frais généraux."
+                  },
+                  "a": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                            },
+                            "minItems": 1,
+                            "maxItems": 6
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "accord_demander : une liste de personnes ; manque_demander : une personne."
+                  },
+                  "pieces": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                    },
+                    "maxItems": 300
+                  },
+                  "frais": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                    },
+                    "maxItems": 300
+                  },
+                  "retirer": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/properties/actions/items/properties/id/anyOf/0"
+                    },
+                    "maxItems": 300
+                  },
+                  "nom": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "adresse": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "code_postal": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "ville": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pays": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 2
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "siren": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "emails": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "email"
+                    },
+                    "maxItems": 10
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "telephone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "destinataire": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "plateforme": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "delai_jours": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "fin_de_mois": {
+                    "type": "boolean"
+                  },
+                  "sous_traitant": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "geste"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 60
             },
             "confirmation_id": {
               "type": "string",
