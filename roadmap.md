@@ -1,5 +1,10 @@
 # Roadmap
 
+## Comptabilité (lot 2.21, demandé le 29 décembre) — 11 envois
+- [x] Envoi 1 : rôle « comptable » ajouté (migration 0208), attribué à aucun compte ; docs/propositions/compta-1.sql déposé.
+- [ ] Envois 2 à 4 : les trois autres parties de la base ; compta-1.sql n'est pas appliqué d'ici là.
+- [ ] Envoi 10 : branchement des écrans. Rien à publier avant.
+
 ## Mon atelier (lot 2.20) — écrans branchés
 - [x] Base (migration 0205, ajouts seulement), écrans des envois 3 à 6, menu, pastille, palette, essais, documentation ; vus à 360, 390 et 1 366 px et ouverts sur la vraie base en lecture seule.
 - [ ] À publier par Gabin.

@@ -16436,6 +16436,7 @@ export type Database = {
         | "poseur"
         | "chef_pose"
         | "ecran_atelier"
+        | "comptable"
       autorisation_vehicule_type:
         | "PERMIS_B"
         | "PERMIS_C"
@@ -16790,6 +16791,7 @@ export const Constants = {
         "poseur",
         "chef_pose",
         "ecran_atelier",
+        "comptable",
       ],
       autorisation_vehicule_type: [
         "PERMIS_B",
