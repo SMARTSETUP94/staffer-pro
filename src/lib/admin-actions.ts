@@ -5,7 +5,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { buildInvitationEmailHtml } from "@/lib/email-templates/invitation";
 
-export type AppRoleName = "admin" | "chef_chantier" | "employe";
+export type AppRoleName = "admin" | "chef_chantier" | "employe" | "comptable";
 export type UserStatusName = "invite" | "actif" | "desactive";
 
 type AuthedSupabase = SupabaseClient<Database>;
@@ -17,7 +17,7 @@ interface InviteInput {
   siteUrl?: string;
 }
 
-const ALLOWED_ROLES: AppRoleName[] = ["admin", "chef_chantier", "employe"];
+const ALLOWED_ROLES: AppRoleName[] = ["admin", "chef_chantier", "employe", "comptable"];
 
 const FALLBACK_SITE_URL = "https://staffing.setup.paris";
 
