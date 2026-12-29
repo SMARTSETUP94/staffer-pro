@@ -9,7 +9,6 @@
 - [x] « Pièce en face » d'un autre chantier masquée, avec l'écart (**0211**).
 - [x] Envoi 6 bis : montants masqués avant l'IA.
 - [x] Envoi 6 quater : sommes en toutes lettres, « milles », mots collés et sommes égales à un numéro connu masqués.
-- [ ] Restent vus par l'IA : traits d'union spéciaux (texte copié de Word), mot collé à « EUR » ou « k » ; double espace dans « 1  200 » = faux montant proposé. Correction à décider par Gabin avant publication.
 - [x] Envoi 10 : écrans branchés (menu, chantier, accueil, notes de frais, recherche, rôle Comptable, invitation) ; vus à 360, 390 et 1 366 px et sur la vraie base en lecture seule.
 - [x] Envoi 6 ter : tout nombre masqué avant l'IA, sauf ce dont le sens est sûr.
 - [x] Envoi 11 : le connecteur Claude lit la comptabilité (version 2.20.0, migration **0212**). Rien de publié.
