@@ -169,8 +169,10 @@ export function chargeParSemaine(s: Semaine, metiers: readonly number[], nb = 6)
   }
   const num = new Map(s.chantiers.map((c) => [c.id, c.numero]));
   const charges = [...metiers].sort((a, b) => rangMetier(a) - rangMetier(b)).flatMap((id) => semaines.map((l): Charge => {
-    const ouvr = joursOuvres(l < debut ? debut : l, ajouterJours(l, 4), s.feries).length, x = par.get(`${id}:${l}`), poses = s.poses.find((p) => p.metier_id === id && p.lundi === l)?.jours ?? 0;
-    return { metier_id: id, lundi: l, besoin: Math.round([...(x?.values() ?? [])].reduce((a, b) => a + b, 0) * 10) / 10, equipe: Math.max((s.permanents[id] ?? 0) * ouvr, poses), chantiers: [...(x ?? [])].map(([i, n]) => ({ id: i, numero: num.get(i) ?? "?", jours: Math.round(n * 10) / 10 })).filter((y) => y.jours > 0).sort((a, b) => b.jours - a.jours) };
+    const ouvr = joursOuvres(l < debut ? debut : l, ajouterJours(l, 4), s.feries).length, x = par.get(`${id}:${l}`), poses = s.poses.find((p) => p.metier_id === id && p.lundi === l)?.jours ?? 0, fin = ajouterJours(l, 4), d0 = l < debut ? debut : l;
+    // un renfort trouvé compte dès maintenant ; une fois placé au planning, il n'est pas compté deux fois
+    const trouves = s.renforts.filter((r) => r.statut === "trouve" && r.metier_id === id && r.du <= fin && r.au >= d0).reduce((n, r) => n + r.nombre * joursOuvres(r.du > d0 ? r.du : d0, r.au < fin ? r.au : fin, s.feries).length, 0);
+    return { metier_id: id, lundi: l, besoin: Math.round([...(x?.values() ?? [])].reduce((a, b) => a + b, 0) * 10) / 10, equipe: Math.max((s.permanents[id] ?? 0) * ouvr + trouves, poses), chantiers: [...(x ?? [])].map(([i, n]) => ({ id: i, numero: num.get(i) ?? "?", jours: Math.round(n * 10) / 10 })).filter((y) => y.jours > 0).sort((a, b) => b.jours - a.jours) };
   }));
   return { semaines, charges, sansDate: [...sans].map(([metier_id, x]) => ({ metier_id, jours: Math.round(x.jours), numeros: x.numeros.sort() })).sort((a, b) => rangMetier(a.metier_id) - rangMetier(b.metier_id)) };
 }
