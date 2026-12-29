@@ -1478,6 +1478,13 @@
       "when": 1798535465806,
       "tag": "0210_comptabilite_lectures",
       "breakpoints": true
+    },
+    {
+      "idx": 211,
+      "version": "7",
+      "when": 1798535926839,
+      "tag": "0211_comptabilite_piece_liee",
+      "breakpoints": true
     }
   ]
 }

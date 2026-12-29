@@ -13,4 +13,5 @@ test("Commercial voit Devis/Pipeline, pas Fabrication ni Admin", async ({ page }
   await expect(page.getByRole("link", { name: /Fabrication atelier/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Feature flags/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Mon atelier" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Comptabilité" }).first()).toBeVisible();
 });

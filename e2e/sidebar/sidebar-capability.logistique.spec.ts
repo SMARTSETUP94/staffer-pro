@@ -18,4 +18,5 @@ test("Logistique voit Flotte/Planning véhicules/Transport, pas Devis/RH/Admin",
   await expect(page.getByRole("link", { name: /Feature flags/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Utilisateurs/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Mon atelier" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Comptabilité" })).toHaveCount(0);
 });

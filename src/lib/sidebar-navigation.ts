@@ -1,5 +1,6 @@
-import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, Hammer, type LucideIcon } from "lucide-react";
+import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, Hammer, Landmark, type LucideIcon } from "lucide-react";
 
+import { voitCompta } from "@/lib/compta-acces";
 import { apercuAutorise } from "@/lib/fabrication/apercu";
 
 export interface NavItem { title: string; url: string; icon: LucideIcon; cap?: string; flag?: string; subtitle?: string }
@@ -17,6 +18,9 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
   { label: "Affaires", items: [
     { title: "Chantiers", url: "/affaires", icon: Building2, cap: "section.affaires" },
     { title: "Documents par affaire", url: "/documents-affaires", icon: FileText, cap: "section.affaires" },
+  ] },
+  { label: "Gestion", items: [
+    { title: "Comptabilité", url: "/compta", icon: Landmark, cap: "section.affaires" },
   ] },
   { label: "Plannings", items: [
     { title: "Mon atelier", url: "/mon-atelier", icon: Hammer, cap: "section.affaires" },
@@ -57,11 +61,15 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
 ];
 const URLS_MODULE_HEURES = ["/heures-equipe", "/mes-heures"];
 export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean, roles: readonly string[] = [], moduleHeures = false): NavSection[] {
+  // La comptable a tout dans « Comptabilité » ; un administrateur garde ses entrées.
+  const comptableSeule = roles.includes("comptable") && !roles.includes("admin");
   return SIDEBAR_SECTIONS.map(section => ({ ...section, items: section.items.filter(item =>
     (!item.cap || caps.has(item.cap)) && (!item.flag || devisStaffing)
     && (moduleHeures || !URLS_MODULE_HEURES.includes(item.url))
     && (!["/parametres/comptes-ecran", "/parametres/import-personnel", "/parametres/charges-patronales", "/parametres/collegues-ia"].includes(item.url) || roles.includes("admin"))
     && (item.url !== "/apercu-ecrans" || apercuAutorise(roles))
+    && (item.url !== "/compta" || voitCompta(roles))
+    && (!comptableSeule || !["/mon-atelier", "/facturation"].includes(item.url))
     // Qui a la page RH prépare les contrats lui-même.
     && (item.url !== "/contrats-demandes" || !caps.has("section.contrats_rh"))
     // La journée du chef d'atelier : rien pour une tablette ou un compte métier seul.

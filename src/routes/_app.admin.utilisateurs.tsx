@@ -71,7 +71,7 @@ interface UserRow {
 // L3a — Groupement des 11 rôles par catégorie pour la grille de checkboxes.
 // chef_metier_scoped est masqué de l'UI (legacy, conservé en DB pour rollback L5).
 const ROLE_GROUPS: { label: string; roles: AppRole[] }[] = [
-  { label: "Direction & Admin", roles: ["admin", "rh"] },
+  { label: "Direction & Admin", roles: ["admin", "rh", "comptable"] },
   { label: "Commerce & Étude", roles: ["commercial", "bureau_etude"] },
   { label: "Production & Chantier", roles: ["chef_chantier", "atelier_chef", "chef_pose"] },
   { label: "Terrain & Atelier", roles: ["atelier_metier", "poseur", "logistique"] },

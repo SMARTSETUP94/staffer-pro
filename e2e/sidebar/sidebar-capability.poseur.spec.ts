@@ -49,4 +49,5 @@ test("Poseur : navigation depuis Aujourd'hui vers carte mission pose (best-effor
   await missionLink.click();
   await expect(page).toHaveURL(/\/missions\/[^/]+\/[^/]+/);
   await expect(page.getByRole("link", { name: "Mon atelier" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Comptabilité" })).toHaveCount(0);
 });

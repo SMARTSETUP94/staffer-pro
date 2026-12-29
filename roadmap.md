@@ -6,9 +6,11 @@
 - [x] Base appliquée en **0209** (dossier d'un chantier : devis et factures réservés à qui y a accès) ; md5 des fonctions existantes inchangé, types régénérés.
 - [x] Envois 5 à 9 : calculs, serveur et écrans déposés, pas encore branchés.
 - [x] Lectures resserrées en **0210** : doublons et pièces liées filtrés par chantier, « L'équipe » dans les frais d'un chantier, compte coupé sans questions ni réponse.
-- [ ] Avant de brancher, à décider par Gabin : la « pièce en face » (commande ou devis d'origine) reste montrée même si elle est d'un autre chantier.
-- [ ] Avant de brancher, à décider par Gabin : des montants dictés (moins de 100 sans « € », ou en lettres) partent à l'IA.
-- [ ] Envoi 10 : branchement des écrans. Rien à publier avant.
+- [x] « Pièce en face » d'un autre chantier masquée, avec l'écart (**0211**).
+- [x] Envoi 6 bis : montants masqués avant l'IA.
+- [ ] Des sommes passent encore vers l'IA (somme suivie de « j' » ou « m' », collée à des lettres, écriture anglaise, IBAN à tirets) : correction à décider par Gabin avant publication.
+- [ ] Envoi 10 : écrans branchés (menu, chantier, accueil, notes de frais, recherche, rôle Comptable) ; reste à vérifier à l'écran.
+- [ ] Envoi 11 : à recevoir. Rien à publier avant.
 
 ## Mon atelier (lot 2.20) — écrans branchés
 - [x] Base (migration 0205, ajouts seulement), écrans des envois 3 à 6, menu, pastille, palette, essais, documentation ; vus à 360, 390 et 1 366 px et ouverts sur la vraie base en lecture seule.

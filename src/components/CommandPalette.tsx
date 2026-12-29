@@ -15,6 +15,7 @@ import {
   Truck,
   FileQuestion,
   Hammer,
+  Landmark,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -29,6 +30,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { usePreview } from "@/lib/preview-context";
 import { useAuth } from "@/lib/auth-context";
 import { useModuleHeures } from "@/hooks/use-module-heures";
+import { voitCompta } from "@/lib/compta-acces";
 
 interface SearchAffaire {
   id: string;
@@ -55,6 +57,7 @@ export function CommandPalette() {
   // Le rôle effectif ne distingue que admin, chef et employé : les autres se lisent sur le compte.
   const voitAtelier = !isEmployePreview && (isAdminOuChef(effectiveRole) || roles.some((r) => ROLES_ATELIER.includes(r)));
   const isAdminOrChef = effectiveRole === "admin" || effectiveRole === "chef_chantier";
+  const ouvreCompta = !isEmployePreview && voitCompta(roles);
   const { ouvert: moduleHeures } = useModuleHeures();
 
   // Raccourci Ctrl+K / Cmd+K
@@ -99,9 +102,11 @@ export function CommandPalette() {
 
   const navItems = useMemo(() => {
     const atelier = voitAtelier ? [{ label: "Mon atelier", to: "/mon-atelier", icon: Hammer }] : [];
+    const compta = ouvreCompta ? [{ label: "Comptabilité", to: "/compta", icon: Landmark }] : [];
     if (effectiveRole === "employe") {
       return [
         ...atelier,
+        ...compta,
         { label: "Mes heures", to: "/mes-heures", icon: Clock },
         // L4d : pas de route /profil dédiée — cf. mem://debts/profil-route-manquante
         { label: "Mon profil", to: "/", icon: Users },
@@ -110,6 +115,7 @@ export function CommandPalette() {
     return [
       { label: "Tableau de bord", to: "/", icon: LayoutDashboard },
       ...atelier,
+      ...compta,
       { label: "Planning", to: "/planning", icon: Calendar },
       { label: "Chantiers", to: "/affaires", icon: Building2 },
       { label: "Employés", to: "/employes", icon: Users },
@@ -129,7 +135,7 @@ export function CommandPalette() {
         ? [{ label: "Paramètres utilisateurs", to: "/admin/utilisateurs", icon: Settings }]
         : []),
     ];
-  }, [effectiveRole, moduleHeures, voitAtelier]);
+  }, [effectiveRole, moduleHeures, voitAtelier, ouvreCompta]);
 
   const go = (to: string) => {
     setOpen(false);

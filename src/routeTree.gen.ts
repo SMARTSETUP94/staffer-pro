@@ -32,6 +32,7 @@ import { Route as AppCandidaturesRouteImport } from './routes/_app.candidatures'
 import { Route as AppChargeRouteImport } from './routes/_app.charge'
 import { Route as AppChargeAtelierRouteImport } from './routes/_app.charge-atelier'
 import { Route as AppClientsRouteImport } from './routes/_app.clients'
+import { Route as AppComptaRouteImport } from './routes/_app.compta'
 import { Route as AppContratsDemandesRouteImport } from './routes/_app.contrats-demandes'
 import { Route as AppDemandesClientsRouteImport } from './routes/_app.demandes-clients'
 import { Route as AppDemandesLogistiqueRouteImport } from './routes/_app.demandes-logistique'
@@ -143,6 +144,7 @@ import { Route as AppRhContratsRouteImport } from './routes/_app.rh.contrats'
 import { Route as AppStaffingPlanIdRouteImport } from './routes/_app.staffing.$planId'
 import { Route as AtelierEcranLJetonRouteImport } from './routes/atelier-ecran_.l.$jeton'
 import { Route as AppAffairesAffaireIdIndexRouteImport } from './routes/_app.affaires.$affaireId.index'
+import { Route as AppAffairesAffaireIdAchatsRouteImport } from './routes/_app.affaires.$affaireId.achats'
 import { Route as AppAffairesAffaireIdCastingRouteImport } from './routes/_app.affaires.$affaireId.casting'
 import { Route as AppAffairesAffaireIdDevisRouteImport } from './routes/_app.affaires.$affaireId.devis'
 import { Route as AppAffairesAffaireIdDocumentsRouteImport } from './routes/_app.affaires.$affaireId.documents'
@@ -283,6 +285,11 @@ const AppChargeAtelierRoute = AppChargeAtelierRouteImport.update({
 const AppClientsRoute = AppClientsRouteImport.update({
   id: '/clients',
   path: '/clients',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppComptaRoute = AppComptaRouteImport.update({
+  id: '/compta',
+  path: '/compta',
   getParentRoute: () => AppRoute,
 } as any)
 const AppContratsDemandesRoute = AppContratsDemandesRouteImport.update({
@@ -863,6 +870,12 @@ const AppAffairesAffaireIdIndexRoute =
     path: '/',
     getParentRoute: () => AppAffairesAffaireIdRoute,
   } as any)
+const AppAffairesAffaireIdAchatsRoute =
+  AppAffairesAffaireIdAchatsRouteImport.update({
+    id: '/achats',
+    path: '/achats',
+    getParentRoute: () => AppAffairesAffaireIdRoute,
+  } as any)
 const AppAffairesAffaireIdCastingRoute =
   AppAffairesAffaireIdCastingRouteImport.update({
     id: '/casting',
@@ -1041,6 +1054,7 @@ export interface FileRoutesByFullPath {
   '/charge': typeof AppChargeRoute
   '/charge-atelier': typeof AppChargeAtelierRoute
   '/clients': typeof AppClientsRouteWithChildren
+  '/compta': typeof AppComptaRoute
   '/contrats-demandes': typeof AppContratsDemandesRoute
   '/demandes-clients': typeof AppDemandesClientsRoute
   '/demandes-logistique': typeof AppDemandesLogistiqueRoute
@@ -1151,6 +1165,7 @@ export interface FileRoutesByFullPath {
   '/logistique/': typeof AppLogistiqueIndexRoute
   '/opportunites/': typeof AppOpportunitesIndexRoute
   '/rh/': typeof AppRhIndexRoute
+  '/affaires/$affaireId/achats': typeof AppAffairesAffaireIdAchatsRoute
   '/affaires/$affaireId/casting': typeof AppAffairesAffaireIdCastingRoute
   '/affaires/$affaireId/devis': typeof AppAffairesAffaireIdDevisRoute
   '/affaires/$affaireId/documents': typeof AppAffairesAffaireIdDocumentsRoute
@@ -1201,6 +1216,7 @@ export interface FileRoutesByTo {
   '/charge': typeof AppChargeRoute
   '/charge-atelier': typeof AppChargeAtelierRoute
   '/clients': typeof AppClientsRouteWithChildren
+  '/compta': typeof AppComptaRoute
   '/contrats-demandes': typeof AppContratsDemandesRoute
   '/demandes-clients': typeof AppDemandesClientsRoute
   '/demandes-logistique': typeof AppDemandesLogistiqueRoute
@@ -1309,6 +1325,7 @@ export interface FileRoutesByTo {
   '/logistique': typeof AppLogistiqueIndexRoute
   '/opportunites': typeof AppOpportunitesIndexRoute
   '/rh': typeof AppRhIndexRoute
+  '/affaires/$affaireId/achats': typeof AppAffairesAffaireIdAchatsRoute
   '/affaires/$affaireId/casting': typeof AppAffairesAffaireIdCastingRoute
   '/affaires/$affaireId/devis': typeof AppAffairesAffaireIdDevisRoute
   '/affaires/$affaireId/documents': typeof AppAffairesAffaireIdDocumentsRoute
@@ -1361,6 +1378,7 @@ export interface FileRoutesById {
   '/_app/charge': typeof AppChargeRoute
   '/_app/charge-atelier': typeof AppChargeAtelierRoute
   '/_app/clients': typeof AppClientsRouteWithChildren
+  '/_app/compta': typeof AppComptaRoute
   '/_app/contrats-demandes': typeof AppContratsDemandesRoute
   '/_app/demandes-clients': typeof AppDemandesClientsRoute
   '/_app/demandes-logistique': typeof AppDemandesLogistiqueRoute
@@ -1472,6 +1490,7 @@ export interface FileRoutesById {
   '/_app/logistique/': typeof AppLogistiqueIndexRoute
   '/_app/opportunites/': typeof AppOpportunitesIndexRoute
   '/_app/rh/': typeof AppRhIndexRoute
+  '/_app/affaires/$affaireId/achats': typeof AppAffairesAffaireIdAchatsRoute
   '/_app/affaires/$affaireId/casting': typeof AppAffairesAffaireIdCastingRoute
   '/_app/affaires/$affaireId/devis': typeof AppAffairesAffaireIdDevisRoute
   '/_app/affaires/$affaireId/documents': typeof AppAffairesAffaireIdDocumentsRoute
@@ -1525,6 +1544,7 @@ export interface FileRouteTypes {
     | '/charge'
     | '/charge-atelier'
     | '/clients'
+    | '/compta'
     | '/contrats-demandes'
     | '/demandes-clients'
     | '/demandes-logistique'
@@ -1635,6 +1655,7 @@ export interface FileRouteTypes {
     | '/logistique/'
     | '/opportunites/'
     | '/rh/'
+    | '/affaires/$affaireId/achats'
     | '/affaires/$affaireId/casting'
     | '/affaires/$affaireId/devis'
     | '/affaires/$affaireId/documents'
@@ -1685,6 +1706,7 @@ export interface FileRouteTypes {
     | '/charge'
     | '/charge-atelier'
     | '/clients'
+    | '/compta'
     | '/contrats-demandes'
     | '/demandes-clients'
     | '/demandes-logistique'
@@ -1793,6 +1815,7 @@ export interface FileRouteTypes {
     | '/logistique'
     | '/opportunites'
     | '/rh'
+    | '/affaires/$affaireId/achats'
     | '/affaires/$affaireId/casting'
     | '/affaires/$affaireId/devis'
     | '/affaires/$affaireId/documents'
@@ -1844,6 +1867,7 @@ export interface FileRouteTypes {
     | '/_app/charge'
     | '/_app/charge-atelier'
     | '/_app/clients'
+    | '/_app/compta'
     | '/_app/contrats-demandes'
     | '/_app/demandes-clients'
     | '/_app/demandes-logistique'
@@ -1955,6 +1979,7 @@ export interface FileRouteTypes {
     | '/_app/logistique/'
     | '/_app/opportunites/'
     | '/_app/rh/'
+    | '/_app/affaires/$affaireId/achats'
     | '/_app/affaires/$affaireId/casting'
     | '/_app/affaires/$affaireId/devis'
     | '/_app/affaires/$affaireId/documents'
@@ -2170,6 +2195,13 @@ declare module '@tanstack/react-router' {
       path: '/clients'
       fullPath: '/clients'
       preLoaderRoute: typeof AppClientsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/compta': {
+      id: '/_app/compta'
+      path: '/compta'
+      fullPath: '/compta'
+      preLoaderRoute: typeof AppComptaRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/contrats-demandes': {
@@ -2949,6 +2981,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAffairesAffaireIdIndexRouteImport
       parentRoute: typeof AppAffairesAffaireIdRoute
     }
+    '/_app/affaires/$affaireId/achats': {
+      id: '/_app/affaires/$affaireId/achats'
+      path: '/achats'
+      fullPath: '/affaires/$affaireId/achats'
+      preLoaderRoute: typeof AppAffairesAffaireIdAchatsRouteImport
+      parentRoute: typeof AppAffairesAffaireIdRoute
+    }
     '/_app/affaires/$affaireId/casting': {
       id: '/_app/affaires/$affaireId/casting'
       path: '/casting'
@@ -3207,6 +3246,7 @@ const AppOpportunitesRouteWithChildren = AppOpportunitesRoute._addFileChildren(
 )
 
 interface AppAffairesAffaireIdRouteChildren {
+  AppAffairesAffaireIdAchatsRoute: typeof AppAffairesAffaireIdAchatsRoute
   AppAffairesAffaireIdCastingRoute: typeof AppAffairesAffaireIdCastingRoute
   AppAffairesAffaireIdDevisRoute: typeof AppAffairesAffaireIdDevisRoute
   AppAffairesAffaireIdDocumentsRoute: typeof AppAffairesAffaireIdDocumentsRoute
@@ -3227,6 +3267,7 @@ interface AppAffairesAffaireIdRouteChildren {
 }
 
 const AppAffairesAffaireIdRouteChildren: AppAffairesAffaireIdRouteChildren = {
+  AppAffairesAffaireIdAchatsRoute: AppAffairesAffaireIdAchatsRoute,
   AppAffairesAffaireIdCastingRoute: AppAffairesAffaireIdCastingRoute,
   AppAffairesAffaireIdDevisRoute: AppAffairesAffaireIdDevisRoute,
   AppAffairesAffaireIdDocumentsRoute: AppAffairesAffaireIdDocumentsRoute,
@@ -3265,6 +3306,7 @@ interface AppRouteChildren {
   AppChargeRoute: typeof AppChargeRoute
   AppChargeAtelierRoute: typeof AppChargeAtelierRoute
   AppClientsRoute: typeof AppClientsRouteWithChildren
+  AppComptaRoute: typeof AppComptaRoute
   AppContratsDemandesRoute: typeof AppContratsDemandesRoute
   AppDemandesClientsRoute: typeof AppDemandesClientsRoute
   AppDemandesLogistiqueRoute: typeof AppDemandesLogistiqueRoute
@@ -3378,6 +3420,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppChargeRoute: AppChargeRoute,
   AppChargeAtelierRoute: AppChargeAtelierRoute,
   AppClientsRoute: AppClientsRouteWithChildren,
+  AppComptaRoute: AppComptaRoute,
   AppContratsDemandesRoute: AppContratsDemandesRoute,
   AppDemandesClientsRoute: AppDemandesClientsRoute,
   AppDemandesLogistiqueRoute: AppDemandesLogistiqueRoute,

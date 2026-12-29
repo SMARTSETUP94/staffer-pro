@@ -20,6 +20,8 @@ import { NouveauClientDialog } from "@/components/clients/NouveauClientDialog";
 import { EditNumeroAffaireDialog } from "@/components/affaire/EditNumeroAffaireDialog";
 import { hasOpportuniteTab } from "@/lib/affaire-opportunite";
 import { isAffaireSyntheseHidden, isAffaireTabHidden } from "@/lib/affaire-tabs-visibility";
+import { useAuth } from "@/lib/auth-context";
+import { voitCompta } from "@/lib/compta-acces";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
 import { EquipeProjetBloc } from "@/components/affaire/EquipeProjetBloc";
 import { ChangerClientDialog } from "@/components/affaire/ChangerClientDialog";
@@ -67,6 +69,7 @@ function AffaireDetailLayout() {
   const [loading, setLoading] = useState(true);
   const [confirmAction, setConfirmAction] = useState<"close" | "reopen" | null>(null);
   const [savingStatut, setSavingStatut] = useState(false);
+  const { roles } = useAuth();
   const canSeeEquipe = useCapability("affaire.equipe.view");
   const canSeeFabrication = useCapability("section.fabrication");
   const [canReadFabrication, setCanReadFabrication] = useState(false);
@@ -197,6 +200,9 @@ function AffaireDetailLayout() {
     { to: `/affaires/${affaire.id}/logistique`, label: "Logistique", match: path.endsWith("/logistique") },
     ...(affaire.phase === "signe" && canReadFabrication
       ? [{ to: `/affaires/${affaire.id}/fabrication`, label: "Fabrication", match: path.endsWith("/fabrication") }]
+      : []),
+    ...(voitCompta(roles)
+      ? [{ to: `/affaires/${affaire.id}/achats`, label: "Achats et factures", match: path.endsWith("/achats") }]
       : []),
     ...(canSeeFabrication
       ? [

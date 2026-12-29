@@ -9,6 +9,7 @@ let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0209_comptabilite.sql");
 const LECTURES_RESSERREES = lire("drizzle/migrations/0210_comptabilite_lectures.sql");
+const PIECE_LIEE = lire("drizzle/migrations/0211_comptabilite_piece_liee.sql");
 const EXISTANT = `SELECT md5(string_agg(md5(pg_get_functiondef(p.oid)), '' order by p.oid::regprocedure::text)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT LIKE 'compta\\_%'`;
@@ -211,6 +212,7 @@ beforeAll(async () => {
   md5Avant = await value<string>(EXISTANT);
   await db.exec(MIGRATION);
   await db.exec(LECTURES_RESSERREES);
+  await db.exec(PIECE_LIEE);
   md5Apres = await value<string>(EXISTANT);
 
   const comptes = [
@@ -533,6 +535,27 @@ describe("Chef de projet", () => {
     expect(ids((await fiche(CHEF, commande)).enfants)).toEqual([ici]);
     expect(ids((await fiche(COMPTABLE, ici)).jumelles)).toEqual([voisine, ailleurs].sort());
     expect(ids((await fiche(COMPTABLE, commande)).enfants)).toEqual([ici, ailleurs].sort());
+  });
+});
+
+describe("La pièce en face", () => {
+  it("la commande d'un autre chantier et l'écart ne se voient pas ; la comptable voit les deux", async () => {
+    const commande = await creer(COMPTABLE, {
+      geste: "piece_deposer",
+      genre: "commande",
+      fournisseur: "Bois Fictif",
+      ht: 1000,
+      chantiers: [{ id: C2 }],
+    });
+    const facture = await creer(COMPTABLE, achat("Bois Fictif", "B-1", 300, C1));
+    await faire(COMPTABLE, { geste: "piece_rapprocher", id: facture, parent_id: commande });
+    type Fiche = { parent: { id: string; ht: number } | null; ecart: { attendu: number } | null };
+    const fiche = (qui: string) => ok<Fiche>(qui, "SELECT compta_piece_lire($1) result", [facture]);
+    const projet = await fiche(CHEF);
+    expect([projet.parent, projet.ecart]).toEqual([null, null]);
+    const compta = await fiche(COMPTABLE);
+    expect(compta.parent).toMatchObject({ id: commande, ht: 1000 });
+    expect(compta.ecart).toMatchObject({ attendu: 1000 });
   });
 });
 

@@ -89,6 +89,8 @@ export const ROLE_PRESETS: Record<AppRole, WidgetId[]> = {
   logistique: ["inbox", "flotte_kpis", "montages_j7"],
   poseur: ["inbox", "montages_j7", "meteo_chantiers"],
   chef_pose: ["inbox", "montages_j7", "meteo_chantiers", "absences_semaine"],
+  // La comptable arrive sur /compta : la boîte de réception suffit si la direction lui ouvre l'accueil.
+  comptable: ["inbox"],
 };
 
 /**

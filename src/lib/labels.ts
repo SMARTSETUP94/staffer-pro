@@ -22,6 +22,7 @@ export type AppRole =
   | "employe"
   // v0.49 Batch 9.7 — rôles Sprint A désormais typés côté front (cf. mem://debts/types-app-role-incomplet)
   | "commercial"
+  | "comptable"
   | "bureau_etude"
   | "atelier_chef"
   | "atelier_metier"
@@ -37,6 +38,7 @@ const USER_ROLE_LABELS: Record<AppRole, string> = {
   rh: "RH",
   employe: "Employé",
   commercial: "Commercial",
+  comptable: "Comptable",
   bureau_etude: "Bureau d'étude",
   atelier_chef: "Chef d'atelier",
   atelier_metier: "Atelier (métier)",
@@ -57,6 +59,7 @@ export function roleLabel(role: string | null | undefined): string {
 export const USER_ROLE_OPTIONS: { value: AppRole; label: string; hint?: string }[] = [
   { value: "admin", label: USER_ROLE_LABELS.admin },
   { value: "commercial", label: USER_ROLE_LABELS.commercial },
+  { value: "comptable", label: USER_ROLE_LABELS.comptable },
   { value: "bureau_etude", label: USER_ROLE_LABELS.bureau_etude },
   { value: "chef_chantier", label: USER_ROLE_LABELS.chef_chantier, hint: "global" },
   { value: "atelier_chef", label: USER_ROLE_LABELS.atelier_chef, hint: "métier" },

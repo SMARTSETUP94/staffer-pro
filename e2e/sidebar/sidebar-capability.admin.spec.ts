@@ -24,4 +24,5 @@ test("Drawer s'ouvre sur viewport mobile (admin)", async ({ page }) => {
   await trigger.click();
   await expect(page.getByRole("link", { name: /^Devis$/i }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Mon atelier" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Comptabilité" }).first()).toBeVisible();
 });

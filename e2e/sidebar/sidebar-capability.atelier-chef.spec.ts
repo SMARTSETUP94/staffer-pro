@@ -11,4 +11,5 @@ test("Atelier chef voit Fabrication, pas Pipeline ni Admin", async ({ page }) =>
   await expect(page.getByRole("link", { name: /Pipeline opportunités/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Feature flags/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Mon atelier" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Comptabilité" })).toHaveCount(0);
 });

@@ -10,6 +10,7 @@ export type AppRole =
   | "rh"
   // Sprint A — rôles métier ajoutés en DB, désormais typés côté front
   | "commercial"
+  | "comptable"
   | "bureau_etude"
   | "atelier_chef"
   | "atelier_metier"

@@ -560,6 +560,7 @@ const ALL_APP_ROLES = [
   "employe",
   "rh",
   "commercial",
+  "comptable",
   "bureau_etude",
   "atelier_chef",
   "atelier_metier",

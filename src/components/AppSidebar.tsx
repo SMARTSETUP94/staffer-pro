@@ -16,6 +16,7 @@ import { useModuleHeures } from "@/hooks/use-module-heures";
 import { useCompteHeures } from "@/hooks/use-compte-heures";
 import { useCompteRh } from "@/hooks/use-compte-rh";
 import { useCompteAtelier } from "@/hooks/use-compte-atelier";
+import { useCompteCompta } from "@/hooks/use-compte-compta";
 
 
 
@@ -46,7 +47,8 @@ export function AppSidebar() {
   const attente = (compte.data?.a_valider ?? 0) + (compte.data?.telephones ?? 0);
   const compteRh = useCompteRh(!!caps?.has("section.contrats_rh"));
   const compteAtelier = useCompteAtelier();
-  const pastilles: Record<string, number> = { "/heures-equipe": attente, "/rh": compteRh.data ?? 0, "/mon-atelier": compteAtelier.data ?? 0 };
+  const compteCompta = useCompteCompta();
+  const pastilles: Record<string, number> = { "/heures-equipe": attente, "/rh": compteRh.data ?? 0, "/mon-atelier": compteAtelier.data ?? 0, "/compta": compteCompta.data ?? 0 };
   // « À facturer » n'apparaît qu'une fois sa base en place.
   const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing, roles, moduleHeures)
     .map((s) => ({ ...s, items: s.items.filter((i) => i.url !== "/facturation" || suiviDisponible) }));

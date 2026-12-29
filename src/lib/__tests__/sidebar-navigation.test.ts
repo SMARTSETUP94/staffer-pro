@@ -13,6 +13,7 @@ const roles: Record<string, string[]> = {
   atelier_metier: ["logistique.planning.view"],
   ecran_atelier: ["logistique.planning.view"],
   employe: ["logistique.planning.view"],
+  comptable: ["section.affaires", "devis.view", "clients.view"],
 };
 // Existing cap-gated links surviving the globally enabled suivi-affaires mode.
 const before: Record<string, string[]> = {
@@ -30,7 +31,9 @@ const before: Record<string, string[]> = {
   "api.mcp": ["/admin/connecteur-claude"],
   "devis.parametres": ["/parametres/devis-taux"],
 };
-const quoteRoles = new Set(["admin", "commercial", "bureau_etude", "chef_chantier"]);
+const quoteRoles = new Set(["admin", "commercial", "bureau_etude", "chef_chantier", "comptable"]);
+// Lot 2.21 : qui ouvre « Comptabilité » parmi ceux qui ont section.affaires.
+const comptaRoles = ["admin", "commercial", "bureau_etude", "chef_chantier", "comptable"];
 
 describe("Menu unique — aucune extension des entrées visibles", () => {
   for (const [role, capabilities] of Object.entries(roles)) {
@@ -38,12 +41,22 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
       const previous = new Set(["/", ...capabilities.flatMap(cap => before[cap] ?? [])]);
       if (!quoteRoles.has(role)) previous.delete("/devis-staffing");
       const current = visibleSidebarSections(new Set(capabilities), quoteRoles.has(role), [role]).flatMap(s => s.items.map(i => i.url));
-      expect(current.filter(url => !previous.has(url))).toEqual([...(quoteRoles.has(role) ? ["/facturation"] : []), ...(capabilities.includes("section.affaires") ? ["/mon-atelier"] : []), ...(["admin", "commercial", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/ecrans-atelier"] : []), ...(["admin", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/apercu-ecrans"] : []), ...(role === "admin" ? ["/parametres/comptes-ecran", "/parametres/lieux", "/parametres/import-personnel", "/parametres/charges-patronales", "/parametres/collegues-ia"] : [])]);
+      expect(current.filter(url => !previous.has(url))).toEqual([...(quoteRoles.has(role) && role !== "comptable" ? ["/facturation"] : []), ...(comptaRoles.includes(role) ? ["/compta"] : []), ...(capabilities.includes("section.affaires") && role !== "comptable" ? ["/mon-atelier"] : []), ...(["admin", "commercial", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/ecrans-atelier"] : []), ...(["admin", "bureau_etude", "chef_chantier", "atelier_chef"].includes(role) ? ["/apercu-ecrans"] : []), ...(role === "admin" ? ["/parametres/comptes-ecran", "/parametres/lieux", "/parametres/import-personnel", "/parametres/charges-patronales", "/parametres/collegues-ia"] : [])]);
       expect(current).not.toContain("/liste-chantiers");
       expect(current).not.toContain("/jalonnements");
-      expect(current).toContain("/demandes-logistique");
+      if (capabilities.includes("logistique.planning.view")) expect(current).toContain("/demandes-logistique");
     });
   }
+  it("« Comptabilité » : dans Gestion, après Affaires ; la comptable n'a ni « Mon atelier » ni « À facturer », sauf administratrice", () => {
+    const caps = new Set(["section.affaires", "devis.view"]);
+    const sections = visibleSidebarSections(caps, true, ["comptable"]);
+    expect(sections.map(s => s.label).slice(1, 4)).toEqual(["Commercial", "Affaires", "Gestion"]);
+    const urls = (roles: string[]) => visibleSidebarSections(caps, true, roles).flatMap(s => s.items.map(i => i.url));
+    expect(urls(["comptable"])).not.toContain("/mon-atelier");
+    expect(urls(["comptable"])).not.toContain("/facturation");
+    expect(urls(["comptable", "admin"])).toEqual(expect.arrayContaining(["/compta", "/mon-atelier", "/facturation"]));
+    expect(urls(["logistique"])).not.toContain("/compta");
+  });
   it("heures : rien tant que le module est fermé ; ouvert, « Heures de l'équipe » en premier dans Équipes", () => {
     const caps = new Set(["section.equipes", "action.validate_hours", "heures.personnelles.saisir"]);
     const urls = (ouvert: boolean) => visibleSidebarSections(caps, false, ["chef_chantier"], ouvert).find((s) => s.label === "Équipes")!.items.map((i) => i.url);

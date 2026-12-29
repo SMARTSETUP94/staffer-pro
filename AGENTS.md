@@ -67,4 +67,4 @@
 
 - HR contracts, signatures and payroll live only behind rh_* / contrat_public_* SECURITY DEFINER functions (rh_* tables: RLS, no policies, no grants); RH and admins only, connector tokens always refused, chefs see states but never rates; the old contrats_intermittents module is frozen and unused.
 - Screen grids: src/lib/fabrication/AGENTS.md.
-- Mon atelier: every write goes through atelier_enregistrer (src/lib/AGENTS.md).
+- Atelier, compta: writes only via atelier_/compta_enregistrer (src/lib/AGENTS.md).

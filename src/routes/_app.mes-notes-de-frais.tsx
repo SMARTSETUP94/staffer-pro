@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { PageHeader } from "@/components/PageHeader";
+import { MesQuestions } from "@/components/compta/MesQuestions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NoteFraisDialog, type NoteFraisRow } from "@/components/notes-frais/NoteFraisDialog";
@@ -62,6 +63,7 @@ function MesNotesDeFrais() {
   return (
     <div className="space-y-4 p-4 md:p-6">
       <PageHeader title="Mes notes de frais" description="Prends ton ticket en photo : l'IA remplit les champs, tu vérifies et tu envoies." />
+      <MesQuestions notes={rows} />
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <Button className="w-full sm:w-auto" onClick={() => { setEdit(null); setOpen(true); }}><Plus className="mr-1 h-4 w-4" />Nouvelle note de frais</Button>
         <div className="grid grid-cols-3 gap-2 sm:ml-auto sm:flex sm:flex-wrap sm:gap-2">

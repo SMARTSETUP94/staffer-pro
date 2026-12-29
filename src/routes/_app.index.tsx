@@ -12,7 +12,7 @@ import { useFeatureFlag } from "@/hooks/use-feature-flag";
  * `/dashboard-employe`) redirigent toutes vers `/`.
  */
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import {
   Inbox,
   Filter,
@@ -59,6 +59,7 @@ import {
 } from "@/lib/inbox";
 import { grouperInbox } from "@/lib/inbox-groupes";
 import { useCapabilitiesSet, useCapability } from "@/hooks/use-capability";
+import { useAuth } from "@/lib/auth-context";
 import { RelancesAccueilEncart } from "@/components/relances/RelancesAccueilEncart";
 import { useMesHeures } from "@/hooks/use-mes-heures";
 import { EmployeAujourdhuiView } from "@/components/aujourdhui/EmployeAujourdhuiView";
@@ -165,6 +166,7 @@ function HomePage() {
   // pendant le chargement initial et un admin voit EmployeAujourdhuiView
   // monter + fetcher avant de swap → flash + double requête réseau.
   const { data: capsSet, isLoading: capsLoading } = useCapabilitiesSet();
+  const { roles } = useAuth();
   if (capsLoading) {
     return (
       <div className="container mx-auto flex justify-center py-12">
@@ -173,6 +175,11 @@ function HomePage() {
     );
   }
   const canSeeTeamDashboard = capsSet.has("dashboard.team.view");
+
+  // La comptable sans tableau de bord d'équipe arrive sur sa page.
+  if (!canSeeTeamDashboard && roles.includes("comptable")) {
+    return <Navigate to="/compta" replace />;
+  }
 
   // Vue employé (terrain) : poseur, peintre, métallier… — pas d'inbox alertes
   // équipe, mais 3 blocs dédiés (planning semaine + heures + atelier).

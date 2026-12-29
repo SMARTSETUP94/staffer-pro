@@ -309,3 +309,4 @@ Saisie d'heures = SOURCE UNIQUE `src/lib/heures-upsert.ts` (`upsertHeuresSaisie`
 - [Devis Staffing](mem://features/devis-staffing) — taux/forfaits seed, droits coûts admin+commercial, drapeau admin only, montage=machiniste, laser/CNC=numérique
 - [Numérotation des devis XXXX-YY-RN](mem://constraints/devis-numerotation.md) — affaire – rang – révision ; principaux existants inchangés, séparés au numéro actuel de l'affaire, jamais la suite 9XXX, déplacement renuméroté avec ancien numéro en trace
 - [RH : contrats, signatures, paie](constraints/rh-acces.md) — RH et admins seulement, connecteur refusé, chefs sans taux, ancien module gelé, lien fermé, modèles 2027 à valider
+- [Comptabilité](constraints/comptabilite.md) — droits en base, brouillons Pennylane seulement, jamais d’IBAN, l’IA prépare sans recevoir de montant

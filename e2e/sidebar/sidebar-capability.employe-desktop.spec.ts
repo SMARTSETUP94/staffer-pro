@@ -14,4 +14,5 @@ test("Employé desktop : sections restreintes", async ({ page }) => {
   await expect(page.getByRole("link", { name: /Écrans atelier/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Utilisateurs/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Mon atelier" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Comptabilité" })).toHaveCount(0);
 });

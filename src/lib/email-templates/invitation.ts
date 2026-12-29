@@ -9,6 +9,7 @@ export type InvitationRoleLabel =
   | "employe"
   | "rh"
   | "commercial"
+  | "comptable"
   | "bureau_etude"
   | "atelier_chef"
   | "atelier_metier"
@@ -44,6 +45,7 @@ function rolesToLabel(roles: InvitationRoleLabel[]): string {
   if (roles.includes("chef_pose")) return "Chef pose";
   if (roles.includes("bureau_etude")) return "Bureau d'étude";
   if (roles.includes("commercial")) return "Commercial";
+  if (roles.includes("comptable")) return "Comptable";
   if (roles.includes("logistique")) return "Logistique";
   if (roles.includes("poseur")) return "Poseur";
   if (roles.includes("atelier_metier")) return "Atelier";
