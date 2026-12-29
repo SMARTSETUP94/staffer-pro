@@ -9,7 +9,7 @@
 - [x] « Pièce en face » d'un autre chantier masquée, avec l'écart (**0211**).
 - [x] Envoi 6 bis : montants masqués avant l'IA.
 - [ ] Des sommes passent encore vers l'IA (somme suivie de « j' » ou « m' », collée à des lettres, écriture anglaise, IBAN à tirets) : correction à décider par Gabin avant publication.
-- [ ] Envoi 10 : écrans branchés (menu, chantier, accueil, notes de frais, recherche, rôle Comptable) ; reste à vérifier à l'écran.
+- [x] Envoi 10 : écrans branchés (menu, chantier, accueil, notes de frais, recherche, rôle Comptable, invitation) ; vus à 360, 390 et 1 366 px et sur la vraie base en lecture seule.
 - [ ] Envoi 11 : à recevoir. Rien à publier avant.
 
 ## Mon atelier (lot 2.20) — écrans branchés
