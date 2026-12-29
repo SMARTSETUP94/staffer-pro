@@ -2,7 +2,8 @@
 
 ## Comptabilité (lot 2.21, demandé le 29 décembre) — 11 envois
 - [x] Envoi 1 : rôle « comptable » ajouté (migration 0208), attribué à aucun compte ; docs/propositions/compta-1.sql déposé.
-- [ ] Envois 2 à 4 : les trois autres parties de la base ; compta-1.sql n'est pas appliqué d'ici là.
+- [x] Envois 2 à 4 : les quatre fichiers déposés ; jointure conforme (15a34ced…), essayée sur le banc (src/lib/__tests__/compta-sql.test.ts).
+- [ ] Base PAS appliquée (serait 0209) : le dossier d'un chantier rend ses devis et factures à tout chef de chantier ; à décider par Gabin. Ensuite : appliquer, relire, régénérer les types, pointer l'essai sur la migration.
 - [ ] Envoi 10 : branchement des écrans. Rien à publier avant.
 
 ## Mon atelier (lot 2.20) — écrans branchés
