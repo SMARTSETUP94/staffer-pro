@@ -6,7 +6,7 @@ import { rpcHeures } from "@/components/heures-equipe/commun";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CHAMP } from "@/components/rh/commun";
-import { METIERS, parUrgence, titreChantier, type Chantier, type EtatMetier, type Geste, type Retour } from "@/lib/mon-atelier";
+import { METIERS, insec, parUrgence, titreChantier, type Chantier, type EtatMetier, type Geste, type Retour } from "@/lib/mon-atelier";
 
 export const useAtelier = <T,>(cle: readonly unknown[], nom: string, args?: Record<string, unknown>, actif = true) =>
   useQuery({ queryKey: ["mon-atelier", ...cle], queryFn: () => rpcHeures<T>(nom, args), enabled: actif, staleTime: 15_000, retry: false });
@@ -16,11 +16,11 @@ export function useGestes(apres?: (r: Retour) => void, retour?: (gestes: Geste[]
   return useMutation({
     mutationFn: async (gestes: Geste[]) => { if (!gestes.length) throw new Error("Rien à enregistrer."); return rpcHeures<Retour>("atelier_enregistrer", { _actions: gestes }); },
     onSuccess: async (r, gestes) => {
-      if (r.phrases.length) toast.success(r.phrases.slice(0, 3).join(". ") + (r.phrases.length > 3 ? `, et ${r.phrases.length - 3} de plus` : "") + ".", retour ? { duration: 8000, action: retour(gestes) } : undefined);
-      for (const a of r.alertes.slice(0, 3)) toast.warning(`${a}.`, { duration: 9000 });
+      if (r.phrases.length) toast.success(insec(r.phrases.slice(0, 3).join(". ") + (r.phrases.length > 3 ? `, et ${r.phrases.length - 3} de plus` : "") + "."), retour ? { duration: 8000, action: retour(gestes) } : undefined);
+      for (const a of r.alertes.slice(0, 3)) toast.warning(insec(`${a}.`), { duration: 9000 });
       apres?.(r); await Promise.all([qc.invalidateQueries({ queryKey: ["mon-atelier"] }), qc.invalidateQueries({ queryKey: ["atelier-compte"] })]);
     },
-    onError: (e: Error) => toast.error(e.message, { duration: 9000 }),
+    onError: (e: Error) => toast.error(insec(e.message), { duration: 9000 }),
   });
 }
 /** Une feuille qui monte du bas sur un téléphone, une fenêtre au milieu sur un écran large. */
