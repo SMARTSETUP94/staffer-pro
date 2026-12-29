@@ -1,6 +1,6 @@
 # Roadmap
 
-## Comptabilité (lot 2.21, demandé le 29 décembre) — 11 envois
+## Comptabilité (lot 2.21, demandé le 29 décembre) — 12 envois
 - [x] Envoi 1 : rôle « comptable » ajouté (migration 0208), attribué à aucun compte ; docs/propositions/compta-1.sql déposé.
 - [x] Envois 2 à 4 : les quatre fichiers déposés ; jointure conforme (15a34ced…), essayée sur le banc (src/lib/__tests__/compta-sql.test.ts).
 - [x] Base appliquée en **0209** (dossier d'un chantier : devis et factures réservés à qui y a accès) ; md5 des fonctions existantes inchangé, types régénérés.
@@ -8,11 +8,18 @@
 - [x] Lectures resserrées en **0210** : doublons et pièces liées filtrés par chantier, « L'équipe » dans les frais d'un chantier, compte coupé sans questions ni réponse.
 - [x] « Pièce en face » d'un autre chantier masquée, avec l'écart (**0211**).
 - [x] Envoi 6 bis : montants masqués avant l'IA.
-- [ ] Quelques écritures passent encore vers l'IA (« et » entre traits d'union, « milles », nombres collés) : correction à décider par Gabin avant publication.
+- [x] Envoi 6 quater : sommes en toutes lettres, « milles », mots collés et sommes égales à un numéro connu masqués.
+- [ ] Restent vus par l'IA : traits d'union spéciaux (texte copié de Word), mot collé à « EUR » ou « k » ; double espace dans « 1  200 » = faux montant proposé. Correction à décider par Gabin avant publication.
 - [x] Envoi 10 : écrans branchés (menu, chantier, accueil, notes de frais, recherche, rôle Comptable, invitation) ; vus à 360, 390 et 1 366 px et sur la vraie base en lecture seule.
 - [x] Envoi 6 ter : tout nombre masqué avant l'IA, sauf ce dont le sens est sûr.
 - [x] Envoi 11 : le connecteur Claude lit la comptabilité (version 2.20.0, migration **0212**). Rien de publié.
-- [ ] Partie B à approuver, atelier et comptabilité ensemble (docs/propositions/compta-b-a-approuver.sql) : écriture par Claude, validation des notes de frais par la comptable, journal des appels IA.
+- [x] Envoi 12 : le connecteur n'accepte plus que les gestes que l'outil propose (liste blanche, migration **0213**).
+
+### Ce qui attend Gabin
+- [ ] Publier.
+- [ ] Donner le rôle « Comptable » (aucun compte ne l'a).
+- [ ] Ajouter la clé PENNYLANE_API_TOKEN (absente des paramètres du projet).
+- [ ] Approuver la partie B, atelier et comptabilité ensemble (docs/propositions/compta-b-a-approuver.sql) : écriture par Claude, validation des notes de frais par la comptable, journal des appels IA.
 
 ## Mon atelier (lot 2.20) — écrans branchés
 - [x] Base (migration 0205, ajouts seulement), écrans des envois 3 à 6, menu, pastille, palette, essais, documentation ; vus à 360, 390 et 1 366 px et ouverts sur la vraie base en lecture seule.

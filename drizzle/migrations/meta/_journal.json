@@ -1492,6 +1492,13 @@
       "when": 1798537143962,
       "tag": "0212_comptabilite_connecteur",
       "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1798537524388,
+      "tag": "0213_comptabilite_liste_blanche",
+      "breakpoints": true
     }
   ]
 }

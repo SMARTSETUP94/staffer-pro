@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
+import { GESTES_COMPTA } from "../mcp/compta";
 
 // « Comptabilité » (lot 2.21) : la migration exécutée telle quelle sur un PostgreSQL jetable,
 // par-dessus la même préparation que « Mon atelier ». Clients, fournisseurs et personnes inventés.
@@ -10,6 +11,8 @@ const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0209_comptabilite.sql");
 const LECTURES_RESSERREES = lire("drizzle/migrations/0210_comptabilite_lectures.sql");
 const PIECE_LIEE = lire("drizzle/migrations/0211_comptabilite_piece_liee.sql");
+const CONNECTEUR = lire("drizzle/migrations/0212_comptabilite_connecteur.sql");
+const LISTE_BLANCHE = lire("drizzle/migrations/0213_comptabilite_liste_blanche.sql");
 const EXISTANT = `SELECT md5(string_agg(md5(pg_get_functiondef(p.oid)), '' order by p.oid::regprocedure::text)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT LIKE 'compta\\_%'`;
@@ -1077,5 +1080,76 @@ describe("Tous les gestes et toutes les lectures", () => {
     expect(tout).not.toContain(IBAN);
     expect(tout).not.toContain(BIC);
     expect(tout).not.toMatch(/"(iban|bic)"/i);
+  });
+});
+
+describe("Par le connecteur : une liste blanche de gestes", () => {
+  beforeEach(async () => {
+    await db.exec(CONNECTEUR);
+    await db.exec(LISTE_BLANCHE);
+  });
+  /** Appel direct de la confirmation, contexte du distributeur ouvert comme lors d'une vraie confirmation. */
+  async function confirmer(actions: unknown) {
+    const claims = JSON.stringify({ role: "authenticated", client_id: "claude" });
+    await db.exec(
+      `SELECT set_config('request.jwt.claim.sub','${COMPTABLE}',false); SELECT set_config('request.jwt.claims','${claims}',false); SAVEPOINT c`,
+    );
+    try {
+      await db.query(
+        "INSERT INTO mcp_write_dispatch_context(txid,tool,user_id,client_id) VALUES(txid_current(),'compta_enregistrer',$1,'claude')",
+        [COMPTABLE],
+      );
+      await db.query("SELECT mcp_compta_confirme(NULL,$1::jsonb)", [
+        JSON.stringify({ mode: "conversation", actions, empreinte: "x" }),
+      ]);
+      return "";
+    } catch (e) {
+      return String((e as Error).message);
+    } finally {
+      await db.exec("ROLLBACK TO SAVEPOINT c; RELEASE SAVEPOINT c");
+    }
+  }
+  const REFUS = "Ce geste se fait dans l'application, écran Comptabilité";
+
+  it("la liste écrite en base est exactement celle de l'outil, dans les deux sens", async () => {
+    const corps = await value<string>(
+      "SELECT prosrc result FROM pg_proc WHERE oid='public.mcp_compta_confirme(uuid,jsonb)'::regprocedure",
+    );
+    const liste = [...corps.match(/NOT IN \(([^)]*)\)/)![1]!.matchAll(/'([a-z_]+)'/g)].map(
+      (m) => m[1]!,
+    );
+    expect([...liste].sort()).toEqual([...GESTES_COMPTA].sort());
+    for (const geste of GESTES_COMPTA) expect(await confirmer([{ geste }]), geste).not.toBe(REFUS);
+  });
+  it("tout autre geste est refusé par un appel direct, même mêlé à un geste permis", async () => {
+    const absents = [
+      "reglement_annuler",
+      "papier_enregistrer",
+      "papier_retirer",
+      "lot_valider",
+      "lot_paye",
+      "frais_valider",
+      "frais_rembourser",
+      "frais_rejeter",
+      "reglage",
+      "facture_emise",
+      "geste_inconnu",
+    ];
+    for (const geste of absents) {
+      expect(GESTES_COMPTA as readonly string[], geste).not.toContain(geste);
+      expect(await confirmer([{ geste }]), geste).toBe(REFUS);
+      expect(await confirmer([{ geste: "lot_creer" }, { geste }]), geste).toBe(REFUS);
+    }
+    for (const actions of [[{}], [{ geste: null }], { geste: "lot_creer" }, null])
+      expect(await confirmer(actions), JSON.stringify(actions)).toBe(REFUS);
+  });
+  it("la confirmation n'est appelable ni par l'anonyme ni par un compte", async () => {
+    for (const r of ["anon", "authenticated"])
+      expect(
+        await value<boolean>(
+          `SELECT has_function_privilege('${r}','public.mcp_compta_confirme(uuid,jsonb)','execute') result`,
+        ),
+        r,
+      ).toBe(false);
   });
 });
