@@ -8,6 +8,7 @@ import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0209_comptabilite.sql");
+const LECTURES_RESSERREES = lire("drizzle/migrations/0210_comptabilite_lectures.sql");
 const EXISTANT = `SELECT md5(string_agg(md5(pg_get_functiondef(p.oid)), '' order by p.oid::regprocedure::text)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT LIKE 'compta\\_%'`;
@@ -209,6 +210,7 @@ beforeAll(async () => {
   await db.exec(lire("src/lib/__tests__/banc-compta.sql"));
   md5Avant = await value<string>(EXISTANT);
   await db.exec(MIGRATION);
+  await db.exec(LECTURES_RESSERREES);
   md5Apres = await value<string>(EXISTANT);
 
   const comptes = [
@@ -508,6 +510,30 @@ describe("Chef de projet", () => {
       expect(Object.keys(d.chiffres)).not.toContain("achats");
     }
   });
+  it("la fiche d'une pièce tait les doublons et pièces liées d'un chantier qu'il ne suit pas", async () => {
+    const commande = await creer(COMPTABLE, {
+      geste: "piece_deposer",
+      genre: "commande",
+      fournisseur: "Bois Fictif",
+      ht: 1000,
+      chantiers: [{ id: C1 }],
+    });
+    // Trois factures du même montant et du même fournisseur : deux sur son chantier, une ailleurs.
+    const ici = await creer(COMPTABLE, achat("Bois Fictif", "B-1", 300, C1));
+    const voisine = await creer(COMPTABLE, achat("Bois Fictif", "B-2", 300, C1));
+    const ailleurs = await creer(COMPTABLE, achat("Bois Fictif", "B-3", 300, C2));
+    for (const id of [ici, ailleurs])
+      await faire(COMPTABLE, { geste: "piece_rapprocher", id, parent_id: commande });
+    await faire(COMPTABLE, { geste: "piece_rapprocher", id: voisine, parent_id: null });
+    type Fiche = { jumelles: { id: string }[]; enfants: { id: string }[] };
+    const fiche = (qui: string, id: string) =>
+      ok<Fiche>(qui, "SELECT compta_piece_lire($1) result", [id]);
+    const ids = (l: { id: string }[]) => l.map((x) => x.id).sort();
+    expect(ids((await fiche(CHEF, ici)).jumelles)).toEqual([voisine]);
+    expect(ids((await fiche(CHEF, commande)).enfants)).toEqual([ici]);
+    expect(ids((await fiche(COMPTABLE, ici)).jumelles)).toEqual([voisine, ailleurs].sort());
+    expect(ids((await fiche(COMPTABLE, commande)).enfants)).toEqual([ici, ailleurs].sort());
+  });
 });
 
 describe("Facturer un devis signé", () => {
@@ -682,6 +708,63 @@ describe("Notes de frais", () => {
       await champ("notes_de_frais", "statut", autre),
       await champ("notes_de_frais", "statut", sienne),
     ]).toEqual(["validee", "en_attente"]);
+  });
+});
+
+describe("Ce que le chantier et un compte coupé ne lisent pas", () => {
+  const note = (qui: string) =>
+    value<string>(
+      "INSERT INTO notes_de_frais(user_id,fournisseur,montant_ttc,montant_ht,montant_tva,affaire_id,commentaire) VALUES ($1,'Commerce fictif',24,20,4,$2,'Commentaire privé') RETURNING id result",
+      [qui, C1],
+    );
+  const demander = (id: string) =>
+    faire(COMPTABLE, { geste: "frais_controler", id, etat: "question", texte: "Pour quoi ?" });
+  const repondre = "SELECT compta_repondre($1,$2) result";
+
+  it("dans les frais d'un chantier, le projet lit « L'équipe », jamais un nom ni un commentaire", async () => {
+    const id = await note(SALARIE);
+    await demander(id);
+    await ok(SALARIE, repondre, [id, "Réponse privée"]);
+    type Frais = Record<string, unknown> & { qui: { id: string | null; nom: string } };
+    const frais = async (qui: string) =>
+      (await ok<{ frais: Frais[] }>(qui, `SELECT compta_chantier_lire('${C1}') result`)).frais;
+    const projet = await frais(CHEF);
+    expect(projet).toHaveLength(1);
+    expect(projet[0]).toMatchObject({
+      qui: { id: null, nom: "L'équipe" },
+      ttc: 24,
+      commentaire: null,
+      question: null,
+      reponse: null,
+      controle_par: null,
+      motif_rejet: null,
+    });
+    for (const secret of [SALARIE, "Compte fictif", "Commentaire privé", "Réponse privée"])
+      expect(JSON.stringify(projet), secret).not.toContain(secret);
+    // Témoin : la comptable lit qui a payé et ce qui a été écrit.
+    expect((await frais(COMPTABLE))[0]).toMatchObject({
+      qui: { id: SALARIE, nom: "Compte fictif 03" },
+      commentaire: "Commentaire privé",
+      question: "Pour quoi ?",
+      reponse: "Réponse privée",
+    });
+  });
+  it("un compte coupé ne lit plus ses questions et ne répond plus", async () => {
+    const id = await note(CHEF);
+    await demander(id);
+    // Témoin : tant que le compte est actif, il lit la question et y répond.
+    expect(await ok<unknown[]>(CHEF, "SELECT compta_mes_questions() result")).toHaveLength(1);
+    await ok(CHEF, repondre, [id, "Avant"]);
+    await demander(id);
+    await db.query("UPDATE user_roles SET status = 'desactive' WHERE user_id = $1", [CHEF]);
+    expect(await ok<unknown[]>(CHEF, "SELECT compta_mes_questions() result")).toEqual([]);
+    expect(await refus(CHEF, repondre, [id, "Après"])).toMatch(/n'est plus actif/);
+    expect(
+      await value<string>(
+        "SELECT coalesce(reponse,'') result FROM compta_frais WHERE note_id = $1",
+        [id],
+      ),
+    ).not.toBe("Après");
   });
 });
 

@@ -5,7 +5,8 @@
 - [x] Envois 2 à 4 : les quatre fichiers déposés ; jointure conforme (15a34ced…), essayée sur le banc (src/lib/__tests__/compta-sql.test.ts).
 - [x] Base appliquée en **0209** (dossier d'un chantier : devis et factures réservés à qui y a accès) ; md5 des fonctions existantes inchangé, types régénérés.
 - [x] Envois 5 à 9 : calculs, serveur et écrans déposés, pas encore branchés.
-- [ ] Avant de brancher, à décider par Gabin : doublons et pièces liées d'une facture fournisseur non filtrés par chantier ; compte coupé qui peut lire et répondre aux questions sur ses notes de frais.
+- [x] Lectures resserrées en **0210** : doublons et pièces liées filtrés par chantier, « L'équipe » dans les frais d'un chantier, compte coupé sans questions ni réponse.
+- [ ] Avant de brancher, à décider par Gabin : la « pièce en face » (commande ou devis d'origine) reste montrée même si elle est d'un autre chantier.
 - [ ] Avant de brancher, à décider par Gabin : des montants dictés (moins de 100 sans « € », ou en lettres) partent à l'IA.
 - [ ] Envoi 10 : branchement des écrans. Rien à publier avant.
 
