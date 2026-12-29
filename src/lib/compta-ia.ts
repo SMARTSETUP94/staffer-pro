@@ -1,6 +1,6 @@
-/** « Dites-le en une phrase » : ce qu'on donne à l'IA, ce qu'elle doit rendre, et sa traduction en gestes. L'IA ne voit aucun montant : chaque somme est remplacée par un repère avant l'envoi, puis remise à sa place ici. */
+/** « Dites-le en une phrase » : ce qu'on donne à l'IA, ce qu'elle doit rendre, et sa traduction en gestes. L'IA ne voit aucun montant : chaque nombre dont le sens n'est pas sûr est remplacé par un repère avant l'envoi, puis remis à sa place ici. */
 import { z } from "zod";
-import { eurosCourt, lireMontant, titre, type Facture, type Geste, type Listes, type Piece } from "./compta";
+import { lireMontant, titre, type Facture, type Geste, type Listes, type Piece } from "./compta";
 
 export const phraseSchema = z.object({
   gestes: z.array(z.object({
@@ -16,7 +16,7 @@ export type Prepare = { lignes: LignePreparee[]; doutes: string[] };
 
 export const SYSTEME_PHRASE = `Tu aides la comptable d'un atelier de décors. Elle parle vite : transforme ce qu'elle dit en gestes, sans rien inventer.
 Règles :
-- Les sommes sont remplacées par des repères [M1], [M2]… Recopie le repère tel quel, avec ses crochets, dans montant_ht, montant_ttc ou texte. Ne calcule rien, n'invente aucune somme. Un numéro inconnu peut aussi être un repère : recopie-le alors dans numero.
+- Les nombres sont remplacés par des repères [M1], [M2]… : des sommes, mais aussi des numéros que tu ne connais pas ou des quantités. Recopie le repère tel quel, avec ses crochets, là où va ce nombre : montant_ht, montant_ttc, numero, chantier, fournisseur ou texte. Ne calcule rien, n'invente aucun nombre.
 - Utilise seulement les codes fournis : chantiers par leur numéro, factures aux clients F1…, factures de fournisseurs A1…, personnes P1….
 - « preparer_facture » : chantier et nature (acompte, situation avec pourcentage, solde, total ; libre avec texte et montant_ht). « facture_emise » : facture et numero.
 - « paiement_recu » : un client a payé (facture ; montant_ttc seulement s'il n'a pas tout payé ; date, mode). « relance » : facture, moyen, date = paiement promis pour, texte = ce qu'il a dit. « bon_de_commande_client » : chantier et numero.
@@ -26,41 +26,73 @@ Règles :
 - Les dates au format AAAA-MM-JJ. Laisse vide (null) ce qui n'est pas dit.
 - Un nom porté par deux factures ou deux chantiers, une facture que tu ne retrouves pas : n'écris pas le geste, pose la question dans a_preciser, en une phrase courte et en vouvoyant.`;
 
-/** « deux mille trois cent quatre-vingt-dix » → 2390. */
+/** « deux mille trois cent quatre-vingt-dix » → 2390, « une vingtaine » → 20, « un million et demi » → 1 500 000, « 5 mille 200 » → 5200. */
 const LETTRES: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, vingts: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60, septante: 70, huitante: 80, octante: 80, nonante: 90 };
+const GROUPES: Record<string, number> = { dizaine: 10, douzaine: 12, quinzaine: 15, vingtaine: 20, trentaine: 30, quarantaine: 40, cinquantaine: 50, soixantaine: 60, centaine: 100, cent: 100 }, ECHELLES: Record<string, number> = { mil: 1000, mille: 1000, millier: 1000, million: 1_000_000, milliard: 1_000_000_000 };
 export function nombreEnLettres(t: string): number | null {
-  let total = 0, n = 0;
+  let total = 0, n = 0, echelle = 1;
   for (const m of t.toLowerCase().split(/[\s-]+/)) {
     if (!m || m === "et") continue;
-    if (/^(?:cent|centaine)s?$/.test(m)) n = (n || 1) * 100; else if (/^dizaines?$/.test(m)) n = (n || 1) * 10; else if (/^(?:mille|milliers?)$/.test(m)) { total += (n || 1) * 1000; n = 0; } else if (/^millions?$/.test(m)) { total += (n || 1) * 1_000_000; n = 0; }
-    else { const v = LETTRES[m]; if (v === undefined) return null; n += v === 20 && n % 100 === 4 ? 76 : v; }
+    const nu = m.replace(/s$/, ""), e = ECHELLES[nu], g = GROUPES[nu], v = /^\d+(?:[.,]\d+)?$/.test(m) ? Number(m.replace(",", ".")) : LETTRES[m];
+    if (e) { total += (n || 1) * e; n = 0; echelle = e; } else if (g) { n = (n || 1) * g; } else if (/^demie?$/.test(m)) n += echelle / 2; else if (v !== undefined) n += v === 20 && n % 100 === 4 ? 76 : v; else return null;
   }
   return total + n;
 }
-const MOT = `(?:${Object.keys(LETTRES).sort((a, b) => b.length - a.length).join("|")}|dizaines?|centaines?|cents?|milliers?|mille|millions?)`, MOIS = "janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre";
-const UNITE = "%|pour ?cent|jours?|j|mois|semaines?|ans?|ann[ée]es?|heures?|h|minutes?|min|mm|cm|m|m2|m²|m3|kg|litres?|km", COMPTE = "fois|factures|devis|commandes|bons|livraisons|avoirs|relances|tickets|notes|papiers|documents|personnes|monteurs|clients|chantiers|affaires|fournisseurs|lignes|acomptes|situations|pi[eè]ces|panneaux|plaques|rouleaux|pots|bidons|camions|trajets|exemplaires|copies|cartons|colis|palettes|autres|premi[eè]re?s|derni[eè]re?s";
-const SOMME = new RegExp(`(?<![\\p{L}\\d_/.,])(?<![\\p{L}\\d]-)(\\d{1,3}(?:[ \\u00a0\\u202f.]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?|${MOT}(?:(?:\\s+et\\s+|[\\s-]+)${MOT})*)(?:(\\s?(?:k€|k|€|euros?|eur|balles))(?:\\s?(\\d{2})(?!\\s?(?:${UNITE}|${COMPTE}|${MOIS})(?!\\p{L})))?)?(\\s?(?:ht|ttc))?(?![\\p{L}\\d/]|[.,-]\\d)`, "giu");
-const IBAN = /(?<![\p{L}\d])[a-z]{2}\d{2}(?:[ \u00a0]?[a-z\d]{4}){3,7}(?:[ \u00a0]?[a-z\d]{1,3})?(?![\p{L}\d])/giu;
-/**
- * Remplace chaque nombre par un repère, écrit en chiffres ou en lettres : dans le doute, il est masqué. Restent lisibles les numéros déjà connus, les dates, les délais, les pourcentages, les quantités et ce qui suit « n° ».
- * Un numéro inconnu est donc masqué lui aussi : il revient à sa place après la réponse (« bruts »).
- */
-export function masquer(texte: string, connus: Iterable<string>): { texte: string; sommes: Map<string, number>; bruts: Map<string, string> } {
-  const sommes = new Map<string, number>(), bruts = new Map<string, string>(), K = new Set([...connus].map((x) => x.toLowerCase())), net = texte.replace(IBAN, "(coordonnées bancaires retirées)").replace(/(\d)([x×*])(?=\d)/gi, "$1 $2 ").replace(/(\d{3,})\/(?=\d)/g, "$1 / "), suit = (l: string, t: string) => new RegExp(`^\\s?(?:${l})(?!\\p{L})`, "iu").test(t), precede = (l: string, t: string) => new RegExp(`(?<!\\p{L})(?:${l})\\s*$`, "iu").test(t);
-  const t = net.replace(SOMME, (tout, nb: string, dev: string | undefined, cts: string | undefined, ht: string | undefined, pos: number) => {
-    const lettres = !/\d/.test(nb), v = lettres ? nombreEnLettres(nb) : lireMontant(nb), avant = net.slice(0, pos), apres = net.slice(pos + tout.length); if (v === null) return tout;
-    if (!dev && !ht) {
-      if (suit(UNITE, apres) || v <= 30 && suit(COMPTE, apres) || v <= 31 && (precede("le|du|au|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche", avant) || suit(MOIS, apres)) || v > 2019 && v < 2050 && precede(`${MOIS}|en|ann[ée]e|exercice|fin|d[ée]but`, avant)) return tout;
-      if (lettres ? /^une?$/i.test(nb) || /^cents?$/i.test(nb) && precede("pour", avant) || v < 10 && !/(?:pay|vers|vir|encaiss|re[çc]u|r[ée]gl|montant|somme|total)[\p{L}]*(?:\s+\S+){0,3}\s*$/iu.test(avant) : K.has(nb.toLowerCase()) || precede("n°|num[ée]ros?|chantiers?|affaires?", avant)) return tout;
-    }
-    const k = `M${sommes.size + 1}`; sommes.set(k, Math.round((v * (/k/i.test(dev ?? "") ? 1000 : 1) + Number(cts ?? 0) / 100) * 100) / 100); bruts.set(k, nb.replace(/[ \u00a0\u202f]/g, "")); return `[${k}]${ht ?? (dev ? " €" : "")}`;
-  });
-  return { texte: t, sommes, bruts };
+const MOT = `(?:${[...Object.keys(LETTRES), ...Object.keys(GROUPES).map((x) => `${x}s?`), ...Object.keys(ECHELLES).map((x) => (x.startsWith("mil") && x.length < 6 ? x : `${x}s?`))].sort((a, b) => b.length - a.length).join("|")})`, SUITE = `${MOT}(?:(?:\\s+et\\s+|[\\s-]+)${MOT})*(?:\\s+et\\s+demie?)?`;
+const MOIS = "janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre", JOUR = "le|du|au|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche", FIN = "(?![\\p{L}\\d])", B = "[ \\u00a0\\u202f]";
+const DEVISE = "k€|k\\s?euros?|ke|k|m€|€|euros?|eur|eu|e|francs?|fr|f|balles", TAXE = "h\\.?\\s?t|t\\.?\\s?t\\.?\\s?c", ARGENT = `\\s?(?:(?:${DEVISE}|${TAXE})${FIN}|€)`;
+const COMPTE = "fois|factures|devis|commandes|bons|livraisons|avoirs|relances|tickets|notes|papiers|documents|personnes|monteurs|clients|chantiers|affaires|fournisseurs|lignes|acomptes|situations|pi[eè]ces|panneaux|plaques|rouleaux|pots|bidons|camions|trajets|exemplaires|copies|cartons|colis|palettes|autres|premi[eè]re?s|derni[eè]re?s";
+const DUREE = "jours?|semaines?|mois|ans?|ann[ée]es?", RANG = "relance|rappel|situation|acompte|[ée]tage|fois|facture|livraison|commande|semaine|trimestre|version|tranche|[ée]tape";
+const NOMBRE = `\\d{1,3}(?:[ \\u00a0\\u202f.,'’]\\d{3})+(?!\\d)(?:[.,]\\d{1,2}(?!\\d))?|\\d+(?:[.,]\\d{1,2}(?!\\d))?`;
+/** Tout ce qui porte un chiffre ou un nombre écrit en lettres, avec sa monnaie. */
+const RANGS = `(?:mil(?:le)?|milliers?|millions?|milliards?|cents?|centaines?|dizaines?|vingtaines?)${FIN}`, APRES = `(?:\\s(?:et\\s)?(?:\\d{1,3}(?![\\d.,/])|${SUITE}))?`;
+const CHIFFRES = new RegExp(`(?:(?:€|(?<!\\p{L})eur(?:os?)?)\\s?)?(?:(?:${NOMBRE})(?:\\s?${RANGS}${APRES})*|(?<![\\p{L}\\d-])(?:${MOT}[\\s-]+)*${RANGS}\\s\\d{1,3}(?![\\d.,/]))(?:\\s?(?:(?:${DEVISE})(?![\\p{L}])|€)(?:\\s?\\d{1,3}(?![\\d/%.,:]|\\s?(?:${MOIS}|${DUREE}|${COMPTE}|%)))?)?`, "giu"), MOTS = new RegExp(`(?<![\\p{L}\\d-])${SUITE}(?:\\s(?:euros?|balles|francs?))?(?![\\p{L}\\d-])`, "giu");
+const IBAN = /(?<![\p{L}\d])[a-z]{2}\d{2}(?:[ \u00a0\u202f._/-]?[a-z\d]{4}){3,7}(?:[ \u00a0\u202f._/-]?[a-z\d]{1,3})?(?![\p{L}\d])/giu, PAYE = /(?:pay|vers|vir|encaiss|re[çc]u|r[ée]gl|montant|somme|total|reste|co[uû]t|doit|avance|rembours)[\p{L}]*(?:\s+\S+){0,2}\s*$/iu;
+/** Ce que vaut un nombre écrit à la main ; null quand on ne peut pas en être sûr : la question sera posée. */
+function valeur(brut: string): number | null {
+  const t = brut.toLowerCase().replace(/[\u00a0\u202f'’]/g, " ").trim(); if (!/\d/.test(t) || new RegExp(`\\s?${RANGS}`, "iu").test(t)) return nombreEnLettres(t.replace(/^(?:€|euros?|eur)\s?/, "").replace(/\s?(?:€|euros?|eur|balles|francs?)$/, "").replace(/(\d)[ .](?=\d{3}(?!\d))/g, "$1").replace(/(\d)(?=[a-z])/g, "$1 "));
+  const m = t.match(new RegExp(`^(?:(?:€|eur(?:os?)?)\\s?)?([\\d .,]*\\d)(?:\\s?(${DEVISE})\\s?(\\d{1,3})?)?$`)); if (!m || /^\d{1,3}(?:,\d{3})+$/.test(m[1]!)) return null;
+  const n = lireMontant(m[1]!); if (n === null) return null; const k = m[2]?.startsWith("k") ? 1000 : m[2] === "m€" ? 1_000_000 : 1, r = m[3]; let v = n * k; if (r) { if (k === 1 && r.length !== 2) return null; v += k === 1 ? Number(r) / 100 : (Number(r) * k) / 10 ** r.length; } return Math.round(v * 100) / 100;
 }
+/**
+ * L'IA ne reçoit aucun montant. On ne cherche pas à reconnaître les sommes : tout nombre, en chiffres ou en lettres, devient un repère, sauf ce dont le sens est sûr (numéro déjà connu, date, heure, délai, pourcentage, petite quantité).
+ * Un numéro inconnu est donc masqué lui aussi. Le texte exact revient à sa place après la réponse (« bruts ») ; « sommes » donne la valeur quand elle est sûre.
+ */
+export function masquer(texte: string, connus: Iterable<string>, noms: Iterable<string> = []): { texte: string; sommes: Map<string, number>; bruts: Map<string, string> } {
+  const sommes = new Map<string, number>(), bruts = new Map<string, string>(), gardes: string[] = [], garde = (x: string) => (gardes.push(x), String.fromCharCode(0xe000 + gardes.length)), sur = (r: string) => new RegExp(r, "giu"), tel = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let t = texte.slice(0, 4000).replace(/[\ue000-\uf8ff]/g, "").replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\[/g, "(").replace(/\]/g, ")").replace(IBAN, (x) => (x.replace(/\D/g, "").length < 10 ? x : "(coordonnées bancaires retirées)"));
+  const proteger = (r: string, ok: (x: string, avant: string, apres: string) => boolean = () => true) => { t = t.replace(sur(r), (x: string, ...a: unknown[]) => { const i = a.findIndex((v) => typeof v === "number") as number, p = a[i] as number, c = a.slice(0, i).filter((v): v is string => typeof v === "string"), nu = c[0] ?? x; return ok(nu, t.slice(0, p), t.slice(p + x.length)) ? x.replace(nu, () => garde(nu)) : x; }); }, argent = new RegExp(`^${ARGENT}`, "iu"), petit = (max: number) => (x: string) => Number(x.match(/\d+/)?.[0] ?? 0) <= max;
+  const chiffre = (x: string) => /\d/.test(x) || new RegExp(`(?<![\\p{L}-])${MOT}(?![\\p{L}-])`, "iu").test(x);
+  // Ce dont le sens est sûr, du plus précis au plus vague.
+  for (const x of [...new Set([...noms].filter((v) => v && v.length > 5 && chiffre(v)))].sort((a, b) => b.length - a.length)) proteger(`(?<![\\p{L}\\d])${tel(x)}${FIN}`, (_, __, apres) => !argent.test(apres));
+  for (const x of [...new Set([...connus].filter((v) => /\d/.test(v)))].sort((a, b) => b.length - a.length)) proteger(`(?<![\\p{L}\\d]|\\d[ .,/-])${tel(x)}(?![\\p{L}\\d]|[ .,/-]\\d)`, (_, avant, apres) => !argent.test(apres) && !(/^\d+$/.test(x) && PAYE.test(avant)));
+  proteger("(?<![\\d-])20\\d\\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])(?![\\d-])");
+  proteger("(?<![\\d/.,-])(?:0?[1-9]|[12]\\d|3[01])/(?:0?[1-9]|1[0-2])/(?:20)?(?:2\\d|3[0-5])(?![\\d/]|[.,]\\d)"); proteger("(?<![\\d/.,-])(?:0?[1-9]|[12]\\d|3[01])/(?:0[1-9]|1[0-2])(?![\\d/]|[.,]\\d)", (_, __, apres) => !argent.test(apres));
+  proteger(`(?<![\\d.,'’/-]|\\d${B})(?:[12]?\\d|3[01])(?:er)?\\s(?:${MOIS})(?:\\s20(?:2\\d|3[0-5]))?${FIN}`); proteger(`(?<!\\p{L})(?:${MOIS}|en|ann[ée]e|exercice|fin|d[ée]but)\\s(20(?:2\\d|3[0-5]))(?![\\d.,%]|${B}\\d)`, (_, __, apres) => !argent.test(apres));
+  proteger(`(?<!\\p{L})(?:${JOUR})\\s((?:[12]?\\d|3[01])(?:er)?)(?![\\p{L}\\d/%-]|[.,'’]\\d|${B}\\d)`, (_, __, apres) => !argent.test(apres) && !new RegExp(`^\\s?${MOT}`, "iu").test(apres));
+  proteger("(?<![\\d.,/-])(?:[01]?\\d|2[0-3])\\s?h\\s?[0-5]\\d(?!\\d|[ \\u00a0\\u202f]\\d)"); proteger("(?<!\\p{L})(?:à|vers|avant|apr[èe]s|d[èe]s)\\s((?:[01]?\\d|2[0-3])\\s?h)(?![\\p{L}\\d.'’])", (_, avant) => !PAYE.test(avant));
+  proteger(`(?<![\\d.,/-]|\\d${B})(?:100|\\d{1,2})(?:[.,]\\d{1,2})?\\s?(?:%|pour\\s?cent${FIN})`); proteger(`(?<![\\d.,/-]|\\d${B})\\d{1,3}\\s?(?:${DUREE})${FIN}`, petit(120));
+  proteger(`(?<![\\d.,/-]|\\d${B})\\d{1,2}\\s(?:${COMPTE})${FIN}`, petit(30)); proteger(`(?<![\\d.,/-]|\\d${B})[1-9](?:e|[èe]me|[èe]?re|er|nde?)\\s(?:${RANG})${FIN}`); proteger("(?<!\\p{L})(?:1re|1[èe]re|1er|2nde?)(?![\\p{L}\\d])");
+  const repere = (x: string, devise: boolean) => { const k = `M${bruts.size + 1}`, v = valeur(x); bruts.set(k, x); if (v !== null) sommes.set(k, v); return `[${k}]${devise ? " €" : ""}`; }, lu = new RegExp(`(?:€|\\d\\s?(?:${DEVISE})(?:\\s?\\d+)?$|euros?|^eur|balles|francs?)`, "iu");
+  t = t.replace(CHIFFRES, (x) => repere(x, lu.test(x)));
+  t = t.replace(MOTS, (x: string, p: number) => {
+    const avant = t.slice(0, p), apres = t.slice(p + x.length), v = valeur(x), suit = (l: string) => new RegExp(`^\\s?(?:de\\s|d['’])?(?:${l})${FIN}`, "iu").test(apres); if (/^M\d/.test(apres)) return x;
+    if (lu.test(x) || argent.test(apres) || v === null || new RegExp("^\\s(?:de\\s|d['’])(?:euros?|balles)", "iu").test(apres)) return repere(x, lu.test(x));
+    if (/^une?$/i.test(x) || /^cents?$/i.test(x) && /pour\s?$/i.test(avant) || suit("pour\\s?cent") && v <= 100 || suit(`${DUREE}|heures?`) && v <= 120 || v <= 31 && (suit(MOIS) || new RegExp(`(?<!\\p{L})(?:${JOUR})\\s$`, "iu").test(avant)) || v <= 30 && suit(COMPTE) || v < 10 && !PAYE.test(avant)) return x;
+    return repere(x, false);
+  });
+  // Filet : plus aucun chiffre, d'aucune écriture, en dehors des repères.
+  t = t.replace(/\[M\d+\]|(?:(?![²³])[\p{Nd}\p{No}])+/gu, (x) => (x.startsWith("[") ? x : repere(x, false))).replace(/[\ue001-\uf8ff]/g, (c) => gardes[c.charCodeAt(0) - 0xe001] ?? "");
+  // Les repères se suivent dans l'ordre de la phrase.
+  const S = new Map<string, number>(), R = new Map<string, string>(); t = t.replace(/\[(M\d+)\]/g, (_, k: string) => { const q = `M${R.size + 1}`; R.set(q, bruts.get(k)!); if (sommes.has(k)) S.set(q, sommes.get(k)!); return `[${q}]`; });
+  return { texte: t, sommes: S, bruts: R };
+}
+/** Remet le texte exact de la personne à la place des repères. */
+export const demasquer = (t: string, bruts: Map<string, string> | undefined) => t.replace(/^\s*(M\d+)\s*$/i, "[$1]").replace(/\[(M\d+)\](\s?(?:€|euros?(?!\p{L})))?/giu, (tout, k: string, dev: string | undefined) => { const b = bruts?.get(k.toUpperCase()); return b === undefined ? tout : /€|euros?|balles|francs?|\d\s?(?:k|ke|e|eu|eur|f|fr)\d*$|^eur/i.test(b) ? b : b + (dev ?? ""); });
 export type Reperes = { chantiers: Map<string, string>; factures: Map<string, Facture>; pieces: Map<string, Piece>; personnes: Map<string, string>; sommes: Map<string, number>; bruts?: Map<string, string> };
 export function contextePhrase(texte: string, aujourdhui: string, l: Listes, factures: Facture[], pieces: Piece[]): { contenu: string; reperes: Reperes } {
   const r: Reperes = { chantiers: new Map(l.chantiers.map((x) => [x.numero, x.id])), factures: new Map(), pieces: new Map(), personnes: new Map(), sommes: new Map() };
-  const connus = [...l.chantiers.map((x) => x.numero), ...factures.map((f) => f.numero ?? ""), ...factures.map((f) => f.devis?.numero ?? ""), ...pieces.map((p) => p.numero ?? "")].filter(Boolean), m = masquer(texte, connus); r.sommes = m.sommes; r.bruts = m.bruts;
+  const connus = [...l.chantiers.map((x) => x.numero), ...factures.map((f) => f.numero ?? ""), ...factures.map((f) => f.devis?.numero ?? ""), ...pieces.map((p) => p.numero ?? "")].filter(Boolean), m = masquer(texte, connus, [...l.chantiers.flatMap((x) => [x.nom, x.client ?? ""]), ...l.fournisseurs.map((x) => x.nom), ...factures.map((f) => f.client.nom ?? ""), ...pieces.map((p) => p.fournisseur.nom), ...l.personnes.map((x) => x.nom)]); r.sommes = m.sommes; r.bruts = m.bruts;
   factures.slice(0, 80).forEach((f, i) => r.factures.set(`F${i + 1}`, f)); pieces.slice(0, 80).forEach((p, i) => r.pieces.set(`A${i + 1}`, p)); l.personnes.slice(0, 80).forEach((p, i) => r.personnes.set(`P${i + 1}`, p.id));
   const nus = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(), dit = nus(texte), mots = (t: string) => nus(t).split(/[^a-z0-9]+/).filter((x) => x.length > 3), cites = l.chantiers.filter((x) => dit.includes(x.numero) || mots(`${x.nom} ${x.client ?? ""}`).some((w) => dit.includes(w))), reste = l.chantiers.filter((x) => x.ouvert && !cites.includes(x));
   const jours = Array.from({ length: 14 }, (_, i) => { const d = new Date(`${aujourdhui}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i - 3); return `${new Intl.DateTimeFormat("fr-FR", { weekday: "long", timeZone: "UTC" }).format(d)} = ${d.toISOString().slice(0, 10)}`; }).join(", ");
@@ -73,29 +105,29 @@ export function contextePhrase(texte: string, aujourdhui: string, l: Listes, fac
 const DATE = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 /** Traduit la réponse de l'IA en gestes de la base. Un repère inconnu devient une question, jamais une invention. */
 export function gestesDePhrase(l: PhraseLue, r: Reperes): { gestes: Geste[]; doutes: string[] } {
-  // Ce qui était masqué revient à sa place : une somme dans une phrase, un numéro dans son champ.
-  const phrase = (t: string) => t.replace(/\[(M\d+)\](?:\s?(?:€|euros?))?/g, (tout, k: string) => (r.sommes.has(k) ? eurosCourt(r.sommes.get(k)) : tout)), brut = (t: string | null | undefined) => (t ? r.bruts?.get(t.replace(/[[\]\s]/g, "")) ?? t.trim() : null);
-  const gestes: Geste[] = [], doutes = l.a_preciser.map((d) => phrase(d.trim())).filter(Boolean).slice(0, 6), somme = (t: string | null) => (t ? r.sommes.get(t.replace(/[[\]\s€]|ht|ttc/gi, "")) ?? null : null), d = (t: string | null) => (t && DATE.test(t) ? t : null);
+  // Ce qui était masqué revient à sa place, tel que la personne l'a écrit.
+  const phrase = (t: string) => demasquer(t, r.bruts), brut = (t: string | null | undefined) => (t ? demasquer(t, r.bruts).trim() || null : null);
+  const gestes: Geste[] = [], doutes = l.a_preciser.map((d) => phrase(d.trim())).filter(Boolean).slice(0, 6), somme = (t: string | null) => (t ? r.sommes.get(t.match(/M\d+/i)?.[0].toUpperCase() ?? "") ?? null : null), d = (t: string | null) => (t && DATE.test(t) ? t : null);
   for (const x of l.gestes.slice(0, 30)) {
-    const chantier = brut(x.chantier), numero = brut(x.numero), num = chantier?.match(/^\S+/)?.[0], aff = num ? r.chantiers.get(num) ?? null : null, f = x.facture ? r.factures.get(x.facture.trim()) : undefined, p = x.piece ? r.pieces.get(x.piece.trim()) : undefined, qui = x.personne ? r.personnes.get(x.personne.trim()) : undefined, texte = (x.texte ? phrase(x.texte.trim()).slice(0, 500) : "") || null, ht = somme(x.montant_ht), ttc = somme(x.montant_ttc);
+    const chantier = brut(x.chantier), numero = brut(x.numero), fournisseur = brut(x.fournisseur), num = chantier?.match(/^\S+/)?.[0], aff = num ? r.chantiers.get(num) ?? null : null, f = x.facture ? r.factures.get(x.facture.trim()) : undefined, p = x.piece ? r.pieces.get(x.piece.trim()) : undefined, qui = x.personne ? r.personnes.get(x.personne.trim()) : undefined, texte = (x.texte ? phrase(x.texte.trim()).slice(0, 500) : "") || null, ht = somme(x.montant_ht), ttc = somme(x.montant_ttc);
     if (chantier && !aff) { doutes.push(`Quel est le chantier « ${chantier} » ?`); continue; }
     if (["facture_emise", "paiement_recu", "relance"].includes(x.geste) && !f) { doutes.push("De quelle facture parlez-vous ?"); continue; }
-    if (["bon_a_payer", "demander_accord", "bloquer", "payee"].includes(x.geste) && !p) { doutes.push(`Quelle facture de fournisseur${x.fournisseur ? ` (${x.fournisseur})` : ""} ?`); continue; }
+    if (["bon_a_payer", "demander_accord", "bloquer", "payee"].includes(x.geste) && !p) { doutes.push(`Quelle facture de fournisseur${fournisseur ? ` (${fournisseur})` : ""} ?`); continue; }
     if (x.geste === "preparer_facture") { if (!aff) { doutes.push("Une facture pour quel chantier ?"); continue; } gestes.push({ geste: "facture_preparer", affaire_id: aff, nature: x.nature ?? "acompte", ...(x.pourcentage ? { pourcentage: x.pourcentage } : {}), ...(x.nature === "libre" ? { texte, ht } : {}), devis: x.nature !== "libre" }); }
     else if (x.geste === "facture_emise") { if (!numero) { doutes.push("Quel est le numéro de cette facture ?"); continue; } gestes.push({ geste: "facture_emise", id: f!.id, numero, ...(d(x.date) ? { le: d(x.date) } : {}) }); }
     else if (x.geste === "paiement_recu") gestes.push({ geste: "reglement", id: f!.id, ...(ttc ?? ht ? { montant: ttc ?? ht } : {}), ...(d(x.date) ? { le: d(x.date) } : {}), mode: x.mode ?? "virement" });
     else if (x.geste === "relance") gestes.push({ geste: "relance", id: f!.id, moyen: x.moyen ?? "telephone", ...(d(x.date) ? { promis_le: d(x.date) } : {}), texte });
     else if (x.geste === "bon_de_commande_client") { if (!aff || !numero) { doutes.push("Quel bon de commande, pour quel chantier ?"); continue; } gestes.push({ geste: "bon_client", affaire_id: aff, numero, ...(d(x.date) ? { le: d(x.date) } : {}) }); }
     else if (x.geste === "piece_fournisseur") {
-      if (!x.fournisseur) { doutes.push("De quel fournisseur ?"); continue; } const g = x.genre ?? "facture"; if (g === "facture" && ht === null && ttc === null) { doutes.push(`Quel est le montant de la facture de ${x.fournisseur} ?`); continue; }
+      if (!fournisseur) { doutes.push("De quel fournisseur ?"); continue; } const g = x.genre ?? "facture"; if (g === "facture" && ht === null && ttc === null) { doutes.push(`Quel est le montant de la facture de ${fournisseur} ?`); continue; }
       // Une facture demande HT et TTC : quand un seul est dit, la TVA de 20 % est comptée et l'écran le signale.
       const seul = (g === "facture" || g === "avoir") && (ht === null) !== (ttc === null), h = ht ?? (ttc !== null && seul ? Math.round((ttc / 1.2) * 100) / 100 : null), t = ttc ?? (ht !== null && seul ? Math.round(ht * 120) / 100 : null);
-      gestes.push({ geste: "piece_deposer", genre: g, fournisseur: x.fournisseur, numero, le: d(x.date), echeance: d(x.echeance), ht: h, ttc: t, objet: texte, chantiers: aff ? [{ id: aff }] : [], ...(seul ? { suppose_tva: true } : {}) });
+      gestes.push({ geste: "piece_deposer", genre: g, fournisseur, numero, le: d(x.date), echeance: d(x.echeance), ht: h, ttc: t, objet: texte, chantiers: aff ? [{ id: aff }] : [], ...(seul ? { suppose_tva: true } : {}) });
     } else if (x.geste === "bon_a_payer") gestes.push({ geste: "bon_a_payer", id: p!.id, texte });
     else if (x.geste === "demander_accord") gestes.push({ geste: "accord_demander", id: p!.id, ...(qui ? { a: [qui] } : {}), texte });
     else if (x.geste === "bloquer") { if (!texte) { doutes.push(`Pourquoi bloquer la facture de ${p!.fournisseur.nom} ?`); continue; } gestes.push({ geste: "piece_litige", id: p!.id, texte }); }
     else if (x.geste === "payee") gestes.push({ geste: "piece_payee", id: p!.id, ...(d(x.date) ? { le: d(x.date) } : {}), ...(x.mode ? { mode: x.mode } : {}) });
-    else if (x.geste === "demander_papier") { if (!qui || !texte) { doutes.push("À qui demander, et quel papier ?"); continue; } gestes.push({ geste: "manque_demander", a: qui, texte, fournisseur: x.fournisseur, montant: ttc ?? ht, affaire_id: aff, achat_le: d(x.date) }); }
+    else if (x.geste === "demander_papier") { if (!qui || !texte) { doutes.push("À qui demander, et quel papier ?"); continue; } gestes.push({ geste: "manque_demander", a: qui, texte, fournisseur, montant: ttc ?? ht, affaire_id: aff, achat_le: d(x.date) }); }
     else gestes.push({ geste: "lot_creer", ...(d(x.date) ? { prevu_le: d(x.date) } : {}) });
   }
   return { gestes, doutes: [...new Set(doutes)].slice(0, 6) };
