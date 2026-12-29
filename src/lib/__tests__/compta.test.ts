@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ecartJours, euros, eurosCourt, insec, lienMail, lireMontant, mailFacture, mailRelance, nature, pct, plus, resumeVerifs, saisie, tableauAchats, titre, type FactureLue, type Piece } from "../compta";
-import { contextePhrase, gestesDePhrase, masquer, rattacherDevis, type PhraseLue, type Reperes } from "../compta-ia";
+import { contextePhrase, gestesDePhrase, masquer, nombreEnLettres, rattacherDevis, type PhraseLue, type Reperes } from "../compta-ia";
 import { appelPermis, clientVersPennylane, deposerBrouillon, factureVersPennylane, lireFacturePennylane, relireTout, type Reserve } from "../compta-pennylane";
 
 const net = (s: string) => s.replace(/[\u00a0\u202f]/g, " ");
@@ -9,6 +9,7 @@ describe("les montants", () => {
   it("s'écrivent simplement", () => { expect(net(euros(25560))).toBe("25 560,00 €"); expect(net(eurosCourt(25560))).toBe("25 560 €"); expect(net(eurosCourt(25560.5))).toBe("25 560,50 €"); expect(euros(null)).toBe("—"); expect(net(euros(-0))).toBe("0,00 €"); expect(saisie(1200.5)).toBe("1200,50"); expect(net(pct(12.5))).toBe("12,5 %"); });
   it("les dates", () => { expect(plus("2027-02-27", 2)).toBe("2027-03-01"); expect(ecartJours("2027-03-01", "2027-03-08")).toBe(7); });
 });
+describe("les nombres en lettres", () => { it("se lisent", () => { expect(["deux mille trois cent quatre-vingt-dix", "douze cents", "mille", "cent vingt", "quatre vingt mille", "soixante et onze", "deux mille cent", "quatre-vingt-dix-neuf", "bonjour"].map(nombreEnLettres)).toEqual([2390, 1200, 1000, 120, 80000, 71, 2100, 99, null]); }); });
 describe("les mots", () => {
   it("dit le chantier et la nature", () => { expect(titre({ id: "1", numero: "7015", nom: "Vitrines" })).toBe("7015 Vitrines"); expect(titre({ id: "1", numero: "7015", nom: "7015 Vitrines" })).toBe("7015 Vitrines"); expect(net(nature({ nature: "acompte", pourcentage: 50 }))).toBe("Acompte 50 %"); expect(nature({ nature: "total", pourcentage: 100 })).toBe("Totalité"); expect(insec("Payé : 25 560 €")).toBe("Payé\u00a0: 25\u202f560\u00a0€"); });
   it("résume les vérifications", () => { expect(resumeVerifs([{ cle: "a", etat: "ok", texte: "" }]).ton).toBe("ok"); expect(resumeVerifs([{ cle: "a", etat: "attention", texte: "" }, { cle: "b", etat: "bloque", texte: "" }]).texte).toBe("1 point bloque"); });
@@ -19,7 +20,24 @@ describe("les mots", () => {
 describe("la phrase et ses sommes cachées", () => {
   it("cache les sommes et rien d'autre", () => {
     const m = masquer("Loxam 2 310 € HT reçu le 04/03/2027 pour le 7018, facture 88120, 1 450,50 ttc, acompte de 30 % et 2,5 k€ sous 45 jours, 3 pièces, F-77", ["7018", "F-77"]);
-    expect(m.texte).toBe("Loxam [M1] HT reçu le 04/03/2027 pour le 7018, facture 88120, [M2] ttc, acompte de 30 % et [M3] € sous 45 jours, 3 pièces, F-77"); expect([...m.sommes.values()]).toEqual([2310, 1450.5, 2500]);
+    expect(m.texte).toBe("Loxam [M1] HT reçu le 04/03/2027 pour le 7018, facture [M2], [M3] ttc, acompte de 30 % et [M4] € sous 45 jours, 3 pièces, F-77"); expect([...m.sommes.values()]).toEqual([2310, 88120, 1450.5, 2500]); expect(m.bruts.get("M2")).toBe("88120");
+  });
+  it("masque tout nombre dont le sens n'est pas sûr, en chiffres comme en lettres", () => {
+    for (const [phrase, texte, v] of [
+      ["Le client a payé 80 hier", "Le client a payé [M1] hier", 80], ["Deux mille euros reçus de la Ville", "[M1] € reçus de la Ville", 2000], ["c'est douze cents balles", "c'est [M1] €", 1200], ["Il a viré quatre-vingt-dix mille cinq cents", "Il a viré [M1]", 90500], ["payé 80 euros 50 au guichet", "payé [M1] € au guichet", 80.5],
+      ["reste 1 240,50", "reste [M1]", 1240.5], ["acompte de 12 k€", "acompte de [M1] €", 12000], ["il manque 12k", "il manque [M1] €", 12000], ["on a reçu 2040 ce matin", "on a reçu [M1] ce matin", 2040], ["j'ai payé cinq", "j'ai payé [M1]", 5], ["cent vingt euros TTC", "[M1] € TTC".replace(" €", ""), 120], ["mille deux cents HT", "[M1] HT", 1200],
+      ["soixante et onze euros", "[M1] €", 71], ["trois cent quatre-vingts euros", "[M1] €", 380], ["un million d'euros", "[M1] d'euros", 1_000_000], ["80 € pour deux tickets", "[M1] € pour deux tickets", 80], ["la 44871 de Plexi", "la [M1] de Plexi", 44871], ["reçu 1200 virement hier", "reçu [M1] virement hier", 1200], ["payé 45, le 12", "payé [M1], le 12", 45], ["-40 de remise", "-[M1] de remise", 40], ["une centaine d'euros", "[M1] d'euros", 100], ["trois milliers d'euros", "[M1] d'euros", 3000],
+    ] as const) { const m = masquer(phrase, ["7018"]); expect([phrase, m.texte, [...m.sommes.values()][0], m.sommes.size]).toEqual([phrase, texte, v, 1]); }
+    expect(["2x1200", "1200/2", "600 fois deux"].map((p) => masquer(p, []).texte)).toEqual(["[M1] x [M2]", "[M1] / [M2]", "[M1] fois deux"]);
+  });
+  it("laisse lisibles les dates, les délais, les quantités et les numéros connus", () => {
+    for (const phrase of ["Montage le 12, démontage du 3 au 10 mars", "jeudi 11 à 8h30", "payé le 08/03/2027", "la facture de janvier 2027", "clôture en 2027", "acompte de 30 % ou trente pour cent", "sous 45 jours, ou dans quinze jours", "les deux factures de Plexi", "les 2 factures et 3 pièces", "une facture pour le 7018", "n° 4471 et numéro 12345", "la 3e relance, la 1re", "tous les trois", "vingt-quatre heures", "le trente et un mars", "18 mm, 6 panneaux", "le devis 7018-01", "le chantier 9999"]) { const m = masquer(phrase, ["7018"]); expect([phrase, m.texte]).toEqual([phrase, phrase]); }
+  });
+  it("retire des coordonnées bancaires dictées par erreur", () => { expect(masquer("Voici le RIB FR76 3000 4000 0312 3456 7890 143 de Plexi", []).texte).toBe("Voici le RIB (coordonnées bancaires retirées) de Plexi"); });
+  it("remet à sa place ce qui était masqué : somme dans la phrase, numéro dans son champ", () => {
+    const l = { chantiers: [{ id: "a18", numero: "7018", nom: "Kiosque", client: "Ville", ouvert: true }], fournisseurs: [], personnes: [] }, { contenu, reperes } = contextePhrase("Plexi, facture 44871, mille deux cents HT pour le 7018, 420 de plus que prévu", "2027-03-08", l, [], []); expect(contenu).toContain("facture [M1], [M2] HT pour le 7018, [M3] de plus"); expect(contenu).not.toMatch(/44871|mille|420/);
+    const v = { chantier: null, facture: null, piece: null, personne: null, fournisseur: null, numero: null, nature: null, genre: null, montant_ht: null, montant_ttc: null, pourcentage: null, date: null, echeance: null, mode: null, moyen: null, texte: null }, r = gestesDePhrase({ gestes: [{ ...v, geste: "piece_fournisseur", genre: "facture", fournisseur: "Plexi", numero: "[M1]", montant_ht: "[M2]", chantier: "7018", texte: "[M3] € de plus que prévu" }], a_preciser: ["Les [M3] de plus sont-ils acceptés ?"] }, reperes);
+    expect(r.gestes[0]).toMatchObject({ numero: "44871", ht: 1200, chantiers: [{ id: "a18" }] }); expect(net(String(r.gestes[0]!["objet"]))).toBe("420 € de plus que prévu"); expect(net(r.doutes[0]!)).toBe("Les 420 € de plus sont-ils acceptés ?");
   });
   const r: Reperes = { chantiers: new Map([["7018", "a18"]]), factures: new Map([["F1", { id: "f1" } as never]]), pieces: new Map([["A1", { id: "p1", fournisseur: { nom: "Bois du Canal" } } as never]]), personnes: new Map([["P1", "u1"]]), sommes: new Map([["M1", 2310], ["M2", 500]]) };
   const g = (x: Partial<PhraseLue["gestes"][number]>): PhraseLue => ({ gestes: [{ geste: "relance", chantier: null, facture: null, piece: null, personne: null, fournisseur: null, numero: null, nature: null, genre: null, montant_ht: null, montant_ttc: null, pourcentage: null, date: null, echeance: null, mode: null, moyen: null, texte: null, ...x }], a_preciser: [] });
