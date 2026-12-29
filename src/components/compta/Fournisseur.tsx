@@ -1,0 +1,20 @@
+/** La fiche d'un fournisseur : comment on le paie, où il se range, ses papiers s'il travaille chez nos clients. Pas de coordonnées bancaires. */
+import { useState } from "react";
+import { CHAMP } from "@/components/rh/commun";
+import { CATEGORIES, MODES, saisie, type Fournisseur } from "@/lib/compta";
+import { Bouton, Champ, Fenetre, Texte, useGestes } from "./commun";
+
+export function FicheFournisseur({ f, onFermer }: { f: Fournisseur | null; onFermer: () => void }) {
+  const [v, setV] = useState({ nom: f?.nom ?? "", siren: f?.siren ?? "", tva: f?.tva ?? "", email: f?.email ?? "", telephone: f?.telephone ?? "", delai_jours: f?.delai_jours === null || f?.delai_jours === undefined ? "" : saisie(f.delai_jours), fin_de_mois: f?.fin_de_mois ?? false, mode: f?.mode ?? "", compte: f?.compte ?? "", compte_charge: f?.compte_charge ?? "", categorie: f?.categorie ?? "", sous_traitant: f?.sous_traitant ?? false, note: f?.note ?? "", actif: f?.actif ?? true }), g = useGestes(onFermer), s = <K extends keyof typeof v>(k: K) => (x: (typeof v)[K]) => setV((o) => ({ ...o, [k]: x }));
+  return (
+    <Fenetre titre={f ? f.nom : "Nouveau fournisseur"} aide="Ces réglages remplissent ses prochaines factures." onFermer={onFermer} actions={<><Bouton variant="outline" onClick={onFermer}>Annuler</Bouton><Bouton enCours={g.isPending} disabled={v.nom.trim().length < 2} onClick={() => g.mutate([{ geste: "fournisseur_enregistrer", ...(f ? { id: f.id } : {}), ...v }])}>Enregistrer</Bouton></>}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Champ label="Nom" large><Texte valeur={v.nom} onChange={s("nom")} maxLength={120} /></Champ><Champ label="Délai de paiement, en jours"><Texte inputMode="numeric" valeur={v.delai_jours} onChange={s("delai_jours")} /></Champ><label className="flex min-h-11 items-center gap-3 self-end text-[15px]"><input type="checkbox" className="h-5 w-5" checked={v.fin_de_mois} onChange={(e) => s("fin_de_mois")(e.target.checked)} />Fin de mois</label>
+        <Champ label="Payé par"><select className={CHAMP} value={v.mode} onChange={(e) => s("mode")(e.target.value)}><option value="">Pas précisé</option>{MODES.map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></Champ><Champ label="Nature des achats"><select className={CHAMP} value={v.categorie} onChange={(e) => s("categorie")(e.target.value)}><option value="">Pas précisée</option>{CATEGORIES.map(([k, x]) => <option key={k} value={k}>{x}</option>)}</select></Champ>
+        <Champ label="Compte fournisseur (401…)"><Texte valeur={v.compte} onChange={s("compte")} maxLength={20} /></Champ><Champ label="Compte de charge (60…)"><Texte valeur={v.compte_charge} onChange={s("compte_charge")} maxLength={20} /></Champ><Champ label="SIREN"><Texte inputMode="numeric" valeur={v.siren} onChange={s("siren")} /></Champ><Champ label="TVA intracommunautaire"><Texte valeur={v.tva} onChange={s("tva")} /></Champ><Champ label="Mail"><Texte type="email" valeur={v.email} onChange={s("email")} /></Champ><Champ label="Téléphone"><Texte type="tel" valeur={v.telephone} onChange={s("telephone")} /></Champ>
+        <label className="flex min-h-11 items-start gap-3 text-[15px] sm:col-span-2"><input type="checkbox" className="mt-1 h-5 w-5 flex-none" checked={v.sous_traitant} onChange={(e) => s("sous_traitant")(e.target.checked)} /><span>Sous-traitant : il travaille à notre place<span className="block text-sm text-muted-foreground">Son attestation URSSAF (tous les six mois), son Kbis et son assurance seront demandés avant chaque paiement.</span></span></label>
+        {f && <label className="flex min-h-11 items-center gap-3 text-[15px] sm:col-span-2"><input type="checkbox" className="h-5 w-5" checked={v.actif} onChange={(e) => s("actif")(e.target.checked)} />On travaille encore avec lui</label>}<Champ label="Note" large aide="Pas de coordonnées bancaires ici : elles restent dans l'outil de paiement."><Texte valeur={v.note} onChange={s("note")} maxLength={500} /></Champ>
+      </div>
+    </Fenetre>
+  );
+}
