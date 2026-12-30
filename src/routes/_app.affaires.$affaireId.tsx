@@ -25,6 +25,7 @@ import { voitCompta } from "@/lib/compta-acces";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
 import { EquipeProjetBloc } from "@/components/affaire/EquipeProjetBloc";
 import { ChangerClientDialog } from "@/components/affaire/ChangerClientDialog";
+import { useSuiviChantier } from "@/components/heures/SuiviHeures";
 
 
 interface AffaireDetail {
@@ -73,6 +74,8 @@ function AffaireDetailLayout() {
   const canSeeEquipe = useCapability("affaire.equipe.view");
   const canSeeFabrication = useCapability("section.fabrication");
   const [canReadFabrication, setCanReadFabrication] = useState(false);
+  // Onglet « Heures » : seulement pour qui peut lire les heures de ce chantier (la base le dit).
+  const suiviHeures = useSuiviChantier(affaire?.phase === "signe" ? affaireId : null);
   const canCreateClient = useCapability("clients.view");
   const canUpdateClient = useCapability("clients.update");
   const [createClientOpen, setCreateClientOpen] = useState(false);
@@ -200,6 +203,9 @@ function AffaireDetailLayout() {
     { to: `/affaires/${affaire.id}/logistique`, label: "Logistique", match: path.endsWith("/logistique") },
     ...(affaire.phase === "signe" && canReadFabrication
       ? [{ to: `/affaires/${affaire.id}/fabrication`, label: "Fabrication", match: path.endsWith("/fabrication") }]
+      : []),
+    ...(suiviHeures.onglet
+      ? [{ to: `/affaires/${affaire.id}/heures`, label: "Heures", match: path.endsWith("/heures") }]
       : []),
     ...(voitCompta(roles)
       ? [{ to: `/affaires/${affaire.id}/achats`, label: "Achats et factures", match: path.endsWith("/achats") }]

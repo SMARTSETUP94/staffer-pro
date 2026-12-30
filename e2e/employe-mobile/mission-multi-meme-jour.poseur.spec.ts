@@ -7,8 +7,8 @@
  * Vérifie :
  *  1. La carte de la mission existe dans la liste (déduplication par affaire×phase).
  *  2. La section "Mes créneaux" liste >=1 créneau (agrégés) avec total cohérent.
- *  3. Le bouton "Envoyer au chef" upserte une seule ligne heures_saisies par
- *     (employe, date, affaire) — pas de doublon malgré N assignations.
+ *  3. La section heures n'apparaît qu'une fois malgré N assignations ; la saisie
+ *     elle-même se fait dans « Mes heures ».
  *
  * Robuste à l'absence de seed (skip propre).
  */

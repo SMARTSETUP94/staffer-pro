@@ -152,6 +152,7 @@ import { Route as AppAffairesAffaireIdDocumentsRouteImport } from './routes/_app
 import { Route as AppAffairesAffaireIdEquipeRouteImport } from './routes/_app.affaires.$affaireId.equipe'
 import { Route as AppAffairesAffaireIdFabricationRouteImport } from './routes/_app.affaires.$affaireId.fabrication'
 import { Route as AppAffairesAffaireIdGrilleRouteImport } from './routes/_app.affaires.$affaireId.grille'
+import { Route as AppAffairesAffaireIdHeuresRouteImport } from './routes/_app.affaires.$affaireId.heures'
 import { Route as AppAffairesAffaireIdJournalRouteImport } from './routes/_app.affaires.$affaireId.journal'
 import { Route as AppAffairesAffaireIdLogistiqueRouteImport } from './routes/_app.affaires.$affaireId.logistique'
 import { Route as AppAffairesAffaireIdOpportuniteRouteImport } from './routes/_app.affaires.$affaireId.opportunite'
@@ -918,6 +919,12 @@ const AppAffairesAffaireIdGrilleRoute =
     path: '/grille',
     getParentRoute: () => AppAffairesAffaireIdRoute,
   } as any)
+const AppAffairesAffaireIdHeuresRoute =
+  AppAffairesAffaireIdHeuresRouteImport.update({
+    id: '/heures',
+    path: '/heures',
+    getParentRoute: () => AppAffairesAffaireIdRoute,
+  } as any)
 const AppAffairesAffaireIdJournalRoute =
   AppAffairesAffaireIdJournalRouteImport.update({
     id: '/journal',
@@ -1179,6 +1186,7 @@ export interface FileRoutesByFullPath {
   '/affaires/$affaireId/equipe': typeof AppAffairesAffaireIdEquipeRoute
   '/affaires/$affaireId/fabrication': typeof AppAffairesAffaireIdFabricationRoute
   '/affaires/$affaireId/grille': typeof AppAffairesAffaireIdGrilleRoute
+  '/affaires/$affaireId/heures': typeof AppAffairesAffaireIdHeuresRoute
   '/affaires/$affaireId/journal': typeof AppAffairesAffaireIdJournalRoute
   '/affaires/$affaireId/logistique': typeof AppAffairesAffaireIdLogistiqueRoute
   '/affaires/$affaireId/opportunite': typeof AppAffairesAffaireIdOpportuniteRoute
@@ -1340,6 +1348,7 @@ export interface FileRoutesByTo {
   '/affaires/$affaireId/equipe': typeof AppAffairesAffaireIdEquipeRoute
   '/affaires/$affaireId/fabrication': typeof AppAffairesAffaireIdFabricationRoute
   '/affaires/$affaireId/grille': typeof AppAffairesAffaireIdGrilleRoute
+  '/affaires/$affaireId/heures': typeof AppAffairesAffaireIdHeuresRoute
   '/affaires/$affaireId/journal': typeof AppAffairesAffaireIdJournalRoute
   '/affaires/$affaireId/logistique': typeof AppAffairesAffaireIdLogistiqueRoute
   '/affaires/$affaireId/opportunite': typeof AppAffairesAffaireIdOpportuniteRoute
@@ -1506,6 +1515,7 @@ export interface FileRoutesById {
   '/_app/affaires/$affaireId/equipe': typeof AppAffairesAffaireIdEquipeRoute
   '/_app/affaires/$affaireId/fabrication': typeof AppAffairesAffaireIdFabricationRoute
   '/_app/affaires/$affaireId/grille': typeof AppAffairesAffaireIdGrilleRoute
+  '/_app/affaires/$affaireId/heures': typeof AppAffairesAffaireIdHeuresRoute
   '/_app/affaires/$affaireId/journal': typeof AppAffairesAffaireIdJournalRoute
   '/_app/affaires/$affaireId/logistique': typeof AppAffairesAffaireIdLogistiqueRoute
   '/_app/affaires/$affaireId/opportunite': typeof AppAffairesAffaireIdOpportuniteRoute
@@ -1672,6 +1682,7 @@ export interface FileRouteTypes {
     | '/affaires/$affaireId/equipe'
     | '/affaires/$affaireId/fabrication'
     | '/affaires/$affaireId/grille'
+    | '/affaires/$affaireId/heures'
     | '/affaires/$affaireId/journal'
     | '/affaires/$affaireId/logistique'
     | '/affaires/$affaireId/opportunite'
@@ -1833,6 +1844,7 @@ export interface FileRouteTypes {
     | '/affaires/$affaireId/equipe'
     | '/affaires/$affaireId/fabrication'
     | '/affaires/$affaireId/grille'
+    | '/affaires/$affaireId/heures'
     | '/affaires/$affaireId/journal'
     | '/affaires/$affaireId/logistique'
     | '/affaires/$affaireId/opportunite'
@@ -1998,6 +2010,7 @@ export interface FileRouteTypes {
     | '/_app/affaires/$affaireId/equipe'
     | '/_app/affaires/$affaireId/fabrication'
     | '/_app/affaires/$affaireId/grille'
+    | '/_app/affaires/$affaireId/heures'
     | '/_app/affaires/$affaireId/journal'
     | '/_app/affaires/$affaireId/logistique'
     | '/_app/affaires/$affaireId/opportunite'
@@ -3050,6 +3063,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAffairesAffaireIdGrilleRouteImport
       parentRoute: typeof AppAffairesAffaireIdRoute
     }
+    '/_app/affaires/$affaireId/heures': {
+      id: '/_app/affaires/$affaireId/heures'
+      path: '/heures'
+      fullPath: '/affaires/$affaireId/heures'
+      preLoaderRoute: typeof AppAffairesAffaireIdHeuresRouteImport
+      parentRoute: typeof AppAffairesAffaireIdRoute
+    }
     '/_app/affaires/$affaireId/journal': {
       id: '/_app/affaires/$affaireId/journal'
       path: '/journal'
@@ -3273,6 +3293,7 @@ interface AppAffairesAffaireIdRouteChildren {
   AppAffairesAffaireIdEquipeRoute: typeof AppAffairesAffaireIdEquipeRoute
   AppAffairesAffaireIdFabricationRoute: typeof AppAffairesAffaireIdFabricationRoute
   AppAffairesAffaireIdGrilleRoute: typeof AppAffairesAffaireIdGrilleRoute
+  AppAffairesAffaireIdHeuresRoute: typeof AppAffairesAffaireIdHeuresRoute
   AppAffairesAffaireIdJournalRoute: typeof AppAffairesAffaireIdJournalRoute
   AppAffairesAffaireIdLogistiqueRoute: typeof AppAffairesAffaireIdLogistiqueRoute
   AppAffairesAffaireIdOpportuniteRoute: typeof AppAffairesAffaireIdOpportuniteRoute
@@ -3294,6 +3315,7 @@ const AppAffairesAffaireIdRouteChildren: AppAffairesAffaireIdRouteChildren = {
   AppAffairesAffaireIdEquipeRoute: AppAffairesAffaireIdEquipeRoute,
   AppAffairesAffaireIdFabricationRoute: AppAffairesAffaireIdFabricationRoute,
   AppAffairesAffaireIdGrilleRoute: AppAffairesAffaireIdGrilleRoute,
+  AppAffairesAffaireIdHeuresRoute: AppAffairesAffaireIdHeuresRoute,
   AppAffairesAffaireIdJournalRoute: AppAffairesAffaireIdJournalRoute,
   AppAffairesAffaireIdLogistiqueRoute: AppAffairesAffaireIdLogistiqueRoute,
   AppAffairesAffaireIdOpportuniteRoute: AppAffairesAffaireIdOpportuniteRoute,

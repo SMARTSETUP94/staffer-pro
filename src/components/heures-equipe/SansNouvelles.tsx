@@ -47,7 +47,7 @@ export function SansNouvelles({ du, au, quand }: { du: string; au: string; quand
         {visibles.map((p) => (
           <li key={p.employe_id} className="min-w-0">
             <span className="block truncate text-[15px] font-medium">{p.personne}</span>
-            <span className="block truncate text-[13px] text-muted-foreground">
+            <span className="block text-[13px] text-muted-foreground">
               {[p.metier, derniereTrace(p), q.data!.total && p.chef ? `chef : ${p.chef}` : ""]
                 .filter(Boolean)
                 .join(" · ")}

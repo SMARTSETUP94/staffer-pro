@@ -40,7 +40,7 @@ describe("onglets chantier masqués", () => {
   it("laisse passer la synthèse et les onglets déployés", () => {
     expect(isAffaireTabHidden("/affaires/abc-123")).toBe(false);
     expect(affaireTabSuffix("/affaires/abc-123")).toBeNull();
-    for (const suffix of ["documents", "journal", "logistique", "opportunite", "planning", "fabrication"]) {
+    for (const suffix of ["documents", "journal", "logistique", "opportunite", "planning", "fabrication", "heures"]) {
       expect(isAffaireTabHidden(`/affaires/abc-123/${suffix}`)).toBe(false);
     }
   });

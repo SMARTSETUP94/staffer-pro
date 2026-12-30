@@ -1,12 +1,12 @@
 /**
- * Bloc 9 Lot 9.4 — E2E carte mission : arrivée → départ → section heures.
+ * Bloc 9 Lot 9.4 — E2E carte mission : arrivée → départ → rappel des pointages et lien « Mes heures ».
  *
  * Robuste à l'absence de seed (skip propre).
  */
 import { expect, test } from "@playwright/test";
 
-test.describe("Bloc 9 — mission arrivée/départ → saisie heures", () => {
-  test("après depart, la section heures pré-remplie s'affiche", async ({ page }) => {
+test.describe("Bloc 9 — mission arrivée/départ → lien vers « Mes heures »", () => {
+  test("après depart, le rappel des pointages mène à « Mes heures »", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
 
@@ -26,11 +26,14 @@ test.describe("Bloc 9 — mission arrivée/départ → saisie heures", () => {
     await expect(page.getByTestId("mission-events")).toBeVisible({ timeout: 10_000 });
     await page.getByTestId("action-depart").click();
 
-    // La section heures apparaît pré-remplie (>= 0h calculé)
+    // La section rappelle les pointages et renvoie vers « Mes heures » : rien ne se saisit ici.
     const heuresSection = page.getByTestId("mission-heures-section");
     await expect(heuresSection).toBeVisible({ timeout: 10_000 });
-    await expect(heuresSection.getByTestId("mission-heures-debut")).toHaveValue(/\d{2}:\d{2}/);
-    await expect(heuresSection.getByTestId("mission-heures-fin")).toHaveValue(/\d{2}:\d{2}/);
+    await expect(heuresSection).toContainText("Vos pointages du");
+    await expect(heuresSection.getByTestId("mission-heures-lien")).toHaveAttribute(
+      "href",
+      "/mes-heures",
+    );
 
     expect(errors).toEqual([]);
   });

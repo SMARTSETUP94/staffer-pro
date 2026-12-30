@@ -54,11 +54,10 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
-import { upsertHeuresSaisie } from "@/lib/heures-upsert";
 import { compressImageIfPossible } from "@/lib/image-compress";
+import { heureTexte } from "@/lib/heures-equipe";
 import {
   autoTagCategoryByMissionState,
   computeHeuresFromEvents,
@@ -128,7 +127,7 @@ function CarteMissionPage() {
         <ContactsSection detail={data} />
         <EquipeSection detail={data} />
         <EventsTimeline events={data.events} />
-        <MesHeuresSection detail={data} onSaved={invalidate} />
+        <MesHeuresSection detail={data} />
       </main>
       <PhotoFab affaireId={affaireId} phase={phase} events={data.events} onUploaded={invalidate} />
       <ActionsBar affaireId={affaireId} phase={phase} onRecorded={invalidate} />
@@ -793,160 +792,28 @@ function countdownLabel(
 }
 
 // ---------------------------------------------------------------------------
-// Bloc 9 Lot 9.4 — Section heures pré-remplie depuis events arrivee/depart
+// Les heures se notent à un seul endroit, « Mes heures » : nuits, pauses et doubles y sont contrôlés.
+// Ici, ce que disent les pointages du jour, et le chemin.
 // ---------------------------------------------------------------------------
-function MesHeuresSection({
-  detail,
-  onSaved,
-}: {
-  detail: CarteMissionDetail;
-  onSaved: () => void;
-}) {
-  // Date "active" = aujourd'hui si dans la fenêtre, sinon dernière date avec events
+function MesHeuresSection({ detail }: { detail: CarteMissionDetail }) {
+  // Rien tant qu'aucun départ n'a été enregistré.
+  if (!detail.events.some((e) => e.type === "depart")) return null;
   const today = new Date().toISOString().slice(0, 10);
-  const eventDates = Array.from(
-    new Set(detail.events.map((e) => e.occurred_at.slice(0, 10))),
-  ).sort();
-  const activeDate = eventDates.includes(today)
-    ? today
-    : (eventDates[eventDates.length - 1] ?? null);
-
-  const computed = useMemo(
-    () => (activeDate ? computeHeuresFromEvents(detail.events, activeDate) : null),
-    [detail.events, activeDate],
-  );
-
-  const [debut, setDebut] = useState(computed?.heure_debut ?? "");
-  const [fin, setFin] = useState(computed?.heure_fin ?? "");
-  const [commentaire, setCommentaire] = useState("");
-  const [pauseMin, setPauseMin] = useState<number>(60);
-  const [submitting, setSubmitting] = useState(false);
-
-  // re-sync si computed change
-  useEffect(() => {
-    if (computed) {
-      setDebut(computed.heure_debut);
-      setFin(computed.heure_fin);
-    }
-  }, [computed?.heure_debut, computed?.heure_fin]);
-
-  // Section masquée tant qu'aucun depart n'a été enregistré
-  const hasDepart = detail.events.some((e) => e.type === "depart");
-  if (!hasDepart || !activeDate) return null;
-
-  // Récupère l'assignation correspondant à la date (sinon la 1ère)
-  const matchAssig =
-    detail.assignations.find((a) => a.date === activeDate) ??
-    detail.assignations[0] ??
-    null;
-
-  async function submit() {
-    if (!debut || !fin || !matchAssig) return;
-    setSubmitting(true);
-    try {
-      const [hd, md] = debut.split(":").map(Number);
-      const [hf, mf] = fin.split(":").map(Number);
-      const dureeMin = Math.max(0, hf * 60 + mf - (hd * 60 + md) - pauseMin);
-      const heuresReelles = Math.round((dureeMin / 60) * 100) / 100;
-
-      // Résoudre employe_id
-      const { data: userData } = await supabase.auth.getUser();
-      const userId = userData.user?.id;
-      if (!userId) throw new Error("Non authentifié");
-      const { data: emp } = await supabase
-        .from("employes")
-        .select("id")
-        .eq("profile_id", userId)
-        .maybeSingle();
-      if (!emp) throw new Error("Profil employé introuvable");
-
-      // Upsert via la source unique (employé soumet → statut 'soumis')
-      const { error } = await upsertHeuresSaisie(supabase, {
-        employe_id: emp.id,
-        date: activeDate,
-        affaire_id: detail.affaire_id,
-        assignation_id: matchAssig.id,
-        metier_id: matchAssig.metier_id,
-        heure_debut: debut + ":00",
-        heure_fin: fin + ":00",
-        duree_pause_minutes: pauseMin,
-        heures_reelles: heuresReelles,
-        heures_nuit: 0,
-        commentaire: commentaire.trim() || null,
-        statut: "soumis",
-        saisi_par: userId,
-        saisi_par_chef: false,
-      }, { selectColumns: "id" });
-      if (error) throw error;
-      toast.success("Heures envoyées au chef pour validation");
-      onSaved();
-    } catch (e) {
-      toast.error("Échec de l'enregistrement", {
-        description: e instanceof Error ? e.message : String(e),
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
+  const jours = [...new Set(detail.events.map((e) => e.occurred_at.slice(0, 10)))].sort();
+  const jour = jours.includes(today) ? today : jours[jours.length - 1];
+  const pointages = jour ? computeHeuresFromEvents(detail.events, jour) : null;
   return (
     <section data-testid="mission-heures-section">
       <p className="overline mb-2">— Mes heures sur cette mission</p>
       <div className="space-y-3 rounded-2xl border border-border bg-card p-3">
-        <div className="grid grid-cols-3 gap-2">
-          <div>
-            <Label htmlFor="h-debut" className="text-[10px] uppercase tracking-wider">
-              Début
-            </Label>
-            <Input
-              id="h-debut"
-              data-testid="mission-heures-debut"
-              type="time"
-              value={debut}
-              onChange={(e) => setDebut(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="h-fin" className="text-[10px] uppercase tracking-wider">
-              Fin
-            </Label>
-            <Input
-              id="h-fin"
-              data-testid="mission-heures-fin"
-              type="time"
-              value={fin}
-              onChange={(e) => setFin(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="h-pause" className="text-[10px] uppercase tracking-wider">
-              Pause (min)
-            </Label>
-            <Input
-              id="h-pause"
-              type="number"
-              min={0}
-              max={240}
-              value={pauseMin}
-              onChange={(e) => setPauseMin(Number(e.target.value) || 0)}
-            />
-          </div>
-        </div>
-        <Textarea
-          value={commentaire}
-          onChange={(e) => setCommentaire(e.target.value)}
-          rows={2}
-          maxLength={500}
-          placeholder="Commentaire (optionnel)"
-        />
-        <Button
-          onClick={submit}
-          disabled={submitting || !debut || !fin || !matchAssig}
-          className="w-full h-10"
-          data-testid="mission-heures-submit"
-        >
-          {submitting && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-          Envoyer au chef
+        {pointages && (
+          <p className="text-sm text-foreground">
+            Vos pointages du {format(parseISO(pointages.date), "d MMMM", { locale: fr })} :{" "}
+            {heureTexte(pointages.heure_debut)} à {heureTexte(pointages.heure_fin)}.
+          </p>
+        )}
+        <Button asChild className="h-11 w-full" data-testid="mission-heures-lien">
+          <Link to="/mes-heures">Noter mes heures</Link>
         </Button>
       </div>
     </section>

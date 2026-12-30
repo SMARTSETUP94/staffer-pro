@@ -14,6 +14,7 @@ import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
 // Puis les demi-journées : la lecture interne recréée avec sa « part », le mois et l'année remplacés.
 // Enfin, jamais deux fois la même heure : deux fonctions remplacées, cinq ajoutées, les deux vues du suivi chantier,
 // puis un correctif d'une ligne (la migration précédente appelait une fonction qui n'existe pas).
+// Une seule porte : deux déclencheurs, trois fonctions ajoutées, deux remplacées et la fusion de fiches complétée.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0214_heures_demarrage.sql");
@@ -65,6 +66,27 @@ const SEPT: Record<string, string> = {
   heures_sans_nouvelles: "c7a50c0bce55a03882cec6dbc64c6406",
   heures_totaux_metiers: "592db0e4734138b33db267238b5d4952",
 };
+const PORTE = lire("drizzle/migrations/0222_heures_demarrage_8.sql");
+const HUIT: Record<string, string> = {
+  heures_affaire_suivi: "9544def8ec1a9692a991768558895a67",
+  heures_int_appliquer: "c6987680fa6ce4f577c8d31949c6c837",
+  heures_int_devis_metiers: "64a0b8855582a6d3afe13ab650aa16fb",
+  heures_int_envoyer: "00275cf334dffdddecae4a6cbb6a904c",
+  heures_int_fusionner: "65ad45e7411c1be6cc53bd2e72f7dc4b",
+  heures_porte_unique: "b7038b81eca0b9029ca71fb2cd0f3d1d",
+  qualite_fusionner_employes: "d86ab0fe17280635a73d06f2290860f5",
+};
+const NOMS_HUIT = `(${Object.keys(HUIT)
+  .map((n) => `'${n}'`)
+  .join(",")})`;
+// L'ancienne saisie du connecteur perd un droit sans changer de texte : elle se vérifie à part.
+const AUTRES_PORTE = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${NOMS_HUIT} AND p.proname <> 'mcp_heures_enregistrer_confirme'`;
+const DROITS_PORTE = `SELECT string_agg(p.proname || ' ' || coalesce(p.proacl::text,''), ' ; ' ORDER BY p.proname) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ('heures_int_appliquer','heures_int_envoyer','qualite_fusionner_employes')`;
+const CORPS_HUIT = `SELECT jsonb_object_agg(p.proname, md5(p.prosrc)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${NOMS_HUIT}`;
 const NOMS_SEPT = `(${Object.keys(SEPT)
   .map((n) => `'${n}'`)
   .join(",")})`;
@@ -196,6 +218,12 @@ const journal = () =>
     "SELECT par, employe_id, detail FROM heures_journal WHERE action='telephone_relie'",
   );
 
+const porte = {
+  avant: ["", ""],
+  apres: ["", ""],
+  corps: {} as Record<string, string>,
+  fusionAvant: "",
+};
 let md5Avant = "";
 let md5Apres = "";
 const correctif = { avant: ["", ""], apres: ["", ""] };
@@ -242,6 +270,8 @@ beforeAll(async () => {
   await db.exec(`REVOKE ALL ON FUNCTION public.notify_heures_change(), public.create_notification(uuid,public.notification_type,text,text,text,jsonb) FROM PUBLIC, anon, authenticated;
     GRANT EXECUTE ON FUNCTION public.create_notification(uuid,public.notification_type,text,text,text,jsonb) TO service_role`);
   for (const f of [
+    // La première saisie par le connecteur, dont la migration 0222 retire le droit d'appel.
+    "drizzle/migrations/0197_heures_additif.sql",
     "src/lib/heures/__tests__/banc-heures-equipe.sql",
     "drizzle/migrations/0201_heures_equipe_additif.sql",
     "docs/propositions/heures-equipe-b-a-approuver.sql",
@@ -310,6 +340,15 @@ beforeAll(async () => {
   await db.exec(DOUBLES_CORRECTIF);
   doubles.corrige = await value<Record<string, string>>(CORPS);
   doubles.apres = await releve();
+
+  await db.exec(lire("src/lib/heures/__tests__/reference-avant-fusion.sql"));
+  porte.fusionAvant = await value<string>(
+    "SELECT md5(prosrc) result FROM pg_proc WHERE proname='qualite_fusionner_employes'",
+  );
+  porte.avant = [await value<string>(AUTRES_PORTE), await value<string>(DROITS_PORTE)];
+  await db.exec(PORTE);
+  porte.apres = [await value<string>(AUTRES_PORTE), await value<string>(DROITS_PORTE)];
+  porte.corps = await value<Record<string, string>>(CORPS_HUIT);
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -1341,5 +1380,319 @@ describe("La même heure ne compte jamais deux fois", () => {
       ],
     );
     expect(await refus(C_PEINT, DETAIL)).toBe("Réservé aux administrateurs et à la RH");
+  });
+});
+
+describe("Une seule porte pour les heures de 2027", () => {
+  const JOUR = "2027-01-11";
+  const AVANT = "2026-12-15";
+  const [SAMI, CA, BE, TIERS] = [u(5), u(6), u(7), u(8)];
+  const ECRIRE =
+    "Les heures se notent dans « Mes heures » et se valident dans « Heures de l'équipe »";
+  const EFFACER =
+    "Une heure notée ne s'efface pas : « Retirer », dans « Heures de l'équipe », la sort des totaux et garde la trace";
+  const ligne = (debut: string, fin: string, affaire: string | null = SIGNE) => ({
+    ...(affaire ? { affaire_id: affaire } : { code: "atelier" }),
+    lieu: affaire ? "atelier" : undefined,
+    debut,
+    fin,
+    pause: 0,
+  });
+  const saisir = (employe: string, l: object, jour = JOUR) => ({
+    type: "saisir",
+    employe_id: employe,
+    jour,
+    ...l,
+  });
+  const feuille = (qui: string, ...actions: object[]) =>
+    ok(qui, "SELECT heures_equipe_enregistrer($1::jsonb) result", [JSON.stringify(actions)]);
+  const envoyer = (qui: string, jour: string, l: object, client?: string) =>
+    appel(
+      qui,
+      "SELECT heures_moi_envoyer($1::date,$2::jsonb) result",
+      [jour, JSON.stringify([l])],
+      client,
+    );
+  const touchees = (qui: string, sql: string) =>
+    appel<number>(qui, `WITH x AS (${sql} RETURNING 1) SELECT count(*)::int result FROM x`);
+  const etat = async () =>
+    (
+      await db.query<{ l: string }>(
+        "SELECT concat_ws(' ', employe_id, date, heures_reelles, statut, commentaire, devis_id) AS l FROM heures_saisies ORDER BY 1",
+      )
+    ).rows.map((r) => r.l);
+
+  beforeEach(async () => {
+    await db.exec(`INSERT INTO profiles(id,full_name) SELECT x::uuid,'Compte fictif' FROM unnest(ARRAY['${[SAMI, CA, BE, TIERS].join("','")}']) x;
+      INSERT INTO user_roles(user_id,role) VALUES ('${SAMI}','employe'),('${CA}','commercial'),('${BE}','bureau_etude'),('${TIERS}','employe')`);
+    await db.query("UPDATE employes SET profile_id=$1 WHERE id=$2", [SAMI, E.nina]);
+  });
+
+  it("les empreintes attendues ; rien d'autre ne change ; l'ancienne saisie du connecteur ne s'appelle plus", async () => {
+    expect(porte.fusionAvant).toBe("8c76899a07444614421870edef1d6191");
+    expect(porte.corps).toEqual(HUIT);
+    expect(porte.apres).toEqual(porte.avant);
+    for (const role of ["anon", "authenticated"])
+      expect(
+        await value<boolean>(
+          `SELECT has_function_privilege('${role}','public.mcp_heures_enregistrer_confirme(uuid,jsonb)','EXECUTE') result`,
+        ),
+      ).toBe(false);
+    expect(
+      await value<boolean>(
+        "SELECT has_function_privilege('anon','public.heures_affaire_suivi(uuid)','EXECUTE') result",
+      ),
+    ).toBe(false);
+  });
+
+  it("écriture et changement directs : refusés à un employé, un chef et un administrateur", async () => {
+    expect((await envoyer(SAMI, JOUR, ligne("08:00", "12:00"))).ok).toBe(true);
+    const avant = await etat();
+    for (const qui of [SAMI, C_PEINT, ADMIN]) {
+      expect(
+        await refus(
+          qui,
+          "INSERT INTO heures_saisies(employe_id,affaire_id,date,heures_reelles,statut) VALUES ($1,$2,$3,2,'soumis') RETURNING id result",
+          [E.nina, SIGNE, JOUR],
+        ),
+      ).toBe(ECRIRE);
+      const change = await touchees(qui, "UPDATE heures_saisies SET heures_reelles=9");
+      expect(change).toEqual({ ok: false, message: ECRIRE });
+    }
+    expect(await etat()).toEqual(avant);
+  });
+
+  it("effacement : un employé et un chef ne touchent aucune ligne, l'administrateur est refusé, le chantier reste", async () => {
+    await envoyer(SAMI, JOUR, ligne("08:00", "12:00"));
+    const avant = await etat();
+    for (const qui of [SAMI, C_PEINT])
+      expect(await touchees(qui, "DELETE FROM heures_saisies")).toEqual({ ok: true, r: 0 });
+    expect(await touchees(ADMIN, "DELETE FROM heures_saisies")).toEqual({
+      ok: false,
+      message: EFFACER,
+    });
+    // En cascade depuis le chantier, comme dans la base (le banc n'avait pas la cascade) : refusé aussi.
+    await db.exec(`ALTER TABLE public.heures_saisies DROP CONSTRAINT heures_saisies_affaire_id_fkey,
+      ADD CONSTRAINT heures_saisies_affaire_id_fkey FOREIGN KEY (affaire_id) REFERENCES public.affaires(id) ON DELETE CASCADE`);
+    await db.exec(`SELECT set_config('request.jwt.claim.sub','${ADMIN}',false); SAVEPOINT c`);
+    await expect(db.query("DELETE FROM affaires WHERE id=$1", [SIGNE])).rejects.toThrow(
+      "Des heures y sont déjà notées",
+    );
+    await db.exec("ROLLBACK TO SAVEPOINT c");
+    expect(await etat()).toEqual(avant);
+  });
+
+  it("commenter et rattacher à un devis restent permis", async () => {
+    await envoyer(SAMI, JOUR, ligne("08:00", "12:00"));
+    await db.query("INSERT INTO devis(id,affaire_id,numero) VALUES ($1,$2,'F-9')", [u(409), SIGNE]);
+    expect(await touchees(ADMIN, "UPDATE heures_saisies SET commentaire='vu'")).toEqual({
+      ok: true,
+      r: 1,
+    });
+    expect(await touchees(ADMIN, `UPDATE heures_saisies SET devis_id='${u(409)}'`)).toEqual({
+      ok: true,
+      r: 1,
+    });
+  });
+
+  it("une date de 2026 ne change pas de règle, mais ne se déplace pas en 2027", async () => {
+    await db.query(
+      "INSERT INTO heures_saisies(employe_id,affaire_id,date,heures_reelles,statut) VALUES ($1,$2,$3,2,'soumis')",
+      [E.nina, SIGNE, AVANT],
+    );
+    expect(await touchees(ADMIN, "UPDATE heures_saisies SET heures_reelles=3")).toEqual({
+      ok: true,
+      r: 1,
+    });
+    expect(await touchees(ADMIN, `UPDATE heures_saisies SET date='${JOUR}'`)).toEqual({
+      ok: false,
+      message: ECRIRE,
+    });
+    expect(await touchees(ADMIN, "DELETE FROM heures_saisies")).toEqual({ ok: true, r: 1 });
+  });
+
+  it("« Mes heures », « Heures de l'équipe », le téléphone et le connecteur écrivent toujours", async () => {
+    expect((await envoyer(C_PEINT, JOUR, ligne("08:00", "12:00"))).ok).toBe(true);
+    await feuille(RH, saisir(E.ines, ligne("08:00", "12:00")));
+    await telephone(SUR, "0611111111", jetonDe("c"), null);
+    expect((await accepter(RH, SUR, E.yann)).ok).toBe(true);
+    await ok("", "SELECT heures_public_envoyer($1,$2,$3::jsonb,true,null) result", [
+      jetonDe("c"),
+      JOUR,
+      JSON.stringify([ligne("08:00", "12:00")]),
+    ]);
+    // Connecteur : sans confirmation, refusé ; dans le contexte que pose la confirmation, écrit.
+    const sans = await envoyer(C_BOIS, JOUR, ligne("13:00", "17:00"), "claude");
+    expect(sans.ok ? null : sans.message).toMatch(/aperçu puis confirmation/);
+    await db.query(
+      "INSERT INTO mcp_write_dispatch_context(txid,tool,user_id,client_id) VALUES (txid_current(),'heures_moi_envoyer',$1,'claude')",
+      [C_BOIS],
+    );
+    expect((await envoyer(C_BOIS, JOUR, ligne("13:00", "17:00"), "claude")).ok).toBe(true);
+    expect(await value<number>("SELECT count(*)::int result FROM heures_saisies")).toBe(4);
+  });
+
+  describe("Fusion de deux fiches", () => {
+    const FUSION = "SELECT qualite_fusionner_employes($1,$2) result";
+    const releve = async () =>
+      (
+        await db.query<{ l: string }>(
+          `SELECT concat_ws(' ', 'ligne', employe_id, jour, genre, heures) AS l FROM heures_int_toutes
+           UNION ALL SELECT concat_ws(' ', 'repas', employe_id, jour, repas_non_fourni) FROM heures_journees
+           UNION ALL SELECT concat_ws(' ', 'regime', employe_id, regime) FROM heures_regimes
+           UNION ALL SELECT concat_ws(' ', 'chef', perimetre, metier_id, employe_id, remplacant_id) FROM heures_chefs
+           UNION ALL SELECT concat_ws(' ', 'fiche', id, actif, fusionne_dans) FROM employes ORDER BY 1`,
+        )
+      ).rows.map((r) => r.l);
+    const deQui = (table: string, id: string) =>
+      value<number>(`SELECT count(*)::int result FROM ${table} WHERE employe_id=$1`, [id]);
+
+    beforeEach(async () => {
+      await feuille(
+        RH,
+        saisir(E.ines, ligne("08:00", "12:00")),
+        saisir(E.ines, ligne("08:00", "12:00", null), "2027-01-07"),
+        { ...saisir(E.yann, ligne("13:00", "17:00")), repas_non_fourni: true },
+        saisir(E.yann, ligne("08:00", "12:00", null), "2027-01-08"),
+      );
+      await db.query(
+        "INSERT INTO heures_regimes(employe_id,regime) VALUES ($1,'intermittent') ON CONFLICT (employe_id) DO UPDATE SET regime='intermittent'",
+        [E.yann],
+      );
+      await db.query("UPDATE heures_chefs SET remplacant_id=$1 WHERE metier_id=3", [E.yann]);
+      await db.query(
+        "INSERT INTO heures_chefs(perimetre,metier_id,employe_id) VALUES ('terrain',NULL,$1)",
+        [E.yann],
+      );
+    });
+
+    it("emporte les heures de chantier, le hors chantier, les repas, le régime et les rôles de chef", async () => {
+      const r = await ok<{ heures: number; hors_chantier: number }>(ADMIN, FUSION, [
+        E.ines,
+        E.yann,
+      ]);
+      expect(r).toMatchObject({ heures: 1, hors_chantier: 1 });
+      for (const t of ["heures_saisies", "heures_hors_chantier"]) {
+        expect(await deQui(t, E.ines)).toBe(2);
+        expect(await deQui(t, E.yann)).toBe(0);
+      }
+      expect(
+        await value<boolean>(
+          "SELECT repas_non_fourni result FROM heures_journees WHERE employe_id=$1 AND jour=$2",
+          [E.ines, JOUR],
+        ),
+      ).toBe(true);
+      expect(
+        await value("SELECT regime result FROM heures_regimes WHERE employe_id=$1", [E.ines]),
+      ).toBe("intermittent");
+      expect(
+        await value<number>(
+          "SELECT count(*)::int result FROM heures_chefs WHERE employe_id=$1 OR remplacant_id=$1",
+          [E.ines],
+        ),
+      ).toBe(2);
+      expect(
+        await value<number>(
+          "SELECT count(*)::int result FROM heures_journal WHERE action='fusion'",
+        ),
+      ).toBe(1);
+    });
+
+    it("des heures au même moment sur les deux fiches : refusée, et rien n'a bougé", async () => {
+      await feuille(RH, saisir(E.yann, ligne("10:00", "11:00", null)));
+      const avant = await releve();
+      expect(await refus(ADMIN, FUSION, [E.ines, E.yann])).toMatch(
+        /^Fusion refusée : les deux fiches ont des heures au même moment le 11\/01, /,
+      );
+      expect(await releve()).toEqual(avant);
+    });
+  });
+
+  describe("« Heures » d'un chantier", () => {
+    type Suivi = {
+      noms: boolean;
+      detail: { employe_id: string }[] | null;
+      prevues: number | null;
+      source: string | null;
+      validees: number;
+      a_valider: number;
+    };
+    const SUIVI = "SELECT heures_affaire_suivi($1) result";
+    const suivi = (qui: string) => ok<Suivi>(qui, SUIVI, [SIGNE]);
+    const code = async (qui: string) => {
+      await db.exec(
+        `SELECT set_config('request.jwt.claim.sub','${qui}',false); SELECT set_config('request.jwt.claims','{"role":"authenticated"}',false); SAVEPOINT k; SET ROLE authenticated`,
+      );
+      const r = await db.query(SUIVI, [SIGNE]).then(
+        () => null,
+        (e: { code?: string }) => e.code,
+      );
+      await db.exec("ROLLBACK TO SAVEPOINT k; RELEASE SAVEPOINT k; RESET ROLE");
+      return r;
+    };
+
+    beforeEach(async () => {
+      await db.query("UPDATE affaires SET chef_projet_id=$1, charge_affaires_id=$2 WHERE id=$3", [
+        C_BOIS,
+        CA,
+        SIGNE,
+      ]);
+      await feuille(RH, saisir(E.ines, ligne("08:00", "12:00")));
+      await envoyer(SAMI, JOUR, ligne("08:00", "11:00"));
+    });
+
+    it("les noms pour la RH, l'administrateur et le chef de projet", async () => {
+      for (const qui of [RH, ADMIN, C_BOIS]) {
+        const s = await suivi(qui);
+        expect(s).toMatchObject({ noms: true, validees: 4, a_valider: 3 });
+        expect(s.detail?.map((d) => d.employe_id).sort()).toEqual([E.nina, E.ines].sort());
+      }
+    });
+    it("les totaux seuls pour le bureau d'études et le chargé d'affaires quand il y a un chef de projet", async () => {
+      for (const qui of [BE, CA])
+        expect(await suivi(qui)).toMatchObject({
+          noms: false,
+          detail: null,
+          validees: 4,
+          a_valider: 3,
+        });
+      await db.query("UPDATE affaires SET chef_projet_id=NULL WHERE id=$1", [SIGNE]);
+      expect((await suivi(CA)).noms).toBe(true);
+      expect((await suivi(BE)).noms).toBe(false);
+    });
+    it("les autres sont refusés (42501)", async () => {
+      for (const qui of [TIERS, SAMI, C_PEINT]) expect(await code(qui)).toBe("42501");
+    });
+    it("prévu : les devis signés, comme « RH » ; sinon l'ancien devis importé", async () => {
+      expect(await suivi(RH)).toMatchObject({ prevues: null, source: null });
+      await db.query("INSERT INTO devis(id,affaire_id,numero) VALUES ($1,$2,'F-1')", [
+        u(411),
+        SIGNE,
+      ]);
+      await db.query(
+        "INSERT INTO devis_postes(devis_id,metier_id,heures_prevues) VALUES ($1,3,40),($1,1,8)",
+        [u(411)],
+      );
+      expect(await suivi(RH)).toMatchObject({ prevues: 48, source: "import" });
+      for (const [id, famille, version, heures] of [
+        [u(412), u(420), 1, { "3": 100 }],
+        [u(413), u(420), 2, { "1": 10, "3": 22.5 }],
+        [u(414), u(421), 1, { "3": 7 }],
+      ])
+        await db.query(
+          "INSERT INTO devis(id,affaire_id,numero,famille_id,version,statut_redaction,totaux_snapshot) VALUES ($1,$2,$3,$4,$5,'signe',$6::jsonb)",
+          [
+            id,
+            SIGNE,
+            `S-${String(id).slice(-3)}`,
+            famille,
+            version,
+            JSON.stringify({ heures_metier: heures }),
+          ],
+        );
+      const s = await suivi(RH);
+      expect(s).toMatchObject({ prevues: 39.5, source: "devis" });
+      expect(s.prevues).toBe(Number(await value("SELECT rh_int_devis_heures($1) result", [SIGNE])));
+    });
   });
 });

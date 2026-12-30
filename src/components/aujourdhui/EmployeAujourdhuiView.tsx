@@ -45,6 +45,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useMesHeures } from "@/hooks/use-mes-heures";
+import { useModuleHeures } from "@/hooks/use-module-heures";
+import { MaSemaineCarte } from "@/components/heures/MaSemaineCarte";
 import {
   getMonPlanningSemaine,
   getMonEquipeChantier,
@@ -314,6 +316,13 @@ function MonEquipeSheet({
 // ---------------------------------------------------------------------------
 
 function MesHeuresCard() {
+  const { ouvert, chargement } = useModuleHeures();
+  if (chargement) return null;
+  return ouvert ? <MaSemaineCarte /> : <MesHeuresAvant />;
+}
+
+/** Tant que le module « Heures de l'équipe » est fermé. */
+function MesHeuresAvant() {
   const weekStart = useMemo(
     () => startOfWeek(new Date(), { weekStartsOn: 1 }),
     [],

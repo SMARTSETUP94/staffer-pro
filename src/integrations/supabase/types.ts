@@ -16079,6 +16079,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      heures_affaire_suivi: { Args: { _affaire: string }; Returns: Json }
       heures_affaire_totaux: { Args: { _affaire: string }; Returns: Json }
       heures_annee_lire: { Args: { _an: number }; Returns: Json }
       heures_chantiers: { Args: { _recherche?: string }; Returns: Json }
@@ -16147,6 +16148,14 @@ export type Database = {
         }[]
       }
       heures_int_debut: { Args: Record<PropertyKey, never>; Returns: string }
+      heures_int_devis_metiers: {
+        Args: { _affaire: string }
+        Returns: {
+          heures: number
+          metier_id: number
+          source: string
+        }[]
+      }
       heures_int_dispo: {
         Args: { _employe: string; _jour: string }
         Returns: string
@@ -16187,6 +16196,10 @@ export type Database = {
         Returns: undefined
       }
       heures_int_fini: { Args: Record<PropertyKey, never>; Returns: string }
+      heures_int_fusionner: {
+        Args: { _fusionner: string; _garder: string }
+        Returns: number
+      }
       heures_int_heure: { Args: { _t: string }; Returns: string }
       heures_int_lieu: {
         Args: { _employe: string; _lieu: string }

@@ -1,8 +1,9 @@
 /**
  * v0.52 — Helper unifié d'upsert dans `heures_saisies`.
  *
- * SOURCE UNIQUE pour les 4 surfaces de saisie (MesHeuresGrid,
- * SaisirPourEmployeDialog, BulkSaisieDialog, /missions/$affaireId/$phase).
+ * SOURCE UNIQUE pour les 3 anciennes surfaces de saisie (MesHeuresGrid,
+ * SaisirPourEmployeDialog, BulkSaisieDialog). Depuis la migration 0222, la base
+ * refuse leur écriture pour toute date à partir du 1er janvier 2027.
  * Toute évolution de schéma ou de règle métier sur la saisie d'heures DOIT
  * passer par ce module afin d'éviter la divergence entre surfaces.
  *
