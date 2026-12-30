@@ -108,6 +108,9 @@ const ABSENCE_SOI = lire("drizzle/migrations/0228_heures_absence_soi.sql");
 const RENFORTS_PRECIS = lire("drizzle/migrations/0229_heures_renforts_precis.sql");
 const PRECIS = { corps: {} as Record<string, string> };
 const RENFORTS = lire("drizzle/migrations/0227_heures_renforts.sql");
+const RESERVE = lire("drizzle/migrations/0230_absences_reserve.sql");
+const RESERVE_CORRECTIF = lire("drizzle/migrations/0231_absences_reserve_correctif.sql");
+const RESERVE_RELECTURE = lire("drizzle/migrations/0232_absences_reserve_relecture.sql");
 const CINQ_RENFORTS: Record<string, string> = {
   heures_int_renfort: "88792e9ec0ce4b15ce32529539b15126",
   heures_int_appliquer: "765d072d5cefa2d4d938e56c88ab7c50",
@@ -229,6 +232,22 @@ const ANCIEN = u(300),
 const jetonDe = (c: string) => c.repeat(64);
 const hash = (j: string) => createHash("sha256").update(j).digest("hex");
 
+const NOMS_RESERVE = `('absences_reserver','absences_int_lire','absences_int_code','heures_int_absences','heures_int_prevu','notify_absence_change','get_inbox_items')`;
+const CORPS_RESERVE = `SELECT jsonb_object_agg(proname, md5(prosrc)) result FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname IN ${NOMS_RESERVE}`;
+const AUTRES_RESERVE = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(prosrc) || coalesce(proacl::text, ''), ',' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p WHERE pronamespace = 'public'::regnamespace AND proname NOT IN ${NOMS_RESERVE} AND proname <> 'absences_int_mot'`;
+const AUTRES_RELECTURE = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(prosrc) || coalesce(proacl::text, ''), ',' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p WHERE pronamespace = 'public'::regnamespace AND proname NOT IN ('absences_int_code','employes_garder_compte')`;
+/** L'adresse portée par le jeton de connexion, pour les essais qui en ont besoin. */
+const ADRESSES: Record<string, string> = {};
+const reserve = {
+  avantRelecture: "",
+  apresRelecture: "",
+  relu: {} as Record<string, string>,
+  autres: ["", ""],
+  corps: {} as Record<string, string>,
+  corrige: {} as Record<string, string>,
+};
 async function value<T>(sql: string, args: unknown[] = []): Promise<T> {
   const { rows } = await db.query<{ result: T }>(sql, args);
   const row = rows[0];
@@ -237,7 +256,11 @@ async function value<T>(sql: string, args: unknown[] = []): Promise<T> {
 }
 /** Appel par un compte ; sans compte : le rôle anonyme du téléphone. */
 async function appel<T = any>(qui: string, sql: string, args: unknown[] = [], client?: string) {
-  const claims = { role: qui ? "authenticated" : "anon", ...(client ? { client_id: client } : {}) };
+  const claims = {
+    role: qui ? "authenticated" : "anon",
+    ...(client ? { client_id: client } : {}),
+    ...(ADRESSES[qui] ? { email: ADRESSES[qui] } : {}),
+  };
   await db.exec(
     `SELECT set_config('request.jwt.claim.sub','${qui}',false); SELECT set_config('request.jwt.claims','${JSON.stringify(claims)}',false); SAVEPOINT s; SET ROLE ${qui ? "authenticated" : "anon"}`,
   );
@@ -468,6 +491,18 @@ beforeAll(async () => {
   await db.exec(ABSENCE_SOI);
   await db.exec(RENFORTS_PRECIS);
   PRECIS.corps = await value<Record<string,string>>(`SELECT jsonb_object_agg(proname, md5(prosrc)) result FROM pg_proc WHERE proname IN ('rh_int_absence_valide','heures_int_renfort','heures_int_renforts','heures_controle_enregistrer')`);
+
+  await db.exec(lire("src/lib/heures/__tests__/reference-avant-reserve.sql"));
+  reserve.autres[0] = await value<string>(AUTRES_RESERVE);
+  await db.exec(RESERVE);
+  reserve.autres[1] = await value<string>(AUTRES_RESERVE);
+  reserve.corps = await value<Record<string, string>>(CORPS_RESERVE);
+  await db.exec(RESERVE_CORRECTIF);
+  reserve.corrige = await value<Record<string, string>>(CORPS_RESERVE);
+  reserve.avantRelecture = await value<string>(AUTRES_RELECTURE);
+  await db.exec(RESERVE_RELECTURE);
+  reserve.relu = await value<Record<string, string>>(CORPS_RESERVE);
+  reserve.apresRelecture = await value<string>(AUTRES_RELECTURE);
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -995,7 +1030,8 @@ describe("Le motif d'une absence reste à la RH et aux administrateurs", () => {
       "SELECT id::text result FROM heures_hors_chantier WHERE employe_id=$1 AND jour=$2",
       [E.nina, JOUR],
     );
-    expect(await lus(C_PEINT)).toEqual(["absent", "absent", "absent"]);
+    // La ligne notée remplace l'absence posée : « Préparer » (lecture des seuls prévus) ne la répète plus, pour ce jour déjà là.
+    expect(await lus(C_PEINT)).toEqual(["absent", "absent", undefined]);
     const retrait = { type: "retirer", id, motif: "Erreur" };
     const chef = await gestes(C_PEINT, retrait);
     expect(chef.phrases).toEqual(["Nina Peintre, 11/01, absence : retiré"]);
@@ -1980,8 +2016,8 @@ describe("Accès de la RH : fiches salarié et absences", () => {
     );
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {
-      expect(r.message).toContain("motif connu de la RH");
-      expect(r.message).not.toMatch(/arret|maladie/);
+      expect(r.message).toContain("Nina Peintre a demandé une absence 01");
+      expect(r.message).not.toMatch(/arret|maladie|autre|motif|\(/i);
     }
   });
   it("un administrateur sans fiche salarié valide une heure de chantier", async () => {
@@ -2573,5 +2609,311 @@ describe("Quatorzième envoi : propre absence de la RH", () => {
   it("sa demande encore non validée peut être retirée", async () => {
     await db.query("INSERT INTO absences(employe_id,date_debut,date_fin,type,valide) VALUES ($1,'2027-02-01','2027-02-02','conges',false)", [E.rh]);
     expect(await compter(RH, "DELETE FROM absences WHERE employe_id=$1", [E.rh])).toBe(1);
+  });
+});
+
+describe("La raison d'une absence vit à part : un chef lit « Absent »", () => {
+  const CHEF = u(9),
+    SANS = u(10),
+    AUTRE_CHEF = u(11);
+  const MA_FICHE = u(251);
+  const REFUS = "La raison de cette absence se précise avec la RH";
+  const poser = async (qui: string, type: string, motif: string | null, employe = E.nina) =>
+    ok<string>(
+      qui,
+      "INSERT INTO absences(employe_id,date_debut,date_fin,type,motif,valide) VALUES ($1,'2027-01-11','2027-01-12',$2,$3,true) RETURNING id::text result",
+      [employe, type, motif],
+    );
+  const changer = (qui: string, id: string, quoi: string) =>
+    appel(qui, `UPDATE absences SET ${quoi} WHERE id='${id}' RETURNING id::text result`);
+  const ligne = (id: string) =>
+    value<{ type: string; motif: string | null; du: string }>(
+      "SELECT jsonb_build_object('type',type,'motif',motif,'du',date_debut) result FROM absences WHERE id=$1",
+      [id],
+    );
+  const raison = async (qui: string, id: string, client?: string) => {
+    const r = await appel<{ type: string; motif: string | null }[]>(
+      qui,
+      "SELECT coalesce(jsonb_agg(jsonb_build_object('type',type,'motif',motif)),'[]') result FROM absences_reserve WHERE absence_id=$1",
+      [id],
+      client,
+    );
+    if (!r.ok) throw new Error(r.message);
+    return r.r[0] ?? null;
+  };
+  const enReserve = (id: string) =>
+    value<number>("SELECT count(*)::int result FROM absences_reserve WHERE absence_id=$1", [id]);
+  const ARRET = { type: "arret_maladie", motif: "Grippe" };
+
+  beforeEach(async () => {
+    await db.exec(`INSERT INTO profiles(id,full_name) VALUES ('${CHEF}','Compte fictif'),('${SANS}','Compte fictif'),('${AUTRE_CHEF}','Compte fictif');
+      INSERT INTO user_roles(user_id,role) VALUES ('${CHEF}','chef_chantier'),('${AUTRE_CHEF}','chef_chantier'),('${SANS}','employe')`);
+  });
+
+  it("les empreintes attendues ; aucune autre fonction ne change ; les fonctions internes ne s'appellent pas", async () => {
+    expect(reserve.corps).toEqual({
+      absences_reserver: "b6b3589b57bc9cd045c2f5851b0c7017",
+      absences_int_lire: "23ba401d25db605023e1585491aa7a62",
+      absences_int_code: "80325087e1fa83aa1fa3763387977012",
+      heures_int_absences: "467ebe83db69a16fb920b5bee6162c40",
+      heures_int_prevu: "8c75774bc75584349bfafa6b1b87621b",
+      notify_absence_change: "9e0a9fcc51b88d092597e84f3d543bd4",
+      get_inbox_items: "e2ecc038fc28531ac2e0e7e55cf529be",
+    });
+    expect(reserve.autres[1]).toBe(reserve.autres[0]);
+    for (const f of [
+      "absences_reserver()",
+      "absences_int_code(uuid,public.absence_type,boolean)",
+      "absences_int_mot(text)",
+    ])
+      expect(
+        await value<boolean>(
+          `SELECT has_function_privilege('anon','public.${f}','EXECUTE') OR has_function_privilege('authenticated','public.${f}','EXECUTE') result`,
+        ),
+      ).toBe(false);
+  });
+  it.each([
+    ["arret_maladie", null, "autre"],
+    ["arret_maladie", "Grippe", "autre"],
+    ["conges", "Mariage", "conges"],
+    ["autre", "Deuil", "autre"],
+  ])("un chef pose « %s » (motif %s) et ne relit ni l'arrêt ni le motif", async (type, motif, dit) => {
+    const id = await poser(CHEF, type, motif);
+    expect(await ligne(id)).toMatchObject({ type: dit, motif: null });
+    expect(await raison(CHEF, id)).toBeNull();
+    expect(await raison(RH, id)).toEqual({ type, motif });
+    expect(await raison(ADMIN, id)).toEqual({ type, motif });
+  });
+  it("un chef change les dates sans perdre la raison, même avec un écran qui renvoie le motif", async () => {
+    const id = await poser(RH, ARRET.type, ARRET.motif);
+    for (const motif of ["NULL", "''", "'Autre chose'"])
+      expect(
+        (await changer(CHEF, id, `date_debut='2027-01-08', type='autre', motif=${motif}`)).ok,
+      ).toBe(true);
+    expect(await ligne(id)).toEqual({ type: "autre", motif: null, du: "2027-01-08" });
+    expect(await raison(RH, id)).toEqual(ARRET);
+  });
+  it("un chef ne change pas le type d'une ligne « Absent » : le même refus avec ou sans raison", async () => {
+    const avec = await poser(RH, ARRET.type, ARRET.motif);
+    const sans = await poser(CHEF, "autre", null);
+    for (const id of [avec, sans])
+      expect(await changer(CHEF, id, "type='conges', motif=NULL")).toMatchObject({
+        ok: false,
+        message: REFUS,
+      });
+    expect(await raison(RH, avec)).toEqual(ARRET);
+  });
+  it("la RH précise, change et retire ; un ancien écran (motif absent) ne perd rien", async () => {
+    const id = await poser(CHEF, "autre", null);
+    await changer(RH, id, "type='arret_maladie', motif=''");
+    expect(await raison(RH, id)).toEqual({ type: "arret_maladie", motif: null });
+    await changer(RH, id, "type='autre', motif=NULL, date_fin='2027-01-13'");
+    expect(await raison(RH, id)).toEqual({ type: "arret_maladie", motif: null });
+    await changer(RH, id, "type='autre', motif='Deuil'");
+    expect(await raison(RH, id)).toEqual({ type: "autre", motif: "Deuil" });
+    await changer(RH, id, "type='conges', motif=''");
+    expect(await ligne(id)).toMatchObject({ type: "conges", motif: null });
+    expect(await enReserve(id)).toBe(0);
+  });
+  it("la personne lit la sienne ; le connecteur, un compte sans rôle et un autre chef ne lisent rien", async () => {
+    const id = await poser(RH, ARRET.type, ARRET.motif);
+    for (const qui of [CHEF, AUTRE_CHEF, SANS]) expect(await raison(qui, id)).toBeNull();
+    for (const qui of [ADMIN, RH]) expect(await raison(qui, id, "claude")).toBeNull();
+    // La fiche est reliée par le serveur : sans compte appelant.
+    await db.exec("SELECT set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','{}',false)");
+    await db.query("UPDATE employes SET profile_id=$1 WHERE id=$2", [SANS, E.nina]);
+    expect(await raison(SANS, id)).toEqual(ARRET);
+    expect(await raison(SANS, id, "claude")).toBeNull();
+  });
+  it("la RH ne lit pas la raison d'un intermittent ; l'administrateur, si", async () => {
+    const id = await poser(CHEF, ARRET.type, ARRET.motif, E.ines);
+    expect(await raison(RH, id)).toBeNull();
+    expect(await raison(ADMIN, id)).toEqual(ARRET);
+  });
+  it("personne n'écrit dans absences_reserve", async () => {
+    const id = await poser(RH, ARRET.type, ARRET.motif);
+    for (const qui of [ADMIN, RH, CHEF])
+      for (const sql of [
+        `INSERT INTO absences_reserve(absence_id,type) VALUES ('${id}','conges') RETURNING 1 result`,
+        "UPDATE absences_reserve SET motif='x' RETURNING 1 result",
+        "DELETE FROM absences_reserve RETURNING 1 result",
+      ])
+        expect(await appel(qui, sql)).toMatchObject({
+          ok: false,
+          message: expect.stringMatching(/permission denied/),
+        });
+    expect(await raison(ADMIN, id)).toEqual(ARRET);
+  });
+  it("une absence retirée emporte sa raison", async () => {
+    const id = await poser(RH, ARRET.type, ARRET.motif);
+    expect(await enReserve(id)).toBe(1);
+    await ok(CHEF, "DELETE FROM absences WHERE id=$1 RETURNING 1 result", [id]);
+    expect(await enReserve(id)).toBe(0);
+  });
+  it("les heures lisent « maladie », « absent » sans raison, « autre » avec un motif", async () => {
+    const codes = () =>
+      value<string[]>(
+        "SELECT jsonb_agg(code ORDER BY jour) result FROM heures_int_absences('2027-01-11','2027-01-15',$1)",
+        [E.nina],
+      );
+    await db.exec(`INSERT INTO absences(employe_id,date_debut,date_fin,type,motif,valide) VALUES
+      ('${E.nina}','2027-01-11','2027-01-11','arret_maladie',NULL,true),
+      ('${E.nina}','2027-01-12','2027-01-12','autre',NULL,true),
+      ('${E.nina}','2027-01-13','2027-01-13','autre','Deuil',true)`);
+    expect(await codes()).toEqual(["maladie", "absent", "autre"]);
+    // Les heures prévues, lues par les chefs, ne disent jamais « autre ».
+    expect(
+      await value<string[]>(
+        "SELECT jsonb_agg(code ORDER BY jour) result FROM heures_int_prevu('2027-01-11','2027-01-15',$1)",
+        [E.nina],
+      ),
+    ).toEqual(["maladie", "absent", "absent"]);
+  });
+  it("la personne dit pourquoi depuis son téléphone : sa réponse remplace « Absent »", async () => {
+    await db.query(
+      "INSERT INTO absences(employe_id,date_debut,date_fin,type,valide) VALUES ($1,'2027-01-11','2027-01-11','autre',true)",
+      [E.nina],
+    );
+    const prevus = () =>
+      value<string[] | null>(
+        "SELECT jsonb_agg(code) result FROM heures_int_prevu('2027-01-11','2027-01-11',$1)",
+        [E.nina],
+      );
+    expect(await prevus()).toEqual(["absent"]);
+    await gestes(RH, { type: "saisir", employe_id: E.nina, jour: "2027-01-11", code: "maladie" });
+    expect(await prevus()).toBeNull();
+  });
+  it("les messages disent un congé, jamais un arrêt ni un motif", async () => {
+    await db.exec(`INSERT INTO absences(employe_id,date_debut,date_fin,type,motif,valide) VALUES
+      ('${E.nina}','2027-02-01','2027-02-01','arret_maladie','Grippe',false),
+      ('${E.nina}','2027-02-08','2027-02-08','conges','Mariage',false)`);
+    const { rows } = await db.query<{ message: string }>(
+      "SELECT DISTINCT message FROM notifications WHERE type='absence_demandee'",
+    );
+    const messages = rows.map((r) => r.message).sort();
+    expect(messages).toHaveLength(2);
+    expect(messages.join(" ")).toContain("une absence (congés)");
+    expect(messages.join(" ")).not.toMatch(/arret|maladie|Grippe|Mariage|autre/i);
+  });
+  it("un chef ne déplace pas une absence sur une autre fiche, la sienne comprise : la raison reste cachée", async () => {
+    await db.query(
+      "INSERT INTO employes(id,profile_id,prenom,nom,type_contrat) VALUES ($1,$2,'Moi','Chef','CDI')",
+      [MA_FICHE, CHEF],
+    );
+    const avec = await poser(RH, ARRET.type, ARRET.motif);
+    const sans = await poser(CHEF, "conges", null);
+    for (const id of [avec, sans])
+      for (const fiche of [MA_FICHE, E.ines])
+        expect(
+          await changer(CHEF, id, `employe_id='${fiche}', type='autre', motif=''`),
+        ).toMatchObject({
+          ok: false,
+          message: "Pour changer de personne, retirez cette absence puis posez-en une autre",
+        });
+    expect(await raison(CHEF, avec)).toBeNull();
+    // Sans changer de personne, rien n'est gêné.
+    expect((await changer(CHEF, avec, `employe_id='${E.nina}', date_fin='2027-01-13'`)).ok).toBe(true);
+    // La RH et l'administrateur corrigent toujours une erreur de personne : la raison suit.
+    expect((await changer(RH, avec, `employe_id='${MA_FICHE}', type='autre', motif=NULL`)).ok).toBe(true);
+    expect(await raison(ADMIN, avec)).toEqual(ARRET);
+  });
+  it.each(["ON CONFLICT (id) DO NOTHING", "ON CONFLICT (id) DO UPDATE SET type = EXCLUDED.type"])(
+    "un chef n'écrit pas par-dessus une raison qu'il ne lit pas (%s)",
+    async (suite) => {
+      const id = await poser(RH, ARRET.type, ARRET.motif);
+      expect(
+        await appel(
+          CHEF,
+          `INSERT INTO absences(id,employe_id,date_debut,date_fin,type,motif) VALUES ('${id}','${E.nina}','2027-01-11','2027-01-12','conges','x') ${suite} RETURNING 1 result`,
+        ),
+      ).toMatchObject({ ok: false, message: "Cette absence existe déjà" });
+      expect(await raison(ADMIN, id)).toEqual(ARRET);
+    },
+  );
+  it("le correctif ne touche aucune des fonctions de 0230, et sa fonction ne s'appelle pas", async () => {
+    expect(reserve.corrige).toEqual(reserve.corps);
+    expect(
+      await value<boolean>(
+        "SELECT has_function_privilege('anon','public.absences_garder_personne()','EXECUTE') OR has_function_privilege('authenticated','public.absences_garder_personne()','EXECUTE') result",
+      ),
+    ).toBe(false);
+  });
+  describe("un chef ne relie pas la fiche d'un autre à son compte", () => {
+    const relier = (qui: string, quoi: string, fiche = E.nina) =>
+      appel(qui, `UPDATE employes SET ${quoi} WHERE id='${fiche}' RETURNING 1 result`);
+    const RELIER = "Seul un administrateur relie une fiche à un compte";
+    const ADRESSE = "Votre adresse de connexion ne se pose sur une fiche que par la RH ou un administrateur";
+    beforeEach(() => {
+      ADRESSES[CHEF] = "chef@essai.test";
+      ADRESSES[RH] = "rh@essai.test";
+    });
+    afterEach(() => {
+      for (const k of Object.keys(ADRESSES)) delete ADRESSES[k];
+    });
+
+    it("ni par le compte, ni par l'adresse, ni en créant une fiche : la raison reste cachée", async () => {
+      const id = await poser(RH, ARRET.type, ARRET.motif);
+      for (const fiche of [E.nina, E.cPeint])
+        expect(await relier(CHEF, `profile_id='${CHEF}'`, fiche)).toMatchObject({
+          ok: false,
+          message: RELIER,
+        });
+      expect(await relier(CHEF, "email='Chef@Essai.test'")).toMatchObject({
+        ok: false,
+        message: ADRESSE,
+      });
+      for (const [colonne, valeur, message] of [
+        ["profile_id", CHEF, RELIER],
+        ["email", "chef@essai.test", ADRESSE],
+      ])
+        expect(
+          await appel(
+            CHEF,
+            `INSERT INTO employes(id,prenom,nom,type_contrat,${colonne}) VALUES ('${u(252)}','Lou','Neuve','CDI','${valeur}') RETURNING 1 result`,
+          ),
+        ).toMatchObject({ ok: false, message });
+      expect(await raison(CHEF, id)).toBeNull();
+    });
+    it("le reste de la fiche se modifie comme avant, et l'administrateur relie toujours", async () => {
+      expect((await relier(CHEF, "nom='Peintre', email='nina@essai.test', profile_id=NULL")).ok).toBe(true);
+      expect((await relier(RH, `profile_id='${RH}'`)).ok).toBe(false);
+      expect((await relier(RH, "email='rh@essai.test'", E.rh)).ok).toBe(true);
+      expect((await relier(ADMIN, `profile_id='${SANS}'`)).ok).toBe(true);
+    });
+    it("l'invitation et la connexion, sans compte appelant, relient toujours", async () => {
+      await db.exec("SELECT set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','{}',false)");
+      await db.query("UPDATE employes SET profile_id=$1 WHERE id=$2", [SANS, E.nina]);
+      expect(await value<string>("SELECT profile_id::text result FROM employes WHERE id=$1", [E.nina])).toBe(SANS);
+    });
+  });
+  it("le connecteur lit « absent », jamais « maladie » tiré d'une absence", async () => {
+    await poser(RH, ARRET.type, ARRET.motif);
+    const codes = async (qui: string, client?: string) => {
+      const r = await appel<{ personnes: { employe_id: string; lignes: { code: string }[] }[] }>(
+        qui,
+        "SELECT heures_mois_lire('2027-01-01') result",
+        [],
+        client,
+      );
+      if (!r.ok) throw new Error(r.message);
+      return r.r.personnes.find((p) => p.employe_id === E.nina)?.lignes.map((l) => l.code);
+    };
+    for (const qui of [ADMIN, RH]) {
+      expect(await codes(qui)).toEqual(["maladie", "maladie"]);
+      expect(await codes(qui, "claude")).toEqual(["absent", "absent"]);
+    }
+  });
+  it("la relecture ne change que la lecture du code ; rien de neuf ne s'appelle", async () => {
+    expect(reserve.apresRelecture).toBe(reserve.avantRelecture);
+    const { absences_int_code: avant, ...reste } = reserve.corrige;
+    const { absences_int_code: apres, ...restent } = reserve.relu;
+    expect(restent).toEqual(reste);
+    expect(apres).not.toBe(avant);
+    for (const f of ["employes_garder_compte()", "absences_int_code(uuid,public.absence_type,boolean)"])
+      expect(
+        await value<boolean>(
+          `SELECT has_function_privilege('anon','public.${f}','EXECUTE') OR has_function_privilege('authenticated','public.${f}','EXECUTE') result`,
+        ),
+      ).toBe(false);
   });
 });

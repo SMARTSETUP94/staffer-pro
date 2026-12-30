@@ -72,6 +72,36 @@ export type Database = {
           },
         ]
       }
+      absences_reserve: {
+        Row: {
+          absence_id: string
+          maj_le: string
+          motif: string | null
+          type: Database["public"]["Enums"]["absence_type"]
+        }
+        ComputedFields: never
+        Insert: {
+          absence_id: string
+          maj_le?: string
+          motif?: string | null
+          type: Database["public"]["Enums"]["absence_type"]
+        }
+        Update: {
+          absence_id?: string
+          maj_le?: string
+          motif?: string | null
+          type?: Database["public"]["Enums"]["absence_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "absences_reserve_absence_id_fkey"
+            columns: ["absence_id"]
+            isOneToOne: true
+            referencedRelation: "absences"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       adresses_favorites: {
         Row: {
           adresse_complete: string
@@ -13930,6 +13960,16 @@ export type Database = {
       }
     }
     Functions: {
+      absences_int_code: {
+        Args: {
+          _absence: string
+          _rh: boolean
+          _type: Database["public"]["Enums"]["absence_type"]
+        }
+        Returns: string
+      }
+      absences_int_lire: { Args: { _absence: string }; Returns: boolean }
+      absences_int_mot: { Args: { _type: string }; Returns: string }
       acknowledge_heures_rejet: {
         Args: { _saisie_id: string }
         Returns: {

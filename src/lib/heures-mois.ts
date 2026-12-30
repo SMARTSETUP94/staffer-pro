@@ -120,7 +120,12 @@ export const absencesAVerifier = (p: PersonneMois, du: string, au: string): stri
   [
     ...new Set(
       p.lignes
-        .filter((l) => (l.code === "conge" || l.code === "maladie") && l.jour >= du && l.jour <= au)
+        .filter(
+          (l) =>
+            ["conge", "maladie", "absent", "autre"].includes(l.code ?? "") &&
+            l.jour >= du &&
+            l.jour <= au,
+        )
         .map((l) => l.jour),
     ),
   ]
@@ -131,11 +136,23 @@ export const absencesAVerifier = (p: PersonneMois, du: string, au: string): stri
           .reduce((t, l) => t + Number(l.heures), 0) > 5,
     )
     .sort();
+/** « Absent » sans raison : la RH la précise dans « Absences » avant la paie. Un intermittent n'a pas d'absence à poser, donc rien à préciser. */
+export const absencesAPreciser = (p: PersonneMois, du: string, au: string): string[] =>
+  p.regime === "intermittent"
+    ? []
+    : [
+        ...new Set(
+          p.lignes
+            .filter((l) => l.code === "absent" && l.jour >= du && l.jour <= au)
+            .map((l) => l.jour),
+        ),
+      ].sort();
 /** « 2 jours de congé · 1 jour de maladie · 14 h d'école » : ce que la paie a besoin de savoir. */
 export const phraseAbsences = (b: ReturnType<typeof bilanMois>, heures: (h: number) => string) =>
   [
     b.conges ? `${pluriel(b.conges, "jour")} de congé`.replace(".", ",") : "",
     b.maladie ? `${pluriel(b.maladie, "jour")} de maladie`.replace(".", ",") : "",
+    b.autres ? `${pluriel(b.autres, "jour")} d'absence`.replace(".", ",") : "",
     b.ecole ? `dont ${heures(b.ecole)} d'école` : "",
   ]
     .filter(Boolean)
@@ -168,6 +185,8 @@ export function bilanMois(p: PersonneMois, du: string, au: string) {
     lignesAValider: attente.length,
     conges: joursDe(p, "conge", du, au),
     maladie: joursDe(p, "maladie", du, au),
+    autres: r2(joursDe(p, "autre", du, au) + joursDe(p, "absent", du, au)),
+    aPreciser: absencesAPreciser(p, du, au),
     ecole: r2(
       p.lignes
         .filter((l) => l.code === "ecole" && l.statut === "valide" && l.jour >= du && l.jour <= au)
@@ -196,6 +215,7 @@ export function lignesCsvMois(m: MoisHeures): (string | number | null)[][] {
     "Férié payé double",
     "Jours de congé",
     "Jours de maladie",
+    "Autres absences",
     "Dont école",
     "Repas demandés",
     "Jours manquants",
@@ -206,7 +226,7 @@ export function lignesCsvMois(m: MoisHeures): (string | number | null)[][] {
     const b = bilanMois(p, m.du, m.au);
     const nom = p.personne;
     const regime = p.regime_connu ? nomRegime(p.regime) : `${nomRegime(p.regime)} (à ranger)`;
-    const fin = [b.conges, b.maladie, b.ecole, p.repas.length, p.manques.length, b.reste];
+    const fin = [b.conges, b.maladie, b.autres, b.ecole, p.repas.length, p.manques.length, b.reste];
     const double = (du: string, au: string) =>
       r2(
         p.lignes
@@ -337,7 +357,7 @@ export function lignesCsvDetail(lignes: readonly LigneDetail[]): (string | numbe
         l.affaire,
         l.chantier,
         l.code
-          ? `${nomCode(l.code)}${l.posee && Number(l.part) < 1 ? ", demi-journée" : ""}`
+          ? `${nomCode(l.code)}${l.code === "absent" ? ", raison à préciser" : ""}${l.posee && Number(l.part) < 1 ? ", demi-journée" : ""}`
           : null,
         l.lieu ? LIEU_EXPORT[l.lieu] : null,
         l.etape,

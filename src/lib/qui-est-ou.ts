@@ -53,7 +53,7 @@ export interface QuiAbsence {
 export const ABSENCE_CELL_LABEL: Record<QuiAbsence["type"], string> = {
   conges: "congé",
   formation: "formation",
-  arret_maladie: "maladie",
+  arret_maladie: "absent",
   rtt: "RTT",
   autre: "absent",
 };

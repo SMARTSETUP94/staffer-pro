@@ -75,7 +75,11 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
   };
   const personnes = (donnees?.personnes ?? []).map((p) => {
     const b = bilanMois(p, q.data!.du, q.data!.au);
-    return { p, b, complet: !p.manques.length && b.reste <= 0 && !b.lignesAValider };
+    return {
+      p,
+      b,
+      complet: !p.manques.length && b.reste <= 0 && !b.lignesAValider && !b.aPreciser.length,
+    };
   });
   const aCompleter = personnes.filter((x) => !x.complet).length;
 
@@ -272,6 +276,14 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
                 </>
               )}
               {phraseAbsences(b, duree) && <p className="text-sm">{phraseAbsences(b, duree)}</p>}
+              {b.aPreciser.length > 0 && (
+                <p className="text-sm font-medium text-amber-800">
+                  Absent sans raison : {b.aPreciser.map(dateCourte).join(", ")}.{" "}
+                  <a href="/absences" className="underline underline-offset-2">
+                    À préciser dans « Absences »
+                  </a>
+                </p>
+              )}
               {absencesAVerifier(p, q.data!.du, q.data!.au).length > 0 && (
                 <p className="text-sm font-medium text-amber-800">
                   Absence et plus de 5 h le même jour :{" "}

@@ -10,6 +10,7 @@ import {
   brouillonDuJour,
   calculHeures,
   CODES,
+  codeAvecHoraires,
   decaler,
   duAu,
   duree,
@@ -192,7 +193,12 @@ export function MesHeures({
       const restent =
         choix.code === "non_travaille"
           ? b.lignes.filter((l) => l.statut === "valide")
-          : b.lignes.filter((l) => l.code !== "non_travaille");
+          : b.lignes.filter(
+              (l) =>
+                l.code !== "non_travaille" &&
+                // La raison donnée remplace le simple « Absent ».
+                !(l.code === "absent" && !!choix.code && !codeAvecHoraires(choix.code)),
+            );
       // La nouvelle ligne commence où la dernière finit.
       const fin = restent.filter((l) => l.debut && l.fin).at(-1)?.fin;
       return { ...b, lignes: [...restent, ligneNeuve(cle, choix, fin, contexte?.lieu)] };
@@ -282,6 +288,8 @@ export function MesHeures({
   }
 
   const fige = estFige(courant);
+  // « Absent », noté par un chef ou la RH, ne se renvoie pas : il n'y a peut-être rien à envoyer.
+  const rienAEnvoyer = !lignesAEnvoyer(brouillon).length;
   const tot = totauxBrouillon(brouillon);
   const rejet = courant.lignes.find((l) => l.statut === "rejete");
   const valideur = courant.lignes.find((l) => l.chef)?.chef;
@@ -434,7 +442,11 @@ export function MesHeures({
                 {ouverte !== l.cle && (
                   <div className="flex items-center justify-between gap-3">
                     <span>
-                      {l.debut ? horaires(l.debut, l.fin, l.pause) : "Journée sans horaire"}
+                      {l.debut
+                        ? horaires(l.debut, l.fin, l.pause)
+                        : l.code === "absent"
+                          ? "Déjà noté, rien à envoyer."
+                          : "Journée sans horaire"}
                       {l.sur === false && (
                         <span className="block text-sm text-su-second">
                           Horaire supposé : à vérifier.
@@ -450,6 +462,14 @@ export function MesHeures({
                           onClick={() => setOuverte(l.cle)}
                         >
                           Changer
+                        </button>
+                      ) : l.code === "absent" ? (
+                        <button
+                          type="button"
+                          className={`${BOUTON} flex-none`}
+                          onClick={() => setVue("absence")}
+                        >
+                          Dire pourquoi
                         </button>
                       ) : (
                         <button
@@ -581,6 +601,11 @@ export function MesHeures({
                     Dont {duree(c.nuit)} de nuit, compté tout seul
                   </span>
                 )}
+                {l.code === "absent" && !lectureSeule && (
+                  <span className="block text-[15px] text-su-second">
+                    Un arrêt maladie n'est lu que par la RH et la direction.
+                  </span>
+                )}
                 {l.code === "maladie" && (
                   <span className="block text-[15px] text-su-second">
                     Envoyez votre arrêt de travail à la RH sous 48 heures.
@@ -626,7 +651,7 @@ export function MesHeures({
                   Pas sur un chantier
                 </button>
               </div>
-              {brouillon.lignes.length > 0 && (
+              {!rienAEnvoyer && (
                 <section className={`${CARTE} py-1.5`}>
                   <label className="flex min-h-[56px] items-center gap-3">
                     <input
@@ -667,9 +692,7 @@ export function MesHeures({
                 <div className="mx-auto max-w-[560px]">
                   <button
                     type="button"
-                    disabled={
-                      envoi || dejaEnvoye || brouillon.lignes.every((l) => l.statut === "valide")
-                    }
+                    disabled={envoi || dejaEnvoye || rienAEnvoyer}
                     onClick={() => void envoyer()}
                     className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-su-bleu px-5 text-base font-semibold text-su-carte hover:bg-su-profond disabled:opacity-60"
                   >
@@ -678,7 +701,9 @@ export function MesHeures({
                       ? `Déjà envoyé${tot.total > 0 ? ` : ${duree(tot.total)}` : ""}`
                       : tot.total > 0
                         ? `C'est ça, envoyer ${duree(tot.total)}`
-                        : "C'est ça, envoyer"}
+                        : rienAEnvoyer && brouillon.lignes.length > 0
+                          ? "Rien à envoyer"
+                          : "C'est ça, envoyer"}
                   </button>
                 </div>
               </div>
@@ -723,7 +748,8 @@ export function MesHeures({
               const etat = etatJourPerso(j, semaine.aujourdhui);
               const lignes = j.lignes.length ? j.lignes : j.prevu;
               const quoi = lignes.length
-                ? lignes.map((l) => titreLigne(l)).join(", ") + (j.lignes.length ? "" : " (prévu)")
+                ? lignes.map((l) => titreLigne(l)).join(", ") +
+                  (j.lignes.length || lignes.every((l) => l.code === "absent") ? "" : " (prévu)")
                 : "Rien de prévu";
               const h = j.lignes.reduce((a, l) => a + Number(l.heures), 0);
               return (

@@ -5,7 +5,8 @@ export const ABSENCE_LABEL: Record<AbsenceType, string> = {
   formation: "Formation",
   arret_maladie: "Arrêt maladie",
   rtt: "RTT",
-  autre: "Autre",
+  // Un arrêt maladie arrive ici en « autre » : seule la RH lit la raison, dans « Absences ».
+  autre: "Absent",
 };
 
 export const ABSENCE_ICON: Record<AbsenceType, string> = {

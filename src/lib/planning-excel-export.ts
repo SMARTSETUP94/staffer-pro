@@ -14,7 +14,7 @@ import type {
 const ABSENCE_LABEL: Record<string, string> = {
   conges: "CP",
   formation: "FORM",
-  arret_maladie: "AM",
+  arret_maladie: "ABS",
   rtt: "RTT",
   autre: "ABS",
 };

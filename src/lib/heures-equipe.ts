@@ -22,10 +22,14 @@ export const CODES = [
   { code: "non_travaille", nom: "Je n'ai pas travaillé", sous: "Rien ce jour-là", horaires: false },
 ] as const;
 export const nomCode = (code: string | null | undefined) =>
-  // « absent » : ce que lit un chef quand le motif ne le regarde pas.
-  code === "absent" ? "Absent" : (CODES.find((c) => c.code === code)?.nom ?? code ?? "");
+  // « absent » : ce que lit un chef quand la raison ne le regarde pas, et la RH tant que personne ne l'a dite.
+  code === "absent"
+    ? "Absent"
+    : code === "autre"
+      ? "Autre absence"
+      : (CODES.find((c) => c.code === code)?.nom ?? code ?? "");
 export const codeAvecHoraires = (code: string | null | undefined) =>
-  code !== "absent" && (CODES.find((c) => c.code === code)?.horaires ?? true);
+  code !== "absent" && code !== "autre" && (CODES.find((c) => c.code === code)?.horaires ?? true);
 
 export type PrevuHeures = {
   debut?: string | null;
@@ -512,12 +516,12 @@ export const repasPossible = (b: Brouillon) => {
   const t = totauxBrouillon(b);
   return t.total - t.nuit >= 7;
 };
-/** Les lignes envoyées à la base : les validées ne partent que si une autre ligne porte le même chantier (la base les garde telles quelles). */
+/** Les lignes envoyées à la base : les validées ne partent que si une autre ligne porte le même chantier (la base les garde telles quelles). « Absent » est déjà noté : il ne part pas. */
 export function lignesAEnvoyer(b: Brouillon): Envoi[] {
   const cle = (l: LigneBrouillon) => l.affaire?.id ?? l.code;
   const modifiables = new Set(b.lignes.filter((l) => l.statut !== "valide").map(cle));
   return b.lignes
-    .filter((l) => l.statut !== "valide" || modifiables.has(cle(l)))
+    .filter((l) => l.code !== "absent" && (l.statut !== "valide" || modifiables.has(cle(l))))
     .map((l) => {
       const e: Envoi = l.affaire ? { affaire_id: l.affaire.id } : { code: l.code! };
       if (l.debut && l.fin) {

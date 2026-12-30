@@ -3,11 +3,14 @@ import {
   alertesSemaine,
   aRetenir,
   avecManquants,
+  brouillonDuJour,
   etatJourPerso,
   gestesDuJour,
   lienSms,
   ligneNeuve,
+  lignesAEnvoyer,
   marquerAttendus,
+  nomCode,
   phraseDerniere,
   phraseSuivi,
   type JourPerso,
@@ -129,6 +132,17 @@ describe("Ce que voit une personne", () => {
       }),
     ).toBeNull();
   });
+  it("« Absent », noté par un chef, ne se renvoie pas ; la raison donnée part seule", () => {
+    const absent = { affaire: null, code: "absent", lieu: null, etape: null, chef: null };
+    const b = brouillonDuJour({
+      ...jour("2027-01-05"),
+      prevu: [absent],
+    } as unknown as JourPerso);
+    expect(b.lignes.map((l) => [nomCode(l.code), l.debut])).toEqual([["Absent", null]]);
+    expect(lignesAEnvoyer(b)).toEqual([]);
+    const maladie = ligneNeuve("c", { code: "maladie" });
+    expect(lignesAEnvoyer({ ...b, lignes: [...b.lignes, maladie] })).toEqual([{ code: "maladie" }]);
+  });
 });
 
 describe("Ce que voit un chef", () => {
@@ -237,6 +251,27 @@ describe("Ce que voit la RH", () => {
     const b = bilanMois({ ...p, lignes: [...p.lignes, apresMidi] }, mois.du, mois.au);
     expect(b.conges).toBe(0.5);
     expect(phraseAbsences(b, duree)).toMatch(/^0,5 jour de congé · /);
+  });
+  it("« Absent » sans raison : à préciser par la RH, jamais compté comme un congé", () => {
+    const p = mois.personnes[0]!;
+    const posee = (jour: string, code: string, part = 1) => ({
+      ...{ jour, affaire: null, code, heures: 0, nuit: 0 },
+      ...{ statut: "valide" as const, posee: true, part },
+    });
+    const lignes = [
+      ...p.lignes,
+      posee("2027-01-11", "absent"),
+      posee("2027-01-12", "absent", 0.5),
+      posee("2027-01-13", "autre"),
+    ];
+    const b = bilanMois({ ...p, lignes }, mois.du, mois.au);
+    expect([b.conges, b.maladie, b.autres]).toEqual([1, 1, 2.5]);
+    expect(b.aPreciser).toEqual(["2027-01-11", "2027-01-12"]);
+    expect(phraseAbsences(b, duree)).toContain("2,5 jours d'absence");
+    const inter = bilanMois({ ...p, regime: "intermittent", lignes }, mois.du, mois.au);
+    expect(inter.aPreciser).toEqual([]);
+    const [entete, sami] = lignesCsvMois({ ...mois, personnes: [{ ...p, lignes }] });
+    expect(sami![entete!.indexOf("Autres absences")]).toBe(2.5);
   });
   it("le mois montre aussi qui n'a rien envoyé, et l'export le compte", () => {
     const m = moisComplet(mois, manquants);

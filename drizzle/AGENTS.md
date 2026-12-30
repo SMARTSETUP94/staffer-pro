@@ -3,3 +3,4 @@
 - Chantier consumption views read team hours only through heures_totaux_metiers() (per trade, no names, explicit rights), never heures_saisies directly; per-row RLS on every hour made planning time out.
 - Team hours dated 2027 or later are written only by the heures_* database functions; heures_porte_unique refuses direct account writes and in-app deletes, so double entries and unlogged changes cannot happen.
 - Other companies' workers are heures_renforts rows written by the heures_* functions, their company a compta_fournisseurs row, never an employee record; so supplier papers stay in one directory and they never reach payroll.
+- An absence's real type and reason live in absences_reserve (trigger-written, read under absences_int_lire, never by connector tokens); absences holds only what every chef may read, and account bindings on employes are admin/server only, so no screen or export has to hide anything itself.

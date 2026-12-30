@@ -17,9 +17,10 @@
 - [x] Treizième envoi : renforts en base et carte du chef (migration **0227**). Aucune fiche salarié, aucun montant. À publier par Gabin.
 - [x] Envoi 14 : migrations **0228/0229** exactes, quatre empreintes vérifiées, onze fichiers, manifeste Claude (95 outils, version 2.20.0 inchangée), concurrence PostgreSQL native et écrans à 1280/390 px (compte admin, RH et renforts simulés, aucune écriture Cloud). À publier par Gabin.
 - [x] Envoi 14 : typage au vert, **316 fichiers / 3 797 essais réussis, 1 à faire** ; relecture indépendante sans défaut critique ou grave. Contrôle de style global expiré, contrôle ciblé non vert (format du patch exact et avertissements/erreurs historiques), aucun reformatage demandé.
-- [ ] À voir avec Gabin : la carte ne lit que le jour affiché ; un chevauchement avec une nuit de la veille est refusé par la base sans offrir la case « autres personnes » sur ce jour.
+- [x] Envoi 15 : un refus pour une nuit de la veille propose « Ce sont d'autres personnes ». À publier par Gabin.
+- [x] Envoi 16 : un chef lit « Absent » ; la raison vit dans `absences_reserve` (migration **0230** exacte), correctifs **0231** (déplacer une absence) et **0232** (relier une fiche à un compte, connecteur). À publier par Gabin.
+- [ ] À voir avec Gabin : la RH lit « maladie » d'un intermittent dans « Le mois » (comme avant) alors qu'elle ne lit pas sa raison dans « Absences ».
 - [ ] Gabin et RH : rendre inactives les fausses fiches, ranger les intérimaires en « agence » ; chef du jour sans compte via son chef.
-- [ ] Décision de Gabin attendue : libellé « Arrêt maladie » dans la page Absences (envoi 14 : laisser inchangé).
 - Heures de 2027 saisies dans Staffing dès le 01/01/2027 ; ProGBat s'arrête à décembre 2026.
 
 ## Comptabilité (lot 2.21, demandé le 29 décembre) — 12 envois

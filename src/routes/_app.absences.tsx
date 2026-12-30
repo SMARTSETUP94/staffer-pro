@@ -52,6 +52,17 @@ interface AbsenceRow {
   employes: { prenom: string; nom: string } | null;
 }
 
+/** La vraie raison (arrêt maladie, motif) vit à part : la base ne la rend qu'à la RH, à la direction et à la personne. */
+interface AbsenceRaison {
+  type: AbsenceType;
+  motif: string | null;
+}
+type AbsenceLue = AbsenceRow & { absences_reserve?: AbsenceRaison | AbsenceRaison[] | null };
+function avecRaison({ absences_reserve, ...a }: AbsenceLue): AbsenceRow {
+  const r = Array.isArray(absences_reserve) ? absences_reserve[0] : absences_reserve;
+  return r ? { ...a, type: r.type, motif: r.motif } : a;
+}
+
 interface ConflictAssignation {
   id: string;
   date: string;
@@ -96,7 +107,7 @@ export const Route = createFileRoute("/_app/absences")({
 function AbsencesPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { user } = useAuth();
+  const { user, roles } = useAuth();
   const [rows, setRows] = useState<AbsenceRow[]>([]);
   const [employes, setEmployes] = useState<EmployeOpt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -112,15 +123,28 @@ function AbsencesPage() {
   // Compte RH seul : pas d'absence pour un intermittent (il donne ses dispos), et le planning reste au chef.
   const [rhSeule, setRhSeule] = useState(false);
   // Personne ne valide sa propre absence : la RH pose la sienne, la direction la valide (la base le vérifie aussi).
-  const maFiche = rhSeule ? employes.find((x) => !!x.profile_id && x.profile_id === user?.id)?.id : undefined;
+  const maFicheId = employes.find((x) => !!x.profile_id && x.profile_id === user?.id)?.id;
+  const maFiche = rhSeule ? maFicheId : undefined;
   const aMoi = (employeId: string) => !!maFiche && employeId === maFiche;
+  // Un chef lit « Absent », ni l'arrêt maladie ni le motif : la base ne les lui envoie pas.
+  const litRaisons = roles.includes("admin") || roles.includes("rh");
+  const litRaison = (employeId: string) => litRaisons || (!!maFicheId && employeId === maFicheId);
+  const nomType = (t: AbsenceType, lit: boolean) =>
+    t === "autre" && lit ? "Autre absence" : ABSENCE_LABEL[t];
+  // « Absent » : seule la RH en change la raison (la base le vérifie aussi).
+  const typeFige =
+    !!editing?.id &&
+    !litRaison(editing.employe_id) &&
+    rows.find((r) => r.id === editing.id)?.type === "autre";
 
   async function load() {
     setLoading(true);
     const [{ data: a, error: aErr }, { data: e }, { data: permises }] = await Promise.all([
       supabase
         .from("absences")
-        .select("id, employe_id, date_debut, date_fin, type, demi_journee, motif, valide, employes!inner(prenom, nom, type_contrat)")
+        .select(
+          "id, employe_id, date_debut, date_fin, type, demi_journee, motif, valide, employes!inner(prenom, nom, type_contrat), absences_reserve(type, motif)",
+        )
         .order("date_debut", { ascending: false }),
       supabase
         .from("employes")
@@ -130,7 +154,7 @@ function AbsencesPage() {
       supabase.rpc("rh_absences_personnes"),
     ]);
     if (aErr) toast.error(aErr.message);
-    setRows((a ?? []) as AbsenceRow[]);
+    setRows(((a ?? []) as unknown as AbsenceLue[]).map(avecRaison));
     // Vide pour un administrateur ou un chef : leur liste ne change pas.
     const limite = Array.isArray(permises) ? new Set(permises as string[]) : null;
     setRhSeule(limite !== null);
@@ -258,7 +282,8 @@ function AbsencesPage() {
       date_fin: editing.date_fin,
       type: editing.type,
       demi_journee: editing.demi_journee,
-      motif: editing.motif?.trim() || null,
+      // Vide : le motif est retiré. null : cet écran ne lit pas la raison, elle reste.
+      motif: litRaison(editing.employe_id) ? (editing.motif ?? "").trim() : null,
       valide: aMoi(editing.employe_id) ? false : editing.valide,
     };
     const res = editing.id
@@ -456,7 +481,7 @@ function AbsencesPage() {
                 <th className="p-3 text-left font-semibold">Type</th>
                 <th className="p-3 text-left font-semibold">Période</th>
                 <th className="p-3 text-left font-semibold">Slot</th>
-                <th className="p-3 text-left font-semibold">Motif</th>
+                {litRaisons && <th className="p-3 text-left font-semibold">Motif</th>}
                 <th className="p-3 text-center font-semibold">Statut</th>
                 <th className="p-3 text-right font-semibold">Actions</th>
               </tr>
@@ -469,7 +494,13 @@ function AbsencesPage() {
                   </td>
                   <td className="p-3">
                     <span className="mr-1">{ABSENCE_ICON[r.type]}</span>
-                    {ABSENCE_LABEL[r.type]}
+                    {nomType(r.type, litRaisons && !!r.motif)}
+                    {litRaisons && r.type === "autre" && !r.motif && (
+                      <span className="block text-xs font-medium text-warning">à préciser</span>
+                    )}
+                    {!litRaisons && r.motif && (
+                      <span className="block text-xs italic text-muted-foreground">{r.motif}</span>
+                    )}
                   </td>
                   <td className="p-3 text-xs">
                     {format(parseISO(r.date_debut), "dd MMM yyyy", { locale: fr })}
@@ -478,9 +509,9 @@ function AbsencesPage() {
                     )}
                   </td>
                   <td className="p-3 text-xs">{r.demi_journee ?? "Toute la période"}</td>
-                  <td className="p-3 text-xs italic text-muted-foreground">
-                    {r.motif || "—"}
-                  </td>
+                  {litRaisons && (
+                    <td className="p-3 text-xs italic text-muted-foreground">{r.motif || "—"}</td>
+                  )}
                   <td className="p-3 text-center">
                     {r.valide ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
@@ -542,7 +573,19 @@ function AbsencesPage() {
                 <Label>Employé</Label>
                 <Select
                   value={editing.employe_id}
-                  onValueChange={(v) => setEditing({ ...editing, employe_id: v })}
+                  onValueChange={(v) =>
+                    setEditing({
+                      ...editing,
+                      employe_id: v,
+                      // La raison notée pour soi ne passe pas à quelqu'un d'autre.
+                      ...(litRaison(v)
+                        ? {}
+                        : {
+                            type: editing.type === "arret_maladie" ? "autre" : editing.type,
+                            motif: "",
+                          }),
+                    })
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionner" />
@@ -577,17 +620,20 @@ function AbsencesPage() {
                   <Label>Type</Label>
                   <Select
                     value={editing.type}
+                    disabled={typeFige}
                     onValueChange={(v) => setEditing({ ...editing, type: v as AbsenceType })}
                   >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {(Object.keys(ABSENCE_LABEL) as AbsenceType[]).map((t) => (
-                        <SelectItem key={t} value={t}>
-                          {ABSENCE_ICON[t]} {ABSENCE_LABEL[t]}
-                        </SelectItem>
-                      ))}
+                      {(Object.keys(ABSENCE_LABEL) as AbsenceType[])
+                        .filter((t) => t !== "arret_maladie" || litRaison(editing.employe_id))
+                        .map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {ABSENCE_ICON[t]} {nomType(t, litRaison(editing.employe_id))}
+                          </SelectItem>
+                        ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -615,11 +661,20 @@ function AbsencesPage() {
                 </div>
               </div>
 
+              {!litRaison(editing.employe_id) && (
+                <p className="text-xs text-muted-foreground">
+                  {typeFige
+                    ? "La raison se précise avec la RH."
+                    : "Malade ? Choisissez « Absent » : la RH précise la raison."}
+                </p>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div className="grid gap-1.5">
                   <Label>Date début</Label>
                   <Input
                     type="date"
+                    className="min-w-0"
                     value={editing.date_debut}
                     onChange={(e) => setEditing({ ...editing, date_debut: e.target.value })}
                   />
@@ -628,26 +683,31 @@ function AbsencesPage() {
                   <Label>Date fin</Label>
                   <Input
                     type="date"
+                    className="min-w-0"
                     value={editing.date_fin}
                     onChange={(e) => setEditing({ ...editing, date_fin: e.target.value })}
                   />
                 </div>
               </div>
 
-              <div className="grid gap-1.5">
-                <Label>Motif (optionnel)</Label>
-                <Textarea
-                  rows={2}
-                  value={editing.motif ?? ""}
-                  onChange={(e) => setEditing({ ...editing, motif: e.target.value })}
-                  maxLength={500}
-                />
-                {editing.type === "arret_maladie" && (
+              {litRaison(editing.employe_id) && (
+                <div className="grid gap-1.5">
+                  <Label>Motif (optionnel)</Label>
+                  <Textarea
+                    rows={2}
+                    value={editing.motif ?? ""}
+                    onChange={(e) => setEditing({ ...editing, motif: e.target.value })}
+                    maxLength={500}
+                  />
                   <p className="text-xs text-muted-foreground">
-                    Les chefs ouvrent aussi cette page : rien de médical ici.
+                    {editing.type === "arret_maladie"
+                      ? "Les chefs lisent seulement « Absent ». N'écrivez rien de médical."
+                      : editing.type === "autre"
+                        ? "Sans motif, la raison reste « à préciser » pour la paie. Les chefs ne lisent pas le motif."
+                        : "Les chefs ne lisent pas le motif."}
                   </p>
-                )}
-              </div>
+                </div>
+              )}
 
               {aMoi(editing.employe_id) ? (
                 <p className="text-sm text-muted-foreground">
