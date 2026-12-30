@@ -131,11 +131,10 @@ function AbsencesPage() {
   const litRaison = (employeId: string) => litRaisons || (!!maFicheId && employeId === maFicheId);
   const nomType = (t: AbsenceType, lit: boolean) =>
     t === "autre" && lit ? "Autre absence" : ABSENCE_LABEL[t];
-  // « Absent » : seule la RH en change la raison (la base le vérifie aussi).
-  const typeFige =
-    !!editing?.id &&
-    !litRaison(editing.employe_id) &&
-    rows.find((r) => r.id === editing.id)?.type === "autre";
+  // Qui ne lit pas la raison d'une absence n'en change ni la personne, ni le « Absent » (la base le vérifie aussi).
+  const origine = editing?.id ? rows.find((r) => r.id === editing.id) : undefined;
+  const personneFigee = !!origine && !litRaison(origine.employe_id);
+  const typeFige = personneFigee && origine?.type === "autre";
 
   async function load() {
     setLoading(true);
@@ -573,6 +572,7 @@ function AbsencesPage() {
                 <Label>Employé</Label>
                 <Select
                   value={editing.employe_id}
+                  disabled={personneFigee}
                   onValueChange={(v) =>
                     setEditing({
                       ...editing,

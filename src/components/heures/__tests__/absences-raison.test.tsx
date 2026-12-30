@@ -11,6 +11,7 @@ import "@testing-library/jest-dom/vitest";
 
 const banc = vi.hoisted(() => ({
   roles: [] as string[],
+  propre: false,
   reserve: null as { type: string; motif: string | null } | null,
   envois: [] as Record<string, unknown>[],
 }));
@@ -61,7 +62,10 @@ vi.mock("@/integrations/supabase/client", () => {
                 },
               ]
             : table === "employes"
-              ? [{ id: "e1", prenom: "Nina", nom: "Essai", type_contrat: "CDI", profile_id: null }]
+              ? [
+                  { id: "e1", prenom: "Nina", nom: "Essai", type_contrat: "CDI", profile_id: banc.propre ? "moi" : null },
+                  { id: "e2", prenom: "Autre", nom: "Personne", type_contrat: "CDI", profile_id: null },
+                ]
               : [],
         ),
       rpc: () => Promise.resolve({ data: null, error: null }),
@@ -76,6 +80,7 @@ const Page = (Route as unknown as { component: ComponentType }).component;
 afterEach(() => {
   cleanup();
   banc.envois.length = 0;
+  banc.propre = false;
 });
 
 async function ouvrir(roles: string[], reserve: typeof banc.reserve) {
@@ -103,8 +108,24 @@ describe("« Absences » : la raison", () => {
     expect(screen.queryByText("Motif (optionnel)")).not.toBeInTheDocument();
     const type = screen.getAllByRole("combobox").find((c) => c.textContent?.includes("Absent"))!;
     expect(type).toBeDisabled();
+    expect(within(screen.getByRole("dialog")).getAllByRole("combobox")[0]).toBeDisabled();
     // motif null : la base garde ce que cet écran ne lit pas.
     expect(await enregistrer()).toMatchObject({ type: "autre", motif: null });
+  });
+  it("un chef garde Employé libre sur sa propre absence, même après avoir choisi quelqu’un d’autre", async () => {
+    banc.propre = true;
+    const { modifier } = await ouvrir(["chef_chantier"], { type: "arret_maladie", motif: "Grippe" });
+    modifier();
+    const employe = within(await screen.findByRole("dialog")).getAllByRole("combobox")[0]!;
+    expect(employe).toBeEnabled();
+    fireEvent.keyDown(employe, { key: " " });
+    fireEvent.click(await screen.findByRole("option", { name: "Autre Personne" }));
+    expect(employe).toHaveTextContent("Autre Personne");
+    expect(employe).toBeEnabled();
+    fireEvent.keyDown(employe, { key: " " });
+    fireEvent.click(await screen.findByRole("option", { name: "Nina Essai" }));
+    expect(employe).toHaveTextContent("Nina Essai");
+    expect(employe).toBeEnabled();
   });
   it("la RH lit l'arrêt maladie et son motif, et peut retirer le motif", async () => {
     const { ligne, modifier } = await ouvrir(["rh"], { type: "arret_maladie", motif: "Grippe" });

@@ -111,6 +111,13 @@ const RENFORTS = lire("drizzle/migrations/0227_heures_renforts.sql");
 const RESERVE = lire("drizzle/migrations/0230_absences_reserve.sql");
 const RESERVE_CORRECTIF = lire("drizzle/migrations/0231_absences_reserve_correctif.sql");
 const RESERVE_RELECTURE = lire("drizzle/migrations/0232_absences_reserve_relecture.sql");
+const RESERVE_SUITE = lire("drizzle/migrations/0233_absences_reserve_suite.sql");
+const SUITE_RESERVE = {
+  corps: {} as Record<string, string>,
+  avant: "", apres: "",
+};
+const AUTRES_SUITE = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(prosrc) || coalesce(proacl::text, ''), ',' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p WHERE pronamespace = 'public'::regnamespace AND proname NOT IN ('absences_int_code','heures_int_prevu','heures_int_lignes')`;
 const CINQ_RENFORTS: Record<string, string> = {
   heures_int_renfort: "88792e9ec0ce4b15ce32529539b15126",
   heures_int_appliquer: "765d072d5cefa2d4d938e56c88ab7c50",
@@ -503,6 +510,10 @@ beforeAll(async () => {
   await db.exec(RESERVE_RELECTURE);
   reserve.relu = await value<Record<string, string>>(CORPS_RESERVE);
   reserve.apresRelecture = await value<string>(AUTRES_RELECTURE);
+  SUITE_RESERVE.avant = await value<string>(AUTRES_SUITE);
+  await db.exec(RESERVE_SUITE);
+  SUITE_RESERVE.apres = await value<string>(AUTRES_SUITE);
+  SUITE_RESERVE.corps = await value<Record<string, string>>(`SELECT jsonb_object_agg(proname, md5(prosrc)) result FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('absences_int_code','heures_int_prevu','heures_int_lignes')`);
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -1030,8 +1041,8 @@ describe("Le motif d'une absence reste à la RH et aux administrateurs", () => {
       "SELECT id::text result FROM heures_hors_chantier WHERE employe_id=$1 AND jour=$2",
       [E.nina, JOUR],
     );
-    // La ligne notée remplace l'absence posée : « Préparer » (lecture des seuls prévus) ne la répète plus, pour ce jour déjà là.
-    expect(await lus(C_PEINT)).toEqual(["absent", "absent", undefined]);
+    // La ligne notée remplace le prévu dans la journée ; « Préparer » garde toujours l’absence.
+    expect(await lus(C_PEINT)).toEqual(["absent", "absent", "absent"]);
     const retrait = { type: "retirer", id, motif: "Erreur" };
     const chef = await gestes(C_PEINT, retrait);
     expect(chef.phrases).toEqual(["Nina Peintre, 11/01, absence : retiré"]);
@@ -2780,8 +2791,15 @@ describe("La raison d'une absence vit à part : un chef lit « Absent »", () =>
         [E.nina],
       );
     expect(await prevus()).toEqual(["absent"]);
-    await gestes(RH, { type: "saisir", employe_id: E.nina, jour: "2027-01-11", code: "maladie" });
-    expect(await prevus()).toBeNull();
+    await telephone(SUR, "0611111111", jetonDe("c"), null);
+    expect((await accepter(RH, SUR, E.nina)).ok).toBe(true);
+    await ok("", "SELECT heures_public_envoyer($1,$2,$3::jsonb,true,null) result", [jetonDe("c"), "2027-01-11", JSON.stringify([{code: "maladie"}])]);
+    const jour = await ok<Lu>(RH, "SELECT heures_equipe_jour('2027-01-11') result");
+    expect(jour.lignes.filter((l) => l.employe_id === E.nina).map((l) => l.code)).toEqual(["maladie"]);
+    const prochaine = await ok<Lu>(RH, "SELECT heures_equipe_prochaine('2027-01-11') result");
+    expect(prochaine.personnes.find((p) => p.employe_id === E.nina)?.jours.find((j) => j.jour === "2027-01-11")?.absence).toBe("absent");
+    expect(await prevus()).toEqual(["absent"]);
+    expect(await value<string[]>("SELECT jsonb_agg(code) result FROM heures_int_lignes('2027-01-11','2027-01-11',$1)", [E.nina])).toEqual(["maladie"]);
   });
   it("les messages disent un congé, jamais un arrêt ni un motif", async () => {
     await db.exec(`INSERT INTO absences(employe_id,date_debut,date_fin,type,motif,valide) VALUES
@@ -2886,7 +2904,7 @@ describe("La raison d'une absence vit à part : un chef lit « Absent »", () =>
       expect(await value<string>("SELECT profile_id::text result FROM employes WHERE id=$1", [E.nina])).toBe(SANS);
     });
   });
-  it("le connecteur lit « absent », jamais « maladie » tiré d'une absence", async () => {
+  it("le connecteur lit « autre » dans le mois, « absent » dans la journée, jamais la raison", async () => {
     await poser(RH, ARRET.type, ARRET.motif);
     const codes = async (qui: string, client?: string) => {
       const r = await appel<{ personnes: { employe_id: string; lignes: { code: string }[] }[] }>(
@@ -2900,8 +2918,25 @@ describe("La raison d'une absence vit à part : un chef lit « Absent »", () =>
     };
     for (const qui of [ADMIN, RH]) {
       expect(await codes(qui)).toEqual(["maladie", "maladie"]);
-      expect(await codes(qui, "claude")).toEqual(["absent", "absent"]);
+      expect(await codes(qui, "claude")).toEqual(["autre", "autre"]);
+      const jour = await appel<{ lignes: { employe_id: string; code: string }[] }>(qui, "SELECT heures_equipe_jour('2027-01-11') result", [], "claude");
+      if (!jour.ok) throw new Error(jour.message);
+      expect(jour.r.lignes.filter((l) => l.employe_id === E.nina).map((l) => l.code)).toEqual(["absent"]);
     }
+  });
+  it("la suite a les trois empreintes attendues et ne touche aucune autre fonction ni droit", async () => {
+    expect(SUITE_RESERVE.corps).toEqual({
+      absences_int_code: "10b26ee25688f8ba8f8ddb00599fe77b",
+      heures_int_prevu: "54125f06caf8ec1e1f10eb1002f642e5",
+      heures_int_lignes: "ddcf065da04aa99643a965ae237b98b2",
+    });
+    expect(SUITE_RESERVE.apres).toBe(SUITE_RESERVE.avant);
+  });
+  it("sans raison, le connecteur garde « absent » dans le mois RH", async () => {
+    await poser(RH, "autre", null);
+    const r = await appel<{ personnes: { employe_id: string; lignes: { code: string }[] }[] }>(RH, "SELECT heures_mois_lire('2027-01-01') result", [], "claude");
+    if (!r.ok) throw new Error(r.message);
+    expect(r.r.personnes.find((p) => p.employe_id === E.nina)?.lignes.map((l) => l.code)).toEqual(["absent", "absent"]);
   });
   it("la relecture ne change que la lecture du code ; rien de neuf ne s'appelle", async () => {
     expect(reserve.apresRelecture).toBe(reserve.avantRelecture);
