@@ -6,6 +6,7 @@ import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
 import { cleSociete } from "@/lib/heures-equipe";
+import { semaineParPersonne } from "@/lib/logistique/planning-semaine";
 
 // « Mise en service des heures » (lot 2.22) : la migration exécutée telle quelle sur un PostgreSQL jetable,
 // par-dessus toute la chaîne des heures, des contrats, de l'atelier et de la comptabilité. Données fictives.
@@ -112,6 +113,27 @@ const RESERVE = lire("drizzle/migrations/0230_absences_reserve.sql");
 const RESERVE_CORRECTIF = lire("drizzle/migrations/0231_absences_reserve_correctif.sql");
 const RESERVE_RELECTURE = lire("drizzle/migrations/0232_absences_reserve_relecture.sql");
 const RESERVE_SUITE = lire("drizzle/migrations/0233_absences_reserve_suite.sql");
+const MON_PLANNING = lire("drizzle/migrations/0234_mon_planning.sql");
+const PLANNING_NEUVES = ["planning_int_affectations", "planning_int_moi", "planning_int_rattacher", "planning_suivre_fiche", "planning_public_moi", "planning_moi"];
+const PLANNING_CORPS: Record<string, string> = {
+  planning_int_affectations: "21b5875afc24cfa69995cb64402a75cb",
+  heures_int_prevu: "7ad04590e2c14cb1fdceb368527eb4cb",
+  planning_int_moi: "ac93626e38530bb03c8596a6511eeca2",
+  planning_public_moi: "5abf56270450f07d5c0de26fd7dd81e1",
+  planning_moi: "3eabbf83fbb89e9e8e6f138c8e62bcb0",
+  planning_int_rattacher: "68ef4f529c8f1dfccd4166c0fa8d3430",
+  planning_suivre_fiche: "e0eae38f5c02db2542577a318e782740",
+  heures_telephones_accepter: "10fff7b20ae3df45a4f580e895259140",
+  heures_equipe_prochaine: "a5e29ed622c9fb5a509d41c80cec4bb3",
+  mcp_heures_suivi: "aa508663b4da0b9d20fc02a3dc7e2cea",
+};
+const NOMS_PLANNING = `(${Object.keys(PLANNING_CORPS).map((n) => `'${n}'`).join(",")})`;
+const AUTRES_PLANNING = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(prosrc) || coalesce(proacl::text, ''), ',' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p WHERE pronamespace = 'public'::regnamespace AND proname NOT IN ${NOMS_PLANNING}`;
+// Les quatre fonctions déjà là gardent leurs droits.
+const DROITS_PLANNING = `SELECT string_agg(proname || ' ' || coalesce(proacl::text, ''), ' ; ' ORDER BY proname) result FROM pg_proc
+  WHERE pronamespace = 'public'::regnamespace AND proname IN ('heures_int_prevu','heures_telephones_accepter','heures_equipe_prochaine','mcp_heures_suivi')`;
+const monPlanning = { avant: ["", ""], apres: ["", ""], corps: {} as Record<string, string> };
 const SUITE_RESERVE = {
   corps: {} as Record<string, string>,
   avant: "", apres: "",
@@ -514,6 +536,19 @@ beforeAll(async () => {
   await db.exec(RESERVE_SUITE);
   SUITE_RESERVE.apres = await value<string>(AUTRES_SUITE);
   SUITE_RESERVE.corps = await value<Record<string, string>>(`SELECT jsonb_object_agg(proname, md5(prosrc)) result FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('absences_int_code','heures_int_prevu','heures_int_lignes')`);
+
+  // Les vraies lectures des plannings, puis « Mon planning » exécuté tel quel.
+  await db.exec(lire("src/lib/heures/__tests__/reference-avant-mon-planning.sql"));
+  const releveMonPlanning = async () => [
+    await value<string>(AUTRES_PLANNING.replace("NOT IN (", `NOT IN (${PLANNING_NEUVES.map((n) => `'${n}',`).join("")}`)),
+    await value<string>(DROITS_PLANNING),
+  ];
+  monPlanning.avant = await releveMonPlanning();
+  await db.exec(MON_PLANNING);
+  monPlanning.apres = await releveMonPlanning();
+  monPlanning.corps = await value<Record<string, string>>(
+    `SELECT jsonb_object_agg(proname, md5(prosrc)) result FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ${NOMS_PLANNING}`,
+  );
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -2950,5 +2985,389 @@ describe("La raison d'une absence vit à part : un chef lit « Absent »", () =>
           `SELECT has_function_privilege('anon','public.${f}','EXECUTE') OR has_function_privilege('authenticated','public.${f}','EXECUTE') result`,
         ),
       ).toBe(false);
+  });
+});
+
+describe("Mon planning : les mêmes lignes que les plannings", () => {
+  const LUNDI = "2027-01-11";
+  const DATES = Array.from({ length: 14 }, (_, i) => `2027-01-${11 + i}`);
+  const AUTRE_CHANTIER = u(600),
+    CLOS = u(601);
+  const T = { montage: u(401), demontage: u(402), nuit: u(403), annulee: u(404), change: u(405), clos: u(406) };
+  const SANS_FICHE = u(501),
+    AUTRE_SANS = u(502),
+    RELIE = u(503);
+  const COMPTE = { nina: u(21), ines: u(22), yann: u(23), sans: u(24) };
+  const DE = { [E.nina]: COMPTE.nina, [E.ines]: COMPTE.ines, [E.yann]: COMPTE.yann, [E.cPeint]: C_PEINT, [E.cBois]: C_BOIS };
+
+  type M = {
+    id: string; atelier?: boolean; type?: string; metier?: string; affaire: { id: string; numero: string };
+    debut?: string; fin?: string; lieu?: string; vehicule?: string; responsable?: string; chef?: boolean;
+    horaires?: string; acces?: string; contact?: { nom?: string; tel?: string }; consigne?: string;
+    referent?: { moi?: boolean; nom?: string }; avec: { nom: string; chef?: boolean; referent?: boolean }[];
+  };
+  type P = {
+    acces: string; code?: string; prenom: string; du: string; au: string;
+    jours: { jour: string; absence?: { code: string; demi?: string }; missions: M[] }[];
+    etudes: { affaire: { id: string }; du: string; au: string }[];
+  };
+  const moi = async (employe: string, client?: string) => {
+    const r = await appel<P>(DE[employe]!, "SELECT planning_moi() result", [], client);
+    if (!r.ok) throw new Error(r.message);
+    return r.r;
+  };
+  const missions = async (employe: string, jour: string) =>
+    (await moi(employe)).jours.find((j) => j.jour === jour)!.missions;
+  const prevu = async (employe: string, jour: string) =>
+    (
+      await db.query<{ debut: string; fin: string; lieu: string; etape: string | null }>(
+        "SELECT to_char(debut,'HH24:MI') AS debut, to_char(fin,'HH24:MI') AS fin, lieu, etape FROM heures_int_prevu($2,$2,$1) WHERE code IS NULL ORDER BY debut",
+        [employe, jour],
+      )
+    ).rows;
+
+  const affecter = (
+    qui: { employe?: string; intervenant?: string },
+    jour: string,
+    etape: string | null,
+    plus: { affaire?: string; chef?: boolean; referent?: boolean; metier?: number; copie?: string } = {},
+  ) =>
+    value<string>(
+      `INSERT INTO assignations(affaire_id,employe_id,dispos_intervenant_id,date,demi_journee,etape_logistique_id,terrain,heures,heure_debut,role_terrain,est_chef_jour,pole_planning,metier_id)
+       VALUES ($1,$2,$3,$4,'JOURNEE',$5,true,$6,$7,$8,$9,$10,$11) RETURNING id::text result`,
+      [
+        plus.affaire ?? SIGNE, qui.employe ?? null, qui.intervenant ?? null, jour, etape, plus.metier ? 0 : 4,
+        // La copie prise le jour où la personne a été placée : elle date.
+        plus.metier ? null : (plus.copie ?? "09:45"),
+        plus.chef ? "chef_equipe" : "equipier", !!plus.referent, plus.metier ? "atelier" : null, plus.metier ?? null,
+      ],
+    );
+  const repondre = (id: string, statut: "confirmee" | "refusee") =>
+    db.query(
+      "UPDATE assignations SET statut_confirmation=$2, motif_refus=$3, confirmee_le=$4, refusee_le=$5 WHERE id=$1",
+      [id, statut, statut === "refusee" ? "Indisponible" : null, statut === "confirmee" ? "2027-01-05T10:00:00Z" : null, statut === "refusee" ? "2027-01-05T10:00:00Z" : null],
+    );
+  const etape = (id: string, type: string, du: string, au: string, debut: string | null, fin: string | null, affaire = SIGNE) =>
+    db.query(
+      "INSERT INTO affaire_etapes_logistiques(id,affaire_id,type,date_debut,date_fin,heure_debut,heure_fin) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+      [id, affaire, type, du, au, debut, fin],
+    );
+  const intervenant = (id: string, prenom: string, nom: string, numero: string, jeton: string | null = null) =>
+    db.query("INSERT INTO dispos_intervenants(id,prenom,nom,telephone,jeton_hash) VALUES ($1,$2,$3,$4,$5)", [
+      id, prenom, nom, numero, jeton ? hash(jeton) : null,
+    ]);
+  const serveur = () =>
+    db.exec("SELECT set_config('request.jwt.claim.sub','',false), set_config('request.jwt.claims','{}',false)");
+
+  beforeEach(async () => {
+    await serveur();
+    for (const [nom, compte] of Object.entries(COMPTE)) {
+      await db.query("INSERT INTO profiles(id,full_name) VALUES ($1,'Compte fictif')", [compte]);
+      await db.query("INSERT INTO user_roles(user_id,role) VALUES ($1,'employe')", [compte]);
+      if (nom !== "sans")
+        await db.query("UPDATE employes SET profile_id=$1 WHERE id=$2", [compte, E[nom as "nina"]]);
+    }
+    await db.exec(`INSERT INTO affaires(id,numero,nom,phase,statut,lieu,code_acces,acces_livraison,consignes_tenue,contact_site_nom,contact_site_tel) VALUES
+        ('${AUTRE_CHANTIER}','7015','Vitrine fictive','signe','en_cours','2 rue du Banc','4812','Par la cour','Chaussures de sécurité','Paul Gardien','06 99 00 00 01'),
+        ('${CLOS}','7016','Clos fictif','signe','en_cours',NULL,NULL,NULL,NULL,NULL,NULL);
+      INSERT INTO vehicules(id,nom) VALUES ('${u(700)}','Master 12');
+      INSERT INTO lieux(type,adresse_complete) VALUES ('atelier','1 rue de l''Atelier')`);
+    await etape(T.montage, "montage", "2027-01-12", "2027-01-12", "07:30", "17:00");
+    await etape(T.demontage, "demontage", "2027-01-13", "2027-01-15", "08:00", "16:00", AUTRE_CHANTIER);
+    await etape(T.nuit, "rotation", "2027-01-18", "2027-01-18", "20:00", "02:00");
+    await etape(T.annulee, "montage", "2027-01-19", "2027-01-19", "07:00", "15:00");
+    await etape(T.change, "permanence", "2027-01-20", "2027-01-20", "09:00", "17:00");
+    await db.query(
+      "UPDATE affaire_etapes_logistiques SET lieu_libre='Hall 3', vehicule_id=$2, responsable='Marc', commentaire_equipe='Badge à l''accueil', note='NOTE INTERNE 4 500 €' WHERE id=$1",
+      [T.montage, u(700)],
+    );
+    await db.query("UPDATE affaire_etapes_logistiques SET immatriculation_libre='AB-123-CD' WHERE id=$1", [T.demontage]);
+    await intervenant(SANS_FICHE, "Sami", "Dehors", "0655555555");
+    await intervenant(AUTRE_SANS, "Lola", "Passage", "0666666666");
+
+    // Montage : une équipe, un chef, un référent, quelqu'un sans fiche.
+    await affecter({ employe: E.nina }, "2027-01-12", T.montage, { referent: true });
+    await affecter({ employe: E.ines }, "2027-01-12", T.montage, { chef: true });
+    await affecter({ intervenant: SANS_FICHE }, "2027-01-12", T.montage);
+    // Démontage sur trois jours, avec un refus le deuxième.
+    for (const jour of ["2027-01-13", "2027-01-14", "2027-01-15"]) {
+      await affecter({ employe: E.nina }, jour, T.demontage, { affaire: AUTRE_CHANTIER });
+      const y = await affecter({ employe: E.yann }, jour, T.demontage, { affaire: AUTRE_CHANTIER, chef: true });
+      if (jour === "2027-01-14") await repondre(y, "refusee");
+    }
+    await affecter({ employe: E.nina }, "2027-01-18", T.nuit);
+    await affecter({ intervenant: SANS_FICHE }, "2027-01-18", T.nuit, { chef: true });
+    await affecter({ employe: E.nina }, "2027-01-19", T.annulee);
+    await affecter({ employe: E.ines }, "2027-01-20", T.change);
+    await affecter({ employe: E.yann }, "2027-01-20", T.change);
+    // Atelier : deux métiers, quelqu'un sans fiche.
+    await affecter({ employe: E.nina }, "2027-01-21", null, { metier: 3 });
+    await affecter({ employe: E.cPeint }, "2027-01-21", null, { metier: 3 });
+    await affecter({ intervenant: AUTRE_SANS }, "2027-01-21", null, { metier: 3 });
+    await affecter({ employe: E.cBois }, "2027-01-21", null, { metier: 1 });
+    await affecter({ employe: E.ines }, "2027-01-22", null, { metier: 1 });
+    // L'étape change après les affectations.
+    await db.query("UPDATE affaire_etapes_logistiques SET heure_debut='06:00', heure_fin='14:00' WHERE id=$1", [T.change]);
+    await db.query("UPDATE affaire_etapes_logistiques SET statut='annule' WHERE id=$1", [T.annulee]);
+  });
+
+  it("les dix empreintes attendues ; aucune autre fonction ni aucun droit ancien ne change", async () => {
+    expect(monPlanning.corps).toEqual(PLANNING_CORPS);
+    expect(monPlanning.apres).toEqual(monPlanning.avant);
+  });
+
+  it("Planning logistique et Planning atelier : mêmes missions, même équipe, pour chaque personne et chaque jour", async () => {
+    type Equipe = { nom: string; prenom: string };
+    const semaine = await ok<any>(ADMIN, "SELECT planning_terrain_semaine($1::date, $1::date + 13) result", [LUNDI]);
+    const atelier = await ok<any>(ADMIN, "SELECT planning_atelier_personnes_lire($1::date, $1::date + 13) result", [LUNDI]);
+    // Un refus ne compte pas dans « Mon planning » (le planning logistique, lui, garde la personne avec sa réponse).
+    const affectations = semaine.affectations
+      .filter((a: any) => a.confirmation !== "refusee")
+      .map((a: any) => ({ ...a, confirmation: a.confirmation }));
+    const lignes = semaineParPersonne(DATES, semaine.etapes, affectations, semaine.references.personnes);
+    const nomDe = (p: Equipe) => `${p.prenom} ${p.nom}`;
+    const hhmm = (h: string | null) => h?.slice(0, 5);
+    const libelles = new Map(
+      (await db.query<{ id: number; libelle: string }>("SELECT id, libelle FROM metiers")).rows.map((r) => [r.id, r.libelle]),
+    );
+    let terrainVus = 0,
+      atelierVus = 0;
+    for (const employe of [E.nina, E.ines, E.yann, E.cPeint, E.cBois]) {
+      const p = await moi(employe);
+      expect(p.jours.map((j) => j.jour)).toEqual(DATES);
+      const ligne = lignes.find((l) => l.personne.origine === "employe" && l.personne.id === employe);
+      for (const [i, jour] of DATES.entries()) {
+        const attendu = (ligne?.jours[i] ?? []).map((c: any) => ({
+          id: c.etape.id,
+          type: c.etape.type,
+          debut: hhmm(c.etape.heure),
+          fin: hhmm(c.etape.heure_fin),
+          lieu: c.etape.lieu ?? undefined,
+          vehicule: c.etape.vehicule ?? undefined,
+          responsable: c.etape.responsable ?? undefined,
+          chef: c.chef,
+          equipe: affectations
+            .filter((a: any) => a.etape_id === c.etape.id && a.date === jour && a.employe_id !== employe)
+            .map((a: any) => nomDe(semaine.references.personnes.find((q: any) => (q.origine === "employe" ? a.employe_id === q.id : a.dispos_intervenant_id === q.id))))
+            .sort(),
+        }));
+        const lu = p.jours[i]!.missions.filter((m) => !m.atelier).map((m) => ({
+          id: m.id, type: m.type, debut: m.debut, fin: m.fin, lieu: m.lieu, vehicule: m.vehicule, responsable: m.responsable,
+          chef: !!m.chef, equipe: m.avec.map((a) => a.nom).sort(),
+        }));
+        expect([employe, jour, lu]).toEqual([employe, jour, attendu]);
+        terrainVus += lu.length;
+
+        const presences = atelier.presences.filter((a: any) => a.date === jour);
+        const attenduAtelier = presences
+          .filter((a: any) => a.employe_id === employe)
+          .map((a: any) => ({
+            affaire: a.affaire_id,
+            metier: libelles.get(a.metier_id),
+            equipe: presences
+              .filter((b: any) => b.affaire_id === a.affaire_id && b.metier_id === a.metier_id && b.employe_id !== employe)
+              .map((b: any) => nomDe(atelier.personnes.find((q: any) => q.id === (b.employe_id ?? b.dispos_intervenant_id))))
+              .sort(),
+          }));
+        const luAtelier = p.jours[i]!.missions.filter((m) => m.atelier).map((m) => ({
+          affaire: m.affaire.id, metier: m.metier, equipe: m.avec.map((a) => a.nom).sort(),
+        }));
+        expect([employe, jour, luAtelier]).toEqual([employe, jour, attenduAtelier]);
+        atelierVus += luAtelier.length;
+      }
+    }
+    // La comparaison porte bien sur quelque chose : montage, démontage (un jour refusé), nuit, étape changée, atelier.
+    // Nina 5, Inès 2, Yann 3 sur le terrain ; une case d'atelier pour chacun des quatre.
+    expect([terrainVus, atelierVus]).toEqual([10, 4]);
+    expect((await missions(E.yann, "2027-01-14"))).toEqual([]);
+    expect(await missions(E.nina, "2027-01-19")).toEqual([]);
+    expect((await missions(E.nina, "2027-01-18"))[0]).toMatchObject({ debut: "20:00", fin: "02:00" });
+    expect((await missions(E.ines, "2027-01-20"))[0]).toMatchObject({ debut: "06:00", fin: "14:00" });
+  });
+
+  it("ce qui se lit : lieu, accès, contact, consigne, chef et référent ; ni note interne, ni montant, ni téléphone d'un collègue", async () => {
+    const [m] = await missions(E.nina, "2027-01-12");
+    expect(m).toMatchObject({ lieu: "Hall 3", vehicule: "Master 12", responsable: "Marc", consigne: "Badge à l'accueil", referent: { moi: true } });
+    expect(m!.avec).toEqual([{ nom: "Inès Inventée", chef: true }, { nom: "Sami Dehors" }]);
+    const [d] = await missions(E.nina, "2027-01-13");
+    expect(d).toMatchObject({ lieu: "2 rue du Banc", acces: "Par la cour · code 4812", contact: { nom: "Paul Gardien", tel: "06 99 00 00 01" }, vehicule: "AB-123-CD" });
+    expect((await missions(E.ines, "2027-01-12"))[0]!.avec).toContainEqual({ nom: "Nina Peintre", referent: true });
+    const tout = JSON.stringify(await moi(E.nina));
+    expect(tout).not.toMatch(/NOTE INTERNE|4 500|€|0655555555|0666666666|611111111|11 11 11|montant|taux|heures_prevues/);
+  });
+
+  it("une étape dont l'heure change, qui se déplace ou s'annule : « Mon planning » et « Mes heures » suivent aussitôt", async () => {
+    const lire = async (jour: string) => [
+      (await missions(E.nina, jour)).map((m) => `${m.debut}-${m.fin}`),
+      (await prevu(E.nina, jour)).map((l) => `${l.debut}-${l.fin}`),
+    ];
+    // La copie (9 h 45) ne compte plus.
+    expect(await lire("2027-01-12")).toEqual([["07:30-17:00"], ["07:30-17:00"]]);
+    await db.query("UPDATE affaire_etapes_logistiques SET heure_debut='05:00', heure_fin='13:00' WHERE id=$1", [T.montage]);
+    expect(await lire("2027-01-12")).toEqual([["05:00-13:00"], ["05:00-13:00"]]);
+    await db.query("UPDATE affaire_etapes_logistiques SET date_debut='2027-01-23', date_fin='2027-01-23' WHERE id=$1", [T.montage]);
+    expect(await lire("2027-01-12")).toEqual([[], []]);
+    expect(await lire("2027-01-23")).toEqual([["05:00-13:00"], ["05:00-13:00"]]);
+    await db.query("UPDATE affaire_etapes_logistiques SET statut='annule' WHERE id=$1", [T.montage]);
+    expect(await lire("2027-01-23")).toEqual([[], []]);
+    // Une nuit : la même journée des deux côtés.
+    expect(await lire("2027-01-18")).toEqual([["20:00-02:00"], ["20:00-02:00"]]);
+    // Sans heure à l'étape : « à confirmer » au planning, journée supposée de 8 h à 17 h dans les heures.
+    await db.query("UPDATE affaire_etapes_logistiques SET heure_debut=NULL, heure_fin=NULL WHERE id=$1", [T.change]);
+    expect((await missions(E.ines, "2027-01-20"))[0]).not.toHaveProperty("debut");
+    expect(await prevu(E.ines, "2027-01-20")).toMatchObject([{ debut: "08:00", fin: "17:00" }]);
+  });
+
+  it("les plans du bureau d'études : les périodes de la personne, si ce planning l'affiche", async () => {
+    await db.query(
+      "INSERT INTO affaire_roles(affaire_id,role,employe_id,date_debut,date_fin) VALUES ($1,'concepteur',$2,'2027-01-13','2027-01-15'),($3,'concepteur',$2,'2027-03-01','2027-03-02')",
+      [SIGNE, E.nina, AUTRE_CHANTIER],
+    );
+    expect((await moi(E.nina)).etudes).toEqual([]);
+    await db.query("INSERT INTO role_referents(employe_id,role,visible_planning_be) VALUES ($1,'concepteur',true)", [E.nina]);
+    expect((await moi(E.nina)).etudes).toMatchObject([{ affaire: { id: SIGNE }, du: "2027-01-13", au: "2027-01-15" }]);
+    await db.query("UPDATE affaires SET statut='termine' WHERE id=$1", [SIGNE]);
+    expect((await moi(E.nina)).etudes).toEqual([]);
+  });
+
+  describe("les portes", () => {
+    const porte = (jeton: string) => ok<P>("", "SELECT planning_public_moi($1) result", [jeton]);
+    it("jeton inconnu, téléphone en attente, puis accepté", async () => {
+      expect(await porte(jetonDe("9"))).toEqual({ acces: "session" });
+      await telephone(SUR, "0611111111", jetonDe("c"), null);
+      const avant = await porte(jetonDe("c"));
+      expect(["a_demander", "ferme"]).toContain(avant.acces);
+      expect(avant).not.toHaveProperty("jours");
+      await db.query("INSERT INTO heures_telephones(intervenant_id,jeton_hash,statut) VALUES ($1,$2,'demande')", [SUR, hash(jetonDe("c"))]);
+      const attente = await porte(jetonDe("c"));
+      expect(Object.keys(attente).sort()).toEqual(["acces", "code"]);
+      expect(attente.acces).toBe("en_attente");
+      expect((await accepter(RH, SUR, E.nina)).ok).toBe(true);
+      const ouvert = await porte(jetonDe("c"));
+      expect(ouvert).toMatchObject({ acces: "ouvert", prenom: "Nina", du: LUNDI, au: "2027-01-24" });
+      expect(ouvert.jours).toEqual((await moi(E.nina)).jours);
+    });
+    it("compte sans fiche, compte désactivé, anonyme", async () => {
+      expect(await ok(COMPTE.sans, "SELECT planning_moi() result")).toEqual({ acces: "sans_fiche" });
+      await db.query("UPDATE user_roles SET status='desactive' WHERE user_id=$1", [COMPTE.nina]);
+      expect(await refus(COMPTE.nina, "SELECT planning_moi() result")).toContain("Accès refusé");
+      expect(await refus("", "SELECT planning_moi() result")).toContain("permission denied");
+    });
+    it("seules les deux portes s'appellent", async () => {
+      const droits = await db.query<{ nom: string; anon: boolean; connecte: boolean }>(
+        `SELECT proname AS nom, has_function_privilege('anon', oid, 'EXECUTE') AS anon, has_function_privilege('authenticated', oid, 'EXECUTE') AS connecte
+         FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN (${PLANNING_NEUVES.map((n) => `'${n}'`).join(",")}) ORDER BY proname`,
+      );
+      expect(droits.rows).toHaveLength(6);
+      expect(droits.rows.filter((r) => r.anon).map((r) => r.nom)).toEqual(["planning_public_moi"]);
+      expect(droits.rows.filter((r) => r.connecte).map((r) => r.nom)).toEqual(["planning_moi", "planning_public_moi"]);
+      for (const qui of ["", COMPTE.nina])
+        for (const sql of [
+          `SELECT planning_int_moi('${E.ines}') result`,
+          `SELECT count(*) result FROM planning_int_affectations('2027-01-11','2027-01-24')`,
+          `SELECT planning_int_rattacher('${SANS_FICHE}','${E.ines}') result`,
+        ])
+          expect(await refus(qui, sql)).toContain("permission denied");
+    });
+  });
+
+  describe("planifié depuis les dispos, puis relié à sa fiche", () => {
+    const lignes = async (intervenantId: string) =>
+      (
+        await db.query<Record<string, unknown>>(
+          `SELECT date::text AS jour, affaire_id, employe_id, dispos_intervenant_id, statut_confirmation::text AS reponse, confirmee_le IS NOT NULL AS confirmee, motif_refus, provenance_terrain AS provenance
+           FROM assignations WHERE dispos_intervenant_id=$1 OR provenance_terrain->>'dispos_intervenant_id'=$1::text ORDER BY date, affaire_id`,
+          [intervenantId],
+        )
+      ).rows;
+    const total = () => value<number>("SELECT count(*)::int result FROM assignations");
+    /** Trois jours : confirmé, refusé, sur un chantier clos ensuite. */
+    const planifier = async (id: string) => {
+      const a = await affecter({ intervenant: id }, "2027-01-23", null);
+      const b = await affecter({ intervenant: id }, "2027-01-24", null);
+      await affecter({ intervenant: id }, "2027-01-12", null, { affaire: CLOS });
+      await repondre(a, "confirmee");
+      await repondre(b, "refusee");
+      await db.query("UPDATE affaires SET statut='termine' WHERE id=$1", [CLOS]);
+    };
+    const verifier = async (id: string, employe: string) => {
+      expect(await lignes(id)).toMatchObject([
+        { jour: "2027-01-12", affaire_id: CLOS, employe_id: null, dispos_intervenant_id: id },
+        { jour: "2027-01-23", employe_id: employe, dispos_intervenant_id: null, reponse: "confirmee", confirmee: true, provenance: { dispos_intervenant_id: id } },
+        { jour: "2027-01-24", employe_id: employe, dispos_intervenant_id: null, reponse: "refusee", motif_refus: "Indisponible", provenance: { dispos_intervenant_id: id } },
+      ]);
+    };
+
+    it.each([
+      ["permanent", E.nina],
+      ["intérimaire : la réponse donnée n'est pas remise à zéro", E.ines],
+    ])("« Relier » dans la Qualité (%s)", async (_, employe) => {
+      await intervenant(RELIE, "Rita", "Relais", "0677777777");
+      await planifier(RELIE);
+      const avant = await total();
+      await ok(ADMIN, "SELECT to_jsonb(qualite_relier_dispos($1,$2)) result", [RELIE, employe]);
+      await verifier(RELIE, employe);
+      expect(await total()).toBe(avant);
+      // Planning logistique affiche la fiche, plus « À vérifier ».
+      const s = await ok<any>(ADMIN, "SELECT planning_terrain_semaine('2027-01-23','2027-01-24') result");
+      expect(s.affectations.map((a: any) => a.employe_id)).toEqual([employe, employe]);
+    });
+    it("un téléphone accepté (première fiche)", async () => {
+      await telephone(SUR, "0611111111", jetonDe("c"), null);
+      await planifier(SUR);
+      const avant = await total();
+      expect((await accepter(RH, SUR, E.nina)).ok).toBe(true);
+      await verifier(SUR, E.nina);
+      expect(await total()).toBe(avant);
+      expect((await missions(E.nina, "2027-01-23"))).toHaveLength(1);
+      expect(await prevu(E.nina, "2027-01-23")).toHaveLength(1);
+    });
+    it("un téléphone accepté quand la fiche avait un ancien numéro : le planning suit la personne", async () => {
+      await telephone(ANCIEN, "0611111111", jetonDe("a"), E.nina);
+      await telephone(NOUVEAU, "0622222222", jetonDe("b"), null);
+      await planifier(NOUVEAU);
+      const avant = await total();
+      expect((await accepter(RH, NOUVEAU, E.nina)).ok).toBe(true);
+      await verifier(NOUVEAU, E.nina);
+      expect(await total()).toBe(avant);
+    });
+    it("déjà placée avec sa fiche sur le même travail : pas de doublon, rien n'est supprimé", async () => {
+      await intervenant(RELIE, "Rita", "Relais", "0677777777");
+      await affecter({ intervenant: RELIE }, "2027-01-12", T.montage);
+      const avant = await total();
+      await ok(ADMIN, "SELECT to_jsonb(qualite_relier_dispos($1,$2)) result", [RELIE, E.nina]);
+      expect(await lignes(RELIE)).toMatchObject([{ employe_id: null, dispos_intervenant_id: RELIE }]);
+      expect(await total()).toBe(avant);
+      expect(await missions(E.nina, "2027-01-12")).toHaveLength(1);
+      expect(await prevu(E.nina, "2027-01-12")).toHaveLength(1);
+    });
+    it("reliée avant ce lot : « Mon planning » et « Mes heures » la suivent sans toucher aux lignes", async () => {
+      await db.query("INSERT INTO dispos_intervenants(id,prenom,nom,telephone,employe_id) VALUES ($1,'Rita','Relais','0677777777',$2)", [RELIE, E.cBois]);
+      await affecter({ intervenant: RELIE }, "2027-01-23", null);
+      expect(await missions(E.cBois, "2027-01-23")).toHaveLength(1);
+      expect(await prevu(E.cBois, "2027-01-23")).toHaveLength(1);
+      expect(await lignes(RELIE)).toMatchObject([{ employe_id: null, dispos_intervenant_id: RELIE }]);
+    });
+  });
+
+  it("« Semaine prochaine » nomme aussi la personne sans fiche", async () => {
+    const r = await ok<any>(RH, "SELECT heures_equipe_prochaine('2027-01-18') result");
+    expect(r.besoins.find((b: any) => b.etape_id === T.nuit).prevus).toEqual([
+      { employe_id: null, personne: "Sami Dehors" },
+      { employe_id: E.nina, personne: "Nina Peintre" },
+    ]);
+  });
+
+  it("par le connecteur : la même page, un arrêt maladie n'est qu'« absent »", async () => {
+    await serveur();
+    await db.query("INSERT INTO absences(employe_id,date_debut,date_fin,type,motif,valide) VALUES ($1,'2027-01-22','2027-01-22','arret_maladie','Grippe',true)", [E.nina]);
+    const jour = (p: P) => p.jours.find((j) => j.jour === "2027-01-22")!;
+    expect(jour(await moi(E.nina)).absence).toEqual({ code: "maladie" });
+    const connecteur = await moi(E.nina, "claude");
+    expect(jour(connecteur).absence).toEqual({ code: "absent" });
+    const vue = await appel<P>(COMPTE.nina, "SELECT mcp_heures_suivi('mon_planning') result", [], "claude");
+    if (!vue.ok) throw new Error(vue.message);
+    expect(vue.r.jours).toEqual(connecteur.jours);
+    expect(JSON.stringify(vue.r)).not.toMatch(/maladie|Grippe|arret/);
   });
 });

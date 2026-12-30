@@ -51,9 +51,10 @@ export const VUES_HEURES = [
   "oublis",
   "mes_oublis",
   "demarrage",
+  "mon_planning",
 ] as const;
-/** Vues du lot 2.22, lues par mcp_heures_suivi (sans numéro de téléphone ni matricule). */
-const VUES_SUIVI: readonly string[] = ["oublis", "mes_oublis", "demarrage"];
+/** Vues lues par mcp_heures_suivi (sans numéro de téléphone ni matricule d'un collègue). */
+const VUES_SUIVI: readonly string[] = ["oublis", "mes_oublis", "demarrage", "mon_planning"];
 const quart = z
   .string()
   .regex(/^([01]\d|2[0-3]):(00|15|30|45)$/, "Heure au quart d'heure, format HH:MM");
@@ -180,7 +181,7 @@ export const heuresEquipeSchema = {
   vue: z
     .enum(VUES_HEURES)
     .describe(
-      "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi), et les renforts du jour ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut ; oublis : qui n'a rien envoyé dans la semaine de date (la RH voit tout le monde, un chef son équipe) ; mes_oublis : mes jours sans heures et mon lieu habituel ; demarrage : ce qui reste à régler (RH et administrateurs).",
+      "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi), et les renforts du jour ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut ; oublis : qui n'a rien envoyé dans la semaine de date (la RH voit tout le monde, un chef son équipe) ; mes_oublis : mes jours sans heures et mon lieu habituel ; demarrage : ce qui reste à régler (RH et administrateurs) ; mon_planning : où je vais, à quelle heure et avec qui, cette semaine et la suivante, lu dans les plannings de Staffing (sans date).",
     ),
   date: dateSchema.optional().describe("Par défaut aujourd'hui (heure de Paris)."),
   affaire_id: uuid.optional(),

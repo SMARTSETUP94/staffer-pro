@@ -17404,6 +17404,29 @@ export type Database = {
         Args: { _affaire: string; _metier?: number }
         Returns: Json
       }
+      planning_int_affectations: {
+        Args: { _au: string; _du: string; _employe?: string }
+        Returns: {
+          affaire_id: string
+          atelier: boolean
+          chef: boolean
+          debut: string
+          employe_id: string
+          etape_id: string
+          fin: string
+          id: string
+          jour: string
+          lendemain: boolean
+          metier_id: number
+          type: string
+        }[]
+      }
+      planning_int_moi: { Args: { _employe: string }; Returns: Json }
+      planning_int_rattacher: {
+        Args: { _employe: string; _intervenant: string }
+        Returns: number
+      }
+      planning_moi: { Args: Record<PropertyKey, never>; Returns: Json }
       planning_public_desactiver: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -17416,6 +17439,7 @@ export type Database = {
         Args: { _cle: string; _semaine: number }
         Returns: Json
       }
+      planning_public_moi: { Args: { _jeton: string }; Returns: Json }
       planning_public_regenerer: {
         Args: Record<PropertyKey, never>
         Returns: string

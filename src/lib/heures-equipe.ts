@@ -230,7 +230,8 @@ export type Besoin = {
   nb_prevues: number;
   manque: number | null;
   mien: boolean;
-  prevus: { employe_id: string; personne: string }[];
+  /** Quelqu'un planifié depuis les dispos, sans fiche : son nom, pas d'identifiant. */
+  prevus: { employe_id: string | null; personne: string }[];
   demandes: { id: string; employe_id: string; personne: string; par: string | null }[];
 };
 export type PersonneProchaine = PersonneEquipe & {

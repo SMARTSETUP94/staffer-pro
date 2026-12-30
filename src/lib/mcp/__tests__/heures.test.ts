@@ -167,9 +167,9 @@ describe("Vues de heures_equipe", () => {
     const r = await readHeuresEquipe({ db, caps: new Set(["api.mcp"]) } as any, args);
     return { appels, corps: JSON.parse((r.content[0] as { text: string }).text) };
   };
-  it("les trois vues de mise en service passent par mcp_heures_suivi, les autres non", async () => {
-    expect(VUES_HEURES.slice(-3)).toEqual(["oublis", "mes_oublis", "demarrage"]);
-    for (const vue of VUES_HEURES.slice(-3)) {
+  it("les vues de mise en service et « mon_planning » passent par mcp_heures_suivi, les autres non", async () => {
+    expect(VUES_HEURES.slice(-4)).toEqual(["oublis", "mes_oublis", "demarrage", "mon_planning"]);
+    for (const vue of VUES_HEURES.slice(-4)) {
       const { appels, corps } = await lire({ vue });
       expect(appels).toEqual([["mcp_heures_suivi", { _vue: vue, _date: null }]]);
       expect(corps).toEqual({ total: true, rows: [] });
