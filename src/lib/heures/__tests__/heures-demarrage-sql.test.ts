@@ -17,7 +17,8 @@ import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
 // puis un correctif d'une ligne (la migration précédente appelait une fonction qui n'existe pas).
 // Une seule porte : deux déclencheurs, trois fonctions ajoutées, deux remplacées et la fusion de fiches complétée.
 // Puis, un devis signé dans Staffing l'emporte sur l'ancien devis importé même à 0 h : une lecture interne remplacée.
-// Enfin, l'accès de la RH (fiches, absences hors intermittents) et le code demandé à un nouveau téléphone.
+// Enfin, l'accès de la RH (fiches, absences hors intermittents) et le code demandé à un nouveau téléphone,
+// puis un correctif d'une fonction : le prénom saisi ne suffit plus à ouvrir un numéro.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0214_heures_demarrage.sql");
@@ -100,6 +101,7 @@ const ONZE = [
   lire("drizzle/migrations/0224_heures_rh_acces.sql"),
   lire("drizzle/migrations/0225_heures_telephones_code.sql"),
 ];
+const NOMS_CORRECTIF = lire("drizzle/migrations/0226_heures_telephones_code_correctif.sql");
 const CORPS_DOUZIEME: Record<string, string> = {
   audit_heures_validation: "9ce1f729b193fca01f97d9d49a4466c8",
   dispos_int_meme_personne: "8494e168d213de67de1bde923de59fca",
@@ -133,6 +135,11 @@ const DROITS_DOUZIEME = `SELECT jsonb_object_agg(p.proname, coalesce(p.proacl::t
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${NOMS_DOUZIEME}`;
 const CORPS_ONZE = `SELECT jsonb_object_agg(p.proname, md5(p.prosrc)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${NOMS_DOUZIEME}`;
+// Tout sauf la règle des noms : ce que le correctif ne doit pas toucher, et ses droits.
+const AUTRES_NOMS = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname <> 'dispos_int_meme_personne'`;
+const REGLE_NOMS = `SELECT md5(prosrc) || ' ' || coalesce(proacl::text,'') result FROM pg_proc WHERE proname = 'dispos_int_meme_personne'`;
 const NOMS_SEPT = `(${Object.keys(SEPT)
   .map((n) => `'${n}'`)
   .join(",")})`;
@@ -273,6 +280,7 @@ const porte = {
 const neuf = { avant: ["", ""], apres: ["", ""], corps: "" };
 const douze = {
   autres: ["", ""],
+  noms: ["", "", "", ""],
   droits: [{}, {}] as Record<string, string>[],
   corps: {} as Record<string, string>,
 };
@@ -415,6 +423,14 @@ beforeAll(async () => {
   douze.autres[1] = await value<string>(AUTRES_DOUZIEME);
   douze.droits[1] = await value<Record<string, string>>(DROITS_DOUZIEME);
   douze.corps = await value<Record<string, string>>(CORPS_ONZE);
+  const releveNoms = async () => [
+    await value<string>(AUTRES_NOMS),
+    await value<string>(REGLE_NOMS),
+  ];
+  const [autres = "", regle = ""] = await releveNoms();
+  await db.exec(NOMS_CORRECTIF);
+  const [autresApres = "", regleApres = ""] = await releveNoms();
+  douze.noms = [autres, autresApres, regle, regleApres];
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -2005,14 +2021,31 @@ describe("Un numéro déjà connu, et le code d'un nouveau téléphone", () => {
     expect(await enPlace()).toBe(hash(PREMIER));
     expect(await accesDe(PREMIER)).toBe("ouvert");
   });
+  it("le prénom saisi ne suffit pas à lui seul : « Peintre Diallo » n'est pas Nina Peintre", async () => {
+    expect((await accepter(RH, SUR, E.nina)).ok).toBe(true);
+    const r = await identifier("Peintre", "Diallo");
+    expect(r.erreur).toContain(AUTRE_NOM);
+    expect(await enPlace()).toBe(hash(PREMIER));
+    expect(await accesDe(PREMIER)).toBe("ouvert");
+  });
+  it("le correctif ne change que la règle des noms, sans toucher à ses droits", () => {
+    const [autres, autresApres, regle = "", regleApres = ""] = douze.noms;
+    expect(autresApres).toBe(autres);
+    expect(regleApres.split(" ")[0]).toBe("0bba1f2aadee45f93e5f5c96ce8464bc");
+    expect(regleApres.split(" ")[1]).toBe(regle.split(" ")[1]);
+  });
   it.each([
     ["Nina", "Peintr"],
     ["Nina", "Le Peintre"],
     ["Nina", "Peintre-Durand"],
     ["Ninette", "PEINTRE"],
-  ])("une faute de frappe, une particule ou un nom composé passent : %s %s", async (p, n) => {
-    expect((await identifier(p, n)).jeton).toMatch(/^[0-9a-f]{64}$/);
-  });
+    ["Peintre", "Nina"],
+  ])(
+    "une faute de frappe, une particule, un nom composé ou les deux intervertis passent : %s %s",
+    async (p, n) => {
+      expect((await identifier(p, n)).jeton).toMatch(/^[0-9a-f]{64}$/);
+    },
+  );
   it("la première fois, un seul geste et sans code", async () => {
     await noter();
     expect((await porte("heures_public_demander", PREMIER)).acces).toBe("en_attente");
