@@ -22,9 +22,10 @@ export const CODES = [
   { code: "non_travaille", nom: "Je n'ai pas travaillé", sous: "Rien ce jour-là", horaires: false },
 ] as const;
 export const nomCode = (code: string | null | undefined) =>
-  CODES.find((c) => c.code === code)?.nom ?? code ?? "";
+  // « absent » : ce que lit un chef quand le motif ne le regarde pas.
+  code === "absent" ? "Absent" : (CODES.find((c) => c.code === code)?.nom ?? code ?? "");
 export const codeAvecHoraires = (code: string | null | undefined) =>
-  CODES.find((c) => c.code === code)?.horaires ?? true;
+  code !== "absent" && (CODES.find((c) => c.code === code)?.horaires ?? true);
 
 export type PrevuHeures = {
   debut?: string | null;

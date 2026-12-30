@@ -182,7 +182,7 @@ function DisposPage() {
               <span key={c} className={`h-2.5 w-2.5 rounded-full ${c}`} />
             ))}
           </span>
-          <span className="font-sora text-base font-semibold tracking-wide">{onglets || pourHeures ? "SET UP" : "SET UP · Dispos"}</span>
+          <span className="font-sora text-base font-semibold tracking-wide">{onglets || venuPourHeures ? "SET UP" : "SET UP · Dispos"}</span>
         </header>
         {onglets && (
           <div role="group" aria-label="Rubriques" className="mb-4 flex gap-1.5 rounded-xl bg-su-filet/60 p-1">
@@ -254,7 +254,7 @@ function DisposPage() {
             onRetour={(m) => { setErreur(null); if (m) setMoi(m); setEtat(moi.envoye_le || moi.semaine.close ? "envoye" : "dispos"); }}
           />
         )}
-        <p className="mt-8 text-center text-xs text-su-second">Vos informations restent chez Set Up et ne servent qu'au planning{pourHeures || onglets ? " et aux heures" : ""}.</p>
+        <p className="mt-8 text-center text-xs text-su-second">Vos informations restent chez Set Up et ne servent qu'au planning{venuPourHeures || onglets ? " et aux heures" : ""}.</p>
       </div>
     </div>
   );

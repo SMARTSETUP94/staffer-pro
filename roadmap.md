@@ -5,6 +5,8 @@
 - [x] Envoi 2 : écrans de chacun (téléphone et compte), lien `/heures`, reconnaissance des téléphones plus stricte (migration **0215**). À publier par Gabin.
 - [x] Envoi 3 : écrans des chefs et de la RH (oublis, SMS prêt, « Le mois » complété, « Pour démarrer », téléphones, régimes). À publier par Gabin.
 - [x] Dernier envoi : téléphone gardé en cas de panne, « retirer » une ligne, changements visibles par la personne, demi-journées (migration **0216**). À publier par Gabin.
+- [x] Cinquième envoi : motif d'absence masqué aux chefs, plus de message « 0h » au retrait, numéro confirmé reconnu (migration **0217**). À publier par Gabin.
+- [ ] Accès RH aux fiches et absences, et administrateurs sans fiche : `docs/propositions/heures-rh-acces-a-approuver.sql`, essayé sur le banc, **attend l'accord de Gabin**.
 - Heures de 2027 saisies dans Staffing dès le 01/01/2027 ; ProGBat s'arrête à décembre 2026.
 
 ## Comptabilité (lot 2.21, demandé le 29 décembre) — 12 envois

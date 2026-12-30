@@ -35,7 +35,7 @@ import {
 
 type Ligne = Extract<LigneSemaineEquipe, { id: string | null }>;
 const detaillee = (l: LigneSemaineEquipe): l is Ligne => l.droit !== "autre";
-const LIBRES = new Set(["conge", "maladie", "ecole"]);
+const LIBRES = new Set(["conge", "maladie", "absent", "ecole"]);
 
 function cellule(p: PersonneSemaine, jour: string) {
   const l = p.lignes.filter((x) => x.jour === jour);

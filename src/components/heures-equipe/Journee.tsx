@@ -70,6 +70,10 @@ function plusPartagee(lignes: LigneFeuille[]): LigneFeuille | undefined {
   );
 }
 
+/** « Congé », « Absent »… : sous « Congés et absences », on dit lequel. */
+const sansHoraires = (l: LigneFeuille) =>
+  l.code && !codeAvecHoraires(l.code) ? nomCode(l.code) : "Sans horaire";
+
 function blocs(lignes: LigneFeuille[]): Bloc[] {
   const map = new Map<string, Bloc>();
   for (const l of lignes) {
@@ -421,7 +425,7 @@ function Feuille({ data }: { data: JourEquipe }) {
                       ) : (
                         <div className="flex items-center justify-between gap-2 pl-14">
                           <span className="min-w-0 text-sm text-muted-foreground">
-                            {s.debut ? horaires(s.debut, s.fin, s.pause) : "Sans horaire"}
+                            {s.debut ? horaires(s.debut, s.fin, s.pause) : sansHoraires(l)}
                           </span>
                           {ecrit && (
                             <Button
@@ -619,7 +623,7 @@ function Feuille({ data }: { data: JourEquipe }) {
                           ) : (
                             <>
                               <td colSpan={3} className="px-3 py-3 text-muted-foreground">
-                                Sans horaire
+                                {sansHoraires(l)}
                               </td>
                               <td className="px-3 py-3">—</td>
                               <td />
