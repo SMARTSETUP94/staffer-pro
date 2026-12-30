@@ -2,7 +2,8 @@
 
 ## Mise en service des heures (lot 2.22, demandé le 30 décembre) — 3 envois
 - [x] Envoi 1 : base (migration **0214**, ajouts seulement) et connecteur (vues « oublis », « mes_oublis », « demarrage »). À publier par Gabin.
-- [ ] Envois 2 et 3 : les écrans (attendus de Gabin).
+- [x] Envoi 2 : écrans de chacun (téléphone et compte), lien `/heures`, reconnaissance des téléphones plus stricte (migration **0215**). À publier par Gabin.
+- [ ] Envoi 3 : écrans des chefs et de la RH (attendu de Gabin).
 
 ## Comptabilité (lot 2.21, demandé le 29 décembre) — 12 envois
 - [x] Envoi 1 : rôle « comptable » ajouté (migration 0208), attribué à aucun compte ; docs/propositions/compta-1.sql déposé.

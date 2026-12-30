@@ -1,6 +1,6 @@
 /** Les deux façons de lire et d'envoyer ses heures : le jeton du téléphone (/dispos) ou le compte Staffing. */
 import { supabase } from "@/integrations/supabase/client";
-import type { AffaireRef, Envoi, SemainePerso } from "@/lib/heures-equipe";
+import type { AffaireRef, ContextePerso, Envoi, SemainePerso } from "@/lib/heures-equipe";
 
 /** Refus ou message de la base, à afficher tel quel. */
 export class ErreurHeures extends Error {}
@@ -13,7 +13,24 @@ export type AdaptateurHeures = {
   charger: (jour?: string) => Promise<{ prenom: string; semaine: SemainePerso }>;
   envoyer: (jour: string, lignes: Envoi[], repas: boolean, mot: string) => Promise<SemainePerso>;
   chantiers: (recherche?: string) => Promise<AffaireRef[]>;
+  /** Lieu habituel et jours oubliés. Rien de grave si la lecture échoue : l'écran marche sans. */
+  contexte: () => Promise<ContextePerso | null>;
 };
+type AppelLibre = (
+  n: string,
+  a?: Record<string, unknown>,
+) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+const appelLibre: AppelLibre = (n, a) =>
+  (supabase.rpc as unknown as AppelLibre).call(supabase, n, a);
+async function lireContexte(n: string, a?: Record<string, unknown>): Promise<ContextePerso | null> {
+  try {
+    const { data, error } = await appelLibre(n, a);
+    const r = data as (Partial<ContextePerso> & { acces?: string }) | null;
+    return error || !r || !Array.isArray(r.manques) ? null : (r as ContextePerso);
+  } catch {
+    return null;
+  }
+}
 
 function verifier(error: { message?: string; code?: string } | null) {
   if (!error) return;
@@ -69,6 +86,7 @@ export function adaptateurJeton(jeton: string): AdaptateurHeures {
       verifier(error);
       return lireJetonReponse(data).chantiers ?? [];
     },
+    contexte: () => lireContexte("heures_public_contexte", { _jeton: jeton }),
   };
 }
 
@@ -103,5 +121,6 @@ export function adaptateurCompte(userId: string): AdaptateurHeures {
       verifier(error);
       return (data ?? []) as AffaireRef[];
     },
+    contexte: () => lireContexte("heures_moi_contexte"),
   };
 }

@@ -15,6 +15,7 @@ import { Route as AtelierEcranRouteImport } from './routes/atelier-ecran'
 import { Route as ContratRouteImport } from './routes/contrat'
 import { Route as DemandeLogistiqueRouteImport } from './routes/demande-logistique'
 import { Route as DisposRouteImport } from './routes/dispos'
+import { Route as HeuresRouteImport } from './routes/heures'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
@@ -199,6 +200,11 @@ const DemandeLogistiqueRoute = DemandeLogistiqueRouteImport.update({
 const DisposRoute = DisposRouteImport.update({
   id: '/dispos',
   path: '/dispos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HeuresRoute = HeuresRouteImport.update({
+  id: '/heures',
+  path: '/heures',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -1038,6 +1044,7 @@ export interface FileRoutesByFullPath {
   '/contrat': typeof ContratRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
+  '/heures': typeof HeuresRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/onboarding': typeof OnboardingRoute
@@ -1200,6 +1207,7 @@ export interface FileRoutesByTo {
   '/contrat': typeof ContratRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
+  '/heures': typeof HeuresRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/onboarding': typeof OnboardingRoute
@@ -1362,6 +1370,7 @@ export interface FileRoutesById {
   '/contrat': typeof ContratRoute
   '/demande-logistique': typeof DemandeLogistiqueRoute
   '/dispos': typeof DisposRoute
+  '/heures': typeof HeuresRoute
   '/login': typeof LoginRoute
   '/mcp': typeof McpRoute
   '/onboarding': typeof OnboardingRoute
@@ -1528,6 +1537,7 @@ export interface FileRouteTypes {
     | '/contrat'
     | '/demande-logistique'
     | '/dispos'
+    | '/heures'
     | '/login'
     | '/mcp'
     | '/onboarding'
@@ -1690,6 +1700,7 @@ export interface FileRouteTypes {
     | '/contrat'
     | '/demande-logistique'
     | '/dispos'
+    | '/heures'
     | '/login'
     | '/mcp'
     | '/onboarding'
@@ -1851,6 +1862,7 @@ export interface FileRouteTypes {
     | '/contrat'
     | '/demande-logistique'
     | '/dispos'
+    | '/heures'
     | '/login'
     | '/mcp'
     | '/onboarding'
@@ -2016,6 +2028,7 @@ export interface RootRouteChildren {
   ContratRoute: typeof ContratRoute
   DemandeLogistiqueRoute: typeof DemandeLogistiqueRoute
   DisposRoute: typeof DisposRoute
+  HeuresRoute: typeof HeuresRoute
   LoginRoute: typeof LoginRoute
   McpRoute: typeof McpRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -2076,6 +2089,13 @@ declare module '@tanstack/react-router' {
       path: '/dispos'
       fullPath: '/dispos'
       preLoaderRoute: typeof DisposRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/heures': {
+      id: '/heures'
+      path: '/heures'
+      fullPath: '/heures'
+      preLoaderRoute: typeof HeuresRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -3534,6 +3554,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContratRoute: ContratRoute,
   DemandeLogistiqueRoute: DemandeLogistiqueRoute,
   DisposRoute: DisposRoute,
+  HeuresRoute: HeuresRoute,
   LoginRoute: LoginRoute,
   McpRoute: McpRoute,
   OnboardingRoute: OnboardingRoute,

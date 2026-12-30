@@ -10,6 +10,14 @@ import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0214_heures_demarrage.sql");
+// La suite : reconnaissance plus stricte et changement de numéro complet (deux fonctions remplacées).
+const CORRECTIF = lire("drizzle/migrations/0215_heures_demarrage_2.sql");
+const REMPLACEES = "('heures_int_reconnaitre','heures_telephones_accepter')";
+const AUTRES = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${REMPLACEES}`;
+const DROITS = `SELECT string_agg(p.proname || ' ' || coalesce(p.proacl::text,''), ' ; ' ORDER BY p.proname) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${REMPLACEES}`;
 
 const PUBLIQUES = [
   "heures_demarrage",
@@ -126,6 +134,7 @@ const journal = () =>
 
 let md5Avant = "";
 let md5Apres = "";
+const correctif = { avant: ["", ""], apres: ["", ""] };
 beforeAll(async () => {
   db = new PGlite({ extensions: { unaccent } });
   await db.exec(lire("src/lib/mcp/__tests__/sql/banc-charge-affaires.sql"));
@@ -181,11 +190,16 @@ beforeAll(async () => {
     ALTER TABLE public.dispos_intervenants ADD COLUMN IF NOT EXISTS a_valider boolean NOT NULL DEFAULT false, ADD COLUMN IF NOT EXISTS cree_le timestamptz NOT NULL DEFAULT now(),
       ADD CONSTRAINT dispos_intervenants_telephone_check CHECK (telephone ~ '^0[67][0-9]{8}$'), ADD CONSTRAINT dispos_intervenants_telephone_key UNIQUE (telephone),
       ADD CONSTRAINT dispos_intervenants_jeton_hash_key UNIQUE (jeton_hash);
-    CREATE UNIQUE INDEX dispos_intervenants_employe_unique ON public.dispos_intervenants (employe_id) WHERE employe_id IS NOT NULL;`);
+    CREATE UNIQUE INDEX dispos_intervenants_employe_unique ON public.dispos_intervenants (employe_id) WHERE employe_id IS NOT NULL;
+    ALTER TABLE public.dispos_jours ADD UNIQUE (intervenant_id, jour);
+    ALTER TABLE public.dispos_notes ADD PRIMARY KEY (intervenant_id, semaine);`);
 
   md5Avant = await value<string>(EXISTANT);
   await db.exec(MIGRATION);
   md5Apres = await value<string>(EXISTANT);
+  correctif.avant = [await value<string>(AUTRES), await value<string>(DROITS)];
+  await db.exec(CORRECTIF);
+  correctif.apres = [await value<string>(AUTRES), await value<string>(DROITS)];
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -226,6 +240,9 @@ afterAll(async () => {
 describe("Mise en place", () => {
   it("aucune fonction existante ne change", () => {
     expect(md5Apres).toBe(md5Avant);
+  });
+  it("le correctif ne change aucune autre fonction, ni les droits des deux qu'il remplace", () => {
+    expect(correctif.apres).toEqual(correctif.avant);
   });
   it("seize fonctions neuves ; sans compte, une seule ; les internes ne s'appellent pas", async () => {
     const { rows } = await db.query<{ nom: string; anon: boolean; connecte: boolean }>(
@@ -323,8 +340,12 @@ describe("Relier un téléphone", () => {
       [ANCIEN, hash(jetonDe("a"))],
     );
     await db.query(
-      "INSERT INTO dispos_jours(intervenant_id,jour,journee) VALUES ($1,'2027-01-20',true),($2,'2027-01-21',true)",
+      "INSERT INTO dispos_jours(intervenant_id,jour,journee) VALUES ($1,'2027-01-20',true),($2,'2027-01-21',true),($2,'2027-01-20',false)",
       [ANCIEN, NOUVEAU],
+    );
+    await db.query(
+      "INSERT INTO dispos_notes(intervenant_id,semaine,note) VALUES ($1,'2027-01-18','Fictif')",
+      [NOUVEAU],
     );
     expect((await accepter(C_PEINT, NOUVEAU, E.nina)).ok).toBe(false);
     expect((await accepter(RH, NOUVEAU, E.nina)).ok).toBe(true);
@@ -341,13 +362,84 @@ describe("Relier un téléphone", () => {
       },
       { id: NOUVEAU, telephone: "0611111111", jeton_hash: null, employe_id: null, actif: false },
     ]);
-    expect(await value<number>("SELECT count(*)::int result FROM dispos_jours")).toBe(2);
+    // Les réponses du nouveau numéro suivent ; le jour déjà répondu sur l'ancienne fiche reste tel quel.
+    const jours = await db.query(
+      "SELECT intervenant_id AS qui, jour::text AS jour, journee FROM dispos_jours ORDER BY intervenant_id, jour",
+    );
+    expect(jours.rows).toEqual([
+      { qui: ANCIEN, jour: "2027-01-20", journee: true },
+      { qui: ANCIEN, jour: "2027-01-21", journee: true },
+      { qui: NOUVEAU, jour: "2027-01-20", journee: false },
+    ]);
+    expect(await value<string>("SELECT intervenant_id::text result FROM dispos_notes")).toBe(ANCIEN);
     expect((await journal()).rows[0]?.detail).toEqual({
       intervenant: NOUVEAU,
       numero_change: true,
     });
     expect(await accesDe(jetonDe("b"))).toBe("ouvert");
     expect(await accesDe(jetonDe("a"))).toBe("session");
+  });
+});
+
+describe("Reconnaissance stricte", () => {
+  const inscrire = (id: string, prenom: string, nom: string, numero: string, jeton: string) =>
+    db.query(
+      "INSERT INTO dispos_intervenants(id,prenom,nom,telephone,jeton_hash) VALUES ($1,$2,$3,$4,$5)",
+      [id, prenom, nom, numero, hash(jeton)],
+    );
+  const propositions = async (id: string) =>
+    (await ok<any[]>(RH, "SELECT heures_telephones_reconnus() result")).find(
+      (x) => x.intervenant_id === id,
+    ).propositions;
+
+  it("« Lou Peintre » avec le numéro de « Nina Peintre » : proposée, jamais sûre, refusée à un chef", async () => {
+    await inscrire(NOUVEAU, "Lou", "Peintre", "0611111111", jetonDe("b"));
+    expect(await propositions(NOUVEAU)).toEqual([
+      expect.objectContaining({
+        employe_id: E.nina,
+        sur: false,
+        pourquoi: "même portable, mais pas le même prénom ou pas le même nom",
+      }),
+    ]);
+    const non = await accepter(C_PEINT, NOUVEAU, E.nina);
+    expect(non.ok ? null : non.message).toMatch(/Nina Peintre : à relier par la RH/);
+    expect((await journal()).rows).toHaveLength(0);
+  });
+  it("deux fiches possibles : aucune n'est sûre", async () => {
+    await db.query(
+      "INSERT INTO employes(id,prenom,nom,metier_principal_id,type_contrat,mobile) VALUES ($1,'Nina','Peintre',3,'CDI','06 11 11 11 11')",
+      [u(210)],
+    );
+    await inscrire(NOUVEAU, "Nina", "Peintre", "0611111111", jetonDe("b"));
+    expect((await propositions(NOUVEAU)).map((p: { sur: boolean }) => p.sur)).toEqual([
+      false,
+      false,
+    ]);
+    expect((await accepter(C_PEINT, NOUVEAU, E.nina)).ok).toBe(false);
+  });
+  it("une fiche Dispos fermée mais encore reliée ne bloque pas le lot : la RH la rouvre, pas un chef", async () => {
+    await telephone(ANCIEN, "0699999999", jetonDe("a"), E.nina);
+    await db.query(
+      "UPDATE dispos_intervenants SET actif = false, jeton_hash = NULL WHERE id = $1",
+      [ANCIEN],
+    );
+    await inscrire(NOUVEAU, "Nina", "Peintre", "0611111111", jetonDe("b"));
+    await inscrire(SUR, "Yann", "Fictif", "0633333333", jetonDe("c"));
+    const non = await accepter(C_PEINT, NOUVEAU, E.nina);
+    expect(non.ok ? null : non.message).toMatch(/Nina Peintre : à relier par la RH/);
+    const lot = await appel(RH, "SELECT heures_telephones_accepter($1::jsonb) result", [
+      JSON.stringify([
+        { intervenant_id: NOUVEAU, employe_id: E.nina },
+        { intervenant_id: SUR, employe_id: E.yann },
+      ]),
+    ]);
+    expect(lot).toEqual({ ok: true, r: { acceptes: 2 } });
+    const rouverte = await db.query(
+      "SELECT telephone, employe_id, actif FROM dispos_intervenants WHERE id = $1",
+      [ANCIEN],
+    );
+    expect(rouverte.rows).toEqual([{ telephone: "0611111111", employe_id: E.nina, actif: true }]);
+    expect(await accesDe(jetonDe("b"))).toBe("ouvert");
   });
 });
 

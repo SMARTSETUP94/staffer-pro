@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { ajouterJours, JOURS_COURT, lundiDe } from "@/lib/dispos";
 import {
+  aRetenir,
   brouillonDuJour,
   calculHeures,
   CODES,
@@ -21,15 +22,20 @@ import {
   LIBELLE_ETAT,
   ligneNeuve,
   lignesAEnvoyer,
+  marquerAttendus,
   nomCode,
   nomJour,
   pauseTexte,
   PAUSES,
+  phraseDerniere,
+  pluriel,
   QUARTS,
   repasPossible,
   totauxBrouillon,
   type AffaireRef,
   type Brouillon,
+  type ContextePerso,
+  type DerniereJournee,
   type EtatJour,
   type JourPerso,
   type LigneBrouillon,
@@ -80,8 +86,26 @@ export function MesHeures({
   const [erreur, setErreur] = useState<string | null>(null);
   const [charge, setCharge] = useState(true);
   const [envoi, setEnvoi] = useState(false);
+  const [contexte, setContexte] = useState<ContextePerso | null>(null);
+  const [derniere, setDerniere] = useState<DerniereJournee | null>(null);
   const adRef = useRef(adaptateur);
   adRef.current = adaptateur;
+  const lireLeContexte = useCallback(async () => {
+    const c = await adRef.current.contexte();
+    if (c) setContexte(c);
+  }, []);
+  useEffect(() => {
+    void lireLeContexte();
+    try {
+      setDerniere(
+        JSON.parse(
+          localStorage.getItem(`heures-derniere:${adRef.current.cle}`) ?? "null",
+        ) as DerniereJournee | null,
+      );
+    } catch {
+      setDerniere(null);
+    }
+  }, [lireLeContexte, adaptateur.cle]);
 
   const cleStockage = useCallback((d: string) => `heures-brouillon:${adRef.current.cle}:${d}`, []);
   const ouvrirJour = useCallback(
@@ -133,7 +157,9 @@ export function MesHeures({
     void charger();
   }, [charger, adaptateur.cle]);
 
-  const courant = semaine?.jours.find((x) => x.jour === jour) ?? null;
+  const oublis = contexte?.manques ?? [];
+  const vueSemaine = semaine ? marquerAttendus(semaine, oublis) : null;
+  const courant = vueSemaine?.jours.find((x) => x.jour === jour) ?? null;
   // Déjà envoyée et rien de changé depuis : le bouton le dit, il ne demande pas de recommencer.
   const dejaEnvoye =
     !!courant?.envoye_le &&
@@ -167,10 +193,19 @@ export function MesHeures({
           : b.lignes.filter((l) => l.code !== "non_travaille");
       // La nouvelle ligne commence où la dernière finit.
       const fin = restent.filter((l) => l.debut && l.fin).at(-1)?.fin;
-      return { ...b, lignes: [...restent, ligneNeuve(cle, choix, fin)] };
+      return { ...b, lignes: [...restent, ligneNeuve(cle, choix, fin, contexte?.lieu)] };
     });
     setOuverte(!choix.code || CODES.find((c) => c.code === choix.code)?.horaires ? cle : null);
     setVue("jour");
+  };
+
+  const reprendre = () => {
+    if (!derniere) return;
+    const t = Date.now();
+    modifier((b) => ({
+      ...b,
+      lignes: derniere.lignes.map((l, i) => ({ ...l, cle: `ajout-${t}-${i}` })),
+    }));
   };
 
   const envoyer = async () => {
@@ -184,12 +219,17 @@ export function MesHeures({
         repasPossible(brouillon) && brouillon.repas,
         brouillon.mot.trim(),
       );
+      const d = aRetenir(courant.jour, brouillon);
       try {
         sessionStorage.removeItem(cleStockage(courant.jour));
+        if (d) localStorage.setItem(`heures-derniere:${adRef.current.cle}`, JSON.stringify(d));
       } catch {
         /* ignore */
       }
+      if (d) setDerniere(d);
       setSemaine(s);
+      setContexte((c) => (c ? { ...c, manques: c.manques.filter((x) => x !== courant.jour) } : c));
+      void lireLeContexte();
       const j = s.jours.find((x) => x.jour === courant.jour);
       if (j) setBrouillon(brouillonDuJour(j));
       setVue("envoye");
@@ -209,7 +249,15 @@ export function MesHeures({
     }
   };
 
-  if (!semaine || !brouillon || !courant) {
+  /** Un jour d'une autre semaine se relit d'abord. */
+  const completer = async (d: string) => {
+    if (semaine?.jours.some((x) => x.jour === d)) return allerAu(d);
+    await charger(d);
+    setVue("jour");
+    window.scrollTo(0, 0);
+  };
+
+  if (!semaine || !vueSemaine || !brouillon || !courant) {
     return (
       <div className="py-10">
         {charge ? (
@@ -237,6 +285,12 @@ export function MesHeures({
   const valideur = courant.lignes.find((l) => l.chef)?.chef;
   const toutValide =
     courant.lignes.length > 0 && courant.lignes.every((l) => l.statut === "valide");
+  const autresOublis = oublis.filter((d) => d !== courant.jour);
+  const lieux = [
+    ["atelier", "À l'atelier"],
+    ["terrain", "Sur place"],
+    ...(contexte?.lieu === "bureau" ? [["bureau", "Au bureau"]] : []),
+  ] as ["atelier" | "terrain" | "bureau", string][];
 
   return (
     <div className="space-y-3.5 text-su-texte">
@@ -262,7 +316,7 @@ export function MesHeures({
             </button>
           </div>
           <div role="group" aria-label="Les jours de la semaine" className="grid grid-cols-7 gap-1">
-            {semaine.jours.map((j, i) => {
+            {vueSemaine.jours.map((j, i) => {
               const etat = etatJourPerso(j, semaine.aujourdhui);
               const on = j.jour === courant.jour;
               return (
@@ -287,6 +341,29 @@ export function MesHeures({
               );
             })}
           </div>
+          {autresOublis.length > 0 && (
+            <section
+              aria-label="Jours sans heures"
+              className="flex items-center justify-between gap-3 rounded-xl border border-su-orange bg-su-carte px-4 py-2.5"
+            >
+              <span className="min-w-0 text-[15px]">
+                <strong className="font-semibold">
+                  {pluriel(autresOublis.length, "jour")} sans heures
+                </strong>
+                <span className="block text-sm text-su-second">
+                  {autresOublis.slice(0, 3).map(jourCourt).join(", ")}
+                  {autresOublis.length > 3 ? "…" : ""}
+                </span>
+              </span>
+              <button
+                type="button"
+                className={`${BOUTON} flex-none`}
+                onClick={() => void completer(autresOublis[0]!)}
+              >
+                Compléter
+              </button>
+            </section>
+          )}
           <h2 className="pt-0.5 font-sora text-lg font-semibold">{jourLong(courant.jour)}</h2>
           {rejet && (
             <p className="rounded-xl border border-su-orange bg-su-carte px-4 py-3 text-[15px]">
@@ -448,18 +525,13 @@ export function MesHeures({
                     })}
                     {l.ajoutee && l.affaire && (
                       <div role="group" aria-label="Lieu" className="flex gap-2">
-                        {(
-                          [
-                            ["atelier", "À l'atelier"],
-                            ["terrain", "Sur place"],
-                          ] as const
-                        ).map(([v, libelle]) => (
+                        {lieux.map(([v, libelle]) => (
                           <button
                             key={v}
                             type="button"
                             aria-pressed={l.lieu === v}
                             onClick={() => changer(l.cle, (x) => ({ ...x, lieu: v }))}
-                            className={`${BOUTON} flex-1 ${l.lieu === v ? "border-su-bleu bg-su-bleu text-su-carte" : ""}`}
+                            className={`${BOUTON} flex-1 px-2 ${l.lieu === v ? "border-su-bleu bg-su-bleu text-su-carte" : ""}`}
                           >
                             {libelle}
                           </button>
@@ -507,6 +579,15 @@ export function MesHeures({
             <p className="text-su-second">
               Rien n'est prévu au planning ce jour-là. Ajoutez le chantier où vous étiez.
             </p>
+          )}
+          {brouillon.lignes.length === 0 && !fige && derniere && derniere.jour !== courant.jour && (
+            <button
+              type="button"
+              className={`${BOUTON} w-full border-su-bleu py-2 text-left text-su-profond`}
+              onClick={reprendre}
+            >
+              Comme {phraseDerniere(derniere)}
+            </button>
           )}
           {brouillon.lignes.length === 0 && fige && (
             <p className="text-su-second">Aucune heure ce jour-là.</p>
@@ -623,7 +704,7 @@ export function MesHeures({
             )}
           </div>
           <div className="overflow-hidden rounded-xl border border-su-filet bg-su-carte">
-            {semaine.jours.map((j) => {
+            {vueSemaine.jours.map((j) => {
               const etat = etatJourPerso(j, semaine.aujourdhui);
               const lignes = j.lignes.length ? j.lignes : j.prevu;
               const quoi = lignes.length
@@ -725,7 +806,7 @@ export function MesHeures({
           <p className="text-su-second">
             Votre chef valide en fin de semaine. Vous pouvez corriger jusque-là.
           </p>
-          {joursManquants(semaine)
+          {joursManquants(vueSemaine)
             .slice(0, 3)
             .map((j) => (
               <section
@@ -733,13 +814,12 @@ export function MesHeures({
                 className="space-y-3 rounded-xl border border-su-orange bg-su-carte px-4 py-3.5"
               >
                 <span className="block">
-                  <strong className="font-semibold">Il manque {jourCourt(j.jour)}.</strong> Au
-                  planning :{" "}
-                  {j.prevu
-                    .filter((p) => p.affaire)
-                    .map((p) => titreLigne(p))
-                    .join(", ")}
-                  .
+                  <strong className="font-semibold">Il manque {jourCourt(j.jour)}.</strong>
+                  {j.prevu.some((p) => p.affaire) &&
+                    ` Au planning : ${j.prevu
+                      .filter((p) => p.affaire)
+                      .map((p) => titreLigne(p))
+                      .join(", ")}.`}
                 </span>
                 <button
                   type="button"
@@ -750,7 +830,7 @@ export function MesHeures({
                 </button>
               </section>
             ))}
-          {rappelDispos && (
+          {rappelDispos && contexte?.intermittent !== false && (
             <section className={`${CARTE} space-y-3`}>
               <span className="block">
                 <strong className="font-semibold">Et la semaine prochaine ?</strong> Vos dispos sont

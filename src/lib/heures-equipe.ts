@@ -66,7 +66,11 @@ export type JourPerso = {
   envoye_le: string | null;
   lignes: LignePerso[];
   prevu: PrevuPerso[];
+  /** Un jour travaillé pour cette personne, sans rien au planning : du lundi au vendredi pour un permanent. */
+  attendu?: boolean;
 };
+/** Ce que la base sait de la personne : son lieu habituel, ses jours oubliés, et si elle donne des dispos. */
+export type ContextePerso = { lieu: Lieu | null; manques: string[]; intermittent?: boolean };
 export type SemainePerso = { lundi: string; aujourdhui: string; total: number; jours: JourPerso[] };
 
 export type Droit = "valider" | "voir";
@@ -361,6 +365,8 @@ export function ligneNeuve(
   choix: { affaire?: AffaireRef; code?: string },
   /** Fin de la dernière ligne du jour : la nouvelle commence là, sans pause. */
   apres?: string | null,
+  /** Lieu habituel du métier : un machiniste est sur place, un peintre à l'atelier. Sans lui, la base décide. */
+  lieu?: Lieu | null,
 ): LigneBrouillon {
   const code = choix.code ?? null;
   const avec = code ? codeAvecHoraires(code) : true;
@@ -369,7 +375,7 @@ export function ligneNeuve(
     cle,
     affaire: choix.affaire ?? null,
     code,
-    lieu: code ? null : "atelier",
+    lieu: code ? null : (lieu ?? null),
     etape: null,
     chef: null,
     debut: avec ? (suite ?? DEBUT_DEFAUT) : null,
@@ -452,7 +458,8 @@ export function etatJourPerso(j: JourPerso, aujourdhui: string): EtatJour {
   if (j.lignes.length && j.lignes.every((l) => l.statut === "valide")) return "valide";
   if (j.lignes.length) return "envoye";
   if (j.jour === aujourdhui) return "auj";
-  if (j.jour < aujourdhui && !j.ferme && j.prevu.some((p) => p.affaire)) return "manque";
+  if (j.jour < aujourdhui && !j.ferme && (j.attendu || j.prevu.some((p) => p.affaire)))
+    return "manque";
   return "";
 }
 export const LIBELLE_ETAT: Record<EtatJour, string> = {
@@ -465,6 +472,89 @@ export const LIBELLE_ETAT: Record<EtatJour, string> = {
 };
 export const joursManquants = (s: SemainePerso) =>
   s.jours.filter((j) => etatJourPerso(j, s.aujourdhui) === "manque");
+
+export const marquerAttendus = (s: SemainePerso, manques: readonly string[]): SemainePerso => {
+  const m = new Set(manques);
+  return { ...s, jours: s.jours.map((j) => ({ ...j, attendu: m.has(j.jour) })) };
+};
+
+/** La dernière journée envoyée depuis cet appareil : « Comme hier » la reprend quand rien n'est prévu. */
+export type DerniereJournee = { jour: string; lignes: LigneBrouillon[] };
+export function aRetenir(jour: string, b: Brouillon): DerniereJournee | null {
+  const lignes = b.lignes.filter((l) => l.debut && l.fin);
+  return lignes.length
+    ? {
+        jour,
+        lignes: lignes.map((l) => ({
+          cle: "",
+          affaire: l.affaire,
+          code: l.code,
+          lieu: l.lieu,
+          etape: l.etape,
+          chef: null,
+          debut: l.debut,
+          fin: l.fin,
+          pause: l.pause,
+          ajoutee: true,
+        })),
+      }
+    : null;
+}
+export const phraseDerniere = (d: DerniereJournee) =>
+  `${jourCourt(d.jour)} : ${d.lignes
+    .map(
+      (l) =>
+        `${l.affaire ? `${l.affaire.numero} ${l.affaire.nom}` : nomCode(l.code)}, ${heureTexte(l.debut)} à ${heureTexte(l.fin)}`,
+    )
+    .join(" ; ")}`;
+
+// ---------------------------------------------------------------- Qui n'a rien envoyé
+
+export type Manquant = PersonneEquipe & {
+  jours: string[];
+  chef: string | null;
+  compte: boolean;
+  telephone: string | null;
+  acces: "ouvert" | "en_attente" | "compte" | "jamais";
+  matricule?: string | null;
+};
+export type Manquants = {
+  du: string;
+  au: string;
+  jusqu_au: string;
+  total: boolean;
+  personnes: Manquant[];
+};
+const unis = (a: readonly string[], b: readonly string[]) => [...new Set([...a, ...b])].sort();
+/** La semaine du chef, avec ceux qui n'ont rien envoyé et que le planning ne connaît pas. */
+export function avecManquants(
+  personnes: readonly PersonneSemaine[],
+  m: Manquants | undefined,
+): PersonneSemaine[] {
+  if (!m) return [...personnes];
+  const par = new Map(m.personnes.map((p) => [p.employe_id, p]));
+  const vus = new Set(personnes.map((p) => p.employe_id));
+  return [
+    ...personnes.map((p) => {
+      const x = par.get(p.employe_id);
+      return x ? { ...p, manques: unis(p.manques, x.jours) } : p;
+    }),
+    ...m.personnes
+      .filter((x) => !vus.has(x.employe_id))
+      .map(({ jours, chef: _c, compte: _k, telephone: _t, acces: _a, matricule: _m, ...p }) => ({
+        ...p,
+        total: 0,
+        manques: jours,
+        plus_46: false,
+        plus_12: false,
+        lignes: [],
+        journees: {},
+      })),
+  ].sort((a, b) => a.personne.localeCompare(b.personne, "fr"));
+}
+/** Un SMS prêt sur le téléphone du chef : c'est lui qui l'envoie. */
+export const lienSms = (telephone: string, texte: string) =>
+  `sms:${telephone}?&body=${encodeURIComponent(texte)}`;
 
 // ---------------------------------------------------------------- Chef : la journée
 

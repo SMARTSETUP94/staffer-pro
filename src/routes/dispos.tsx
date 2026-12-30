@@ -12,17 +12,27 @@ import { MesHeures } from "@/components/heures/MesHeures";
 import { adaptateurJeton } from "@/components/heures/adaptateurs-heures";
 import { horaires, type PrevuPerso, type SemainePerso } from "@/lib/heures-equipe";
 
+/** Le lien envoyé par message s'annonce pour ce qu'il ouvre : les heures ou les dispos. */
+const metas = (titre: string, description: string, court: string) => [
+  { title: titre },
+  { name: "description", content: description },
+  { property: "og:title", content: titre },
+  { property: "og:description", content: court },
+  { property: "og:type", content: "website" },
+  { name: "twitter:card", content: "summary" },
+  { name: "robots", content: "noindex" },
+];
+
 export const Route = createFileRoute("/dispos")({
-  head: () => ({
-    meta: [
-      { title: "Dispos — SET UP" },
-      { name: "description", content: "Donnez vos disponibilités de la semaine prochaine pour les montages et démontages SET UP." },
-      { property: "og:title", content: "Dispos — SET UP" },
-      { property: "og:description", content: "Vos dispos pour les montages et démontages, en 20 secondes." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { name: "robots", content: "noindex" },
-    ],
+  head: ({ match }) => ({
+    meta:
+      (match.search as { vue?: string } | undefined)?.vue === "heures"
+        ? metas("Mes heures — SET UP", "Envoyez vos heures de la journée à SET UP.", "Vos heures de la journée, en 20 secondes.")
+        : metas(
+            "Dispos — SET UP",
+            "Donnez vos disponibilités de la semaine prochaine pour les montages et démontages SET UP.",
+            "Vos dispos pour les montages et démontages, en 20 secondes.",
+          ),
   }),
   validateSearch: (s: Record<string, unknown>): { vue?: "heures" | "dispos" } =>
     s.vue === "heures" || s.vue === "dispos" ? { vue: s.vue } : {},
@@ -103,6 +113,28 @@ function DisposPage() {
     if (error) { setErreur(messageErreur(error)); return; }
     setErreur(null); setAcces((data as { acces: AccesHeures }).acces);
   };
+  // Venu pour ses heures : la demande part avec l'inscription, sans un geste de plus.
+  const [demandeAuto, setDemandeAuto] = useState(false);
+  useEffect(() => {
+    if (demandeAuto && acces === "a_demander") { setDemandeAuto(false); void demanderAcces(); }
+  });
+  // En attente du chef : relire en revenant sur la page, ou d'un geste.
+  const [relecture, setRelecture] = useState(false);
+  const relireAcces = async () => {
+    if (!jeton) return;
+    setRelecture(true);
+    const { data, error } = await supabase.rpc("heures_public_moi", { _jeton: jeton });
+    setRelecture(false);
+    if (error) { setErreur(messageErreur(error)); return; }
+    setErreur(null); setAcces((data as unknown as { acces: AccesHeures }).acces);
+  };
+  useEffect(() => {
+    if (acces !== "en_attente") return;
+    const f = () => { if (document.visibilityState === "visible") void relireAcces(); };
+    document.addEventListener("visibilitychange", f);
+    return () => document.removeEventListener("visibilitychange", f);
+  });
+  const pourHeures = moduleOuvert && vueDemandee === "heures";
 
   const chargerMoi = async (j: string) => {
     const { data, error } = await supabase.rpc("dispos_public_moi", { _jeton: j });
@@ -127,7 +159,7 @@ function DisposPage() {
               <span key={c} className={`h-2.5 w-2.5 rounded-full ${c}`} />
             ))}
           </span>
-          <span className="font-sora text-base font-semibold tracking-wide">{onglets ? "SET UP" : "SET UP · Dispos"}</span>
+          <span className="font-sora text-base font-semibold tracking-wide">{onglets || pourHeures ? "SET UP" : "SET UP · Dispos"}</span>
         </header>
         {onglets && (
           <div role="group" aria-label="Rubriques" className="mb-4 flex gap-1.5 rounded-xl bg-su-filet/60 p-1">
@@ -144,9 +176,13 @@ function DisposPage() {
         {etat === "identite" && (
           <Identite
             semaine={semaine}
+            heures={pourHeures}
             onErreur={setErreur}
-            onOk={async (j) => { setErreur(null); ecrireJeton(j); setJeton(j); await chargerMoi(j); }}
+            onOk={async (j) => { setErreur(null); setDemandeAuto(pourHeures); ecrireJeton(j); setJeton(j); await chargerMoi(j); }}
           />
+        )}
+        {pourHeures && acces === "ferme" && moi && (
+          <Carte className="mb-4"><p>Bonjour {moi.prenom}. La saisie des heures n'est pas encore ouverte. Vous pouvez déjà donner vos dispos.</p></Carte>
         )}
         {vue === "heures" && acces === "ouvert" && adaptateur && moi && (
           <MesHeures
@@ -160,7 +196,16 @@ function DisposPage() {
             <BoutonPrincipal onClick={() => void demanderAcces()}>Demander l'accès à mes heures</BoutonPrincipal>
           </Carte>
         )}
-        {vue === "heures" && acces === "en_attente" && <Carte><p>Demande envoyée. Votre chef confirme ce téléphone, une seule fois.</p></Carte>}
+        {vue === "heures" && acces === "en_attente" && (
+          <Carte className="space-y-3">
+            <p className="font-sora text-lg font-semibold">Demande envoyée{moi ? `, merci ${moi.prenom}` : ""}</p>
+            <p>Votre chef ou la RH confirme ce téléphone, une seule fois. Vos heures s'ouvriront ensuite ici, avec le même lien.</p>
+            <button type="button" disabled={relecture} onClick={() => void relireAcces()}
+              className="min-h-[48px] w-full rounded-lg border border-su-filet bg-su-carte px-3 text-base font-medium disabled:opacity-60">
+              {relecture ? "Un instant…" : "C'est confirmé ? Vérifier"}
+            </button>
+          </Carte>
+        )}
         {vue === "heures" && acces === "refuse" && <Carte><p>Voyez avec votre chef.</p></Carte>}
         {vue === "dispos" && etat === "dispos" && moi && jeton && (
           <MesDispos
@@ -179,7 +224,7 @@ function DisposPage() {
             onRetour={(m) => { setErreur(null); if (m) setMoi(m); setEtat(moi.envoye_le || moi.semaine.close ? "envoye" : "dispos"); }}
           />
         )}
-        <p className="mt-8 text-center text-xs text-su-second">Vos informations restent chez Set Up et ne servent qu'au planning.</p>
+        <p className="mt-8 text-center text-xs text-su-second">Vos informations restent chez Set Up et ne servent qu'au planning{pourHeures || onglets ? " et aux heures" : ""}.</p>
       </div>
     </div>
   );
@@ -243,7 +288,7 @@ function ChampsQualifs({ permis, setPermis, caces, setCaces, autre, setAutre }: 
   );
 }
 
-function Identite({ semaine, onOk, onErreur }: { semaine: Semaine | null; onOk: (j: string) => void; onErreur: (m: string | null) => void }) {
+function Identite({ semaine, heures, onOk, onErreur }: { semaine: Semaine | null; heures: boolean; onOk: (j: string) => void; onErreur: (m: string | null) => void }) {
   const [prenom, setPrenom] = useState("");
   const [nom, setNom] = useState("");
   const [tel, setTel] = useState("");
@@ -270,8 +315,10 @@ function Identite({ semaine, onOk, onErreur }: { semaine: Semaine | null; onOk: 
 
   return (
     <form onSubmit={envoyer} className="space-y-4">
-      <Titre>Vos dispos pour les montages et démontages</Titre>
-      {semaine && <p className="text-su-second">{libelleSemaine(semaine.debut)}</p>}
+      <Titre>{heures ? "Vos heures, depuis ce téléphone" : "Vos dispos pour les montages et démontages"}</Titre>
+      {heures ? (
+        <p className="text-su-second">Une seule fois : dites-nous qui vous êtes, avec le numéro que Set Up connaît.</p>
+      ) : semaine && <p className="text-su-second">{libelleSemaine(semaine.debut)}</p>}
       <Carte className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <label className="text-sm font-semibold">Prénom
@@ -290,9 +337,11 @@ function Identite({ semaine, onOk, onErreur }: { semaine: Semaine | null; onOk: 
           {tel.length >= 10 && !telOk && <span className="mt-1 block text-xs font-normal text-su-orange">Portable 06 ou 07, 10 chiffres.</span>}
         </label>
         <p className="text-xs text-su-second">
-          Ce téléphone gardera en mémoire votre nom, vos permis et CACES : la prochaine fois, vous reprendrez directement vos dispos.
+          {heures
+            ? "Ce téléphone gardera votre nom en mémoire : la prochaine fois, vos heures s'ouvriront directement."
+            : "Ce téléphone gardera en mémoire votre nom, vos permis et CACES : la prochaine fois, vous reprendrez directement vos dispos."}
         </p>
-        <ChampsQualifs permis={permis} setPermis={setPermis} caces={caces} setCaces={setCaces} autre={autre} setAutre={setAutre} />
+        {!heures && <ChampsQualifs permis={permis} setPermis={setPermis} caces={caces} setCaces={setCaces} autre={autre} setAutre={setAutre} />}
       </Carte>
       <BoutonPrincipal type="submit" disabled={envoi}>{envoi && <Loader2 className="h-4 w-4 animate-spin" />}Continuer</BoutonPrincipal>
     </form>

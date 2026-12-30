@@ -171,3 +171,5 @@ export function passeFiltreDispos(
 /** Adresse publique de Staffing (domaine personnalisé) : seule adresse partagée aux intervenants. */
 export const STAFFING_URL_PUBLIQUE = "https://staffing.setup.paris";
 export const DISPOS_URL_PUBLIQUE = `${STAFFING_URL_PUBLIQUE}/dispos`;
+export const HEURES_URL_PUBLIQUE = `${STAFFING_URL_PUBLIQUE}/heures`;
+export const MES_HEURES_URL = `${STAFFING_URL_PUBLIQUE}/mes-heures`;

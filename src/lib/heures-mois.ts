@@ -7,7 +7,8 @@ import {
   ANNUALISE,
   type ResultatInter,
 } from "@/lib/regles-heures";
-import type { PersonneEquipe, Statut } from "@/lib/heures-equipe";
+import type { Manquants, PersonneEquipe, Statut } from "@/lib/heures-equipe";
+import { pluriel } from "@/lib/heures-equipe";
 
 export const REGIMES = [
   { value: "annualise", label: "Annualisé" },
@@ -58,7 +59,58 @@ export type AnneeHeures = {
   })[];
 };
 
+/** Le mois, avec les jours que le planning ne connaît pas et les personnes qui n'ont rien envoyé du tout. */
+export function moisComplet(m: MoisHeures, x: Manquants | undefined): MoisHeures {
+  if (!x) return m;
+  const par = new Map(x.personnes.map((p) => [p.employe_id, p]));
+  const vus = new Set(m.personnes.map((p) => p.employe_id));
+  return {
+    ...m,
+    personnes: [
+      ...m.personnes.map((p) => {
+        const q = par.get(p.employe_id);
+        return q ? { ...p, manques: [...new Set([...p.manques, ...q.jours])].sort() } : p;
+      }),
+      ...x.personnes
+        .filter((p) => !vus.has(p.employe_id))
+        .map((p) => ({
+          employe_id: p.employe_id,
+          personne: p.personne,
+          prenom: p.prenom,
+          metier: p.metier,
+          metier_id: p.metier_id,
+          regime: p.regime,
+          apprenti: p.apprenti,
+          matricule: p.matricule ?? null,
+          contrat: null,
+          // Un régime jamais rangé se lit « permanent » : ce n'est pas un choix de la liste.
+          regime_connu: p.regime !== "permanent",
+          lignes: [],
+          repas: [],
+          manques: p.jours,
+        })),
+    ].sort((a, b) => a.personne.localeCompare(b.personne, "fr")),
+  };
+}
+
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+/** Jours validés d'un même code : congés, maladie. */
+const joursDe = (p: PersonneMois, code: string, du: string, au: string) =>
+  new Set(
+    p.lignes
+      .filter((l) => l.code === code && l.statut === "valide" && l.jour >= du && l.jour <= au)
+      .map((l) => l.jour),
+  ).size;
+/** « 2 jours de congé · 1 jour de maladie · 14 h d'école » : ce que la paie a besoin de savoir. */
+export const phraseAbsences = (b: ReturnType<typeof bilanMois>, heures: (h: number) => string) =>
+  [
+    b.conges ? `${pluriel(b.conges, "jour")} de congé` : "",
+    b.maladie ? `${pluriel(b.maladie, "jour")} de maladie` : "",
+    b.ecole ? `dont ${heures(b.ecole)} d'école` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 export function bilanMois(p: PersonneMois, du: string, au: string) {
   const validees = p.lignes
@@ -85,12 +137,19 @@ export function bilanMois(p: PersonneMois, du: string, au: string) {
     nuit: r2(duMois.reduce((a, l) => a + l.nuit, 0)),
     reste: r2(attente.reduce((a, l) => a + Number(l.heures), 0)),
     lignesAValider: attente.length,
+    conges: joursDe(p, "conge", du, au),
+    maladie: joursDe(p, "maladie", du, au),
+    ecole: r2(
+      p.lignes
+        .filter((l) => l.code === "ecole" && l.statut === "valide" && l.jour >= du && l.jour <= au)
+        .reduce((a, l) => a + Number(l.heures), 0),
+    ),
     inter,
     semaines46,
   };
 }
 
-/** Une ligne par contrat (intermittents) ou par personne. Les repas, jours manquants et restes sont sur la première ligne. */
+/** Une ligne par contrat (intermittents) ou par personne. Absences, repas, jours manquants et restes sont sur la première ligne. */
 export function lignesCsvMois(m: MoisHeures): (string | number | null)[][] {
   const entete = [
     "Matricule",
@@ -106,6 +165,9 @@ export function lignesCsvMois(m: MoisHeures): (string | number | null)[][] {
     "Disponibilité",
     "Nuit",
     "Férié payé double",
+    "Jours de congé",
+    "Jours de maladie",
+    "Dont école",
     "Repas demandés",
     "Jours manquants",
     "Reste à valider",
@@ -115,7 +177,7 @@ export function lignesCsvMois(m: MoisHeures): (string | number | null)[][] {
     const b = bilanMois(p, m.du, m.au);
     const nom = p.personne;
     const regime = p.regime_connu ? nomRegime(p.regime) : `${nomRegime(p.regime)} (à ranger)`;
-    const fin = [p.repas.length, p.manques.length, b.reste];
+    const fin = [b.conges, b.maladie, b.ecole, p.repas.length, p.manques.length, b.reste];
     const double = (du: string, au: string) =>
       r2(
         p.lignes
@@ -140,7 +202,7 @@ export function lignesCsvMois(m: MoisHeures): (string | number | null)[][] {
           c.dispo,
           c.nuit,
           double(c.du, c.au),
-          ...(i ? [null, null, null] : fin),
+          ...(i ? fin.map(() => null) : fin),
         ]),
       );
     } else {
