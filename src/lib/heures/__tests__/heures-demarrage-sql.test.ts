@@ -15,6 +15,7 @@ import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
 // Enfin, jamais deux fois la même heure : deux fonctions remplacées, cinq ajoutées, les deux vues du suivi chantier,
 // puis un correctif d'une ligne (la migration précédente appelait une fonction qui n'existe pas).
 // Une seule porte : deux déclencheurs, trois fonctions ajoutées, deux remplacées et la fusion de fiches complétée.
+// Enfin, un devis signé dans Staffing l'emporte sur l'ancien devis importé même à 0 h : une lecture interne remplacée.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0214_heures_demarrage.sql");
@@ -87,6 +88,12 @@ const DROITS_PORTE = `SELECT string_agg(p.proname || ' ' || coalesce(p.proacl::t
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ('heures_int_appliquer','heures_int_envoyer','qualite_fusionner_employes')`;
 const CORPS_HUIT = `SELECT jsonb_object_agg(p.proname, md5(p.prosrc)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${NOMS_HUIT}`;
+const NEUF = lire("drizzle/migrations/0223_heures_demarrage_9.sql");
+const AUTRES_NEUF = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname <> 'heures_int_devis_metiers'`;
+const DROITS_NEUF = `SELECT coalesce(p.proacl::text,'') result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'heures_int_devis_metiers'`;
 const NOMS_SEPT = `(${Object.keys(SEPT)
   .map((n) => `'${n}'`)
   .join(",")})`;
@@ -224,6 +231,7 @@ const porte = {
   corps: {} as Record<string, string>,
   fusionAvant: "",
 };
+const neuf = { avant: ["", ""], apres: ["", ""], corps: "" };
 let md5Avant = "";
 let md5Apres = "";
 const correctif = { avant: ["", ""], apres: ["", ""] };
@@ -349,6 +357,12 @@ beforeAll(async () => {
   await db.exec(PORTE);
   porte.apres = [await value<string>(AUTRES_PORTE), await value<string>(DROITS_PORTE)];
   porte.corps = await value<Record<string, string>>(CORPS_HUIT);
+  neuf.avant = [await value<string>(AUTRES_NEUF), await value<string>(DROITS_NEUF)];
+  await db.exec(NEUF);
+  neuf.apres = [await value<string>(AUTRES_NEUF), await value<string>(DROITS_NEUF)];
+  neuf.corps = await value<string>(
+    "SELECT md5(prosrc) result FROM pg_proc WHERE proname='heures_int_devis_metiers'",
+  );
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -1693,6 +1707,27 @@ describe("Une seule porte pour les heures de 2027", () => {
       const s = await suivi(RH);
       expect(s).toMatchObject({ prevues: 39.5, source: "devis" });
       expect(s.prevues).toBe(Number(await value("SELECT rh_int_devis_heures($1) result", [SIGNE])));
+    });
+    it("un devis signé à 0 h l'emporte sur l'ancien devis importé : rien de prévu, source vide", async () => {
+      await db.query("INSERT INTO devis(id,affaire_id,numero) VALUES ($1,$2,'F-1')", [
+        u(411),
+        SIGNE,
+      ]);
+      await db.query(
+        "INSERT INTO devis_postes(devis_id,metier_id,heures_prevues) VALUES ($1,3,11)",
+        [u(411)],
+      );
+      expect(await suivi(RH)).toMatchObject({ prevues: 11, source: "import" });
+      await db.query(
+        "INSERT INTO devis(id,affaire_id,numero,famille_id,version,statut_redaction,totaux_snapshot) VALUES ($1,$2,'S-0',$3,1,'signe',$4::jsonb)",
+        [u(415), SIGNE, u(422), JSON.stringify({ heures_metier: { "3": 0 } })],
+      );
+      expect(await suivi(RH)).toMatchObject({ prevues: null, source: null });
+      expect(Number(await value("SELECT rh_int_devis_heures($1) result", [SIGNE]))).toBe(0);
+    });
+    it("seule la lecture du prévu change : son empreinte attendue, ses droits et les autres fonctions intacts", () => {
+      expect(neuf.corps).toBe("6ff0cb2c370674651a5391616059510d");
+      expect(neuf.apres).toEqual(neuf.avant);
     });
   });
 });

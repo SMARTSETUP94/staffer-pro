@@ -11,6 +11,7 @@
 - [x] Huitième envoi, base seulement : même heure jamais comptée deux fois, heures des équipes dans le suivi du chantier, lectures « pas prévus, rien reçu » et détail du mois (migrations **0220** et correctif **0221** : `public.maintenant()` n'existait pas). À publier par Gabin.
 - [x] Neuvième envoi : écrans (« pas prévus, rien reçu », export du détail, deux lignes au même moment, absence et heures, fiche chantier). Aucune migration. À publier par Gabin.
 - [x] Dixième envoi : une seule porte pour écrire les heures de 2027 (migration **0222**), onglet « Heures » sur la fiche d'un chantier signé, « Mes missions » renvoie vers « Mes heures », carte d'accueil. À publier par Gabin.
+- [x] Onzième envoi : devis signé à 0 h prioritaire sur l'ancien devis importé (migration **0223**), date du dernier jour avec son mois, onglet « Heures » après « Planning », précisions lisibles au téléphone. À publier par Gabin.
 - [ ] À voir avec Gabin : anciennes pages « Saisie pour l'équipe » et « Analyse des heures » (par leur adresse seulement) refusées à partir de janvier ; 6069 affiche les heures de l'ancien devis importé ; au téléphone l'onglet « Heures » est hors de l'écran dans la barre.
 - [ ] Accès RH aux fiches et absences, et administrateurs sans fiche : `docs/propositions/heures-rh-acces-a-approuver.sql`, essayé sur le banc, **attend l'accord de Gabin**.
 - Heures de 2027 saisies dans Staffing dès le 01/01/2027 ; ProGBat s'arrête à décembre 2026.

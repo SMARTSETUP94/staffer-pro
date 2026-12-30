@@ -35,6 +35,14 @@ export type SuiviChantier = {
   detail: PersonneChantier[] | null;
 };
 
+const MOIS =
+  "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(" ");
+/** « 15 janvier » : un chantier peut durer des mois. L'année se dit quand ce n'est pas celle du jour. */
+export function jusquAu(iso: string, auj = new Date()) {
+  const [a, m, j] = iso.slice(0, 10).split("-").map(Number);
+  return `jusqu'au ${j === 1 ? "1er" : j} ${MOIS[m - 1]}${a === auj.getFullYear() ? "" : ` ${a}`}`;
+}
+
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 /** Validées et à valider ensemble : une heure faite est faite, même avant que son chef la lise. */
 export const faites = (x: { validees: number; a_valider: number }) =>

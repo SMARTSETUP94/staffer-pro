@@ -1,4 +1,5 @@
 /** Onglet « Heures » d'un chantier : prévu au devis, fait, à valider, ce qui reste, métier par métier. Les droits et les calculs sont en base. */
+import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -6,8 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useCapability } from "@/hooks/use-capability";
 import { useModuleHeures } from "@/hooks/use-module-heures";
-import { duree, jourCourt, pluriel } from "@/lib/heures-equipe";
-import { faites, reste, type SuiviChantier } from "@/lib/heures-chantier";
+import { duree, pluriel } from "@/lib/heures-equipe";
+import { faites, jusquAu, reste, type SuiviChantier } from "@/lib/heures-chantier";
 
 const aValider = (x: { a_valider: number }) =>
   Number(x.a_valider) > 0 ? `${duree(x.a_valider)} à valider` : "";
@@ -81,62 +82,67 @@ export function SuiviHeures({ affaireId }: { affaireId: string }) {
           elle se lit ici.
         </p>
       ) : (
-        <section aria-label="Par métier" className="rounded-xl border border-border bg-card p-4">
+        <section
+          aria-label="Par métier"
+          className="rounded-xl border border-border bg-card p-3 sm:p-4"
+        >
           <table className="w-full text-sm sm:text-[15px]">
             <thead>
               <tr className="text-[13px] text-muted-foreground">
                 <th className="pb-2 text-left font-medium">Métier</th>
-                {avecDevis && <th className="w-[21%] pb-2 text-right font-medium">Prévu</th>}
+                {avecDevis && <th className="w-[22%] pb-2 text-right font-medium">Prévu</th>}
                 <th className="w-[21%] pb-2 text-right font-medium">Fait</th>
-                {avecDevis && <th className="w-[23%] pb-2 text-right font-medium">Reste</th>}
+                {avecDevis && <th className="w-[25%] pb-2 text-right font-medium">Reste</th>}
               </tr>
             </thead>
             <tbody>
               {suivi.metiers.map((m) => {
                 const x = reste(m);
+                const trop = !!x?.depasse;
                 return (
-                  <tr key={m.metier_id ?? "sans"} className="border-t border-border align-top">
-                    <th scope="row" className="py-2.5 pr-2 text-left font-semibold">
-                      {m.metier}
-                      {m.derniere && (
-                        <span className="block text-[13px] font-normal text-muted-foreground">
-                          {[
-                            `${pluriel(m.personnes, "personne")}, jusqu'au ${jourCourt(m.derniere)}`,
+                  <Fragment key={m.metier_id ?? "sans"}>
+                    <tr className="border-t border-border align-baseline">
+                      <th scope="row" className="pr-2 pt-2.5 text-left font-semibold">
+                        {m.metier}
+                      </th>
+                      {avecDevis && (
+                        <td className="whitespace-nowrap pt-2.5 text-right tabular-nums">
+                          {m.prevues === null ? (
+                            <span className="whitespace-normal text-[13px] text-muted-foreground">
+                              pas au devis
+                            </span>
+                          ) : (
+                            duree(m.prevues)
+                          )}
+                        </td>
+                      )}
+                      <td className="whitespace-nowrap pt-2.5 text-right font-semibold tabular-nums">
+                        {duree(faites(m))}
+                      </td>
+                      {avecDevis && (
+                        <td
+                          className={`whitespace-nowrap pt-2.5 text-right tabular-nums ${trop ? "font-medium text-destructive" : ""}`}
+                        >
+                          {x?.heures}
+                        </td>
+                      )}
+                    </tr>
+                    {/* Les précisions sur leur propre ligne : lisibles au téléphone. */}
+                    <tr className="align-top text-[13px] text-muted-foreground">
+                      <td colSpan={avecDevis ? (trop ? 3 : 4) : 2} className="pb-2.5 pr-2">
+                        {m.derniere &&
+                          [
+                            `${pluriel(m.personnes, "personne")}, ${jusquAu(m.derniere)}`,
                             aValider(m),
                           ]
                             .filter(Boolean)
                             .join(" · ")}
-                        </span>
+                      </td>
+                      {trop && (
+                        <td className="pb-2.5 text-right font-medium text-destructive">de trop</td>
                       )}
-                    </th>
-                    {avecDevis && (
-                      <td className="whitespace-nowrap py-2.5 text-right tabular-nums">
-                        {m.prevues === null ? (
-                          <span className="whitespace-normal text-[13px] text-muted-foreground">
-                            pas au devis
-                          </span>
-                        ) : (
-                          duree(m.prevues)
-                        )}
-                      </td>
-                    )}
-                    <td className="whitespace-nowrap py-2.5 text-right font-semibold tabular-nums">
-                      {duree(faites(m))}
-                    </td>
-                    {avecDevis && (
-                      <td className="whitespace-nowrap py-2.5 text-right tabular-nums">
-                        {x &&
-                          (x.depasse ? (
-                            <span className="font-medium text-destructive">
-                              {x.heures}
-                              <span className="block text-[13px]">de trop</span>
-                            </span>
-                          ) : (
-                            x.heures
-                          ))}
-                      </td>
-                    )}
-                  </tr>
+                    </tr>
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -166,7 +172,7 @@ export function SuiviHeures({ affaireId }: { affaireId: string }) {
           !!suivi.detail.length && (
             <section
               aria-label="Par personne"
-              className="rounded-xl border border-border bg-card p-4"
+              className="rounded-xl border border-border bg-card p-3 sm:p-4"
             >
               <table className="w-full text-sm sm:text-[15px]">
                 <thead>
@@ -178,20 +184,22 @@ export function SuiviHeures({ affaireId }: { affaireId: string }) {
                 </thead>
                 <tbody>
                   {suivi.detail.map((p) => (
-                    <tr key={p.employe_id} className="border-t border-border align-top">
-                      <th scope="row" className="py-2.5 pr-2 text-left font-semibold">
-                        {p.personne}
-                        <span className="block text-[13px] font-normal text-muted-foreground">
-                          {[p.metier, `jusqu'au ${jourCourt(p.derniere)}`, aValider(p)]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                      </th>
-                      <td className="py-2.5 text-right tabular-nums">{p.jours}</td>
-                      <td className="whitespace-nowrap py-2.5 text-right font-semibold tabular-nums">
-                        {duree(faites(p))}
-                      </td>
-                    </tr>
+                    <Fragment key={p.employe_id}>
+                      <tr className="border-t border-border align-baseline">
+                        <th scope="row" className="pr-2 pt-2.5 text-left font-semibold">
+                          {p.personne}
+                        </th>
+                        <td className="pt-2.5 text-right tabular-nums">{p.jours}</td>
+                        <td className="whitespace-nowrap pt-2.5 text-right font-semibold tabular-nums">
+                          {duree(faites(p))}
+                        </td>
+                      </tr>
+                      <tr className="align-top text-[13px] text-muted-foreground">
+                        <td colSpan={3} className="pb-2.5">
+                          {[p.metier, jusquAu(p.derniere), aValider(p)].filter(Boolean).join(" · ")}
+                        </td>
+                      </tr>
+                    </Fragment>
                   ))}
                 </tbody>
               </table>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { faites, reste } from "../heures-chantier";
+import { faites, jusquAu, reste } from "../heures-chantier";
 
 describe("Heures d'un chantier", () => {
   it("faites : validées et à valider ensemble", () => {
@@ -19,6 +19,12 @@ describe("Heures d'un chantier", () => {
       depasse: true,
       heures: "2 h",
     });
+  });
+  it("le dernier jour se dit avec son mois, et son année si besoin", () => {
+    const auj = new Date("2027-03-10T10:00:00+01:00");
+    expect(jusquAu("2027-01-15", auj)).toBe("jusqu'au 15 janvier");
+    expect(jusquAu("2027-02-01", auj)).toBe("jusqu'au 1er février");
+    expect(jusquAu("2026-12-31", auj)).toBe("jusqu'au 31 décembre 2026");
   });
   it("rien au devis : rien à comparer", () => {
     expect(reste({ prevues: null, validees: 40, a_valider: 2 })).toBeNull();

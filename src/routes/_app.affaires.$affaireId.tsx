@@ -200,12 +200,13 @@ function AffaireDetailLayout() {
       ? [{ to: `/affaires/${affaire.id}/devis-staffing`, label: "Devis", match: path.includes("/devis-staffing") }]
       : []),
     { to: `/affaires/${affaire.id}/planning`, label: "Planning", match: path.endsWith("/planning") },
+    // Juste après « Planning » : au téléphone, la barre s'arrête à « Logistique ».
+    ...(suiviHeures.onglet
+      ? [{ to: `/affaires/${affaire.id}/heures`, label: "Heures", match: path.endsWith("/heures") }]
+      : []),
     { to: `/affaires/${affaire.id}/logistique`, label: "Logistique", match: path.endsWith("/logistique") },
     ...(affaire.phase === "signe" && canReadFabrication
       ? [{ to: `/affaires/${affaire.id}/fabrication`, label: "Fabrication", match: path.endsWith("/fabrication") }]
-      : []),
-    ...(suiviHeures.onglet
-      ? [{ to: `/affaires/${affaire.id}/heures`, label: "Heures", match: path.endsWith("/heures") }]
       : []),
     ...(voitCompta(roles)
       ? [{ to: `/affaires/${affaire.id}/achats`, label: "Achats et factures", match: path.endsWith("/achats") }]
