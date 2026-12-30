@@ -32,6 +32,8 @@ export type LigneMois = {
   statut: Statut;
   /** Congé ou arrêt posé dans « Absences » : il compte sans que personne l'envoie. */
   posee?: boolean;
+  /** Part de la journée posée : 0,5 pour une demi-journée. */
+  part?: number;
 };
 export type PersonneMois = PersonneEquipe & {
   matricule: string | null;
@@ -56,7 +58,7 @@ export type AnneeHeures = {
     entree: string | null;
     sortie: string | null;
     semaines: Record<string, number>;
-    absences: { jour: string; code: string }[];
+    absences: { jour: string; code: string; part?: number }[];
     a_valider: number;
   })[];
 };
@@ -97,14 +99,21 @@ export function moisComplet(m: MoisHeures, x: Manquants | undefined): MoisHeures
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-/** Jours validés d'un même code : congés, maladie. Une demi-journée quand la personne a aussi travaillé ce jour-là. */
+/** Jours validés d'un même code : congés, maladie. Une demi-journée quand la personne a aussi travaillé ce jour-là, ou si une seule moitié est posée. */
 const joursDe = (p: PersonneMois, code: string, du: string, au: string) => {
   const valides = p.lignes.filter((l) => l.statut === "valide" && l.jour >= du && l.jour <= au);
   const travailles = new Set(valides.filter((l) => Number(l.heures) > 0).map((l) => l.jour));
-  return [...new Set(valides.filter((l) => l.code === code).map((l) => l.jour))].reduce(
-    (a, jour) => a + (travailles.has(jour) ? 0.5 : 1),
-    0,
-  );
+  const jours = new Map<string, number>();
+  for (const l of valides.filter((x) => x.code === code))
+    jours.set(
+      l.jour,
+      l.posee
+        ? Math.min(1, (jours.get(l.jour) ?? 0) + Number(l.part ?? 1))
+        : travailles.has(l.jour)
+          ? 0.5
+          : 1,
+    );
+  return [...jours.values()].reduce((a, n) => a + n, 0);
 };
 /** « 2 jours de congé · 1 jour de maladie · 14 h d'école » : ce que la paie a besoin de savoir. */
 export const phraseAbsences = (b: ReturnType<typeof bilanMois>, heures: (h: number) => string) =>

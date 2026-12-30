@@ -656,7 +656,11 @@ export function gestesDuJour(
         ...(s.debut && s.fin ? { debut: s.debut, fin: s.fin, pause: s.pause } : {}),
         ...(l.affaire && l.lieu ? { lieu: l.lieu } : {}),
         ...(l.affaire && l.etape ? { etape: l.etape } : {}),
-        ...(s.repas !== l.repas_non_fourni || l.ajoutee ? { repas_non_fourni: s.repas } : {}),
+        // Le repas est celui de la journée : une deuxième ligne de la même personne n'y touche pas.
+        ...(s.repas !== l.repas_non_fourni ||
+        (l.ajoutee && !lignes.some((x) => x !== l && x.employe_id === l.employe_id))
+          ? { repas_non_fourni: s.repas }
+          : {}),
       });
       vus.add(l.employe_id);
       continue;

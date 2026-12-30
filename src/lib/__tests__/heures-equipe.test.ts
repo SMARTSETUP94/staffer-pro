@@ -218,6 +218,23 @@ describe("Feuille du jour", () => {
   });
 });
 
+describe("Une deuxième ligne pour la même personne", () => {
+  const autre = { id: "a2", numero: "6101", nom: "Décor fictif" };
+  const ajoutee = feuille({ affaire: autre, ajoutee: true, repas_non_fourni: true });
+  it("ajoutée sur un deuxième chantier : le repas noté sur la première n'est pas renvoyé", () => {
+    const premiere = feuille({ id: "l1", statut: "soumis", repas_non_fourni: true });
+    const g = gestesDuJour("2027-01-05", [premiere, ajoutee], {}).find((x) => x.type === "saisir");
+    expect(g).toMatchObject({ affaire_id: "a2" });
+    expect(g).not.toHaveProperty("repas_non_fourni");
+  });
+  it("une personne ajoutée seule envoie son repas", () => {
+    expect(gestesDuJour("2027-01-05", [ajoutee], {})[0]).toMatchObject({
+      type: "saisir",
+      repas_non_fourni: true,
+    });
+  });
+});
+
 describe("Semaine et semaine prochaine", () => {
   it("alertes de la semaine", () => {
     const p = {

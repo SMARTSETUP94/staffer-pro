@@ -329,7 +329,11 @@ function Annee({ an }: { an: number }) {
                   p.semaines,
                   p.absences
                     .filter((a) => a.code === "maladie")
-                    .map((a) => ({ jour: a.jour, type: "maladie" as const, heures: 7 })),
+                    .map((a) => ({
+                      jour: a.jour,
+                      type: "maladie" as const,
+                      heures: 7 * Number(a.part ?? 1),
+                    })),
                   { an, entree: p.entree, sortie: p.sortie },
                 );
                 return (

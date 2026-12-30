@@ -16126,6 +16126,7 @@ export type Database = {
           code: string
           employe_id: string
           jour: string
+          part: number
         }[]
       }
       heures_int_acces: {

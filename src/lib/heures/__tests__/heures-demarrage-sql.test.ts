@@ -11,6 +11,7 @@ import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
 // La fin du lot : quatre fonctions remplacées (dont le geste « retirer » et ce qui a été changé) et un index.
 // Puis la vie privée : cinq fonctions remplacées, un chef lit « absent » et jamais le motif.
 // Puis les absences posées : une lecture interne ajoutée, quatre lectures remplacées, pour que la paie les compte.
+// Puis les demi-journées : la lecture interne recréée avec sa « part », le mois et l'année remplacés.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0214_heures_demarrage.sql");
@@ -42,6 +43,14 @@ const AUTRES_POSEES = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg
 // La lecture ajoutée n'existe pas avant : seuls les droits des quatre remplacées se comparent.
 const DROITS_POSEES = `SELECT string_agg(p.proname || ' ' || coalesce(p.proacl::text,''), ' ; ' ORDER BY p.proname) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${PAIE} AND p.proname <> 'heures_int_absences'`;
+const DEMIS = lire("drizzle/migrations/0219_heures_demarrage_6.sql");
+const PARTS = "('heures_int_absences','heures_mois_lire','heures_annee_lire')";
+const AUTRES_DEMIS = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${PARTS}`;
+// La lecture interne est recréée : ses droits doivent revenir à l'identique, comme ceux des deux autres.
+const DROITS_DEMIS = `SELECT string_agg(p.proname || ' ' || coalesce(p.proacl::text,''), ' ; ' ORDER BY p.proname) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${PARTS}`;
 const AUTRES = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${REMPLACEES}`;
@@ -167,6 +176,7 @@ const correctif = { avant: ["", ""], apres: ["", ""] };
 const fin = { avant: ["", ""], apres: ["", ""] };
 const motif = { avant: ["", ""], apres: ["", ""] };
 const posees = { avant: ["", ""], apres: ["", ""] };
+const demis = { avant: ["", ""], apres: ["", ""] };
 beforeAll(async () => {
   db = new PGlite({ extensions: { unaccent } });
   await db.exec(lire("src/lib/mcp/__tests__/sql/banc-charge-affaires.sql"));
@@ -241,6 +251,9 @@ beforeAll(async () => {
   posees.avant = [await value<string>(AUTRES_POSEES), await value<string>(DROITS_POSEES)];
   await db.exec(POSEES);
   posees.apres = [await value<string>(AUTRES_POSEES), await value<string>(DROITS_POSEES)];
+  demis.avant = [await value<string>(AUTRES_DEMIS), await value<string>(DROITS_DEMIS)];
+  await db.exec(DEMIS);
+  demis.apres = [await value<string>(AUTRES_DEMIS), await value<string>(DROITS_DEMIS)];
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -298,6 +311,9 @@ describe("Mise en place", () => {
         "SELECT has_function_privilege('anon', 'public.heures_int_absences(date,date,uuid)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.heures_int_absences(date,date,uuid)', 'EXECUTE') result",
       ),
     ).toBe(false);
+  });
+  it("les demi-journées ne changent aucune autre fonction, ni les droits des trois touchées", () => {
+    expect(demis.apres).toEqual(demis.avant);
   });
   it("seize fonctions neuves ; sans compte, une seule ; les internes ne s'appellent pas", async () => {
     const { rows } = await db.query<{ nom: string; anon: boolean; connecte: boolean }>(
@@ -847,6 +863,7 @@ describe("Les absences posées dans « Absences » comptent pour la paie", () =>
     const bilan = p ? bilanMois(p, m.du, m.au) : null;
     return {
       lignes: (p?.lignes ?? []).map((l) => [l.jour, l.code, "posee" in l]),
+      parts: (p?.lignes ?? []).filter((l) => l.posee).map((l) => [l.code, l.part]),
       conges: bilan?.conges ?? 0,
       maladie: bilan?.maladie ?? 0,
       jours: bilan?.jours ?? 0,
@@ -854,7 +871,10 @@ describe("Les absences posées dans « Absences » comptent pour la paie", () =>
   };
   const annee = async () => {
     const a = await ok<{
-      personnes: { employe_id: string; absences: { jour: string; code: string }[] }[];
+      personnes: {
+        employe_id: string;
+        absences: { jour: string; code: string; part: number }[];
+      }[];
     }>(RH, "SELECT heures_annee_lire(2027) result");
     return a.personnes.find((p) => p.employe_id === E.nina)?.absences ?? [];
   };
@@ -879,15 +899,15 @@ describe("Les absences posées dans « Absences » comptent pour la paie", () =>
     await poser("2027-01-11", "2027-01-12", "arret_maladie");
     expect(await mois()).toMatchObject({ maladie: 2, conges: 0 });
     expect(await annee()).toEqual([
-      { jour: "2027-01-11", code: "maladie" },
-      { jour: "2027-01-12", code: "maladie" },
+      { jour: "2027-01-11", code: "maladie", part: 1 },
+      { jour: "2027-01-12", code: "maladie", part: 1 },
     ]);
   });
   it("posé et noté : compté une seule fois", async () => {
     await poser(JOUR, JOUR, "arret_maladie");
     await gestes(RH, { type: "saisir", employe_id: E.nina, jour: JOUR, code: "maladie" });
     expect(await mois()).toMatchObject({ maladie: 1, lignes: [[JOUR, "maladie", false]] });
-    expect(await annee()).toEqual([{ jour: JOUR, code: "maladie" }]);
+    expect(await annee()).toEqual([{ jour: JOUR, code: "maladie", part: 1 }]);
   });
   it("des heures notées ce jour-là : le congé ne compte plus", async () => {
     await poser(JOUR, JOUR);
@@ -899,6 +919,41 @@ describe("Les absences posées dans « Absences » comptent pour la paie", () =>
     await poser(JOUR, JOUR, "conges", "AM");
     await noter(JOUR, 4);
     expect(await mois()).toMatchObject({ conges: 0.5, jours: 1 });
+  });
+  it.each(["atelier", "bureau", "ecole"])(
+    "une demi-journée posée et l'autre moitié notée « %s » : 0,5",
+    async (code) => {
+      await poser(JOUR, JOUR, "conges", "AM");
+      const saisir = { type: "saisir", employe_id: E.nina, jour: JOUR, code };
+      await gestes(RH, { ...saisir, debut: "13:00", fin: "17:00", pause: 0 });
+      expect(await mois()).toMatchObject({ conges: 0.5, jours: 1, parts: [["conge", 0.5]] });
+      expect(await annee()).toEqual([{ jour: JOUR, code: "conge", part: 0.5 }]);
+    },
+  );
+  it("une demi-journée d'arrêt sans heures : 0,5 dans le mois et dans l'année", async () => {
+    await poser(JOUR, JOUR, "arret_maladie", "PM");
+    expect(await mois()).toMatchObject({ maladie: 0.5, parts: [["maladie", 0.5]] });
+    expect(await annee()).toEqual([{ jour: JOUR, code: "maladie", part: 0.5 }]);
+  });
+  it("matin en congé et après-midi en arrêt : 0,5 et 0,5 ; deux moitiés de congé : 1 jour", async () => {
+    await poser(JOUR, JOUR, "conges", "AM");
+    await poser(JOUR, JOUR, "arret_maladie", "PM");
+    await poser("2027-01-12", "2027-01-12", "conges", "AM");
+    await poser("2027-01-12", "2027-01-12", "conges", "PM");
+    expect(await mois()).toMatchObject({ conges: 1.5, maladie: 0.5 });
+    expect((await annee()).map((a) => `${a.jour} ${a.code} ${a.part}`).sort()).toEqual([
+      "2027-01-11 conge 0.5",
+      "2027-01-11 maladie 0.5",
+      "2027-01-12 conge 0.5",
+      "2027-01-12 conge 0.5",
+    ]);
+  });
+  it("journée entière et demi-journées posées en double : la journée seule", async () => {
+    await poser(JOUR, JOUR);
+    await poser(JOUR, JOUR, "arret_maladie", "AM");
+    await poser(JOUR, JOUR, "conges", "PM");
+    expect(await mois()).toMatchObject({ conges: 1, maladie: 0, parts: [["conge", 1]] });
+    expect(await annee()).toEqual([{ jour: JOUR, code: "conge", part: 1 }]);
   });
   it("une formation posée laisse le jour attendu, sans rien compter", async () => {
     await poser(JOUR, JOUR, "formation");

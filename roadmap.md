@@ -7,8 +7,7 @@
 - [x] Dernier envoi : téléphone gardé en cas de panne, « retirer » une ligne, changements visibles par la personne, demi-journées (migration **0216**). À publier par Gabin.
 - [x] Cinquième envoi : motif d'absence masqué aux chefs, plus de message « 0h » au retrait, numéro confirmé reconnu (migration **0217**). À publier par Gabin.
 - [x] Sixième envoi : congés et arrêts posés comptés dans le mois et l'année, formation et demi-journée encore attendues, case « Absent » fermée, téléphone refusé non reproposé (migration **0218**). À publier par Gabin.
-- [ ] **Avant le 01/01/2027**, correctif attendu : une demi-journée posée disparaît du mois si l'autre moitié est notée « atelier », « bureau » ou « école ».
-- [ ] **Avant la première paie**, correctif attendu : une demi-journée posée sans heures compte 1 jour, et une demi-journée de maladie compte 7 h dans l'année.
+- [x] Septième envoi : demi-journées posées à 0,5 (3 h 30 dans l'année) même avec atelier, bureau ou école ; « Ajouter une personne » permet un deuxième chantier et les heures d'une personne avec absence posée (migration **0219**). À publier par Gabin.
 - [ ] Accès RH aux fiches et absences, et administrateurs sans fiche : `docs/propositions/heures-rh-acces-a-approuver.sql`, essayé sur le banc, **attend l'accord de Gabin**.
 - Heures de 2027 saisies dans Staffing dès le 01/01/2027 ; ProGBat s'arrête à décembre 2026.
 

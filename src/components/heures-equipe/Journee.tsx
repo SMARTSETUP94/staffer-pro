@@ -692,7 +692,7 @@ function Feuille({ data }: { data: JourEquipe }) {
           <Ajouter
             jour={data.jour}
             blocs={groupes.filter((g) => g.affaire)}
-            presents={new Set(lignes.map((l) => l.employe_id))}
+            lignes={lignes}
             oublis={new Set(oublis.map((p) => p.employe_id))}
             onAjouter={(l) => {
               setAjoutees((a) => [...a, l]);
@@ -785,13 +785,13 @@ function Motif({
 function Ajouter({
   jour,
   blocs: liste,
-  presents,
+  lignes,
   oublis,
   onAjouter,
 }: {
   jour: string;
   blocs: Bloc[];
-  presents: Set<string>;
+  lignes: readonly LigneFeuille[];
   oublis: Set<string>;
   onAjouter: (l: LigneFeuille) => void;
 }) {
@@ -809,12 +809,18 @@ function Ajouter({
   const affaire = bloc?.affaire ?? autre ?? null;
   const libre = (p: PersonneDuJour) =>
     !p.pris && (p.dispo === "journee" || p.dispo === "tout" || p.dispo === "soiree");
+  // Une personne déjà là peut avoir un deuxième chantier. Une absence seulement posée laisse noter des heures.
+  const siennes = (p: PersonneDuJour) => lignes.filter((l) => l.employe_id === p.employe_id);
+  const dejaLa = (p: PersonneDuJour) =>
+    siennes(p).filter((l) => l.id || l.affaire || codeAvecHoraires(l.code));
   const t = texte.trim().toLowerCase();
   const personnes = (q.data ?? [])
     .filter(
       (p) =>
-        !presents.has(p.employe_id) &&
-        (t ? p.personne.toLowerCase().includes(t) : libre(p) || oublis.has(p.employe_id)),
+        !(affaire && siennes(p).some((l) => l.affaire?.id === affaire.id)) &&
+        (t
+          ? p.personne.toLowerCase().includes(t)
+          : !dejaLa(p).length && (libre(p) || oublis.has(p.employe_id))),
     )
     .sort(
       (a, b) =>
@@ -849,7 +855,8 @@ function Ajouter({
       chef_titre: null,
       droit: "valider",
       ailleurs: false,
-      repas_non_fourni: false,
+      // Le repas est celui de la journée : une deuxième ligne ne l'efface pas.
+      repas_non_fourni: siennes(p).some((l) => l.repas_non_fourni),
       mot: null,
       cle: `ajout-${p.employe_id}-${affaire.id}`,
       ajoutee: true,
@@ -925,13 +932,19 @@ function Ajouter({
             <span className="text-[15px]">
               {p.personne}
               {p.metier ? `, ${p.metier}` : ""}
-              {oublis.has(p.employe_id)
-                ? " · rien reçu"
-                : p.pris
-                  ? " · déjà prévu ailleurs"
-                  : p.dispo === "pas_dispo"
-                    ? " · avait dit : pas dispo"
-                    : ""}
+              {dejaLa(p).length
+                ? ` · déjà là : ${dejaLa(p)
+                    .map((l) => l.affaire?.numero ?? nomCode(l.code).toLowerCase())
+                    .join(", ")}`
+                : siennes(p).length
+                  ? " · absence posée ce jour-là"
+                  : oublis.has(p.employe_id)
+                    ? " · rien reçu"
+                    : p.pris
+                      ? " · déjà prévu ailleurs"
+                      : p.dispo === "pas_dispo"
+                        ? " · avait dit : pas dispo"
+                        : ""}
             </span>
             <Button
               variant="outline"
