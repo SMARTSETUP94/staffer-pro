@@ -23,6 +23,10 @@ import {
   resumeJour,
   repasPossible,
   totauxBrouillon,
+  nbRenforts,
+  renfortLeJour,
+  renfortsAReprendre,
+  type Renfort,
   type Besoin,
   type JourPerso,
   type LigneFeuille,
@@ -394,5 +398,54 @@ describe("Retouches d'écran", () => {
     expect(messageRelanceHeures("Nina", ["2027-02-10", "2027-02-09"], "lien")).toBe(
       "Bonjour Nina, il manque vos heures des mardi 9 et mercredi 10. Vous pouvez les envoyer ici : lien Merci !",
     );
+  });
+});
+
+describe("Les renforts de la veille", () => {
+  const renfort = (x: Partial<Renfort> = {}): Renfort => ({
+    id: "r1",
+    affaire: AFF,
+    societe: { id: "s1", nom: "Roads du Nord" },
+    genre: "road",
+    metier_id: 6,
+    metier: "Machiniste",
+    lieu: "terrain",
+    nombre: 4,
+    debut: "08:00",
+    fin: "17:00",
+    pause: 60,
+    heures: 8,
+    nuit: 0,
+    total: 32,
+    noms: null,
+    mot: null,
+    par: null,
+    maj: "2027-01-11T18:00:00Z",
+    ...x,
+  });
+  it("ne propose que ce qui n'est pas déjà noté : même chantier, même société, même début", () => {
+    const hier = [renfort(), renfort({ id: "r2", debut: "18:00", fin: "23:00" })];
+    expect(renfortsAReprendre(hier, [renfort({ id: "r3" })]).map((r) => r.id)).toEqual(["r2"]);
+    expect(renfortsAReprendre(hier, [])).toHaveLength(2);
+  });
+  it("reprend la même ligne un autre jour, comme une déclaration neuve", () => {
+    const g = renfortLeJour(renfort(), "2027-01-12");
+    expect(g).toEqual({
+      type: "renfort",
+      jour: "2027-01-12",
+      affaire_id: "a1",
+      societe_id: "s1",
+      genre: "road",
+      lieu: "terrain",
+      metier_id: 6,
+      nombre: 4,
+      debut: "08:00",
+      fin: "17:00",
+      pause: 60,
+    });
+  });
+  it("compte au singulier et au pluriel", () => {
+    expect(nbRenforts("road", 4)).toBe("4 roads");
+    expect(nbRenforts("interim", 1)).toBe("1 intérimaire");
   });
 });

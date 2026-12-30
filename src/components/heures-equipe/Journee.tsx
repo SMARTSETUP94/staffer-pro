@@ -43,6 +43,7 @@ import {
   useGestes,
   useLectureHeures,
 } from "./commun";
+import { Renforts, type ModeleRenfort } from "./Renforts";
 
 const TON = {
   vert: "bg-emerald-500/15 text-emerald-800",
@@ -220,6 +221,22 @@ function Feuille({ data }: { data: JourEquipe }) {
     ),
   ).size;
   const motBouton = nbPersonnes ? `Valider ${pluriel(nbPersonnes, "personne")}` : "Rien à valider";
+
+  // Le chantier du jour, son lieu et ses horaires : les renforts arrivent d'habitude avec l'équipe.
+  const modeles = groupes.flatMap((g): ModeleRenfort[] => {
+    if (!g.affaire) return [];
+    const l = g.lignes.find((x) => saisie(x).debut && saisie(x).fin);
+    const s = l && saisie(l);
+    return [
+      {
+        affaire: g.affaire,
+        lieu: g.lieu === "atelier" ? "atelier" : "terrain",
+        debut: s?.debut ?? "08:00",
+        fin: s?.fin ?? "17:00",
+        pause: s?.pause ?? 60,
+      },
+    ];
+  });
 
   const reprendreLaVeille = async () => {
     setVeille(true);
@@ -652,6 +669,8 @@ function Feuille({ data }: { data: JourEquipe }) {
           </section>
         );
       })}
+
+      <Renforts data={data} modeles={modeles} />
 
       <div className="space-y-3 rounded-xl border border-border bg-card px-4 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">

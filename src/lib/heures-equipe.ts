@@ -131,6 +131,41 @@ export type JourEquipe = {
   total: boolean;
   arrete: boolean;
   lignes: LigneJourEquipe[];
+  /** Roads, intérimaires, sous-traitants du jour. Absent tant que la base ne les connaît pas. */
+  renforts?: RenfortsJour;
+};
+
+export type GenreRenfort = "road" | "interim" | "independant" | "autre";
+/** Des personnes d'une autre société. « heures » et « nuit » valent pour une personne, « total » pour toutes. */
+export type Renfort = {
+  id: string;
+  affaire: AffaireRef;
+  societe: { id: string; nom: string };
+  genre: GenreRenfort;
+  metier_id: number | null;
+  metier: string | null;
+  lieu: "atelier" | "terrain";
+  nombre: number;
+  debut: string;
+  fin: string;
+  pause: number;
+  heures: number;
+  nuit: number;
+  total: number;
+  noms: string | null;
+  mot: string | null;
+  par: string | null;
+  maj: string;
+};
+export type RenfortsJour = {
+  /** Ce compte peut en déclarer sur au moins un chantier ; la base décide ensuite chantier par chantier. */
+  ecrit: boolean;
+  lignes: Renfort[];
+  /** L'annuaire : les dernières appelées d'abord, avec ce qu'elles avaient envoyé. */
+  societes: { id: string; nom: string; genre: GenreRenfort | null }[];
+  metiers: { id: number; libelle: string; code: string }[];
+  /** Le métier d'atelier dont ce compte est le chef par défaut, s'il y en a un. */
+  mon_metier: number | null;
 };
 
 export type LigneSemaineEquipe =
@@ -234,7 +269,27 @@ export type Geste =
       repas_non_fourni?: boolean;
     }
   | { type: "repas"; employe_id: string; jour: string; valeur: boolean }
-  | { type: "demander_personne"; etape_id: string; jour: string; employe_id: string };
+  | { type: "demander_personne"; etape_id: string; jour: string; employe_id: string }
+  /** Une société et un nombre de personnes, jamais quelqu'un de l'équipe. Avec « id » : changer une ligne. */
+  | {
+      type: "renfort";
+      id?: string;
+      maj?: string;
+      jour?: string;
+      affaire_id?: string;
+      societe?: string;
+      societe_id?: string;
+      genre?: GenreRenfort;
+      lieu?: "atelier" | "terrain";
+      metier_id?: number;
+      nombre?: number;
+      debut?: string;
+      fin?: string;
+      pause?: number;
+      noms?: string;
+      mot?: string;
+    }
+  | { type: "renfort_retirer"; id: string; maj?: string; motif: string };
 
 export type Envoi = {
   affaire_id?: string;
@@ -881,6 +936,50 @@ export function personnesLibres(
     return !!j && !j.absence && j.prevu.length === 0 && !!j.dispo && convient.includes(j.dispo);
   });
 }
+
+// ---------------------------------------------------------------- Renforts
+
+export const GENRES_RENFORT: { genre: GenreRenfort; nom: string; un: string }[] = [
+  { genre: "road", nom: "Roads", un: "road" },
+  { genre: "interim", nom: "Intérimaires", un: "intérimaire" },
+  { genre: "independant", nom: "Auto-entrepreneurs", un: "auto-entrepreneur" },
+  { genre: "autre", nom: "Autre sous-traitant", un: "personne" },
+];
+/** « 4 roads », « 1 intérimaire ». */
+export const nbRenforts = (genre: GenreRenfort, n: number) =>
+  pluriel(n, GENRES_RENFORT.find((g) => g.genre === genre)?.un ?? "personne");
+/** La même clé que l'annuaire des fournisseurs : « SARL Roads du Nord » et « roads du nord » sont une seule société. */
+export const cleSociete = (nom: string) =>
+  nom
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\b(sarl|sasu|sas|eurl|sa|snc|scop|societe|ets|etablissements)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, "");
+/** Ceux de la veille qui ne sont pas encore notés aujourd'hui. */
+export const renfortsAReprendre = (hier: readonly Renfort[], auj: readonly Renfort[]) =>
+  hier.filter(
+    (h) =>
+      !auj.some(
+        (a) =>
+          a.affaire.id === h.affaire.id && a.societe.id === h.societe.id && a.debut === h.debut,
+      ),
+  );
+/** La même ligne, un autre jour. */
+export const renfortLeJour = (h: Renfort, jour: string): Geste => ({
+  type: "renfort",
+  jour,
+  affaire_id: h.affaire.id,
+  societe_id: h.societe.id,
+  genre: h.genre,
+  lieu: h.lieu,
+  ...(h.metier_id ? { metier_id: h.metier_id } : {}),
+  nombre: h.nombre,
+  debut: h.debut,
+  fin: h.fin,
+  pause: h.pause,
+  ...(h.noms ? { noms: h.noms } : {}),
+});
 
 // ---------------------------------------------------------------- CSV
 

@@ -3597,6 +3597,7 @@ export type Database = {
           cree_par: string | null
           delai_jours: number | null
           email: string | null
+          employe_id: string | null
           fin_de_mois: boolean
           id: string
           maj_le: string
@@ -3620,6 +3621,7 @@ export type Database = {
           cree_par?: string | null
           delai_jours?: number | null
           email?: string | null
+          employe_id?: string | null
           fin_de_mois?: boolean
           id?: string
           maj_le?: string
@@ -3642,6 +3644,7 @@ export type Database = {
           cree_par?: string | null
           delai_jours?: number | null
           email?: string | null
+          employe_id?: string | null
           fin_de_mois?: boolean
           id?: string
           maj_le?: string
@@ -3654,7 +3657,15 @@ export type Database = {
           telephone?: string | null
           tva?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "compta_fournisseurs_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: true
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       compta_frais: {
         Row: {
@@ -8741,6 +8752,64 @@ export type Database = {
           },
         ]
       }
+      heures_controles: {
+        Row: {
+          employe_id: string | null
+          facture: string
+          fournisseur_id: string | null
+          id: string
+          le: string
+          mois: string
+          note: string | null
+          par: string
+          quantite: number
+          retire_le: string | null
+          unite: string
+        }
+        ComputedFields: never
+        Insert: {
+          employe_id?: string | null
+          facture: string
+          fournisseur_id?: string | null
+          id?: string
+          le?: string
+          mois: string
+          note?: string | null
+          par: string
+          quantite: number
+          retire_le?: string | null
+          unite: string
+        }
+        Update: {
+          employe_id?: string | null
+          facture?: string
+          fournisseur_id?: string | null
+          id?: string
+          le?: string
+          mois?: string
+          note?: string | null
+          par?: string
+          quantite?: number
+          retire_le?: string | null
+          unite?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "heures_controles_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "heures_controles_fournisseur_id_fkey"
+            columns: ["fournisseur_id"]
+            isOneToOne: false
+            referencedRelation: "compta_fournisseurs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       heures_hors_chantier: {
         Row: {
           code: string
@@ -8960,6 +9029,136 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "employes"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      heures_renforts: {
+        Row: {
+          affaire_id: string
+          debut: string
+          fin: string
+          fournisseur_id: string
+          genre: string
+          heures: number
+          id: string
+          jour: string
+          le: string
+          lieu: string
+          maj_le: string
+          metier_id: number | null
+          mot: string | null
+          nombre: number
+          noms: string | null
+          nuit: number
+          par: string
+          pause: number
+          retire_le: string | null
+          retire_motif: string | null
+          retire_par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          debut: string
+          fin: string
+          fournisseur_id: string
+          genre: string
+          heures: number
+          id?: string
+          jour: string
+          le?: string
+          lieu: string
+          maj_le?: string
+          metier_id?: number | null
+          mot?: string | null
+          nombre: number
+          noms?: string | null
+          nuit?: number
+          par: string
+          pause?: number
+          retire_le?: string | null
+          retire_motif?: string | null
+          retire_par?: string | null
+        }
+        Update: {
+          affaire_id?: string
+          debut?: string
+          fin?: string
+          fournisseur_id?: string
+          genre?: string
+          heures?: number
+          id?: string
+          jour?: string
+          le?: string
+          lieu?: string
+          maj_le?: string
+          metier_id?: number | null
+          mot?: string | null
+          nombre?: number
+          noms?: string | null
+          nuit?: number
+          par?: string
+          pause?: number
+          retire_le?: string | null
+          retire_motif?: string | null
+          retire_par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "heures_renforts_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "heures_renforts_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "heures_renforts_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "heures_renforts_fournisseur_id_fkey"
+            columns: ["fournisseur_id"]
+            isOneToOne: false
+            referencedRelation: "compta_fournisseurs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "heures_renforts_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "metiers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "heures_renforts_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_atelier_charge_jour"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "heures_renforts_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_devis_consommation"
+            referencedColumns: ["metier_id"]
+          },
+          {
+            foreignKeyName: "heures_renforts_metier_id_fkey"
+            columns: ["metier_id"]
+            isOneToOne: false
+            referencedRelation: "v_objet_heures_consolidees"
+            referencedColumns: ["metier_id"]
           },
         ]
       }
@@ -16100,6 +16299,7 @@ export type Database = {
         }
         Returns: Json
       }
+      heures_controle_enregistrer: { Args: { _x: Json }; Returns: Json }
       heures_demarrage: { Args: Record<PropertyKey, never>; Returns: Json }
       heures_equipe_compte: { Args: Record<PropertyKey, never>; Returns: Json }
       heures_equipe_empreinte: { Args: { _actions: Json }; Returns: string }
@@ -16149,6 +16349,10 @@ export type Database = {
       }
       heures_int_compte_actif: { Args: { _uid: string }; Returns: boolean }
       heures_int_contexte: { Args: { _employe: string }; Returns: Json }
+      heures_int_controle_droit: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       heures_int_creneaux: {
         Args: { _employe: string; _jour: string }
         Returns: {
@@ -16291,10 +16495,18 @@ export type Database = {
         }[]
       }
       heures_int_regime: { Args: { _employe: string }; Returns: string }
+      heures_int_renfort: { Args: { _x: Json }; Returns: string }
+      heures_int_renfort_compte: { Args: { _jour: string }; Returns: boolean }
+      heures_int_renfort_droit: {
+        Args: { _affaire: string; _jour: string }
+        Returns: boolean
+      }
+      heures_int_renforts: { Args: { _jour: string }; Returns: Json }
       heures_int_semaine: {
         Args: { _employe: string; _jour: string }
         Returns: Json
       }
+      heures_int_societe: { Args: { _x: Json }; Returns: string }
       heures_int_total: { Args: Record<PropertyKey, never>; Returns: boolean }
       heures_int_valideur: {
         Args: {
@@ -16362,6 +16574,8 @@ export type Database = {
         }
         Returns: boolean
       }
+      heures_prestataire_suivre: { Args: { _employe: string }; Returns: Json }
+      heures_prestataires_lire: { Args: { _mois: string }; Returns: Json }
       heures_public_chantiers: {
         Args: { _jeton: string; _recherche?: string }
         Returns: Json

@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
+import { cleSociete } from "@/lib/heures-equipe";
 
 // « Mise en service des heures » (lot 2.22) : la migration exécutée telle quelle sur un PostgreSQL jetable,
 // par-dessus toute la chaîne des heures, des contrats, de l'atelier et de la comptabilité. Données fictives.
@@ -19,6 +20,7 @@ import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
 // Puis, un devis signé dans Staffing l'emporte sur l'ancien devis importé même à 0 h : une lecture interne remplacée.
 // Enfin, l'accès de la RH (fiches, absences hors intermittents) et le code demandé à un nouveau téléphone,
 // puis un correctif d'une fonction : le prénom saisi ne suffit plus à ouvrir un numéro.
+// Puis les renforts : deux tables fermées, leurs fonctions, et cinq fonctions en service complétées passage par passage.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0214_heures_demarrage.sql");
@@ -102,6 +104,25 @@ const ONZE = [
   lire("drizzle/migrations/0225_heures_telephones_code.sql"),
 ];
 const NOMS_CORRECTIF = lire("drizzle/migrations/0226_heures_telephones_code_correctif.sql");
+const RENFORTS = lire("drizzle/migrations/0227_heures_renforts.sql");
+const CINQ_RENFORTS: Record<string, string> = {
+  heures_int_renfort: "88792e9ec0ce4b15ce32529539b15126",
+  heures_int_appliquer: "765d072d5cefa2d4d938e56c88ab7c50",
+  heures_equipe_jour: "ffc7f37f33d6b8bd385e184f13bcd0cd",
+  heures_affaire_suivi: "028582b8d441cbd5cea5e07b15fd148c",
+  heures_prestataires_lire: "4e59f2f82763b9ddc2ebfe2d9710e0aa",
+};
+// Les cinq fonctions en service que la migration complète : toutes les autres ne bougent pas, et aucun droit ne change.
+const COMPLETEES =
+  "('heures_int_appliquer','heures_equipe_jour','heures_equipe_empreinte','heures_int_fusionner','heures_affaire_suivi')";
+const AVANT_RENFORTS = `SELECT jsonb_object_agg(p.oid::regprocedure::text, CASE WHEN p.proname IN ${COMPLETEES} THEN '' ELSE md5(pg_get_functiondef(p.oid)) END || coalesce(p.proacl::text,'')) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.prokind = 'f'`;
+const CORPS_RENFORTS = `SELECT jsonb_object_agg(p.proname, md5(p.prosrc)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN (${Object.keys(
+    CINQ_RENFORTS,
+  )
+    .map((n) => `'${n}'`)
+    .join(",")})`;
 const CORPS_DOUZIEME: Record<string, string> = {
   audit_heures_validation: "9ce1f729b193fca01f97d9d49a4466c8",
   dispos_int_meme_personne: "8494e168d213de67de1bde923de59fca",
@@ -287,6 +308,10 @@ const douze = {
 let md5Avant = "";
 let md5Apres = "";
 const correctif = { avant: ["", ""], apres: ["", ""] };
+const renforts = {
+  autres: [{}, {}] as Record<string, string>[],
+  corps: {} as Record<string, string>,
+};
 const fin = { avant: ["", ""], apres: ["", ""] };
 const motif = { avant: ["", ""], apres: ["", ""] };
 const posees = { avant: ["", ""], apres: ["", ""] };
@@ -431,6 +456,11 @@ beforeAll(async () => {
   await db.exec(NOMS_CORRECTIF);
   const [autresApres = "", regleApres = ""] = await releveNoms();
   douze.noms = [autres, autresApres, regle, regleApres];
+
+  renforts.autres[0] = await value<Record<string, string>>(AVANT_RENFORTS);
+  await db.exec(RENFORTS);
+  renforts.autres[1] = await value<Record<string, string>>(AVANT_RENFORTS);
+  renforts.corps = await value<Record<string, string>>(CORPS_RENFORTS);
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -2113,5 +2143,361 @@ describe("Un numéro déjà connu, et le code d'un nouveau téléphone", () => {
             `public.${f}`,
           ]),
         ).toBe(false);
+  });
+});
+
+describe("Les renforts : une société et un nombre de personnes, déclarés par un chef", () => {
+  const JOUR = "2027-01-12";
+  const AUTRE = u(110);
+  // Chaque façon d'être autorisé, puis chaque refus : un compte, une fiche, et ce qui le relie (ou non) au chantier.
+  const C = {
+    remplacant: u(501),
+    terrain: u(502),
+    remplacantTerrain: u(503),
+    chefDuJour: u(504),
+    montage: u(505),
+    constructeur: u(506),
+    respMontage: u(507),
+    respDemontage: u(508),
+    chefProjet: u(509),
+    charge: u(510),
+    simple: u(511),
+    dessinateur: u(512),
+    autreJour: u(513),
+    autreChantier: u(514),
+    logistique: u(515),
+    be: u(516),
+    compta: u(517),
+    parti: u(518),
+  };
+  const fiche = (compte: string) => compte.replace(/-000000000/, "-000000001");
+  type Geste = Record<string, unknown>;
+  const geste = (patch: Geste = {}): Geste => ({
+    type: "renfort",
+    jour: JOUR,
+    affaire_id: SIGNE,
+    societe: "Roads du Nord",
+    genre: "road",
+    lieu: "terrain",
+    nombre: 4,
+    debut: "08:00",
+    fin: "17:00",
+    pause: 60,
+    ...patch,
+  });
+  const FEUILLE = "SELECT heures_equipe_enregistrer($1::jsonb) result";
+  const envoyer = (qui: string, g: Geste, client?: string) =>
+    appel<any>(qui, FEUILLE, [JSON.stringify([g])], client);
+  const declarer = async (qui: string, patch: Geste = {}) => {
+    const r = await envoyer(qui, geste(patch));
+    return r.ok ? null : r.message;
+  };
+  const jour = (qui: string, j = JOUR) =>
+    ok<{ renforts: { ecrit: boolean; lignes: any[]; societes: any[] } }>(
+      qui,
+      "SELECT heures_equipe_jour($1) result",
+      [j],
+    ).then((r) => r.renforts);
+  const premiere = async () => (await jour(RH)).lignes[0];
+
+  beforeEach(async () => {
+    await db.exec(`INSERT INTO metiers(id,libelle,code,ordre) VALUES (7,'Machiniste','machiniste',7) ON CONFLICT DO NOTHING;
+      INSERT INTO affaires(id,numero,nom,phase,statut) VALUES ('${AUTRE}','7015','Autre plateau fictif','signe','en_cours')`);
+    const roles: Partial<Record<keyof typeof C, string>> = {
+      logistique: "logistique",
+      be: "bureau_etude",
+      compta: "comptable",
+    };
+    for (const [nom, compte] of Object.entries(C)) {
+      await db.query("INSERT INTO user_roles(user_id,role) VALUES ($1,$2)", [
+        compte,
+        roles[nom as keyof typeof C] ?? "employe",
+      ]);
+      await db.query("INSERT INTO profiles(id,full_name) VALUES ($1,'Compte fictif')", [compte]);
+      await db.query(
+        "INSERT INTO employes(id,profile_id,prenom,nom,type_contrat) VALUES ($1,$2,$3,'Fictif','CDI')",
+        [fiche(compte), compte, nom],
+      );
+    }
+    await db.exec(`UPDATE user_roles SET status='desactive' WHERE user_id='${C.parti}';
+      UPDATE heures_chefs SET remplacant_id='${fiche(C.remplacant)}' WHERE metier_id=3;
+      INSERT INTO heures_chefs(perimetre,metier_id,employe_id,remplacant_id) VALUES ('terrain',NULL,'${fiche(C.terrain)}','${fiche(C.remplacantTerrain)}');
+      UPDATE affaires SET responsable_montage_id='${C.respMontage}', responsable_demontage_id='${C.respDemontage}', chef_projet_id='${C.chefProjet}', charge_affaires_id='${C.charge}' WHERE id='${SIGNE}';
+      INSERT INTO affaire_roles(affaire_id,role,employe_id) VALUES ('${SIGNE}','chef_montage','${fiche(C.montage)}'),
+        ('${SIGNE}','chef_constructeur','${fiche(C.constructeur)}'),('${SIGNE}','dessinateur','${fiche(C.dessinateur)}'),('${SIGNE}','chef_montage','${fiche(C.parti)}')`);
+    const poser = (affaire: string, compte: string, date: string) =>
+      db.query(
+        "INSERT INTO assignations(affaire_id,employe_id,date,demi_journee,heures,est_chef_jour) VALUES ($1,$2,$3,'AM',4,true)",
+        [affaire, fiche(compte), date],
+      );
+    await poser(SIGNE, C.chefDuJour, JOUR);
+    await poser(SIGNE, C.autreJour, "2027-01-11");
+    await poser(AUTRE, C.autreChantier, JOUR);
+  });
+
+  it("la migration : les cinq empreintes attendues, et seules les cinq fonctions complétées changent", () => {
+    expect(renforts.corps).toEqual(CINQ_RENFORTS);
+    const [avant = {}, apres = {}] = renforts.autres;
+    for (const [f, v] of Object.entries(avant)) expect([f, apres[f]]).toEqual([f, v]);
+    expect(Object.keys(apres).length).toBeGreaterThan(Object.keys(avant).length);
+  });
+
+  it.each([
+    ["un administrateur", ADMIN],
+    ["la RH", RH],
+    ["un chef de métier", C_PEINT],
+    ["le remplaçant d'un chef de métier", C.remplacant],
+    ["le chef du montage", C.terrain],
+    ["son remplaçant", C.remplacantTerrain],
+    ["le chef du jour", C.chefDuJour],
+    ["le chef de montage nommé sur le chantier", C.montage],
+    ["le chef constructeur nommé sur le chantier", C.constructeur],
+    ["le responsable du montage", C.respMontage],
+    ["le responsable du démontage", C.respDemontage],
+    ["le chef de projet", C.chefProjet],
+    ["le chargé d'affaires", C.charge],
+  ])("%s déclare", async (_, qui) => {
+    expect(await declarer(qui)).toBeNull();
+    expect((await jour(qui)).lignes).toMatchObject([{ nombre: 4, heures: 8, total: 32 }]);
+  });
+
+  it.each([
+    ["un salarié", C.simple],
+    ["le dessinateur du chantier", C.dessinateur],
+    ["le chef d'un autre jour", C.autreJour],
+    ["le chef du jour d'un autre chantier", C.autreChantier],
+    ["la logistique", C.logistique],
+    ["le bureau d'études", C.be],
+    ["la comptable", C.compta],
+    ["un compte désactivé, même nommé sur le chantier", C.parti],
+  ])("%s est refusé", async (_, qui) => {
+    expect(await declarer(qui)).toMatch(/les renforts se déclarent par un chef|Accès refusé/);
+    expect((await jour(RH)).lignes).toEqual([]);
+  });
+
+  it("un responsable ne déclare que sur son chantier ; sans compte et par le connecteur, rien", async () => {
+    expect(await declarer(C.chefProjet, { affaire_id: AUTRE })).toContain("7015");
+    expect(await declarer(C.montage, { affaire_id: AUTRE })).toContain("7015");
+    expect((await envoyer("", geste())).ok).toBe(false);
+    const c = await envoyer(RH, geste(), "claude");
+    expect(c.ok ? "" : c.message).toContain("aperçu puis confirmation");
+  });
+
+  it("la même équipe ne se déclare pas deux fois ; une autre heure, si", async () => {
+    expect(await declarer(C_PEINT)).toBeNull();
+    expect(await declarer(RH, { societe: "SARL roads  du nord", nombre: 2 })).toContain(
+      "déjà déclaré de 8 h à 17 h",
+    );
+    expect(await declarer(RH, { debut: "18:00", fin: "23:00", pause: 0 })).toBeNull();
+    const deux = await appel(RH, FEUILLE, [
+      JSON.stringify([geste({ societe: "Autre SARL" }), geste({ societe: "Autre SARL" })]),
+    ]);
+    expect(deux.ok ? "" : deux.message).toContain("déjà déclaré");
+    expect((await jour(RH)).lignes).toHaveLength(2);
+  });
+
+  it.each([
+    [{ jour: "2027-01-13" }, "Jour à venir ou trop ancien"],
+    [{ jour: "2026-11-10" }, "Jour à venir ou trop ancien"],
+    [{ debut: "08:10" }, "quart d'heure"],
+    [{ nombre: 61 }, "De 1 à 60 personnes"],
+    [{ societe: " " }, "Quelle société ?"],
+    [{ societe: "Nina Peintre" }, "a sa fiche"],
+    [{ societe: "PEINTRE nina" }, "a sa fiche"],
+  ])("refusé : %j", async (patch, message) => {
+    expect(await declarer(RH, patch)).toContain(message);
+  });
+
+  it("jusqu'à 62 jours en arrière, et jamais sur un chantier qui n'est pas ouvert", async () => {
+    expect(await declarer(RH, { jour: "2026-11-11" })).toBeNull();
+    await db.exec(`UPDATE affaires SET statut='annule' WHERE id='${AUTRE}'`);
+    expect(await declarer(RH, { affaire_id: AUTRE })).toContain("n'est pas ouvert");
+  });
+
+  it("une société nouvelle entre dans l'annuaire comme sous-traitant, une seule fois", async () => {
+    expect(await declarer(RH)).toBeNull();
+    expect(
+      await declarer(RH, { societe: "roads du nord SARL", debut: "18:00", fin: "20:00" }),
+    ).toBeNull();
+    const annuaire = await db.query(
+      "SELECT nom, sous_traitant, categorie FROM compta_fournisseurs",
+    );
+    expect(annuaire.rows).toEqual([
+      { nom: "Roads du Nord", sous_traitant: true, categorie: "sous_traitance" },
+    ]);
+  });
+
+  it("l'écran reconnaît une société avec la même règle que l'annuaire", async () => {
+    const noms = [
+      "Roads du Nord",
+      "SARL Roads du Nord",
+      "Société Générale des Décors",
+      "S.A.S. Dupont & Fils",
+      "Établissements Lévêque",
+      "Gars à Momo",
+      "RIVERIDE SASU",
+    ];
+    for (const n of noms)
+      expect([n, cleSociete(n)]).toEqual([
+        n,
+        await value<string>("SELECT public.compta_int_cle($1) result", [n]),
+      ]);
+  });
+
+  it("retirer demande sa raison ; la ligne reste en base et le journal le dit", async () => {
+    expect(await declarer(C_PEINT)).toBeNull();
+    const l = await premiere();
+    const sans = await envoyer(C_PEINT, { type: "renfort_retirer", id: l.id, motif: "  " });
+    expect(sans.ok ? "" : sans.message).toContain("Dire pourquoi");
+    const vieux = await envoyer(C_PEINT, {
+      type: "renfort_retirer",
+      id: l.id,
+      motif: "Annulés",
+      maj: "2020-01-01T00:00:00Z",
+    });
+    expect(vieux.ok ? "" : vieux.message).toContain("changé entre-temps");
+    expect((await envoyer(C.simple, { type: "renfort_retirer", id: l.id, motif: "x" })).ok).toBe(
+      false,
+    );
+    expect(
+      (await envoyer(C.terrain, { type: "renfort_retirer", id: l.id, motif: "Annulés" })).ok,
+    ).toBe(true);
+    expect((await jour(RH)).lignes).toEqual([]);
+    expect(
+      await value<string>("SELECT retire_motif result FROM heures_renforts WHERE id=$1", [l.id]),
+    ).toBe("Annulés");
+    const j = await db.query("SELECT action FROM heures_journal WHERE ligne_id=$1 ORDER BY id", [
+      l.id,
+    ]);
+    expect(j.rows).toEqual([{ action: "renfort" }, { action: "renfort_retirer" }]);
+  });
+
+  it("un mois arrêté ne reçoit, ne change ni ne perd plus de renfort", async () => {
+    expect(await declarer(RH)).toBeNull();
+    const l = await premiere();
+    await db.exec(
+      "INSERT INTO heures_mois(mois,arrete) VALUES ('2027-01-01',true) ON CONFLICT (mois) DO UPDATE SET arrete=true",
+    );
+    expect(await declarer(RH, { societe: "Autre SARL" })).toContain("est arrêté");
+    for (const g of [
+      geste({ id: l.id, nombre: 5 }),
+      { type: "renfort_retirer", id: l.id, motif: "Erreur" },
+    ]) {
+      const r = await envoyer(RH, g);
+      expect(r.ok ? "" : r.message).toContain("est arrêté");
+    }
+  });
+
+  it("aucun compte n'ouvre les tables ni les fonctions internes", async () => {
+    for (const role of ["anon", "authenticated"]) {
+      for (const t of ["heures_renforts", "heures_controles"])
+        expect([
+          t,
+          await value<boolean>(
+            "SELECT has_table_privilege($1, $2, 'SELECT,INSERT,UPDATE,DELETE') result",
+            [role, `public.${t}`],
+          ),
+        ]).toEqual([t, false]);
+      for (const f of [
+        "heures_int_renfort_droit(uuid,date)",
+        "heures_int_renfort_compte(date)",
+        "heures_int_societe(jsonb)",
+        "heures_int_renfort(jsonb)",
+        "heures_int_renforts(date)",
+        "heures_int_controle_droit()",
+      ])
+        expect([
+          f,
+          await value<boolean>("SELECT has_function_privilege($1, $2, 'EXECUTE') result", [
+            role,
+            `public.${f}`,
+          ]),
+        ]).toEqual([f, false]);
+    }
+    for (const t of ["heures_renforts", "heures_controles"])
+      expect(
+        await value<boolean>("SELECT relrowsecurity result FROM pg_class WHERE relname=$1", [t]),
+      ).toBe(true);
+    expect(await refus(ADMIN, "SELECT count(*) result FROM heures_renforts")).toContain(
+      "permission denied",
+    );
+  });
+
+  it("un renfort n'entre ni dans les heures, ni dans « Le mois » et l'année d'où sort la paie", async () => {
+    const releve = async () => [
+      await value<number>("SELECT count(*)::int result FROM heures_int_toutes"),
+      await ok(RH, "SELECT heures_mois_lire('2027-01-01') result"),
+      await ok(RH, "SELECT heures_annee_lire(2027) result"),
+    ];
+    const avant = await releve();
+    expect(await declarer(RH)).toBeNull();
+    expect(await releve()).toEqual(avant);
+  });
+
+  it("onglet « Heures » du chantier : les renforts comptent avec leur métier, et le total est la somme des métiers", async () => {
+    expect(
+      (
+        await envoyer(C_PEINT, {
+          type: "saisir",
+          employe_id: E.nina,
+          jour: JOUR,
+          affaire_id: SIGNE,
+          lieu: "atelier",
+          debut: "08:00",
+          fin: "15:00",
+          pause: 0,
+        })
+      ).ok,
+    ).toBe(true);
+    expect(await declarer(RH)).toBeNull();
+    expect(
+      await declarer(C_PEINT, { societe: "Peintres & Co", lieu: "atelier", nombre: 2 }),
+    ).toBeNull();
+    const s = await ok<any>(ADMIN, "SELECT heures_affaire_suivi($1) result", [SIGNE]);
+    const somme = (k: string) => s.metiers.reduce((t: number, m: any) => t + Number(m[k]), 0);
+    for (const k of ["validees", "a_valider", "renfort"]) expect([k, somme(k)]).toEqual([k, s[k]]);
+    expect([s.validees, s.renfort]).toEqual([55, 48]);
+    expect(s.metiers).toMatchObject([
+      { metier: "Peinture", validees: 23, renfort: 16 },
+      { metier: "Machiniste", validees: 32, renfort: 32 },
+    ]);
+    expect(s.renforts.map((r: any) => [r.societe, r.heures, r.personnes_jours])).toEqual([
+      ["Roads du Nord", 32, 4],
+      ["Peintres & Co", 16, 2],
+    ]);
+    expect(s.personnes).toBe(1);
+  });
+
+  it("le contrôle du mois : RH, comptable et direction seulement, sans montant", async () => {
+    expect(await declarer(C_PEINT)).toBeNull();
+    const lire = "SELECT heures_prestataires_lire('2027-01-01') result";
+    for (const qui of [ADMIN, RH, C.compta])
+      expect((await ok<any>(qui, lire)).lignes).toMatchObject([
+        { nom: "Roads du Nord", heures: 32, personnes_jours: 4, factures: [] },
+      ]);
+    for (const qui of [C_PEINT, C.chefProjet, C.logistique, ""])
+      expect((await appel(qui, lire)).ok).toBe(false);
+
+    const societe = (await premiere()).societe.id;
+    const noter = (qui: string, x: Geste, client?: string) =>
+      appel<any>(
+        qui,
+        "SELECT heures_controle_enregistrer($1::jsonb) result",
+        [JSON.stringify(x)],
+        client,
+      );
+    const facture = { mois: "2027-01-01", societe_id: societe, facture: "F-12", quantite: 32 };
+    expect((await noter(C_PEINT, facture)).ok).toBe(false);
+    expect((await noter(C.compta, facture, "claude")).ok).toBe(false);
+    const note = await noter(C.compta, facture);
+    expect(note.ok).toBe(true);
+    const double = await noter(RH, { ...facture, facture: "f-12" });
+    expect(double.ok ? "" : double.message).toContain("déjà notée");
+    const [l] = (await ok<any>(RH, lire)).lignes;
+    expect(l.factures).toMatchObject([{ facture: "F-12", quantite: 32, unite: "heures" }]);
+    expect(l.papiers).toEqual(["attestation URSSAF", "Kbis", "assurance"]);
+    expect(JSON.stringify(l)).not.toMatch(/montant|taux|prix|_ht|ttc/);
+    expect((await noter(RH, { retirer: note.ok ? note.r.id : "" })).ok).toBe(true);
+    expect((await ok<any>(RH, lire)).lignes[0].factures).toEqual([]);
   });
 });

@@ -65,6 +65,7 @@ type Resultat = {
   retirees?: number;
   repas: number;
   equipe: number;
+  renforts?: number;
 };
 const lignes = (n: number, mot: string) => `${pluriel(n, "ligne")} ${mot}${n > 1 ? "s" : ""}`;
 /** Tout ou rien : un refus n'enregistre rien et son message est affiché tel quel. */
@@ -83,6 +84,7 @@ export function useGestes(apres?: () => void) {
         r.retirees && lignes(r.retirees, "retirée"),
         r.demandees && "correction demandée",
         r.equipe && "demandé à la logistique",
+        r.renforts && "renforts à jour",
         !r.validees && !r.corrigees && !r.saisies && !r.retirees && r.repas && "repas noté",
       ]
         .filter(Boolean)
@@ -93,6 +95,18 @@ export function useGestes(apres?: () => void) {
     },
     onError: (e: Error) => toast.error(e.message, { duration: 8000 }),
   });
+}
+
+/** Un export part du navigateur, sans passer par le serveur. */
+export function telecharger(nom: string, contenu: string) {
+  const url = URL.createObjectURL(new Blob([contenu], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nom;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 const CHAMP =

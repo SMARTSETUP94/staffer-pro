@@ -2,3 +2,4 @@
 - Separate quotes per affair: type, title, reference and option group live on devis_familles (no policies, guarded RPCs only); devis.version stays the per-affair rank and devis.revision is the displayed -R number, so existing numbers never change and signing only replaces versions of the same family.
 - Chantier consumption views read team hours only through heures_totaux_metiers() (per trade, no names, explicit rights), never heures_saisies directly; per-row RLS on every hour made planning time out.
 - Team hours dated 2027 or later are written only by the heures_* database functions; heures_porte_unique refuses direct account writes and in-app deletes, so double entries and unlogged changes cannot happen.
+- Other companies' workers are heures_renforts rows written by the heures_* functions, their company a compta_fournisseurs row, never an employee record; so supplier papers stay in one directory and they never reach payroll.
