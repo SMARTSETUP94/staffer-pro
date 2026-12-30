@@ -21,6 +21,7 @@
 - [x] Envoi 16 : un chef lit « Absent » ; la raison vit dans `absences_reserve` (migration **0230** exacte), correctifs **0231** (déplacer une absence) et **0232** (relier une fiche à un compte, connecteur). À publier par Gabin.
 - [x] Gabin confirme : « Le mois » de la RH garde « maladie » pour les intermittents ; adresse RH et maladie déclarée dans les heures lue par son connecteur restent permises (limite acceptée).
 - [x] Envoi 17 : migration **0233** exacte, trois empreintes confirmées et écran « Employé » lié à la personne de l’absence enregistrée ; banc et écran à 1280/390 px (chef simulé), typage et tous les essais au vert ; relecture sans défaut critique ou grave. À publier par Gabin.
+- [x] Envoi 18 : « Absences » dans Équipes après « Mes heures » ; deux fichiers exacts, menu réel à 1280/390 px, ouverture et fermeture téléphone confirmées ; module fermé et droits personnels simulés sans lien ; typage et tous les essais au vert. À publier par Gabin.
 - [ ] Gabin et RH : rendre inactives les fausses fiches, ranger les intérimaires en « agence » ; chef du jour sans compte via son chef.
 - Heures de 2027 saisies dans Staffing dès le 01/01/2027 ; ProGBat s'arrête à décembre 2026.
 

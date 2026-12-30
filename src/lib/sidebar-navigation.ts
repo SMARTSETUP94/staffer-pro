@@ -1,4 +1,4 @@
-import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, Hammer, Landmark, type LucideIcon } from "lucide-react";
+import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, Hammer, Landmark, CalendarOff, type LucideIcon } from "lucide-react";
 
 import { voitCompta } from "@/lib/compta-acces";
 import { apercuAutorise } from "@/lib/fabrication/apercu";
@@ -40,6 +40,7 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     // Visibles seulement quand le module « Heures de l'équipe » est ouvert en base.
     { title: "Heures de l'équipe", url: "/heures-equipe", icon: ClipboardCheck, cap: "action.validate_hours" },
     { title: "Mes heures", url: "/mes-heures", icon: Timer, cap: "heures.personnelles.saisir" },
+    { title: "Absences", url: "/absences", icon: CalendarOff, cap: "section.equipes" },
     { title: "Employés", url: "/employes", icon: Users, cap: "section.equipes" },
     { title: "RH", url: "/rh", icon: BriefcaseBusiness, cap: "section.contrats_rh" },
     { title: "Demander un contrat", url: "/contrats-demandes", icon: FileSignature, cap: "action.validate_hours" },
@@ -59,7 +60,7 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Collègues IA", url: "/parametres/collegues-ia", icon: Bot, cap: "section.admin" },
   ] },
 ];
-const URLS_MODULE_HEURES = ["/heures-equipe", "/mes-heures"];
+const URLS_MODULE_HEURES = ["/heures-equipe", "/mes-heures", "/absences"];
 export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean, roles: readonly string[] = [], moduleHeures = false): NavSection[] {
   // La comptable a tout dans « Comptabilité » ; un administrateur garde ses entrées.
   const comptableSeule = roles.includes("comptable") && !roles.includes("admin");

@@ -61,7 +61,12 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
     const caps = new Set(["section.equipes", "action.validate_hours", "heures.personnelles.saisir"]);
     const urls = (ouvert: boolean) => visibleSidebarSections(caps, false, ["chef_chantier"], ouvert).find((s) => s.label === "Équipes")!.items.map((i) => i.url);
     expect(urls(false)).toEqual(["/employes", "/contrats-demandes"]);
-    expect(urls(true)).toEqual(["/heures-equipe", "/mes-heures", "/employes", "/contrats-demandes"]);
+    expect(urls(true)).toEqual(["/heures-equipe", "/mes-heures", "/absences", "/employes", "/contrats-demandes"]);
+  });
+  it("« Absences » : pour qui tient une équipe, jamais pour un simple employé", () => {
+    const urls = (caps: string[]) => visibleSidebarSections(new Set(caps), false, [], true).flatMap((s) => s.items.map((i) => i.url));
+    expect(urls(["section.equipes"])).toContain("/absences");
+    expect(urls(["heures.personnelles.saisir"])).not.toContain("/absences");
   });
   it("le drapeau Devis reste obligatoire même avec la capacité", () => {
     expect(visibleSidebarSections(new Set(["devis.view"]), false).flatMap(s => s.items.map(i => i.url))).toEqual(["/"]);
