@@ -5,6 +5,7 @@ import {
   Building2,
   Users,
   Calendar,
+  CalendarDays,
   CalendarOff,
   ClipboardCheck,
   Settings,
@@ -107,6 +108,7 @@ export function CommandPalette() {
       return [
         ...atelier,
         ...compta,
+        { label: "Mon planning", to: "/mon-planning", icon: CalendarDays },
         { label: "Mes heures", to: "/mes-heures", icon: Clock },
         // L4d : pas de route /profil dédiée — cf. mem://debts/profil-route-manquante
         { label: "Mon profil", to: "/", icon: Users },
@@ -117,6 +119,7 @@ export function CommandPalette() {
       ...atelier,
       ...compta,
       { label: "Planning", to: "/planning", icon: Calendar },
+      { label: "Mon planning", to: "/mon-planning", icon: CalendarDays },
       { label: "Chantiers", to: "/affaires", icon: Building2 },
       { label: "Employés", to: "/employes", icon: Users },
       { label: "Absences", to: "/absences", icon: CalendarOff },

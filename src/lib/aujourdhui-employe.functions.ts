@@ -1,9 +1,9 @@
 /**
  * v0.52 — Server functions pour la vue employé de /aujourdhui.
  *
- * Trois server fns dédiées au rendu user-friendly de la page d'accueil
+ * Deux server fns dédiées au rendu user-friendly de la page d'accueil
  * pour les rôles « terrain » (poseur, peintre, métallier, menuisier, etc.) :
- *   - getMonPlanningSemaine : mes assignations de la semaine en cours
+ *   (le planning vient de la base, planning_moi : la même lecture que /mon-planning)
  *   - getMonEquipeChantier  : qui d'autre est sur ce chantier ce jour-là
  *   - getMesObjetsAtelier   : mes objets de fabrication en cours (vide pour poseurs)
  *
@@ -13,88 +13,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { startOfWeek, endOfWeek, format } from "date-fns";
 import { getAffaireTypologie } from "@/lib/affaire-typologie";
 
 export type DemiJourneeRow = "AM" | "PM" | "JOURNEE";
-
-export interface PlanningSemaineItem {
-  assignation_id: string;
-  date: string; // YYYY-MM-DD
-  demi_journee: DemiJourneeRow;
-  heures: number;
-  affaire_id: string;
-  affaire_numero: string;
-  affaire_nom: string;
-  client: string | null;
-  lieu: string | null;
-  metier_libelle: string | null;
-  metier_couleur: string | null;
-  phase: string | null;
-  statut_confirmation: string;
-}
-
-export const getMonPlanningSemaine = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ items: PlanningSemaineItem[] }> => {
-    const { supabase, userId } = context;
-
-    const { data: emp } = await supabase
-      .from("employes")
-      .select("id")
-      .eq("profile_id", userId)
-      .maybeSingle();
-    if (!emp) return { items: [] };
-
-    const now = new Date();
-    const weekStart = format(startOfWeek(now, { weekStartsOn: 1 }), "yyyy-MM-dd");
-    const weekEnd = format(endOfWeek(now, { weekStartsOn: 1 }), "yyyy-MM-dd");
-
-    const { data, error } = await supabase
-      .from("assignations")
-      .select(
-        "id, date, demi_journee, heures, phase, statut_confirmation, affaire_id, affaires(numero, nom, client, lieu), metiers(libelle, couleur)",
-      )
-      .eq("employe_id", emp.id)
-      .gte("date", weekStart)
-      .lte("date", weekEnd)
-      // H2 audit : exclure les assignations refusées/annulées (ne plus afficher
-      // dans le planning de la semaine de l'employé).
-      .not("statut_confirmation", "in", "(refusee,annulee)")
-      .order("date", { ascending: true })
-      .order("demi_journee", { ascending: true });
-    if (error) throw new Error(error.message);
-
-    const items: PlanningSemaineItem[] = (data ?? []).map((r) => {
-      const aff = r.affaires as unknown as {
-        numero: string;
-        nom: string;
-        client: string | null;
-        lieu: string | null;
-      } | null;
-      const met = r.metiers as unknown as {
-        libelle: string;
-        couleur: string;
-      } | null;
-      return {
-        assignation_id: r.id as string,
-        date: r.date as string,
-        demi_journee: r.demi_journee as DemiJourneeRow,
-        heures: Number(r.heures ?? 0),
-        affaire_id: r.affaire_id as string,
-        affaire_numero: aff?.numero ?? "",
-        affaire_nom: aff?.nom ?? "",
-        client: aff?.client ?? null,
-        lieu: aff?.lieu ?? null,
-        metier_libelle: met?.libelle ?? null,
-        metier_couleur: met?.couleur ?? null,
-        phase: (r.phase as string | null) ?? null,
-        statut_confirmation: (r.statut_confirmation as string) ?? "en_attente",
-      };
-    });
-
-    return { items };
-  });
 
 // ---------------------------------------------------------------------------
 // getMonEquipeChantier

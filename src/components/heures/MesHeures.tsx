@@ -43,6 +43,15 @@ import {
   type LigneBrouillon,
   type SemainePerso,
 } from "@/lib/heures-equipe";
+import {
+  horaireMission,
+  insecable,
+  nomChantier,
+  prochaineJournee,
+  quand,
+  titreMission,
+  type JourPlanning,
+} from "@/lib/mon-planning";
 import type { AdaptateurHeures } from "./adaptateurs-heures";
 
 const CARTE = "rounded-xl border border-su-filet bg-su-carte px-4 py-3.5";
@@ -73,11 +82,14 @@ const COULEUR_ETAT: Record<EtatJour, string> = {
 export function MesHeures({
   adaptateur,
   rappelDispos,
+  allerPlanning,
   avecPiedFixe = true,
 }: {
   adaptateur: AdaptateurHeures;
   /** Sur /dispos seulement : les dispos de la semaine prochaine ne sont pas données. */
   rappelDispos?: { limite: string; aller: () => void } | null;
+  /** Ouvre « Mon planning », à côté. */
+  allerPlanning?: () => void;
   avecPiedFixe?: boolean;
 }) {
   const [prenom, setPrenom] = useState("");
@@ -91,6 +103,8 @@ export function MesHeures({
   const [envoi, setEnvoi] = useState(false);
   const [contexte, setContexte] = useState<ContextePerso | null>(null);
   const [derniere, setDerniere] = useState<DerniereJournee | null>(null);
+  /** La prochaine journée prévue, lue au planning une fois les heures parties. */
+  const [suite, setSuite] = useState<{ jour: JourPlanning; quand: string } | null>(null);
   const adRef = useRef(adaptateur);
   adRef.current = adaptateur;
   const lireLeContexte = useCallback(async () => {
@@ -216,6 +230,17 @@ export function MesHeures({
     }));
   };
 
+  const lireLaSuite = async () => {
+    try {
+      const p = await adRef.current.planning();
+      const j = prochaineJournee(p, p.aujourdhui);
+      setSuite(j ? { jour: j, quand: quand(j.jour, p.aujourdhui) } : null);
+    } catch {
+      // Rien de grave : les heures sont parties, le planning a sa page.
+      setSuite(null);
+    }
+  };
+
   const envoyer = async () => {
     if (!brouillon || !courant) return;
     setEnvoi(true);
@@ -241,6 +266,7 @@ export function MesHeures({
       const j = s.jours.find((x) => x.jour === courant.jour);
       if (j) setBrouillon(brouillonDuJour(j));
       setVue("envoye");
+      void lireLaSuite();
       window.scrollTo(0, 0);
     } catch (e) {
       setErreur((e as Error).message);
@@ -847,6 +873,28 @@ export function MesHeures({
           <p className="text-su-second">
             Votre chef valide en fin de semaine. Vous pouvez corriger jusque-là.
           </p>
+          {suite && (
+            <section aria-label="La suite au planning" className={`${CARTE} space-y-3`}>
+              <div className="space-y-2">
+                <strong className="block font-sora text-lg font-semibold">{suite.quand}</strong>
+                {suite.jour.missions.map((m) => (
+                  <p key={m.id} className="text-[15px]">
+                    <span className="block font-semibold">
+                      {insecable([titreMission(m), horaireMission(m)].filter(Boolean).join(", "))}
+                    </span>
+                    <span className="block text-su-second">
+                      {[nomChantier(m.affaire), m.lieu].filter(Boolean).join(", ")}
+                    </span>
+                  </p>
+                ))}
+              </div>
+              {allerPlanning && (
+                <button type="button" className={`${BOUTON} w-full`} onClick={allerPlanning}>
+                  Voir mon planning
+                </button>
+              )}
+            </section>
+          )}
           {joursManquants(vueSemaine)
             .slice(0, 3)
             .map((j) => (

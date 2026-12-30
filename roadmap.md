@@ -2,7 +2,7 @@
 
 ## « Mon planning » (lot 2.23, demandé le 30 décembre)
 - [x] Envoi 1 : base (migration **0234** exacte, dix empreintes vérifiées), mots et comparaisons, connecteur (vue « mon_planning »). Aucun écran. À publier par Gabin.
-- [ ] Envoi 2 : les écrans (téléphone à côté de « Mes heures », et compte) — attend l'envoi de Gabin.
+- [x] Envoi 2 : écrans (onglet de /dispos, /mon-planning, accueil employé, suite après envoi des heures). À publier par Gabin.
 
 ## Mise en service des heures (lot 2.22, demandé le 30 décembre) — 3 envois
 - [x] Envoi 1 : base (migration **0214**, ajouts seulement) et connecteur (vues « oublis », « mes_oublis », « demarrage »). À publier par Gabin.

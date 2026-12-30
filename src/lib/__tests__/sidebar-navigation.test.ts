@@ -101,6 +101,14 @@ describe("Menu unique — aucune extension des entrées visibles", () => {
     expect(urls(["atelier_metier", "atelier_chef"])).toContain("/mon-atelier");
     expect(urls(["chef_chantier"], [])).not.toContain("/mon-atelier");
   });
+  it("« Mon planning » : avec le droit de saisir ses heures seulement ; « Mon atelier » reste en tête des Plannings", () => {
+    const plannings = (caps: string[]) => visibleSidebarSections(new Set(caps), false, ["chef_chantier"]).find(s => s.label === "Plannings")?.items.map(i => i.url) ?? [];
+    expect(plannings(["heures.personnelles.saisir"])).toEqual(["/mon-planning"]);
+    expect(plannings(["section.affaires", "mes_heures.view", "logistique.planning.view"])).not.toContain("/mon-planning");
+    const complet = plannings(["section.affaires", "heures.personnelles.saisir"]);
+    expect(complet[0]).toBe("/mon-atelier");
+    expect(complet.indexOf("/mon-planning")).toBe(complet.indexOf("/planning-atelier") - 1);
+  });
   it("ne montre pas les contrats sans leur capacité", () => {
     const sections = visibleSidebarSections(new Set(["section.equipes"]), false, ["chef_chantier"]);
     expect(sections.flatMap(section => section.items.map(item => item.url))).not.toContain("/rh");

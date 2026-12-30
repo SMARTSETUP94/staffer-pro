@@ -10,10 +10,13 @@ import {
 import { retenirTelephone } from "@/lib/dispos-souvenir.functions";
 import { useModuleHeures } from "@/hooks/use-module-heures";
 import { MesHeures } from "@/components/heures/MesHeures";
+import { MonPlanning } from "@/components/heures/MonPlanning";
 import { adaptateurJeton } from "@/components/heures/adaptateurs-heures";
 import { horaires, type PrevuPerso, type SemainePerso } from "@/lib/heures-equipe";
 
-/** Le lien envoyé par message s'annonce pour ce qu'il ouvre : les heures ou les dispos. */
+type Vue = "heures" | "planning" | "dispos";
+const VUES: readonly unknown[] = ["heures", "planning", "dispos"];
+/** Le lien envoyé par message s'annonce pour ce qu'il ouvre : les heures, le planning ou les dispos. */
 const metas = (titre: string, description: string, court: string) => [
   { title: titre },
   { name: "description", content: description },
@@ -25,18 +28,27 @@ const metas = (titre: string, description: string, court: string) => [
 ];
 
 export const Route = createFileRoute("/dispos")({
-  head: ({ match }) => ({
-    meta:
-      (match.search as { vue?: string } | undefined)?.vue === "heures"
-        ? metas("Mes heures — SET UP", "Envoyez vos heures de la journée à SET UP.", "Vos heures de la journée, en 20 secondes.")
-        : metas(
-            "Dispos — SET UP",
-            "Donnez vos disponibilités de la semaine prochaine pour les montages et démontages SET UP.",
-            "Vos dispos pour les montages et démontages, en 20 secondes.",
-          ),
-  }),
-  validateSearch: (s: Record<string, unknown>): { vue?: "heures" | "dispos" } =>
-    s.vue === "heures" || s.vue === "dispos" ? { vue: s.vue } : {},
+  head: ({ match }) => {
+    const vue = (match.search as { vue?: string } | undefined)?.vue;
+    return {
+      meta:
+        vue === "heures"
+          ? metas("Mes heures — SET UP", "Envoyez vos heures de la journée à SET UP.", "Vos heures de la journée, en 20 secondes.")
+          : vue === "planning"
+            ? metas(
+                "Mon planning — SET UP",
+                "Où aller, à quelle heure et avec qui, cette semaine et la suivante.",
+                "Où aller, à quelle heure et avec qui.",
+              )
+            : metas(
+                "Dispos — SET UP",
+                "Donnez vos disponibilités de la semaine prochaine pour les montages et démontages SET UP.",
+                "Vos dispos pour les montages et démontages, en 20 secondes.",
+              ),
+    };
+  },
+  validateSearch: (s: Record<string, unknown>): { vue?: Vue } =>
+    VUES.includes(s.vue) ? { vue: s.vue as Vue } : {},
   component: DisposPage,
 });
 
@@ -96,7 +108,7 @@ function DisposPage() {
   const [planning, setPlanning] = useState<SemainePerso | null>(null);
   const onglets = moduleOuvert && !!moi && !!jeton && !!acces && acces !== "ferme" && acces !== "session";
   const vue = onglets ? (vueDemandee ?? (acces === "ouvert" ? "heures" : "dispos")) : "dispos";
-  const allerVue = (v: "heures" | "dispos") => { setErreur(null); void navigate({ search: { vue: v }, replace: true }); };
+  const allerVue = (v: Vue) => { setErreur(null); void navigate({ search: { vue: v }, replace: true }); };
   const adaptateur = useMemo(() => (jeton ? adaptateurJeton(jeton) : null), [jeton]);
   const debutDispos = moi?.semaine.debut;
   const [panneHeures, setPanneHeures] = useState(false);
@@ -144,7 +156,9 @@ function DisposPage() {
     document.addEventListener("visibilitychange", f);
     return () => document.removeEventListener("visibilitychange", f);
   });
-  const pourHeures = moduleOuvert && vueDemandee === "heures";
+  // Ses heures ou son planning : la même porte, un téléphone confirmé par un chef ou la RH.
+  const venuPour = vueDemandee === "heures" || vueDemandee === "planning" ? vueDemandee : null;
+  const pour = moduleOuvert ? venuPour : null;
 
   const chargerMoi = async (j: string) => {
     const { data, error } = await supabase.rpc("dispos_public_moi", { _jeton: j });
@@ -165,10 +179,9 @@ function DisposPage() {
     if (j) { setJeton(j); void chargerMoi(j); } else setEtat("identite");
   }, []);
 
-  // Venu pour ses heures : ni la page des dispos en attendant, ni une page vide si le réseau manque.
-  const venuPourHeures = vueDemandee === "heures";
-  const panne = etat === "panne" || (venuPourHeures && ((!moduleOuvert && !moduleCharge) || (panneHeures && etat !== "identite")));
-  const attente = !panne && (etat === "chargement" || (venuPourHeures && (moduleCharge || (!!moi && acces === null && etat !== "identite"))));
+  // Venu pour ses heures ou son planning : ni la page des dispos en attendant, ni une page vide si le réseau manque.
+  const panne = etat === "panne" || (!!venuPour && ((!moduleOuvert && !moduleCharge) || (panneHeures && etat !== "identite")));
+  const attente = !panne && (etat === "chargement" || (!!venuPour && (moduleCharge || (!!moi && acces === null && etat !== "identite"))));
   const reessayer = () => {
     setErreur(null); setPanneHeures(false); setEssai((n) => n + 1);
     if (!moduleOuvert) relireModule();
@@ -176,6 +189,8 @@ function DisposPage() {
     if (j) { setEtat("chargement"); setJeton(j); void chargerMoi(j); } else setEtat("identite");
   };
   const pret = !panne && !attente;
+  const rappelDispos = moi && !moi.envoye_le && !moi.semaine.close
+    ? { limite: libelleLimite(moi.semaine.heure_limite), aller: () => { allerVue("dispos"); window.scrollTo(0, 0); } } : null;
 
   return (
     <div className="min-h-screen bg-su-fond font-sans text-su-texte">
@@ -186,13 +201,13 @@ function DisposPage() {
               <span key={c} className={`h-2.5 w-2.5 rounded-full ${c}`} />
             ))}
           </span>
-          <span className="font-sora text-base font-semibold tracking-wide">{onglets || venuPourHeures ? "SET UP" : "SET UP · Dispos"}</span>
+          <span className="font-sora text-base font-semibold tracking-wide">{onglets || venuPour ? "SET UP" : "SET UP · Dispos"}</span>
         </header>
         {onglets && (
           <div role="group" aria-label="Rubriques" className="mb-4 flex gap-1.5 rounded-xl bg-su-filet/60 p-1">
-            {([["heures", "Mes heures"], ["dispos", "Mes dispos"]] as const).map(([v, libelle]) => (
+            {([["heures", "Mes heures"], ["planning", "Mon planning"], ["dispos", "Mes dispos"]] as const).map(([v, libelle]) => (
               <button key={v} type="button" aria-pressed={vue === v} onClick={() => allerVue(v)}
-                className={`min-h-[44px] flex-1 rounded-lg text-[15px] font-semibold ${vue === v ? "bg-su-carte text-su-texte shadow-sm" : "text-su-second"}`}>{libelle}</button>
+                className={`min-h-[44px] flex-auto whitespace-nowrap rounded-lg px-1 text-[14px] font-semibold min-[380px]:text-[15px] ${vue === v ? "bg-su-carte text-su-texte shadow-sm" : "text-su-second"}`}>{libelle}</button>
             ))}
           </div>
         )}
@@ -210,30 +225,36 @@ function DisposPage() {
         {pret && etat === "identite" && (
           <Identite
             semaine={semaine}
-            heures={pourHeures}
+            pour={pour}
             onErreur={setErreur}
-            onOk={async (j) => { setErreur(null); setDemandeAuto(pourHeures); ecrireJeton(j); setJeton(j); await chargerMoi(j); }}
+            onOk={async (j) => { setErreur(null); setDemandeAuto(!!pour); ecrireJeton(j); setJeton(j); await chargerMoi(j); }}
           />
         )}
-        {pret && pourHeures && acces === "ferme" && moi && (
-          <Carte className="mb-4"><p>Bonjour {moi.prenom}. La saisie des heures n'est pas encore ouverte. Vous pouvez déjà donner vos dispos.</p></Carte>
+        {pret && pour && acces === "ferme" && moi && (
+          <Carte className="mb-4"><p>Bonjour {moi.prenom}. {pour === "heures" ? "La saisie des heures n'est pas encore ouverte." : "Votre planning ne s'affiche pas encore ici."} Vous pouvez déjà donner vos dispos.</p></Carte>
         )}
         {vue === "heures" && acces === "ouvert" && adaptateur && moi && (
           <MesHeures
             adaptateur={adaptateur}
-            rappelDispos={!moi.envoye_le && !moi.semaine.close ? { limite: libelleLimite(moi.semaine.heure_limite), aller: () => allerVue("dispos") } : null}
+            rappelDispos={rappelDispos}
+            allerPlanning={() => { allerVue("planning"); window.scrollTo(0, 0); }}
           />
         )}
-        {vue === "heures" && acces === "a_demander" && (
+        {vue === "planning" && acces === "ouvert" && adaptateur && (
+          <MonPlanning adaptateur={adaptateur} rappelDispos={rappelDispos} />
+        )}
+        {vue !== "dispos" && acces === "a_demander" && (
           <Carte className="space-y-3">
-            <p>Vos heures de montage et d'atelier peuvent se saisir ici, depuis ce téléphone.</p>
-            <BoutonPrincipal onClick={() => void demanderAcces()}>Demander l'accès à mes heures</BoutonPrincipal>
+            <p>{vue === "heures"
+              ? "Vos heures de montage et d'atelier peuvent se saisir ici, depuis ce téléphone."
+              : "Où aller, à quelle heure et avec qui : votre planning peut s'afficher ici, sur ce téléphone."}</p>
+            <BoutonPrincipal onClick={() => void demanderAcces()}>Demander l'accès à {vue === "heures" ? "mes heures" : "mon planning"}</BoutonPrincipal>
           </Carte>
         )}
-        {vue === "heures" && acces === "en_attente" && (
+        {vue !== "dispos" && acces === "en_attente" && (
           <Carte className="space-y-3">
             <p className="font-sora text-lg font-semibold">Demande envoyée{moi ? `, merci ${moi.prenom}` : ""}</p>
-            <p>Votre chef ou la RH confirme ce téléphone, une seule fois. Vos heures s'ouvriront ensuite ici, avec le même lien.</p>
+            <p>Votre chef ou la RH confirme ce téléphone, une seule fois. Vos heures et votre planning s'ouvriront ensuite ici, avec le même lien.</p>
             {code && (
               <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-su-filet px-3 py-2.5">
                 <span className="min-w-0 flex-1 basis-44">Vous avez changé de téléphone ? Donnez ce code à votre chef.</span>
@@ -246,7 +267,7 @@ function DisposPage() {
             </button>
           </Carte>
         )}
-        {vue === "heures" && acces === "refuse" && <Carte><p>Voyez avec votre chef.</p></Carte>}
+        {vue !== "dispos" && acces === "refuse" && <Carte><p>Voyez avec votre chef.</p></Carte>}
         {pret && vue === "dispos" && etat === "dispos" && moi && jeton && (
           <MesDispos
             moi={moi} jeton={jeton} onErreur={setErreur} planning={planning}
@@ -264,7 +285,7 @@ function DisposPage() {
             onRetour={(m) => { setErreur(null); if (m) setMoi(m); setEtat(moi.envoye_le || moi.semaine.close ? "envoye" : "dispos"); }}
           />
         )}
-        <p className="mt-8 text-center text-xs text-su-second">Vos informations restent chez Set Up et ne servent qu'au planning{venuPourHeures || onglets ? " et aux heures" : ""}.</p>
+        <p className="mt-8 text-center text-xs text-su-second">Vos informations restent chez Set Up et ne servent qu'au planning{venuPour || onglets ? " et aux heures" : ""}.</p>
       </div>
     </div>
   );
@@ -328,7 +349,7 @@ function ChampsQualifs({ permis, setPermis, caces, setCaces, autre, setAutre }: 
   );
 }
 
-function Identite({ semaine, heures, onOk, onErreur }: { semaine: Semaine | null; heures: boolean; onOk: (j: string) => void; onErreur: (m: string | null) => void }) {
+function Identite({ semaine, pour, onOk, onErreur }: { semaine: Semaine | null; pour: "heures" | "planning" | null; onOk: (j: string) => void; onErreur: (m: string | null) => void }) {
   const [prenom, setPrenom] = useState("");
   const [nom, setNom] = useState("");
   const [tel, setTel] = useState("");
@@ -355,8 +376,8 @@ function Identite({ semaine, heures, onOk, onErreur }: { semaine: Semaine | null
 
   return (
     <form onSubmit={envoyer} className="space-y-4">
-      <Titre>{heures ? "Vos heures, depuis ce téléphone" : "Vos dispos pour les montages et démontages"}</Titre>
-      {heures ? (
+      <Titre>{pour === "heures" ? "Vos heures, depuis ce téléphone" : pour ? "Votre planning, sur ce téléphone" : "Vos dispos pour les montages et démontages"}</Titre>
+      {pour ? (
         <p className="text-su-second">Une seule fois : dites-nous qui vous êtes, avec le numéro que Set Up connaît.</p>
       ) : semaine && <p className="text-su-second">{libelleSemaine(semaine.debut)}</p>}
       <Carte className="space-y-4">
@@ -377,11 +398,11 @@ function Identite({ semaine, heures, onOk, onErreur }: { semaine: Semaine | null
           {tel.length >= 10 && !telOk && <span className="mt-1 block text-xs font-normal text-su-orange">Portable 06 ou 07, 10 chiffres.</span>}
         </label>
         <p className="text-xs text-su-second">
-          {heures
-            ? "Ce téléphone gardera votre nom en mémoire : la prochaine fois, vos heures s'ouvriront directement."
+          {pour
+            ? `Ce téléphone gardera votre nom en mémoire : la prochaine fois, ${pour === "heures" ? "vos heures s'ouvriront" : "votre planning s'ouvrira"} directement.`
             : "Ce téléphone gardera en mémoire votre nom, vos permis et CACES : la prochaine fois, vous reprendrez directement vos dispos."}
         </p>
-        {!heures && <ChampsQualifs permis={permis} setPermis={setPermis} caces={caces} setCaces={setCaces} autre={autre} setAutre={setAutre} />}
+        {!pour && <ChampsQualifs permis={permis} setPermis={setPermis} caces={caces} setCaces={setCaces} autre={autre} setAutre={setAutre} />}
       </Carte>
       <BoutonPrincipal type="submit" disabled={envoi}>{envoi && <Loader2 className="h-4 w-4 animate-spin" />}Continuer</BoutonPrincipal>
     </form>

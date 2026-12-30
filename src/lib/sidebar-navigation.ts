@@ -1,4 +1,4 @@
-import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, Hammer, Landmark, CalendarOff, type LucideIcon } from "lucide-react";
+import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, Hammer, Landmark, CalendarOff, CalendarDays, type LucideIcon } from "lucide-react";
 
 import { voitCompta } from "@/lib/compta-acces";
 import { apercuAutorise } from "@/lib/fabrication/apercu";
@@ -26,6 +26,7 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Mon atelier", url: "/mon-atelier", icon: Hammer, cap: "section.affaires" },
     { title: "Écrans atelier", url: "/ecrans-atelier", icon: Monitor, cap: "section.affaires" },
     { title: "Aperçu des écrans", url: "/apercu-ecrans", icon: MonitorPlay, cap: "section.affaires" },
+    { title: "Mon planning", url: "/mon-planning", icon: CalendarDays, cap: "heures.personnelles.saisir" },
     { title: "Planning atelier", url: "/planning-atelier", icon: GanttChart, cap: "section.affaires" },
     { title: "Planning bureau d'études", url: "/planning-be", icon: GanttChart, cap: "planning.pilotage" },
     { title: "Planning logistique", url: "/logistique", icon: Calendar, cap: "logistique.planning.view" },

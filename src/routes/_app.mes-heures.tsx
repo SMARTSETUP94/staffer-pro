@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { startOfWeek } from "date-fns";
 import { Clock, Loader2 } from "lucide-react";
@@ -48,6 +48,7 @@ function MesHeuresDuModule() {
   const { isEmployePreview } = usePreview();
   const adaptateur = useMemo(() => adaptateurCompte(user?.id ?? ""), [user?.id]);
   const mobile = useIsMobile();
+  const navigate = useNavigate();
   return (
     <div className="mx-auto max-w-[560px] p-4 max-md:pb-28 sm:p-6">
       {isEmployePreview ? (
@@ -55,7 +56,13 @@ function MesHeuresDuModule() {
           L'aperçu « employé » ne montre pas les heures d'une autre personne.
         </p>
       ) : (
-        user && <MesHeures adaptateur={adaptateur} avecPiedFixe={mobile} />
+        user && (
+          <MesHeures
+            adaptateur={adaptateur}
+            avecPiedFixe={mobile}
+            allerPlanning={() => void navigate({ to: "/mon-planning" })}
+          />
+        )
       )}
     </div>
   );
