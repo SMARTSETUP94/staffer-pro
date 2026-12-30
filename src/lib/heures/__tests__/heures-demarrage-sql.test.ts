@@ -12,6 +12,8 @@ import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
 // Puis la vie privée : cinq fonctions remplacées, un chef lit « absent » et jamais le motif.
 // Puis les absences posées : une lecture interne ajoutée, quatre lectures remplacées, pour que la paie les compte.
 // Puis les demi-journées : la lecture interne recréée avec sa « part », le mois et l'année remplacés.
+// Enfin, jamais deux fois la même heure : deux fonctions remplacées, cinq ajoutées, les deux vues du suivi chantier,
+// puis un correctif d'une ligne (la migration précédente appelait une fonction qui n'existe pas).
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0214_heures_demarrage.sql");
@@ -51,6 +53,30 @@ const AUTRES_DEMIS = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_
 // La lecture interne est recréée : ses droits doivent revenir à l'identique, comme ceux des deux autres.
 const DROITS_DEMIS = `SELECT string_agg(p.proname || ' ' || coalesce(p.proacl::text,''), ' ; ' ORDER BY p.proname) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${PARTS}`;
+const DOUBLES = lire("drizzle/migrations/0220_heures_demarrage_7.sql");
+const DOUBLES_CORRECTIF = lire("drizzle/migrations/0221_heures_demarrage_7_correctif.sql");
+const VUES_AVANT = lire("src/lib/heures/__tests__/reference-avant-consommation.sql");
+const SEPT: Record<string, string> = {
+  heures_int_appliquer: "d44e78b923edf280eb518a829ea008b5",
+  heures_int_creneaux: "6d16c7db83346b218ce86634ffa6c54b",
+  heures_int_envoyer: "29041b668548605c87a7be587ea97e23",
+  heures_int_heure: "b448841dec02ab03d68f7a4d4b65cbb0",
+  heures_mois_detail: "659ef5bff7f95562f96303a9969ed60e",
+  heures_sans_nouvelles: "c7a50c0bce55a03882cec6dbc64c6406",
+  heures_totaux_metiers: "592db0e4734138b33db267238b5d4952",
+};
+const NOMS_SEPT = `(${Object.keys(SEPT)
+  .map((n) => `'${n}'`)
+  .join(",")})`;
+const AUTRES_DOUBLES = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${NOMS_SEPT}`;
+const DROITS_DOUBLES = `SELECT string_agg(p.proname || ' ' || coalesce(p.proacl::text,''), ' ; ' ORDER BY p.proname) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ('heures_int_appliquer','heures_int_envoyer')`;
+const CORPS = `SELECT jsonb_object_agg(p.proname, md5(p.prosrc)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${NOMS_SEPT}`;
+const COLONNES_VUES = `SELECT string_agg(c.relname || '.' || a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || c.reloptions::text || ' ' || coalesce(c.relacl::text,''), ' ; ' ORDER BY c.relname, a.attnum) result
+  FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 WHERE c.relname IN ('v_devis_consommation','v_affaire_consommation')`;
 const AUTRES = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${REMPLACEES}`;
@@ -177,6 +203,12 @@ const fin = { avant: ["", ""], apres: ["", ""] };
 const motif = { avant: ["", ""], apres: ["", ""] };
 const posees = { avant: ["", ""], apres: ["", ""] };
 const demis = { avant: ["", ""], apres: ["", ""] };
+const doubles = {
+  avant: ["", "", ""],
+  apres: ["", "", ""],
+  corps: {} as Record<string, string>,
+  corrige: {} as Record<string, string>,
+};
 beforeAll(async () => {
   db = new PGlite({ extensions: { unaccent } });
   await db.exec(lire("src/lib/mcp/__tests__/sql/banc-charge-affaires.sql"));
@@ -254,6 +286,30 @@ beforeAll(async () => {
   demis.avant = [await value<string>(AUTRES_DEMIS), await value<string>(DROITS_DEMIS)];
   await db.exec(DEMIS);
   demis.apres = [await value<string>(AUTRES_DEMIS), await value<string>(DROITS_DEMIS)];
+
+  // Ce que les deux vues lisent et que le banc n'avait pas, puis les vues d'avant (et une copie pour comparer).
+  await db.exec(`CREATE TABLE IF NOT EXISTS public.devis_postes(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), devis_id uuid NOT NULL REFERENCES public.devis(id), metier_id integer NOT NULL, heures_prevues numeric NOT NULL DEFAULT 0);
+    ALTER TABLE public.metiers ADD COLUMN IF NOT EXISTS couleur text, ADD COLUMN IF NOT EXISTS ordre integer;
+    ALTER TABLE public.assignations ADD COLUMN IF NOT EXISTS devis_id uuid;
+    GRANT SELECT ON public.devis_postes TO authenticated`);
+  await db.exec(VUES_AVANT);
+  await db.exec(
+    VUES_AVANT.replaceAll("v_devis_consommation", "v_devis_avant").replaceAll(
+      "v_affaire_consommation",
+      "v_affaire_avant",
+    ),
+  );
+  const releve = async () => [
+    await value<string>(AUTRES_DOUBLES),
+    await value<string>(DROITS_DOUBLES),
+    await value<string>(COLONNES_VUES),
+  ];
+  doubles.avant = await releve();
+  await db.exec(DOUBLES);
+  doubles.corps = await value<Record<string, string>>(CORPS);
+  await db.exec(DOUBLES_CORRECTIF);
+  doubles.corrige = await value<Record<string, string>>(CORPS);
+  doubles.apres = await releve();
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -981,5 +1037,309 @@ describe("Un téléphone refusé depuis", () => {
       expect(await reconnu(qui, NOUVEAU)).toEqual([
         expect.objectContaining({ employe_id: E.nina, sur: false }),
       ]);
+  });
+});
+
+describe("La même heure ne compte jamais deux fois", () => {
+  const JOUR = "2027-01-11";
+  const LENDEMAIN = "2027-01-12";
+  const AUTRE = u(101);
+  type Ligne = Record<string, unknown>;
+  const sur = (affaire: string, debut: string, fin: string, pause = 0): Ligne => ({
+    affaire_id: affaire,
+    lieu: "atelier",
+    debut,
+    fin,
+    pause,
+  });
+  const hors = (code: string, debut?: string, fin?: string): Ligne => ({
+    code,
+    ...(debut ? { debut, fin, pause: 0 } : {}),
+  });
+  // La personne envoie sa journée (Oscar, qui a un compte) ; le chef note celle de Nina.
+  const ENVOI = "SELECT heures_moi_envoyer($1,$2::jsonb) result";
+  const envoyer = (jour: string, ...lignes: Ligne[]) =>
+    ok(C_PEINT, ENVOI, [jour, JSON.stringify(lignes)]);
+  const envoiRefuse = (jour: string, ...lignes: Ligne[]) =>
+    refus(C_PEINT, ENVOI, [jour, JSON.stringify(lignes)]);
+  const FEUILLE = "SELECT heures_equipe_enregistrer($1::jsonb) result";
+  const feuille = (...actions: Ligne[]) => ok(RH, FEUILLE, [JSON.stringify(actions)]);
+  const feuilleRefusee = (...actions: Ligne[]) => refus(RH, FEUILLE, [JSON.stringify(actions)]);
+  const saisir = (employe: string, ligne: Ligne, jour = JOUR) => ({
+    type: "saisir",
+    employe_id: employe,
+    jour,
+    ...ligne,
+  });
+  const lignes = async (employe: string) =>
+    (
+      await db.query<{ l: string }>(
+        `SELECT concat_ws(' ', to_char(l.jour, 'DD'), coalesce(a.numero, l.code), to_char(l.debut, 'HH24:MI'), to_char(l.fin, 'HH24:MI'), l.statut) AS l
+         FROM heures_int_toutes l LEFT JOIN affaires a ON a.id = l.affaire_id WHERE l.employe_id = $1 ORDER BY l.jour, l.debut, 1`,
+        [employe],
+      )
+    ).rows.map((r) => r.l);
+  const idDe = (employe: string, debut: string) =>
+    value<string>(
+      "SELECT id result FROM heures_int_toutes WHERE employe_id = $1 AND to_char(debut, 'HH24:MI') = $2",
+      [employe, debut],
+    );
+  const traces = () => value<number>("SELECT count(*)::int result FROM heures_journal");
+  beforeEach(async () => {
+    await db.query(
+      "INSERT INTO affaires(id,numero,nom,phase,statut) VALUES ($1,'7015','Décor fictif','signe','en_cours')",
+      [AUTRE],
+    );
+  });
+
+  it("les deux migrations : corps attendus, aucune autre fonction, droits et colonnes des vues inchangés", () => {
+    expect(doubles.corps).toEqual(SEPT);
+    const { heures_int_appliquer: avant, ...autres } = doubles.corps;
+    const { heures_int_appliquer: apres, ...memes } = doubles.corrige;
+    expect(apres).not.toBe(avant);
+    expect(memes).toEqual(autres);
+    expect(doubles.apres).toEqual(doubles.avant);
+  });
+  it("les internes ne s'appellent pas ; les trois lectures, avec un compte seulement", async () => {
+    const { rows } = await db.query<{ nom: string; anon: boolean; connecte: boolean }>(
+      `SELECT p.proname AS nom, has_function_privilege('anon', p.oid, 'EXECUTE') AS anon, has_function_privilege('authenticated', p.oid, 'EXECUTE') AS connecte
+       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${NOMS_SEPT} ORDER BY 1`,
+    );
+    expect(rows.filter((r) => r.anon)).toEqual([]);
+    expect(rows.filter((r) => r.connecte).map((r) => r.nom)).toEqual([
+      "heures_mois_detail",
+      "heures_sans_nouvelles",
+      "heures_totaux_metiers",
+    ]);
+  });
+  // Un seul accès à la base ici : la simultanéité vraie se joue avec plusieurs connexions.
+  it("dix envois identiques : une seule ligne", async () => {
+    for (let i = 0; i < 10; i++) await envoyer(JOUR, sur(SIGNE, "08:00", "12:00"));
+    expect(await lignes(E.cPeint)).toEqual(["11 7014 08:00 12:00 soumis"]);
+  });
+  it("une correction qui empiète est refusée, nomme les deux lignes, et rien n'est écrit", async () => {
+    await feuille(
+      saisir(E.nina, sur(SIGNE, "08:00", "12:00")),
+      saisir(E.nina, hors("atelier", "13:00", "17:00")),
+    );
+    const avant = [await lignes(E.nina), await traces()];
+    expect(
+      await feuilleRefusee({
+        type: "corriger",
+        id: await idDe(E.nina, "08:00"),
+        debut: "08:00",
+        fin: "14:00",
+        pause: 0,
+        motif: "Fini plus tard",
+      }),
+    ).toBe(
+      "Nina Peintre le 11/01 : deux lignes se chevauchent, 7014 (8 h à 14 h) et atelier ou dépôt (13 h à 17 h)",
+    );
+    expect([await lignes(E.nina), await traces()]).toEqual(avant);
+  });
+  it.each(["raccourcir puis saisir", "saisir puis raccourcir"])(
+    "première ligne raccourcie et deuxième saisie dans la même feuille (%s) : accepté",
+    async (ordre) => {
+      await feuille(saisir(E.nina, sur(SIGNE, "08:00", "17:00", 60)));
+      const gestesDeLaFeuille = [
+        {
+          type: "corriger",
+          id: await idDe(E.nina, "08:00"),
+          debut: "08:00",
+          fin: "12:00",
+          pause: 0,
+          motif: "Parti à midi à l'atelier",
+        },
+        saisir(E.nina, hors("atelier", "13:00", "17:00")),
+      ];
+      await feuille(
+        ...(ordre.startsWith("saisir") ? gestesDeLaFeuille.reverse() : gestesDeLaFeuille),
+      );
+      expect(await lignes(E.nina)).toEqual([
+        "11 7014 08:00 12:00 valide",
+        "11 atelier 13:00 17:00 valide",
+      ]);
+    },
+  );
+  it("une ligne validée, puis un autre chantier à la même heure : refusé des deux côtés", async () => {
+    await envoyer(JOUR, sur(SIGNE, "08:00", "12:00"));
+    await feuille({ type: "valider", id: await idDe(E.cPeint, "08:00") });
+    expect(await envoiRefuse(JOUR, sur(AUTRE, "10:00", "14:00"))).toBe(
+      "Ces horaires chevauchent une ligne déjà validée : 7014 (8 h à 12 h). Changez-les, ou voyez avec votre chef",
+    );
+    expect(await feuilleRefusee(saisir(E.cPeint, sur(AUTRE, "10:00", "14:00")))).toContain(
+      "deux lignes se chevauchent, 7014 (8 h à 12 h) et 7015 (10 h à 14 h)",
+    );
+    expect(await lignes(E.cPeint)).toEqual(["11 7014 08:00 12:00 valide"]);
+    await envoyer(JOUR, sur(AUTRE, "12:00", "16:00"));
+    expect(await lignes(E.cPeint)).toHaveLength(2);
+  });
+  it("une nuit de 20 h à 6 h ne se renote pas le lendemain, dans aucun ordre", async () => {
+    await envoyer(JOUR, sur(SIGNE, "20:00", "06:00"));
+    expect(await envoiRefuse(LENDEMAIN, sur(SIGNE, "00:00", "06:00"))).toContain(
+      "Ces heures sont déjà notées : 7014 (le 11/01, 20 h à 6 h)",
+    );
+    await feuille(saisir(E.nina, sur(SIGNE, "00:00", "06:00"), LENDEMAIN));
+    expect(await feuilleRefusee(saisir(E.nina, sur(SIGNE, "20:00", "06:00")))).toContain(
+      "deux lignes se chevauchent",
+    );
+    expect(await lignes(E.nina)).toHaveLength(1);
+  });
+  it("minuit pile des deux côtés : accepté", async () => {
+    await envoyer(JOUR, sur(SIGNE, "20:00", "00:00"));
+    await envoyer(LENDEMAIN, sur(SIGNE, "00:00", "06:00"));
+    expect(await lignes(E.cPeint)).toEqual([
+      "11 7014 20:00 00:00 soumis",
+      "12 7014 00:00 06:00 soumis",
+    ]);
+  });
+  it("deux absences le même jour : refusé, envoyées ou notées par le chef", async () => {
+    expect(await envoiRefuse(JOUR, hors("conge"), hors("maladie"))).toBe(
+      "Une seule absence par journée",
+    );
+    await envoyer(JOUR, hors("conge"));
+    await feuille({ type: "valider", id: await value("SELECT id result FROM heures_int_toutes") });
+    expect(await envoiRefuse(JOUR, hors("maladie"))).toBe("Une seule absence par journée");
+    expect(await feuilleRefusee(saisir(E.cPeint, hors("maladie")))).toBe(
+      "Oscar Couleur le 11/01 : une absence est déjà notée ce jour-là",
+    );
+    await feuille(saisir(E.nina, sur(SIGNE, "08:00", "12:00")));
+    expect(await feuilleRefusee(saisir(E.nina, hors("non_travaille")))).toBe(
+      "Nina Peintre le 11/01 : des heures sont déjà notées ce jour-là",
+    );
+  });
+  it("des heures notées par le chef remplacent « pas travaillé » : retiré, jamais supprimé", async () => {
+    await envoyer(JOUR, hors("non_travaille"));
+    await feuille(saisir(E.cPeint, sur(SIGNE, "08:00", "12:00")));
+    expect(await lignes(E.cPeint)).toEqual(["11 7014 08:00 12:00 valide"]);
+    expect(
+      await value<number>(
+        "SELECT count(*)::int result FROM heures_hors_chantier WHERE code='non_travaille' AND retire_le IS NOT NULL",
+      ),
+    ).toBe(1);
+  });
+
+  describe("Le suivi du chantier", () => {
+    const [D1, D2, A1, A2] = [u(401), u(402), u(403), u(404)];
+    type Suivi = {
+      devis_id: string;
+      heures_reelles_validees: number;
+      heures_reelles_soumises: number;
+    };
+    const vue = (qui: string, nom: string, tri = "devis_id, metier_id") =>
+      ok<Suivi[]>(
+        qui,
+        `SELECT coalesce(jsonb_agg(to_jsonb(v) ORDER BY ${tri}), '[]') result FROM ${nom} v WHERE affaire_id = '${SIGNE}'`,
+      );
+    const validees = async (qui: string) =>
+      (await vue(qui, "v_devis_consommation")).map((l) => [l.devis_id, l.heures_reelles_validees]);
+    const total = async (qui: string) =>
+      (
+        await ok<{ total_heures_reelles_validees: number }[]>(
+          qui,
+          `SELECT jsonb_agg(to_jsonb(v)) result FROM v_affaire_consommation v WHERE affaire_id = '${SIGNE}'`,
+        )
+      )[0]?.total_heures_reelles_validees;
+    const noter = (heures: number, statut: string, affectation: string | null) =>
+      db.query(
+        "INSERT INTO heures_saisies(employe_id,affaire_id,date,heures_reelles,statut,assignation_id,metier_id) VALUES ($1,$2,$3,$4,$5,$6,3)",
+        [E.nina, SIGNE, JOUR, heures, statut, affectation],
+      );
+    beforeEach(async () => {
+      for (const [id, numero, cree] of [
+        [D1, "F-1", "2026-01-01"],
+        [D2, "F-2", "2026-02-01"],
+      ]) {
+        await db.query("INSERT INTO devis(id,affaire_id,numero,created_at) VALUES ($1,$2,$3,$4)", [
+          id,
+          SIGNE,
+          numero,
+          cree,
+        ]);
+        await db.query(
+          "INSERT INTO devis_postes(devis_id,metier_id,heures_prevues) VALUES ($1,3,40)",
+          [id],
+        );
+      }
+      await db.query(
+        "INSERT INTO assignations(id,affaire_id,employe_id,date,demi_journee,metier_id,heures,devis_id) VALUES ($1,$3,$4,$5,'AM',3,4,$6), ($2,$3,$4,$5,'PM',3,4,NULL)",
+        [A1, A2, SIGNE, E.nina, JOUR, D2],
+      );
+      await noter(5, "valide", A1);
+      await noter(3, "soumis", A2);
+      // Sur le banc, personne ne lit les chantiers : la vue par chantier a besoin de leur ligne, comme dans la base.
+      await db.exec(
+        "CREATE POLICY banc_lire ON public.affaires FOR SELECT TO authenticated USING (true)",
+      );
+    });
+
+    it("avec une affectation : identique à avant, pour toutes les colonnes", async () => {
+      const devis = await vue(ADMIN, "v_devis_consommation");
+      expect(
+        devis.map((l) => [l.devis_id, l.heures_reelles_validees, l.heures_reelles_soumises]),
+      ).toEqual([
+        [D1, 0, 3],
+        [D2, 5, 0],
+      ]);
+      expect(devis).toEqual(await vue(ADMIN, "v_devis_avant"));
+      const chantier = await vue(ADMIN, "v_affaire_consommation", "affaire_id");
+      expect(chantier).toHaveLength(1);
+      expect(chantier).toEqual(await vue(ADMIN, "v_affaire_avant", "affaire_id"));
+    });
+    it("sans affectation : comptée sur le premier devis du métier (avant : sur aucun)", async () => {
+      await noter(7, "valide", null);
+      expect(await validees(ADMIN)).toEqual([
+        [D1, 7],
+        [D2, 5],
+      ]);
+      expect(await total(ADMIN)).toBe(12);
+      expect((await vue(ADMIN, "v_devis_avant")).map((l) => l.heures_reelles_validees)).toEqual([
+        0, 5,
+      ]);
+    });
+    it("0 pour un compte sans droit ; le chef de projet du chantier lit les totaux", async () => {
+      await noter(7, "valide", null);
+      expect(await validees(C_BOIS)).toEqual([
+        [D1, 0],
+        [D2, 0],
+      ]);
+      expect(await total(C_BOIS)).toBe(0);
+      await db.query("UPDATE affaires SET chef_projet_id=$1 WHERE id=$2", [C_BOIS, SIGNE]);
+      expect(await total(C_BOIS)).toBe(12);
+    });
+  });
+
+  it("pas prévus et rien reçu : son chef et la RH lisent son nom, pas un autre chef", async () => {
+    await db.query(
+      "INSERT INTO heures_saisies(employe_id,affaire_id,date,heures_reelles,statut) VALUES ($1,$2,'2027-01-05',7,'valide')",
+      [E.ines, SIGNE],
+    );
+    const noms = async (qui: string) =>
+      (
+        await ok<{ personnes: { employe_id: string }[] }>(
+          qui,
+          "SELECT heures_sans_nouvelles('2027-01-11','2027-01-12') result",
+        )
+      ).personnes.map((p) => p.employe_id);
+    expect(await noms(RH)).toContain(E.ines);
+    expect(await noms(C_PEINT)).toContain(E.ines);
+    expect(await noms(C_BOIS)).not.toContain(E.ines);
+    await feuille(saisir(E.ines, sur(SIGNE, "08:00", "12:00")));
+    expect(await noms(RH)).not.toContain(E.ines);
+  });
+  it("le détail du mois : une ligne par jour et par chantier, RH et administrateurs seulement", async () => {
+    await feuille(
+      saisir(E.nina, sur(SIGNE, "08:00", "12:00")),
+      saisir(E.nina, sur(AUTRE, "13:00", "17:00")),
+    );
+    const DETAIL = "SELECT heures_mois_detail('2027-01-01') result";
+    const detail = await ok<{ employe_id: string; affaire: string; heures: number }[]>(RH, DETAIL);
+    expect(detail.filter((l) => l.employe_id === E.nina).map((l) => [l.affaire, l.heures])).toEqual(
+      [
+        ["7014", 4],
+        ["7015", 4],
+      ],
+    );
+    expect(await refus(C_PEINT, DETAIL)).toBe("Réservé aux administrateurs et à la RH");
   });
 });

@@ -13196,24 +13196,6 @@ export type Database = {
           total_heures_reelles_validees: number | null
         }
         ComputedFields: never
-        Insert: {
-          affaire_id?: string | null
-          nom?: string | null
-          numero?: string | null
-          total_heures_assignees?: never
-          total_heures_prevues?: never
-          total_heures_reelles_soumises?: never
-          total_heures_reelles_validees?: never
-        }
-        Update: {
-          affaire_id?: string | null
-          nom?: string | null
-          numero?: string | null
-          total_heures_assignees?: never
-          total_heures_prevues?: never
-          total_heures_reelles_soumises?: never
-          total_heures_reelles_validees?: never
-        }
         Relationships: []
       }
       v_affaire_equipe_capacite: {
@@ -16153,6 +16135,17 @@ export type Database = {
       heures_int_chantiers: { Args: { _recherche: string }; Returns: Json }
       heures_int_compte_actif: { Args: { _uid: string }; Returns: boolean }
       heures_int_contexte: { Args: { _employe: string }; Returns: Json }
+      heures_int_creneaux: {
+        Args: { _employe: string; _jour: string }
+        Returns: {
+          cle: string
+          creneau: unknown
+          id: string
+          jour: string
+          statut: string
+          texte: string
+        }[]
+      }
       heures_int_debut: { Args: Record<PropertyKey, never>; Returns: string }
       heures_int_dispo: {
         Args: { _employe: string; _jour: string }
@@ -16194,6 +16187,7 @@ export type Database = {
         Returns: undefined
       }
       heures_int_fini: { Args: Record<PropertyKey, never>; Returns: string }
+      heures_int_heure: { Args: { _t: string }; Returns: string }
       heures_int_lieu: {
         Args: { _employe: string; _lieu: string }
         Returns: string
@@ -16312,6 +16306,7 @@ export type Database = {
         Args: { _arreter: boolean; _mois: string }
         Returns: Json
       }
+      heures_mois_detail: { Args: { _mois: string }; Returns: Json }
       heures_mois_lire: { Args: { _mois: string }; Returns: Json }
       heures_option_definir: {
         Args: { _cle: string; _valeur: string }
@@ -16364,6 +16359,10 @@ export type Database = {
       heures_regimes_definir: { Args: { _liste: Json }; Returns: Json }
       heures_regimes_lire: { Args: Record<PropertyKey, never>; Returns: Json }
       heures_reglages: { Args: Record<PropertyKey, never>; Returns: Json }
+      heures_sans_nouvelles: {
+        Args: { _au: string; _du: string }
+        Returns: Json
+      }
       heures_telephones_accepter: { Args: { _liste: Json }; Returns: Json }
       heures_telephones_decider: {
         Args: { _confirmer: boolean; _ids: string[] }
@@ -16372,6 +16371,16 @@ export type Database = {
       heures_telephones_reconnus: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      heures_totaux_metiers: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          affaire_id: string
+          devis_id: string
+          metier_id: number
+          soumises: number
+          validees: number
+        }[]
       }
       heures_voit_tout: { Args: Record<PropertyKey, never>; Returns: boolean }
       ia_appels_purger: { Args: Record<PropertyKey, never>; Returns: number }
