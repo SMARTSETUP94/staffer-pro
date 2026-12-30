@@ -16109,6 +16109,7 @@ export type Database = {
         }
         Returns: Json
       }
+      heures_demarrage: { Args: Record<PropertyKey, never>; Returns: Json }
       heures_equipe_compte: { Args: Record<PropertyKey, never>; Returns: Json }
       heures_equipe_empreinte: { Args: { _actions: Json }; Returns: string }
       heures_equipe_enregistrer: {
@@ -16124,6 +16125,14 @@ export type Database = {
         Returns: Record<string, unknown>
       }
       heures_int_appliquer: { Args: { _actions: Json }; Returns: Json }
+      heures_int_attendus: {
+        Args: { _au: string; _du: string; _employe?: string }
+        Returns: {
+          au_planning: boolean
+          employe_id: string
+          jour: string
+        }[]
+      }
       heures_int_aujourdhui: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -16134,6 +16143,8 @@ export type Database = {
       }
       heures_int_chantiers: { Args: { _recherche: string }; Returns: Json }
       heures_int_compte_actif: { Args: { _uid: string }; Returns: boolean }
+      heures_int_contexte: { Args: { _employe: string }; Returns: Json }
+      heures_int_debut: { Args: Record<PropertyKey, never>; Returns: string }
       heures_int_dispo: {
         Args: { _employe: string; _jour: string }
         Returns: string
@@ -16173,6 +16184,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      heures_int_fini: { Args: Record<PropertyKey, never>; Returns: string }
       heures_int_lieu: {
         Args: { _employe: string; _lieu: string }
         Returns: string
@@ -16205,6 +16217,7 @@ export type Database = {
         }[]
       }
       heures_int_ma_fiche: { Args: Record<PropertyKey, never>; Returns: string }
+      heures_int_mots: { Args: { _nom: string }; Returns: string[] }
       heures_int_nom: { Args: { _uid: string }; Returns: string }
       heures_int_personne: { Args: { _employe: string }; Returns: Json }
       heures_int_peut_valider: {
@@ -16217,6 +16230,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      heures_int_portable: { Args: { _tel: string }; Returns: string }
       heures_int_prevu: {
         Args: { _au: string; _du: string; _employe?: string }
         Returns: {
@@ -16231,6 +16245,15 @@ export type Database = {
           lieu: string
           nuit: number
           pause: number
+          sur: boolean
+        }[]
+      }
+      heures_int_reconnaitre: {
+        Args: { _intervenant: string }
+        Returns: {
+          deja: boolean
+          employe_id: string
+          pourquoi: string
           sur: boolean
         }[]
       }
@@ -16259,11 +16282,13 @@ export type Database = {
         Args: { _employe: string; _jour: string; _l: Json }
         Returns: Json
       }
+      heures_manquants: { Args: { _au: string; _du: string }; Returns: Json }
       heures_module_version: {
         Args: Record<PropertyKey, never>
         Returns: number
       }
       heures_moi: { Args: { _jour?: string }; Returns: Json }
+      heures_moi_contexte: { Args: Record<PropertyKey, never>; Returns: Json }
       heures_moi_envoyer: {
         Args: {
           _essai?: boolean
@@ -16307,6 +16332,7 @@ export type Database = {
         Args: { _jeton: string; _recherche?: string }
         Returns: Json
       }
+      heures_public_contexte: { Args: { _jeton: string }; Returns: Json }
       heures_public_demander: { Args: { _jeton: string }; Returns: Json }
       heures_public_envoyer: {
         Args: {
@@ -16326,9 +16352,16 @@ export type Database = {
         Args: { _employe: string; _regime: string }
         Returns: undefined
       }
+      heures_regimes_definir: { Args: { _liste: Json }; Returns: Json }
+      heures_regimes_lire: { Args: Record<PropertyKey, never>; Returns: Json }
       heures_reglages: { Args: Record<PropertyKey, never>; Returns: Json }
+      heures_telephones_accepter: { Args: { _liste: Json }; Returns: Json }
       heures_telephones_decider: {
         Args: { _confirmer: boolean; _ids: string[] }
+        Returns: Json
+      }
+      heures_telephones_reconnus: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       heures_voit_tout: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -16879,6 +16912,10 @@ export type Database = {
         Returns: Json
       }
       mcp_heures_pretes: { Args: Record<PropertyKey, never>; Returns: boolean }
+      mcp_heures_suivi: {
+        Args: { _date?: string; _vue: string }
+        Returns: Json
+      }
       mcp_mes_heures: { Args: { _au: string; _du: string }; Returns: Json }
       mcp_mon_acces_personne: {
         Args: Record<PropertyKey, never>

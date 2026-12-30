@@ -47,7 +47,12 @@ export const VUES_HEURES = [
   "mois",
   "annee",
   "reglages",
+  "oublis",
+  "mes_oublis",
+  "demarrage",
 ] as const;
+/** Vues du lot 2.22, lues par mcp_heures_suivi (sans numéro de téléphone ni matricule). */
+const VUES_SUIVI: readonly string[] = ["oublis", "mes_oublis", "demarrage"];
 const quart = z
   .string()
   .regex(/^([01]\d|2[0-3]):(00|15|30|45)$/, "Heure au quart d'heure, format HH:MM");
@@ -120,7 +125,7 @@ export const heuresEquipeSchema = {
   vue: z
     .enum(VUES_HEURES)
     .describe(
-      "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi) ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut.",
+      "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi) ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut ; oublis : qui n'a rien envoyé dans la semaine de date (la RH voit tout le monde, un chef son équipe) ; mes_oublis : mes jours sans heures et mon lieu habituel ; demarrage : ce qui reste à régler (RH et administrateurs).",
     ),
   date: dateSchema.optional().describe("Par défaut aujourd'hui (heure de Paris)."),
   affaire_id: uuid.optional(),
@@ -178,12 +183,15 @@ export function readHeuresEquipe(context: McpAppContext, args: Record<string, an
   return readTool(context, "heures_equipe", args, async () => {
     if (args["vue"] === "affaire" && !args["affaire_id"])
       throw new ToolError("affaire_id obligatoire pour la vue « affaire ».");
-    const r = await (context.db as any).rpc("mcp_heures_lire", {
-      _vue: args["vue"],
-      _date: args["date"] ?? null,
-      _affaire: args["affaire_id"] ?? null,
-      _recherche: args["recherche"] ?? null,
-    });
+    const db = context.db as any;
+    const r = VUES_SUIVI.includes(args["vue"])
+      ? await db.rpc("mcp_heures_suivi", { _vue: args["vue"], _date: args["date"] ?? null })
+      : await db.rpc("mcp_heures_lire", {
+          _vue: args["vue"],
+          _date: args["date"] ?? null,
+          _affaire: args["affaire_id"] ?? null,
+          _recherche: args["recherche"] ?? null,
+        });
     if (r.error)
       throw new ToolError(
         fonctionAbsente(r.error)

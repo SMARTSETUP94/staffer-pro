@@ -6421,9 +6421,12 @@
                 "affaire",
                 "mois",
                 "annee",
-                "reglages"
+                "reglages",
+                "oublis",
+                "mes_oublis",
+                "demarrage"
               ],
-              "description": "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi) ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut."
+              "description": "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi) ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut ; oublis : qui n'a rien envoyé dans la semaine de date (la RH voit tout le monde, un chef son équipe) ; mes_oublis : mes jours sans heures et mon lieu habituel ; demarrage : ce qui reste à régler (RH et administrateurs)."
             },
             "date": {
               "type": "string",

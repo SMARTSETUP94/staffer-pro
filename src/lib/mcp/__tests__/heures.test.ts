@@ -8,6 +8,8 @@ import {
   heuresWriteEnabled,
   mesHeuresSchema,
   periodeHeures,
+  readHeuresEquipe,
+  VUES_HEURES,
 } from "../heures";
 
 const s = serveur as unknown as {
@@ -108,6 +110,34 @@ describe("Arguments stricts", () => {
     ])
       expect(moi.safeParse({ mode: "conversation", jour: "2027-01-11", ...x }).success).toBe(false);
     expect(z.object(mesHeuresSchema).strict().safeParse({ employe_id: ID }).success).toBe(false);
+  });
+});
+
+describe("Vues de heures_equipe", () => {
+  const lire = async (args: Record<string, unknown>) => {
+    const appels: [string, unknown][] = [];
+    const db = {
+      rpc: async (nom: string, a: unknown) => {
+        appels.push([nom, a]);
+        return { data: { total: true }, error: null };
+      },
+      from: () => ({ insert: async () => ({ error: null }) }),
+    };
+    const r = await readHeuresEquipe({ db, caps: new Set(["api.mcp"]) } as any, args);
+    return { appels, corps: JSON.parse((r.content[0] as { text: string }).text) };
+  };
+  it("les trois vues de mise en service passent par mcp_heures_suivi, les autres non", async () => {
+    expect(VUES_HEURES.slice(-3)).toEqual(["oublis", "mes_oublis", "demarrage"]);
+    for (const vue of VUES_HEURES.slice(-3)) {
+      const { appels, corps } = await lire({ vue });
+      expect(appels).toEqual([["mcp_heures_suivi", { _vue: vue, _date: null }]]);
+      expect(corps).toEqual({ total: true, rows: [] });
+    }
+    expect((await lire({ vue: "oublis", date: "2027-01-06" })).appels[0]![1]).toEqual({
+      _vue: "oublis",
+      _date: "2027-01-06",
+    });
+    expect((await lire({ vue: "moi" })).appels[0]![0]).toBe("mcp_heures_lire");
   });
 });
 
