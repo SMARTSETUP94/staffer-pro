@@ -9,11 +9,13 @@ import {
   ligneNeuve,
   marquerAttendus,
   phraseDerniere,
+  phraseSuivi,
   type JourPerso,
   type LigneFeuille,
   type Manquants,
   type PersonneSemaine,
   type SemainePerso,
+  type SuiviJour,
 } from "../heures-equipe";
 import {
   bilanMois,
@@ -80,6 +82,32 @@ describe("Ce que voit une personne", () => {
     } as SemainePerso;
     const m = marquerAttendus(s, ["2027-01-04"]);
     expect(m.jours.map((x) => etatJourPerso(x, s.aujourdhui))).toEqual(["manque", "", "auj"]);
+  });
+  it("ce qu'un chef a changé se lit, et le jour le signale sans qu'on l'ouvre", () => {
+    const s = (geste: SuiviJour["geste"], effet: string, motif: string | null = null) =>
+      ({ geste, ou: "6102", effet, motif, par: "Jade TEST" }) satisfies SuiviJour;
+    expect(phraseSuivi(s("corriger", "8 h au lieu de 9,5 h, validé"))).toBe(
+      "Corrigé par Jade TEST : 6102, 8 h au lieu de 9 h 30.",
+    );
+    expect(phraseSuivi(s("saisir", "8 h, saisi et validé"))).toBe(
+      "Saisi par Jade TEST : 6102, 8 h.",
+    );
+    expect(phraseSuivi(s("retirer", "8,25 h, retiré", "Mauvais chantier"))).toBe(
+      "Retiré par Jade TEST : 6102, 8 h 15.",
+    );
+    expect(phraseSuivi({ ...s("saisir", "0 h, saisi et validé"), ou: "congé", par: null })).toBe(
+      "Saisi par votre chef : congé.",
+    );
+    expect(phraseSuivi({ ...s("retirer", "retiré"), ou: "congé" })).toBe(
+      "Retiré par Jade TEST : congé.",
+    );
+    const valide = { statut: "valide" } as JourPerso["lignes"][number];
+    const etat = (lignes: JourPerso["lignes"], ...suivi: SuiviJour[]) =>
+      etatJourPerso({ ...jour("2027-01-05"), lignes, suivi }, "2027-01-06");
+    expect(etat([valide])).toBe("valide");
+    expect(etat([valide], s("saisir", "8 h, saisi et validé"))).toBe("valide");
+    expect(etat([valide], s("corriger", "8 h au lieu de 9 h, validé"))).toBe("change");
+    expect(etat([], s("retirer", "8 h, retiré"))).toBe("revoir");
   });
   it("le lieu d'une ligne ajoutée est celui du métier ; inconnu, la base décide", () => {
     expect(ligneNeuve("c", { affaire: AFF }, null, "terrain").lieu).toBe("terrain");
@@ -202,6 +230,13 @@ describe("Ce que voit la RH", () => {
     const b = bilanMois(mois.personnes[0]!, mois.du, mois.au);
     expect([b.conges, b.maladie, b.ecole, b.total]).toEqual([1, 1, 7, 15]);
     expect(phraseAbsences(b, duree)).toBe("1 jour de congé · 1 jour de maladie · dont 7 h d'école");
+  });
+  it("un congé le matin et du travail l'après-midi : une demi-journée", () => {
+    const p = mois.personnes[0]!;
+    const apresMidi = { ...p.lignes[0]!, jour: "2027-01-05", heures: 4 };
+    const b = bilanMois({ ...p, lignes: [...p.lignes, apresMidi] }, mois.du, mois.au);
+    expect(b.conges).toBe(0.5);
+    expect(phraseAbsences(b, duree)).toMatch(/^0,5 jour de congé · /);
   });
   it("le mois montre aussi qui n'a rien envoyé, et l'export le compte", () => {
     const m = moisComplet(mois, manquants);

@@ -58,12 +58,29 @@ export type PrevuPerso = PrevuHeures & {
   etape: string | null;
   chef: string | null;
 };
+export type SuiviJour = {
+  geste: "corriger" | "saisir" | "retirer";
+  ou: string | null;
+  effet: string | null;
+  motif: string | null;
+  par: string | null;
+};
+/** « Corrigé par Jade LEROUX : 6102, 8 h au lieu de 9 h 30. » La raison s'affiche à côté. */
+export const phraseSuivi = (s: SuiviJour) => {
+  const geste = { corriger: "Corrigé", saisir: "Saisi", retirer: "Retiré" }[s.geste];
+  const effet = (s.effet ?? "")
+    .replace(/,? ?(saisi et validé|validé|retiré)$/, "")
+    .replace(/(\d+(?:,\d+)?) h/g, (_, n: string) => duree(Number(n.replace(",", "."))));
+  return `${geste} par ${s.par ?? "votre chef"} : ${[s.ou, effet === "0 h" ? "" : effet].filter(Boolean).join(", ")}.`;
+};
 export type JourPerso = {
   jour: string;
   ferme: boolean;
   repas_non_fourni: boolean;
   mot: string | null;
   envoye_le: string | null;
+  /** Ce qu'un chef ou la RH a changé depuis l'envoi. */
+  suivi?: SuiviJour[];
   lignes: LignePerso[];
   prevu: PrevuPerso[];
   /** Un jour travaillé pour cette personne, sans rien au planning : du lundi au vendredi pour un permanent. */
@@ -200,6 +217,8 @@ export type Geste =
       motif?: string;
     }
   | { type: "demander"; id: string; motif: string }
+  /** Une ligne notée par erreur : elle sort des totaux, avec la raison ; rien n'est supprimé. */
+  | { type: "retirer"; id: string; motif: string }
   | {
       type: "saisir";
       employe_id: string;
@@ -452,11 +471,15 @@ export function lignesAEnvoyer(b: Brouillon): Envoi[] {
       return e;
     });
 }
-export type EtatJour = "valide" | "revoir" | "envoye" | "manque" | "auj" | "";
+export type EtatJour = "valide" | "change" | "revoir" | "envoye" | "manque" | "auj" | "";
+/** Un chef a corrigé ou retiré des heures depuis l'envoi : le jour le dit, sans attendre qu'on l'ouvre. */
+const touche = (j: JourPerso) => (j.suivi ?? []).some((s) => s.geste !== "saisir");
 export function etatJourPerso(j: JourPerso, aujourdhui: string): EtatJour {
   if (j.lignes.some((l) => l.statut === "rejete")) return "revoir";
-  if (j.lignes.length && j.lignes.every((l) => l.statut === "valide")) return "valide";
+  if (j.lignes.length && j.lignes.every((l) => l.statut === "valide"))
+    return touche(j) ? "change" : "valide";
   if (j.lignes.length) return "envoye";
+  if (touche(j) && !j.ferme) return "revoir";
   if (j.jour === aujourdhui) return "auj";
   if (j.jour < aujourdhui && !j.ferme && (j.attendu || j.prevu.some((p) => p.affaire)))
     return "manque";
@@ -464,6 +487,7 @@ export function etatJourPerso(j: JourPerso, aujourdhui: string): EtatJour {
 }
 export const LIBELLE_ETAT: Record<EtatJour, string> = {
   valide: "validé",
+  change: "changé",
   envoye: "envoyé",
   manque: "manque",
   revoir: "à revoir",
@@ -516,6 +540,8 @@ export type Manquant = PersonneEquipe & {
   compte: boolean;
   telephone: string | null;
   acces: "ouvert" | "en_attente" | "compte" | "jamais";
+  /** La personne connectée elle-même : comptée dans son mois, jamais à relancer ni à saisir par elle. */
+  moi?: boolean;
   matricule?: string | null;
 };
 export type Manquants = {
@@ -541,15 +567,26 @@ export function avecManquants(
     }),
     ...m.personnes
       .filter((x) => !vus.has(x.employe_id))
-      .map(({ jours, chef: _c, compte: _k, telephone: _t, acces: _a, matricule: _m, ...p }) => ({
-        ...p,
-        total: 0,
-        manques: jours,
-        plus_46: false,
-        plus_12: false,
-        lignes: [],
-        journees: {},
-      })),
+      .map(
+        ({
+          jours,
+          chef: _c,
+          compte: _k,
+          telephone: _t,
+          acces: _a,
+          matricule: _m,
+          moi: _i,
+          ...p
+        }) => ({
+          ...p,
+          total: 0,
+          manques: jours,
+          plus_46: false,
+          plus_12: false,
+          lignes: [],
+          journees: {},
+        }),
+      ),
   ].sort((a, b) => a.personne.localeCompare(b.personne, "fr"));
 }
 /** Un SMS prêt sur le téléphone du chef : c'est lui qui l'envoie. */

@@ -7,12 +7,21 @@ import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 // « Mise en service des heures » (lot 2.22) : la migration exécutée telle quelle sur un PostgreSQL jetable,
 // par-dessus toute la chaîne des heures, des contrats, de l'atelier et de la comptabilité. Données fictives.
 // Seule l'horloge est remplacée après la migration, pour se placer après le 1er janvier 2027.
+// La fin du lot : quatre fonctions remplacées (dont le geste « retirer » et ce qui a été changé) et un index.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0214_heures_demarrage.sql");
 // La suite : reconnaissance plus stricte et changement de numéro complet (deux fonctions remplacées).
 const CORRECTIF = lire("drizzle/migrations/0215_heures_demarrage_2.sql");
 const REMPLACEES = "('heures_int_reconnaitre','heures_telephones_accepter')";
+const FIN = lire("drizzle/migrations/0216_heures_demarrage_3.sql");
+const FINALES =
+  "('heures_manquants','heures_telephones_reconnus','heures_int_appliquer','heures_int_semaine')";
+const AUTRES_FIN = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${FINALES}`;
+const DROITS_FIN = `SELECT string_agg(p.proname || ' ' || coalesce(p.proacl::text,''), ' ; ' ORDER BY p.proname) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${FINALES}`;
 const AUTRES = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${REMPLACEES}`;
@@ -135,6 +144,7 @@ const journal = () =>
 let md5Avant = "";
 let md5Apres = "";
 const correctif = { avant: ["", ""], apres: ["", ""] };
+const fin = { avant: ["", ""], apres: ["", ""] };
 beforeAll(async () => {
   db = new PGlite({ extensions: { unaccent } });
   await db.exec(lire("src/lib/mcp/__tests__/sql/banc-charge-affaires.sql"));
@@ -200,6 +210,9 @@ beforeAll(async () => {
   correctif.avant = [await value<string>(AUTRES), await value<string>(DROITS)];
   await db.exec(CORRECTIF);
   correctif.apres = [await value<string>(AUTRES), await value<string>(DROITS)];
+  fin.avant = [await value<string>(AUTRES_FIN), await value<string>(DROITS_FIN)];
+  await db.exec(FIN);
+  fin.apres = [await value<string>(AUTRES_FIN), await value<string>(DROITS_FIN)];
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -243,6 +256,9 @@ describe("Mise en place", () => {
   });
   it("le correctif ne change aucune autre fonction, ni les droits des deux qu'il remplace", () => {
     expect(correctif.apres).toEqual(correctif.avant);
+  });
+  it("la fin du lot ne change aucune autre fonction, ni les droits des quatre qu'elle remplace", () => {
+    expect(fin.apres).toEqual(fin.avant);
   });
   it("seize fonctions neuves ; sans compte, une seule ; les internes ne s'appellent pas", async () => {
     const { rows } = await db.query<{ nom: string; anon: boolean; connecte: boolean }>(
@@ -371,7 +387,9 @@ describe("Relier un téléphone", () => {
       { qui: ANCIEN, jour: "2027-01-21", journee: true },
       { qui: NOUVEAU, jour: "2027-01-20", journee: false },
     ]);
-    expect(await value<string>("SELECT intervenant_id::text result FROM dispos_notes")).toBe(ANCIEN);
+    expect(await value<string>("SELECT intervenant_id::text result FROM dispos_notes")).toBe(
+      ANCIEN,
+    );
     expect((await journal()).rows[0]?.detail).toEqual({
       intervenant: NOUVEAU,
       numero_change: true,
@@ -475,5 +493,188 @@ describe("Lecture par le connecteur", () => {
     expect(await ok<any>(RH, suivi, ["mes_oublis"])).toHaveProperty("manques");
     expect(await refus(C_PEINT, suivi, ["demarrage"])).toMatch(/administrateurs et à la RH/);
     expect(await refus(RH, suivi, ["mois"])).toMatch(/Vue inconnue/);
+  });
+});
+
+describe("La RH se voit, le chef non", () => {
+  it("la RH qui a une fiche figure dans ses manquants, signalée « moi » ; un chef jamais lui-même", async () => {
+    const rh = (await manquants(RH)).personnes;
+    expect(rh.find((p) => p.employe_id === E.rh)).toMatchObject({ moi: true });
+    expect(rh.find((p) => p.employe_id === E.cPeint)).toMatchObject({ moi: false });
+    const chef = (await manquants(C_PEINT)).personnes;
+    expect(chef.map((p) => p.employe_id)).toContain(E.nina);
+    expect(chef.map((p) => p.employe_id)).not.toContain(E.cPeint);
+  });
+});
+
+type Proposition = { employe_id: string; sur: boolean; pourquoi: string };
+const reconnu = async (qui: string, intervenant: string) =>
+  (
+    await ok<{ intervenant_id: string; propositions: Proposition[] }[]>(
+      qui,
+      "SELECT heures_telephones_reconnus() result",
+    )
+  ).find((x) => x.intervenant_id === intervenant)?.propositions;
+
+describe("Reconnus : le téléphone du chef, et un numéro déjà accepté", () => {
+  it("le téléphone du chef lui est proposé sans être « sûr » ; il l'est pour la RH", async () => {
+    await db.query("UPDATE employes SET mobile='06 44 44 44 44' WHERE id=$1", [E.cPeint]);
+    await db.query(
+      "INSERT INTO dispos_intervenants(id,prenom,nom,telephone,jeton_hash) VALUES ($1,'Oscar','Couleur','0644444444',$2)",
+      [SUR, hash(jetonDe("c"))],
+    );
+    expect(await reconnu(C_PEINT, SUR)).toEqual([
+      expect.objectContaining({
+        employe_id: E.cPeint,
+        sur: false,
+        pourquoi: "votre propre téléphone : un autre l'accepte",
+      }),
+    ]);
+    expect(await reconnu(RH, SUR)).toEqual([
+      expect.objectContaining({ employe_id: E.cPeint, sur: true }),
+    ]);
+  });
+  it("un numéro déjà accepté puis redemandé est « sûr » pour un chef comme pour la RH", async () => {
+    // Autre portable sur la fiche : la première fois, seule la RH peut accepter.
+    await telephone(NOUVEAU, "0622222222", jetonDe("b"), null);
+    expect((await reconnu(RH, NOUVEAU))?.[0]).toMatchObject({ sur: false });
+    expect((await accepter(RH, NOUVEAU, E.nina)).ok).toBe(true);
+    // La même fiche Dispos se réinscrit (navigateur vidé) : nouveau jeton, de nouveau à accepter.
+    await db.query("UPDATE dispos_intervenants SET jeton_hash=$2 WHERE id=$1", [
+      NOUVEAU,
+      hash(jetonDe("d")),
+    ]);
+    for (const qui of [C_PEINT, RH])
+      expect(await reconnu(qui, NOUVEAU)).toEqual([
+        expect.objectContaining({
+          employe_id: E.nina,
+          sur: true,
+          pourquoi: expect.stringMatching(/^même numéro, déjà accepté le \d\d\/\d\d$/),
+        }),
+      ]);
+    expect((await accepter(C_PEINT, NOUVEAU, E.nina)).ok).toBe(true);
+    expect(await accesDe(jetonDe("d"))).toBe("ouvert");
+  });
+});
+
+describe("Retirer une ligne notée par erreur", () => {
+  const JOUR = "2027-01-11";
+  const enregistrer = (qui: string, geste: Record<string, unknown>) =>
+    appel<any>(qui, "SELECT heures_equipe_enregistrer($1::jsonb) result", [
+      JSON.stringify([geste]),
+    ]);
+  const message = async (qui: string, geste: Record<string, unknown>) => {
+    const r = await enregistrer(qui, geste);
+    return r.ok ? null : r.message;
+  };
+  const arreter = (qui: string) =>
+    appel(qui, "SELECT heures_mois_arreter('2027-01-01', true) result");
+  const ligne = { affaire_id: SIGNE, debut: "08:00", fin: "17:00", pause: 60 };
+  const envoyer = () =>
+    ok<any>("", "SELECT heures_public_envoyer($1,$2,$3::jsonb,true,null) result", [
+      jetonDe("c"),
+      JOUR,
+      JSON.stringify([ligne]),
+    ]);
+  const idDe = (employe: string) =>
+    value<string>(
+      "SELECT id::text result FROM heures_saisies WHERE employe_id=$1 AND date=$2 AND retire_le IS NULL",
+      [employe, JOUR],
+    );
+  const jourDeNina = async () =>
+    (
+      await ok<any>("", "SELECT heures_public_moi($1,$2) result", [jetonDe("c"), JOUR])
+    ).semaine.jours.find((j: { jour: string }) => j.jour === JOUR);
+  const repas = () =>
+    value<boolean>(
+      "SELECT repas_non_fourni result FROM heures_journees WHERE employe_id=$1 AND jour=$2",
+      [E.nina, JOUR],
+    );
+  let id = "";
+  beforeEach(async () => {
+    await telephone(SUR, "0611111111", jetonDe("c"), null);
+    expect((await accepter(C_PEINT, SUR, E.nina)).ok).toBe(true);
+    await envoyer();
+    id = await idDe(E.nina);
+  });
+
+  it("refusé sans raison, et à un autre chef", async () => {
+    expect(await message(C_PEINT, { type: "retirer", id })).toMatch(
+      /dire pourquoi ces heures sont retirées/,
+    );
+    expect(await message(C_BOIS, { type: "retirer", id, motif: "Erreur" })).toMatch(
+      /cette journée est validée par Oscar Couleur/,
+    );
+    expect(
+      await value<number>(
+        "SELECT count(*)::int result FROM heures_saisies WHERE retire_le IS NOT NULL",
+      ),
+    ).toBe(0);
+  });
+  it("refusé sur ses propres heures", async () => {
+    await ok(C_PEINT, "SELECT heures_moi_envoyer($1,$2::jsonb) result", [
+      JOUR,
+      JSON.stringify([ligne]),
+    ]);
+    expect(
+      await message(C_PEINT, { type: "retirer", id: await idDe(E.cPeint), motif: "Erreur" }),
+    ).toMatch(/cette journée est validée par/);
+  });
+  it("refusé quand le mois est arrêté", async () => {
+    expect((await enregistrer(C_PEINT, { type: "valider", id })).ok).toBe(true);
+    expect((await arreter(RH)).ok).toBe(true);
+    expect(await message(RH, { type: "retirer", id, motif: "Erreur" })).toMatch(
+      /Le mois de 01\/2027 est arrêté/,
+    );
+  });
+  it("la ligne reste en base, le repas tombe, le mois s'arrête ensuite", async () => {
+    expect(await repas()).toBe(true);
+    const avant = await arreter(RH);
+    expect(avant.ok ? null : avant.message).toMatch(/Il reste 1 ligne/);
+    const r = await enregistrer(C_PEINT, { type: "retirer", id, motif: "Mauvais chantier" });
+    expect(r.ok ? r.r : r.message).toMatchObject({ retirees: 1 });
+    const { rows } = await db.query(
+      "SELECT retire_le IS NOT NULL AS retiree, statut::text AS statut, heures_reelles::int AS heures FROM heures_saisies WHERE id=$1",
+      [id],
+    );
+    expect(rows).toEqual([{ retiree: true, statut: "brouillon", heures: 0 }]);
+    expect(await repas()).toBe(false);
+    expect((await arreter(RH)).ok).toBe(true);
+  });
+  it("le repas reste s'il y a encore des heures ce jour-là", async () => {
+    await ok(C_PEINT, "SELECT heures_equipe_enregistrer($1::jsonb) result", [
+      JSON.stringify([
+        {
+          type: "saisir",
+          employe_id: E.nina,
+          jour: JOUR,
+          code: "atelier",
+          debut: "18:00",
+          fin: "20:00",
+          pause: 0,
+        },
+      ]),
+    ]);
+    expect((await enregistrer(C_PEINT, { type: "retirer", id, motif: "Doublon" })).ok).toBe(true);
+    expect(await repas()).toBe(true);
+  });
+  it("la personne lit la raison, puis « suivi » se vide quand elle renvoie sa journée", async () => {
+    // Les gestes d'un essai partagent la même heure : on recule le premier envoi avant le retrait.
+    await db.exec("UPDATE heures_journees SET envoye_le = envoye_le - interval '1 hour'");
+    expect((await jourDeNina()).suivi).toEqual([]);
+    expect(
+      (await enregistrer(C_PEINT, { type: "retirer", id, motif: "Mauvais chantier" })).ok,
+    ).toBe(true);
+    expect((await jourDeNina()).suivi).toEqual([
+      {
+        geste: "retirer",
+        ou: "7014",
+        effet: "8 h, retiré",
+        motif: "Mauvais chantier",
+        par: "Oscar Couleur",
+      },
+    ]);
+    await envoyer();
+    expect((await jourDeNina()).suivi).toEqual([]);
   });
 });

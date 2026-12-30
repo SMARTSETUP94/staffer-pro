@@ -7,6 +7,7 @@ import {
   libelleSemaine, libelleEtat, normaliserTelephone, PERMIS_OPTIONS, phraseResume, recapCourt, resumeDispos,
   type JourDispo,
 } from "@/lib/dispos";
+import { retenirTelephone } from "@/lib/dispos-souvenir.functions";
 import { useModuleHeures } from "@/hooks/use-module-heures";
 import { MesHeures } from "@/components/heures/MesHeures";
 import { adaptateurJeton } from "@/components/heures/adaptateurs-heures";
@@ -61,7 +62,7 @@ function ecrireJeton(j: string | null) {
     document.cookie = `${CLE}=${j}; path=/dispos; max-age=${60 * 60 * 24 * 400}; samesite=lax; secure`;
   } else {
     window.localStorage.removeItem(CLE);
-    document.cookie = `${CLE}=; path=/dispos; max-age=0`;
+    for (const chemin of ["/dispos", "/"]) document.cookie = `${CLE}=; path=${chemin}; max-age=0`;
   }
 }
 /** Les fonctions publiques renvoient { erreur } pour un refus (le compteur anti-abus reste compté). */
@@ -71,18 +72,20 @@ function erreurMetier(data: unknown): string | null {
 }
 function messageErreur(e: unknown): string {
   const m = (e as { message?: string })?.message ?? "";
-  return m && !/fetch|network/i.test(m) ? m : "Connexion impossible, réessayez.";
+  return m && !/fetch|network|load failed/i.test(m) ? m : "Connexion impossible, réessayez.";
 }
+/** Seule la base peut dire que ce téléphone n'est plus connu : une panne ne doit jamais faire refaire l'inscription. */
+const sessionInconnue = (e: unknown) => (e as { code?: string })?.code === "P0002";
 
 function DisposPage() {
-  const [etat, setEtat] = useState<"chargement" | "identite" | "dispos" | "envoye" | "qualifs">("chargement");
+  const [etat, setEtat] = useState<"chargement" | "panne" | "identite" | "dispos" | "envoye" | "qualifs">("chargement");
   const [jeton, setJeton] = useState<string | null>(null);
   const [moi, setMoi] = useState<Moi | null>(null);
   const [semaine, setSemaine] = useState<Semaine | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
   // Heures : rien tant que le module n'est pas ouvert en base ; ensuite la base dit ce que ce téléphone peut voir.
-  const { ouvert: moduleOuvert } = useModuleHeures();
+  const { ouvert: moduleOuvert, chargement: moduleCharge, relire: relireModule } = useModuleHeures();
   const { vue: vueDemandee } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [acces, setAcces] = useState<AccesHeures | null>(null);
@@ -92,20 +95,23 @@ function DisposPage() {
   const allerVue = (v: "heures" | "dispos") => { setErreur(null); void navigate({ search: { vue: v }, replace: true }); };
   const adaptateur = useMemo(() => (jeton ? adaptateurJeton(jeton) : null), [jeton]);
   const debutDispos = moi?.semaine.debut;
+  const [panneHeures, setPanneHeures] = useState(false);
+  const [essai, setEssai] = useState(0);
 
   useEffect(() => {
-    setAcces(null); setPlanning(null);
+    setAcces(null); setPlanning(null); setPanneHeures(false);
     if (!moduleOuvert || !jeton || !debutDispos) return;
     let annule = false;
     void supabase.rpc("heures_public_moi", { _jeton: jeton, _jour: debutDispos }).then(({ data, error }) => {
-      if (annule || error) return;
+      if (annule) return;
+      if (error) { setPanneHeures(true); return; }
       const r = data as unknown as { acces: AccesHeures; semaine?: SemainePerso };
       setAcces(r.acces);
       // La semaine des dispos : les jours déjà prévus s'affichent à la place des boutons.
       setPlanning(r.semaine && r.semaine.lundi === debutDispos ? r.semaine : null);
     });
     return () => { annule = true; };
-  }, [moduleOuvert, jeton, debutDispos]);
+  }, [moduleOuvert, jeton, debutDispos, essai]);
 
   const demanderAcces = async () => {
     if (!jeton) return;
@@ -138,7 +144,12 @@ function DisposPage() {
 
   const chargerMoi = async (j: string) => {
     const { data, error } = await supabase.rpc("dispos_public_moi", { _jeton: j });
-    if (error) { ecrireJeton(null); setJeton(null); setEtat("identite"); return; }
+    if (error) {
+      if (sessionInconnue(error)) { ecrireJeton(null); setJeton(null); setEtat("identite"); } else setEtat("panne");
+      return;
+    }
+    // Rafraîchi à chaque visite ; sans effet sur la suite si le serveur ne répond pas.
+    void retenirTelephone({ data: { jeton: j } }).catch(() => undefined);
     const m = data as unknown as Moi;
     setMoi(m); setSemaine(m.semaine);
     setEtat(m.envoye_le || m.semaine.close ? "envoye" : "dispos");
@@ -149,6 +160,18 @@ function DisposPage() {
     supabase.rpc("dispos_public_semaine").then(({ data }) => data && setSemaine(data as unknown as Semaine));
     if (j) { setJeton(j); void chargerMoi(j); } else setEtat("identite");
   }, []);
+
+  // Venu pour ses heures : ni la page des dispos en attendant, ni une page vide si le réseau manque.
+  const venuPourHeures = vueDemandee === "heures";
+  const panne = etat === "panne" || (venuPourHeures && ((!moduleOuvert && !moduleCharge) || (panneHeures && etat !== "identite")));
+  const attente = !panne && (etat === "chargement" || (venuPourHeures && (moduleCharge || (!!moi && acces === null && etat !== "identite"))));
+  const reessayer = () => {
+    setErreur(null); setPanneHeures(false); setEssai((n) => n + 1);
+    if (!moduleOuvert) relireModule();
+    const j = jeton ?? lireJeton();
+    if (j) { setEtat("chargement"); setJeton(j); void chargerMoi(j); } else setEtat("identite");
+  };
+  const pret = !panne && !attente;
 
   return (
     <div className="min-h-screen bg-su-fond font-sans text-su-texte">
@@ -172,8 +195,15 @@ function DisposPage() {
         {erreur && (
           <p role="alert" className="mb-4 rounded-lg border border-su-orange bg-su-carte px-4 py-3 text-sm">{erreur}</p>
         )}
-        {etat === "chargement" && <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-su-second" /></div>}
-        {etat === "identite" && (
+        {attente && <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-su-second" /></div>}
+        {panne && (
+          <Carte className="space-y-3">
+            <p className="font-sora text-lg font-semibold">Connexion impossible</p>
+            <p>Ce téléphone vous garde en mémoire. Vérifiez le réseau, puis réessayez.</p>
+            <BoutonPrincipal onClick={reessayer}>Réessayer</BoutonPrincipal>
+          </Carte>
+        )}
+        {pret && etat === "identite" && (
           <Identite
             semaine={semaine}
             heures={pourHeures}
@@ -181,7 +211,7 @@ function DisposPage() {
             onOk={async (j) => { setErreur(null); setDemandeAuto(pourHeures); ecrireJeton(j); setJeton(j); await chargerMoi(j); }}
           />
         )}
-        {pourHeures && acces === "ferme" && moi && (
+        {pret && pourHeures && acces === "ferme" && moi && (
           <Carte className="mb-4"><p>Bonjour {moi.prenom}. La saisie des heures n'est pas encore ouverte. Vous pouvez déjà donner vos dispos.</p></Carte>
         )}
         {vue === "heures" && acces === "ouvert" && adaptateur && moi && (
@@ -207,7 +237,7 @@ function DisposPage() {
           </Carte>
         )}
         {vue === "heures" && acces === "refuse" && <Carte><p>Voyez avec votre chef.</p></Carte>}
-        {vue === "dispos" && etat === "dispos" && moi && jeton && (
+        {pret && vue === "dispos" && etat === "dispos" && moi && jeton && (
           <MesDispos
             moi={moi} jeton={jeton} onErreur={setErreur} planning={planning}
             onEnvoye={(m) => { setErreur(null); setMoi(m); setEtat("envoye"); window.scrollTo(0, 0); }}
@@ -215,10 +245,10 @@ function DisposPage() {
             onPasMoi={() => { ecrireJeton(null); setJeton(null); setMoi(null); setEtat("identite"); }}
           />
         )}
-        {vue === "dispos" && etat === "envoye" && moi && (
+        {pret && vue === "dispos" && etat === "envoye" && moi && (
           <Envoye moi={moi} onModifier={() => setEtat("dispos")} onQualifs={() => setEtat("qualifs")} />
         )}
-        {vue === "dispos" && etat === "qualifs" && moi && jeton && (
+        {pret && vue === "dispos" && etat === "qualifs" && moi && jeton && (
           <Qualifs
             moi={moi} jeton={jeton} onErreur={setErreur}
             onRetour={(m) => { setErreur(null); if (m) setMoi(m); setEtat(moi.envoye_le || moi.semaine.close ? "envoye" : "dispos"); }}

@@ -100,6 +100,13 @@ export const gesteSchema = z.union([
   z.object({ type: z.literal("demander"), id: uuid, motif }).strict(),
   z
     .object({
+      type: z.literal("retirer"),
+      id: uuid,
+      motif: motif.describe("Obligatoire, la personne le lit. La ligne reste en base."),
+    })
+    .strict(),
+  z
+    .object({
       type: z.literal("saisir"),
       employe_id: uuid,
       jour: dateSchema,
@@ -267,6 +274,7 @@ async function preparer(
           corrigees: d["corrigees"],
           demandees: d["demandees"],
           saisies: d["saisies"],
+          retirees: d["retirees"],
           repas: d["repas"],
           equipe: d["equipe"],
         }

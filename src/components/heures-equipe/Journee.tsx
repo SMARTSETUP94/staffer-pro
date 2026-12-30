@@ -170,7 +170,7 @@ function Feuille({ data }: { data: JourEquipe }) {
   const groupes = useMemo(() => blocs(lignes), [lignes]);
   // Ni au planning, ni rien d'envoyé : sans ce rappel, personne ne les verrait.
   const oublis = (manquants.data?.personnes ?? []).filter(
-    (p) => !lignes.some((l) => l.employe_id === p.employe_id),
+    (p) => !p.moi && !lignes.some((l) => l.employe_id === p.employe_id),
   );
   const saisie = (l: LigneFeuille) => saisies[l.cle] ?? saisieInitiale(l);
   const regler = (l: LigneFeuille, patch: Partial<Saisie>) =>
@@ -767,7 +767,7 @@ function Motif({
       className="mt-1 h-11"
       maxLength={300}
       aria-label={`Pourquoi corriger les heures de ${l.personne}`}
-      placeholder="Pourquoi cette correction ?"
+      placeholder="Pourquoi ? La personne le lira"
       value={s.motif ?? ""}
       onChange={(e) => regler(l, { motif: e.target.value })}
     />

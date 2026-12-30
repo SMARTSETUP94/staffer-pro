@@ -28,6 +28,7 @@ import {
   pauseTexte,
   PAUSES,
   phraseDerniere,
+  phraseSuivi,
   pluriel,
   QUARTS,
   repasPossible,
@@ -60,6 +61,7 @@ const estFige = (j: JourPerso) =>
   j.ferme || (j.lignes.length > 0 && j.lignes.every((l) => l.statut === "valide"));
 const COULEUR_ETAT: Record<EtatJour, string> = {
   valide: "text-emerald-700",
+  change: "text-su-profond",
   envoye: "text-su-profond",
   manque: "text-su-orange",
   revoir: "text-su-orange",
@@ -375,6 +377,19 @@ export function MesHeures({
               Validé{valideur ? ` par ${valideur}` : ""}. Une erreur ? Voyez avec votre chef.
             </p>
           )}
+          {courant.suivi?.length ? (
+            <section
+              aria-label="Ce qui a été changé"
+              className="space-y-1.5 rounded-xl border border-su-bleu bg-su-carte px-4 py-3 text-[15px]"
+            >
+              {courant.suivi.map((s, i) => (
+                <p key={i}>
+                  {phraseSuivi(s)}
+                  {s.motif && <span className="block text-su-second">« {s.motif} »</span>}
+                </p>
+              ))}
+            </section>
+          ) : null}
           {!toutValide && courant.ferme && (
             <p className="rounded-xl border border-su-filet bg-su-carte px-4 py-3 text-[15px]">
               {courant.jour > semaine.aujourdhui

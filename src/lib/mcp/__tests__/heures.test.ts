@@ -65,6 +65,7 @@ describe("Arguments stricts", () => {
       valider,
       { type: "corriger", id: ID, debut: "08:00", fin: "17:15", pause: 60 },
       { type: "demander", id: ID, motif: "Fin à 17 h" },
+      { type: "retirer", id: ID, motif: "Mauvais chantier" },
       {
         type: "saisir",
         employe_id: ID,
@@ -87,6 +88,7 @@ describe("Arguments stricts", () => {
       { type: "corriger", id: ID, debut: "8:00", fin: "17:00", pause: 0 },
       { type: "corriger", id: ID, debut: "08:10", fin: "17:00", pause: 0 },
       { type: "demander", id: ID, motif: " " },
+      { type: "retirer", id: ID },
       { type: "saisir", employe_id: ID, jour: "2027-01-11" },
       { type: "saisir", employe_id: ID, jour: "2027-01-11", affaire_id: ID, code: "conge" },
     ])

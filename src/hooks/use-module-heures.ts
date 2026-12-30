@@ -14,7 +14,7 @@ export async function lireModuleHeures(): Promise<boolean> {
   }
 }
 
-export function useModuleHeures(): { ouvert: boolean; chargement: boolean } {
+export function useModuleHeures(): { ouvert: boolean; chargement: boolean; relire: () => void } {
   const q = useQuery({
     queryKey: ["module-heures"],
     queryFn: lireModuleHeures,
@@ -22,5 +22,9 @@ export function useModuleHeures(): { ouvert: boolean; chargement: boolean } {
     gcTime: 10 * 60_000,
     retry: false,
   });
-  return { ouvert: q.data === true, chargement: q.isLoading };
+  return {
+    ouvert: q.data === true,
+    chargement: q.isLoading || (q.isFetching && q.data !== true),
+    relire: () => void q.refetch(),
+  };
 }

@@ -108,8 +108,8 @@ export function Semaine({ lundi, onDate }: { lundi: string; onDate: (d: string) 
   const sansAlerte = personnes.filter(
     (p) => !alertesSemaine(p).length && gestesValiderSemaine(p).length,
   );
-  const aRelancer = personnes.filter((p) => p.manques.length);
   const contact = new Map((m.data?.personnes ?? []).map((p) => [p.employe_id, p]));
+  const aRelancer = personnes.filter((p) => p.manques.length && !contact.get(p.employe_id)?.moi);
   const t = texte.trim().toLowerCase();
   const visibles = personnes.filter(
     (p) =>
@@ -361,7 +361,9 @@ function Detail({ p, jour, aujourdhui }: { p: PersonneSemaine; jour: string; auj
     pause: number;
     motif: string;
   } | null>(null);
-  const [demande, setDemande] = useState<{ id: string; motif: string } | null>(null);
+  const [demande, setDemande] = useState<{ id: string; motif: string; retirer?: boolean } | null>(
+    null,
+  );
   const gestes = useGestes(() => {
     setCorrection(null);
     setDemande(null);
@@ -459,6 +461,13 @@ function Detail({ p, jour, aujourdhui }: { p: PersonneSemaine; jour: string; auj
                     Demander une correction
                   </Button>
                 )}
+                <Button
+                  variant="ghost"
+                  className="h-11 text-destructive"
+                  onClick={() => setDemande({ id: l.id!, motif: "", retirer: true })}
+                >
+                  Retirer
+                </Button>
               </div>
             )}
             {correction && correction.id === l.id && (
@@ -483,7 +492,9 @@ function Detail({ p, jour, aujourdhui }: { p: PersonneSemaine; jour: string; auj
                   maxLength={300}
                   aria-label="Pourquoi c'est corrigé"
                   placeholder={
-                    l.statut === "valide" ? "Pourquoi (obligatoire)" : "Pourquoi (facultatif)"
+                    l.statut === "valide"
+                      ? "Pourquoi ? La personne le lira (obligatoire)"
+                      : "Pourquoi ? La personne le lira"
                   }
                   value={correction.motif}
                   onChange={(e) => setCorrection({ ...correction, motif: e.target.value })}
@@ -514,11 +525,15 @@ function Detail({ p, jour, aujourdhui }: { p: PersonneSemaine; jour: string; auj
             {demande && demande.id === l.id && (
               <div className="flex flex-wrap items-end gap-2">
                 <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1 font-medium">
-                  Qu'est-ce qui ne va pas ?
+                  {demande.retirer
+                    ? "Pourquoi retirer ces heures ? La personne le lira."
+                    : "Qu'est-ce qui ne va pas ?"}
                   <Input
                     className="h-11 font-normal"
                     maxLength={300}
-                    placeholder="L'équipe a fini à 17 h"
+                    placeholder={
+                      demande.retirer ? "Saisi sur le mauvais chantier" : "L'équipe a fini à 17 h"
+                    }
                     value={demande.motif}
                     onChange={(e) => setDemande({ ...demande, motif: e.target.value })}
                   />
@@ -528,11 +543,15 @@ function Detail({ p, jour, aujourdhui }: { p: PersonneSemaine; jour: string; auj
                   disabled={!demande.motif.trim() || gestes.isPending}
                   onClick={() =>
                     gestes.mutate([
-                      { type: "demander", id: demande.id, motif: demande.motif.trim() },
+                      {
+                        type: demande.retirer ? "retirer" : "demander",
+                        id: demande.id,
+                        motif: demande.motif.trim(),
+                      },
                     ])
                   }
                 >
-                  Demander
+                  {demande.retirer ? "Retirer ces heures" : "Demander"}
                 </Button>
                 <Button variant="ghost" className="h-11" onClick={() => setDemande(null)}>
                   Annuler

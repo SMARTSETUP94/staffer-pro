@@ -62,6 +62,7 @@ type Resultat = {
   corrigees: number;
   demandees: number;
   saisies: number;
+  retirees?: number;
   repas: number;
   equipe: number;
 };
@@ -79,9 +80,10 @@ export function useGestes(apres?: () => void) {
         r.validees && lignes(r.validees, "validée"),
         r.corrigees && pluriel(r.corrigees, "correction"),
         r.saisies && lignes(r.saisies, "saisie"),
+        r.retirees && lignes(r.retirees, "retirée"),
         r.demandees && "correction demandée",
         r.equipe && "demandé à la logistique",
-        !r.validees && !r.corrigees && !r.saisies && r.repas && "repas noté",
+        !r.validees && !r.corrigees && !r.saisies && !r.retirees && r.repas && "repas noté",
       ]
         .filter(Boolean)
         .join(", ");

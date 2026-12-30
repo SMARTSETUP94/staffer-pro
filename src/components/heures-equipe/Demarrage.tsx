@@ -216,7 +216,7 @@ export function TelephonesReconnus({ total }: { total: boolean }) {
             <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
               {total
                 ? "À vérifier : lisez le numéro, choisissez la fiche si besoin, cochez, puis acceptez."
-                : "À vérifier par la RH ou un administrateur : le numéro n'est pas celui de la fiche."}
+                : "À vérifier par la RH ou un administrateur : la raison est écrite sous chaque fiche."}
             </p>
             {total && (
               <span className="flex flex-wrap gap-2">
