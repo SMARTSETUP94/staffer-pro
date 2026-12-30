@@ -24,7 +24,7 @@ type: feature
 ## Server fns
 
 `src/lib/aujourdhui-employe.functions.ts` :
-- `getMonEquipeChantier({ affaireId, date })` — mêmes étapes, mêmes personnes et même lieu que `planning_moi` ; rien pour un chantier où le compte n'est pas prévu ce jour-là (audit B3). `assignations` ne sert qu'au métier et au numéro de la fiche ; deux personnes du même nom : aucun numéro, et pas de numéro sans la ligne de la fiche sur le travail même où le planning la nomme (une personne des dispos n'a pas de fiche). Les numéros restent affichés.
+- `getMonEquipeChantier({ affaireId, date })` — mêmes étapes, mêmes personnes et même adresse que `planning_moi` ; un jour d'atelier rend l'adresse de l'atelier (`planning.atelier`, « À l'atelier » si elle manque), un jour mêlant les deux rend les deux adresses ; rien pour un chantier où le compte n'est pas prévu ce jour-là (audit B3). `assignations` ne sert qu'au métier et au numéro de la fiche ; deux personnes du même nom : aucun numéro, et pas de numéro sans la ligne de la fiche sur le travail même où le planning la nomme (une personne des dispos n'a pas de fiche). Les numéros restent affichés.
 - `getMesObjetsAtelier()` — objets fab via `fabrication_objet_equipe`
 
 ## Test E2E

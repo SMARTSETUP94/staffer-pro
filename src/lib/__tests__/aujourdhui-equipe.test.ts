@@ -19,6 +19,7 @@ import { getMonEquipeChantier } from "../aujourdhui-employe.functions";
 const planning = {
   acces: "ouvert",
   prenom: "Nina",
+  atelier: "12 rue de l'Atelier" as string | null,
   jours: [
     {
       jour: "2027-01-06",
@@ -29,6 +30,37 @@ const planning = {
           affaire: { id: "c1", numero: "7101", nom: "Vitrine" },
           lieu: "Hall 2",
           avec: [{ nom: "Théo B" }, { nom: "Aya L" }, { nom: "Sami Dispos" }],
+        },
+      ],
+    },
+    {
+      jour: "2027-01-11",
+      missions: [
+        {
+          id: "c1:Bois",
+          atelier: true,
+          metier: "Bois",
+          affaire: { id: "c1", numero: "7101", nom: "Vitrine" },
+          avec: [{ nom: "Théo B" }],
+        },
+      ],
+    },
+    {
+      jour: "2027-01-12",
+      missions: [
+        {
+          id: "c1:Bois",
+          atelier: true,
+          metier: "Bois",
+          affaire: { id: "c1", numero: "7101", nom: "Vitrine" },
+          avec: [],
+        },
+        {
+          id: "e2",
+          type: "montage",
+          affaire: { id: "c1", numero: "7101", nom: "Vitrine" },
+          lieu: "Hall 2",
+          avec: [],
         },
       ],
     },
@@ -120,5 +152,23 @@ describe("getMonEquipeChantier", () => {
     }
     // Sur ce travail-là, c'est bien lui que le planning nomme.
     expect(await aucunNumeroPourSami({})).toBe("0600000009");
+  });
+});
+
+describe("getMonEquipeChantier : l'adresse du jour", () => {
+  it("un jour d'atelier donne l'adresse de l'atelier, pas celle du chantier", async () => {
+    expect((await lire("c1", "2027-01-11")).affaire?.lieu).toBe("12 rue de l'Atelier");
+  });
+
+  it("un jour mêlant atelier et chantier donne les deux adresses", async () => {
+    expect((await lire("c1", "2027-01-12")).affaire?.lieu).toBe("12 rue de l'Atelier · Hall 2");
+  });
+
+  it("sans adresse d'atelier en base, le jour d'atelier dit « À l'atelier »", async () => {
+    const avant = planning.atelier;
+    planning.atelier = null;
+    const r = await lire("c1", "2027-01-11");
+    planning.atelier = avant;
+    expect(r.affaire?.lieu).toBe("À l'atelier");
   });
 });

@@ -61,7 +61,12 @@ export const getMonEquipeChantier = createServerFn({ method: "POST" })
         planning.jours
           .find((j) => j.jour === data.date)
           ?.missions.filter((m) => m.affaire.id === data.affaireId) ?? [];
-      const lieux = new Set(missions.flatMap((m) => (m.lieu ? [m.lieu] : [])));
+      // Un jour d'atelier, on va à l'atelier, pas sur le chantier.
+      const lieux = new Set(
+        missions.flatMap((m) =>
+          m.atelier ? [planning.atelier || "À l'atelier"] : m.lieu ? [m.lieu] : [],
+        ),
+      );
 
       const [{ data: aff }, { data: rows, error }] = await Promise.all([
         supabase

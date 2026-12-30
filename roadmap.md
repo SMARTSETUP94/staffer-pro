@@ -4,6 +4,7 @@
 - [x] Envoi 1 : base (migration **0234** exacte, dix empreintes vérifiées), mots et comparaisons, connecteur (vue « mon_planning »). Aucun écran. À publier par Gabin.
 - [x] Envoi 2 : écrans (onglet de /dispos, /mon-planning, accueil employé, suite après envoi des heures). À publier par Gabin.
 - [x] Retouche : « Mon équipe » lit la même source ; palette filtrée par droits. À publier par Gabin.
+- [x] Retouche : un jour d'atelier, « Mon équipe » donne l'adresse de l'atelier (celle du chantier seulement pour un jour sur place). Aucune migration. À publier par Gabin.
 
 ## Mise en service des heures (lot 2.22, demandé le 30 décembre) — 3 envois
 - [x] Envoi 1 : base (migration **0214**, ajouts seulement) et connecteur (vues « oublis », « mes_oublis », « demarrage »). À publier par Gabin.
