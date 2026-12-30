@@ -35,6 +35,10 @@ vi.mock("@/integrations/supabase/client", () => {
       gte: () => q,
       lte: () => q,
       order: () => Promise.resolve({ data, error: null }),
+      insert: (p: Record<string, unknown>) => {
+        banc.envois.push(p);
+        return Promise.resolve({ error: null });
+      },
       update: (p: Record<string, unknown>) => {
         banc.envois.push(p);
         return { eq: () => Promise.resolve({ error: null }) };
@@ -96,6 +100,67 @@ const enregistrer = async () => {
   await waitFor(() => expect(banc.envois).toHaveLength(1));
   return banc.envois[0];
 };
+
+async function nouvelle(roles = ["chef_chantier"]) {
+  await ouvrir(roles, null);
+  fireEvent.click(screen.getByRole("button", { name: "Nouvelle absence" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  const choisir = async (champ: "type" | "employe", nom: RegExp) => {
+    const select = dialog.getAllByRole("combobox")[champ === "type" ? 1 : 0]!;
+    fireEvent.keyDown(select, { key: " " });
+    fireEvent.click(await screen.findByRole("option", { name: nom }));
+  };
+  return { dialog, choisir, valide: dialog.getByRole("checkbox", { name: "Validée" }) };
+}
+
+describe("« Nouvelle absence » : le constat d'un chef", () => {
+  it("commence non validée, puis Absent se coche et s'enregistre validé", async () => {
+    const { choisir, valide } = await nouvelle();
+    expect(valide).not.toBeChecked();
+    await choisir("type", /Absent/);
+    expect(valide).toBeChecked();
+    expect(await enregistrer()).toMatchObject({ type: "autre", valide: true });
+  });
+  it("revenir à Congés restaure la case non cochée", async () => {
+    const { choisir, valide } = await nouvelle();
+    await choisir("type", /Absent/);
+    expect(valide).toBeChecked();
+    await choisir("type", /Congés/);
+    expect(valide).not.toBeChecked();
+  });
+  it("un arrêt pour soi devient Absent validé quand le chef change de personne", async () => {
+    banc.propre = true;
+    const { choisir, valide, dialog } = await nouvelle();
+    await choisir("type", /Arrêt maladie/);
+    expect(valide).not.toBeChecked();
+    await choisir("employe", /Autre Personne/);
+    expect(dialog.getAllByRole("combobox")[1]).toHaveTextContent("Absent");
+    expect(valide).toBeChecked();
+    expect(await enregistrer()).toMatchObject({ employe_id: "e2", type: "autre", valide: true });
+  });
+  it("une case décochée reste décochée tant que le chef garde le constat", async () => {
+    const { choisir, valide } = await nouvelle();
+    await choisir("type", /Absent/);
+    fireEvent.click(valide);
+    await choisir("employe", /Autre Personne/);
+    expect(valide).not.toBeChecked();
+    expect(await enregistrer()).toMatchObject({ type: "autre", valide: false });
+  });
+  it("revenir à sa propre fiche restaure la case non cochée", async () => {
+    banc.propre = true;
+    const { choisir, valide } = await nouvelle();
+    await choisir("type", /Arrêt maladie/);
+    await choisir("employe", /Autre Personne/);
+    expect(valide).toBeChecked();
+    await choisir("employe", /Nina Essai/);
+    expect(valide).not.toBeChecked();
+  });
+  it.each(["rh", "admin"])("ne change pas la validation pour le rôle %s", async (role) => {
+    const { choisir, valide } = await nouvelle([role]);
+    await choisir("type", /Autre absence/);
+    expect(valide).not.toBeChecked();
+  });
+});
 
 describe("« Absences » : la raison", () => {
   it("un chef lit « Absent », sans colonne ni champ Motif, et change les dates sans toucher à la raison", async () => {

@@ -135,6 +135,14 @@ function AbsencesPage() {
   const origine = editing?.id ? rows.find((r) => r.id === editing.id) : undefined;
   const personneFigee = !!origine && !litRaison(origine.employe_id);
   const typeFige = personneFigee && origine?.type === "autre";
+  // « Absent » se constate, il ne se demande pas : il compte tout de suite. Le reste se valide.
+  const constate = (a: AbsenceRow) => a.type === "autre" && !litRaison(a.employe_id);
+  const changer = (de: AbsenceRow, vers: AbsenceRow) =>
+    setEditing(
+      constate(de) === constate(vers)
+        ? vers
+        : { ...vers, valide: constate(vers) || (origine?.valide ?? false) },
+    );
 
   async function load() {
     setLoading(true);
@@ -574,7 +582,7 @@ function AbsencesPage() {
                   value={editing.employe_id}
                   disabled={personneFigee}
                   onValueChange={(v) =>
-                    setEditing({
+                    changer(editing, {
                       ...editing,
                       employe_id: v,
                       // La raison notée pour soi ne passe pas à quelqu'un d'autre.
@@ -621,7 +629,7 @@ function AbsencesPage() {
                   <Select
                     value={editing.type}
                     disabled={typeFige}
-                    onValueChange={(v) => setEditing({ ...editing, type: v as AbsenceType })}
+                    onValueChange={(v) => changer(editing, { ...editing, type: v as AbsenceType })}
                   >
                     <SelectTrigger>
                       <SelectValue />
