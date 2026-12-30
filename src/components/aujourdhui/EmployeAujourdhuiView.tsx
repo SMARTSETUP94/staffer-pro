@@ -49,10 +49,10 @@ import {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const DEMI_LABEL: Record<string, string> = {
-  AM: "Matin",
-  PM: "Après-midi",
-  JOURNEE: "Journée",
+/** « Théo Bricourt » : TB. */
+const initiales = (nom: string) => {
+  const mots = nom.split(" ").filter(Boolean);
+  return ((mots[0]?.[0] ?? "?") + (mots.length > 1 ? mots[mots.length - 1][0] : "")).toUpperCase();
 };
 
 /** Le chantier et le jour dont on veut voir l'équipe. */
@@ -130,7 +130,7 @@ function MonEquipeSheet({
           ) : (
             data!.membres.map((m, idx) => (
               <div
-                key={`${m.employe_id}-${m.demi_journee}-${idx}`}
+                key={`${m.nom}-${idx}`}
                 className={`flex items-center gap-3 rounded-md border p-2.5 ${m.est_moi ? "border-primary/40 bg-primary/5" : ""}`}
               >
                 <div
@@ -140,11 +140,11 @@ function MonEquipeSheet({
                       m.metier_couleur ?? "hsl(var(--muted-foreground))",
                   }}
                 >
-                  {(m.prenom?.[0] ?? "?") + (m.nom?.[0] ?? "")}
+                  {initiales(m.nom)}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">
-                    {m.prenom} {m.nom}
+                    {m.nom}
                     {m.est_moi && (
                       <Badge variant="secondary" className="ml-2 text-[10px]">
                         Moi
@@ -152,12 +152,12 @@ function MonEquipeSheet({
                     )}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {m.metier_libelle ?? "—"} · {DEMI_LABEL[m.demi_journee] ?? m.demi_journee}
+                    {[m.metier_libelle, m.detail].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 {m.telephone && !m.est_moi && (
                   <Button asChild variant="ghost" size="sm">
-                    <a href={`tel:${m.telephone}`}>
+                    <a href={`tel:${m.telephone}`} aria-label={`Appeler ${m.nom}`}>
                       <Phone className="h-4 w-4" />
                     </a>
                   </Button>

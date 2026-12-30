@@ -31,6 +31,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { usePreview } from "@/lib/preview-context";
 import { useAuth } from "@/lib/auth-context";
 import { useModuleHeures } from "@/hooks/use-module-heures";
+import { useCapabilitiesSet } from "@/hooks/use-capability";
 import { voitCompta } from "@/lib/compta-acces";
 
 interface SearchAffaire {
@@ -60,6 +61,9 @@ export function CommandPalette() {
   const isAdminOrChef = effectiveRole === "admin" || effectiveRole === "chef_chantier";
   const ouvreCompta = !isEmployePreview && voitCompta(roles);
   const { ouvert: moduleHeures } = useModuleHeures();
+  // Les droits de la page « Mon planning » (_app.mon-planning.tsx).
+  const { data: caps } = useCapabilitiesSet();
+  const ouvrePlanning = caps.has("heures.personnelles.saisir") || caps.has("mes_heures.view");
 
   // Raccourci Ctrl+K / Cmd+K
   useEffect(() => {
@@ -104,11 +108,14 @@ export function CommandPalette() {
   const navItems = useMemo(() => {
     const atelier = voitAtelier ? [{ label: "Mon atelier", to: "/mon-atelier", icon: Hammer }] : [];
     const compta = ouvreCompta ? [{ label: "Comptabilité", to: "/compta", icon: Landmark }] : [];
+    const planning = ouvrePlanning
+      ? [{ label: "Mon planning", to: "/mon-planning", icon: CalendarDays }]
+      : [];
     if (effectiveRole === "employe") {
       return [
         ...atelier,
         ...compta,
-        { label: "Mon planning", to: "/mon-planning", icon: CalendarDays },
+        ...planning,
         { label: "Mes heures", to: "/mes-heures", icon: Clock },
         // L4d : pas de route /profil dédiée — cf. mem://debts/profil-route-manquante
         { label: "Mon profil", to: "/", icon: Users },
@@ -119,7 +126,7 @@ export function CommandPalette() {
       ...atelier,
       ...compta,
       { label: "Planning", to: "/planning", icon: Calendar },
-      { label: "Mon planning", to: "/mon-planning", icon: CalendarDays },
+      ...planning,
       { label: "Chantiers", to: "/affaires", icon: Building2 },
       { label: "Employés", to: "/employes", icon: Users },
       { label: "Absences", to: "/absences", icon: CalendarOff },
@@ -138,7 +145,7 @@ export function CommandPalette() {
         ? [{ label: "Paramètres utilisateurs", to: "/admin/utilisateurs", icon: Settings }]
         : []),
     ];
-  }, [effectiveRole, moduleHeures, voitAtelier, ouvreCompta]);
+  }, [effectiveRole, moduleHeures, voitAtelier, ouvreCompta, ouvrePlanning]);
 
   const go = (to: string) => {
     setOpen(false);

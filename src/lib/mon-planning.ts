@@ -114,6 +114,30 @@ export const phraseEquipe = (avec: readonly Collegue[]) =>
     })
     .join(", ");
 
+/** Quelqu'un du chantier, ses étapes réunies : « Chargement, Montage ». */
+export type Coequipier = Collegue & { etapes: string[]; moi?: boolean };
+/** Ceux du même chantier ce jour-là, soi-même d'abord : la fenêtre « Mon équipe » dit la même chose que le planning. */
+export function equipeDuChantier(p: MonPlanning, affaireId: string, jour: string): Coequipier[] {
+  const tous = new Map<string, Coequipier>();
+  const ajoute = (cle: string, c: Collegue, etape: string, moi?: boolean) => {
+    const deja = tous.get(cle);
+    tous.set(cle, {
+      nom: c.nom,
+      chef: c.chef || deja?.chef,
+      referent: c.referent || deja?.referent,
+      etapes: deja?.etapes.includes(etape) ? deja.etapes : [...(deja?.etapes ?? []), etape],
+      moi,
+    });
+  };
+  for (const m of p.jours.find((j) => j.jour === jour)?.missions ?? []) {
+    if (m.affaire.id !== affaireId) continue;
+    const etape = titreMission(m);
+    ajoute("moi", { nom: p.prenom, chef: m.chef, referent: m.referent?.moi }, etape, true);
+    for (const c of m.avec) ajoute(`nom:${c.nom}`, c, etape);
+  }
+  return [...tous.values()];
+}
+
 /** « Congé », « Absent », et le matin ou l'après-midi seulement s'il le faut. */
 export const phraseAbsence = (a: NonNullable<JourPlanning["absence"]>) =>
   `${nomCode(a.code)}${a.demi === "AM" ? ", le matin" : a.demi === "PM" ? ", l'après-midi" : ""}`;

@@ -3,6 +3,7 @@ import {
   aRetenirPlanning,
   changements,
   couleurMission,
+  equipeDuChantier,
   horaireMission,
   insecable,
   joursAMontrer,
@@ -77,6 +78,32 @@ describe("Mon planning : les mots", () => {
     ]);
     expect(morceauxTelephone("SIRET 10611000901234")).toEqual([{ texte: "SIRET 10611000901234" }]);
     expect(morceauxTelephone("")).toEqual([]);
+  });
+});
+
+describe("Mon équipe : la même chose que le planning", () => {
+  const p = planning({
+    "2027-01-06": [
+      mission("a", { type: "chargement", chef: true, avec: [{ nom: "Théo B" }] }),
+      mission("b", {
+        avec: [
+          { nom: "Théo B", referent: true },
+          { nom: "Aya L", chef: true },
+        ],
+      }),
+      mission("c", { affaire: chantier("7102"), avec: [{ nom: "Sami H" }] }),
+    ],
+  });
+  it("toutes les étapes du chantier réunies, soi-même d'abord, chacun une fois", () => {
+    expect(equipeDuChantier(p, "c7101", "2027-01-06")).toEqual([
+      { nom: "Nina", chef: true, etapes: ["Chargement", "Montage"], moi: true },
+      { nom: "Théo B", referent: true, etapes: ["Chargement", "Montage"] },
+      { nom: "Aya L", chef: true, etapes: ["Montage"] },
+    ]);
+  });
+  it("rien pour un chantier ou un jour où l'on n'est pas prévu", () => {
+    expect(equipeDuChantier(p, "c7101", "2027-01-07")).toEqual([]);
+    expect(equipeDuChantier(p, "c9999", "2027-01-06")).toEqual([]);
   });
 });
 
