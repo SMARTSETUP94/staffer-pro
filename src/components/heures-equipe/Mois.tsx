@@ -28,7 +28,15 @@ import {
   type LigneDetail,
 } from "@/lib/heures-mois";
 import { csv, dateCourte, duree, nomMois, pluriel, type Manquants } from "@/lib/heures-equipe";
-import { Etats, NavigationJour, rpcHeures, useLectureHeures, useRafraichirHeures } from "./commun";
+import {
+  Etats,
+  NavigationJour,
+  rpcHeures,
+  telecharger,
+  useLectureHeures,
+  useRafraichirHeures,
+} from "./commun";
+import { Prestataires } from "./Prestataires";
 import { SansNouvelles } from "./SansNouvelles";
 
 const decalerMois = (iso: string, n: number) => {
@@ -36,17 +44,6 @@ const decalerMois = (iso: string, n: number) => {
   d.setUTCMonth(d.getUTCMonth() + n);
   return d.toISOString().slice(0, 10);
 };
-
-function telecharger(nom: string, contenu: string) {
-  const url = URL.createObjectURL(new Blob([contenu], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nom;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 export function Mois({ date, onDate }: { date: string; onDate: (d: string) => void }) {
   const mois = `${date.slice(0, 7)}-01`;
@@ -324,6 +321,8 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
       {!!manquants.data && manquants.data.jusqu_au >= `${mois.slice(0, 8)}25` && (
         <SansNouvelles du={mois} au={dernierJour} quand={`en ${nomMois(mois)}`} />
       )}
+
+      <Prestataires mois={mois} />
 
       <Annee an={Number(mois.slice(0, 4))} />
     </div>

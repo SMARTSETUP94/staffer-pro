@@ -1,5 +1,5 @@
 /** « Heures » d'un chantier : ce que les équipes ont noté, face au devis. Des heures seulement, jamais un montant. */
-import { duree } from "@/lib/heures-equipe";
+import { duree, type GenreRenfort } from "@/lib/heures-equipe";
 
 export type MetierChantier = {
   metier_id: number | null;
@@ -9,8 +9,19 @@ export type MetierChantier = {
   prevues: number | null;
   validees: number;
   a_valider: number;
+  /** Part des roads, intérimaires et sous-traitants, déjà comptée dans « validees ». */
+  renfort?: number;
   personnes: number;
   derniere: string | null;
+};
+export type RenfortChantier = {
+  societe: string;
+  genres: GenreRenfort[];
+  jours: number;
+  /** Quatre personnes pendant deux jours : huit journées. */
+  personnes_jours: number;
+  heures: number;
+  derniere: string;
 };
 export type PersonneChantier = {
   employe_id: string;
@@ -30,6 +41,9 @@ export type SuiviChantier = {
   personnes: number;
   derniere: string | null;
   metiers: MetierChantier[];
+  /** Les heures des renforts, et le détail par société. */
+  renfort?: number;
+  renforts?: RenfortChantier[];
   /** Ce compte peut lire les noms (RH, direction, chef de projet, ou chargé d'affaires s'il n'y a pas de chef de projet). */
   noms: boolean;
   detail: PersonneChantier[] | null;

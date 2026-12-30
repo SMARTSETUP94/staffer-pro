@@ -9,17 +9,26 @@ import {
   cleSociete,
   duree,
   GENRES_RENFORT,
+  heureTexte,
   horaires,
   nbRenforts,
   renfortLeJour,
   renfortsAReprendre,
+  renfortsCroises,
   type AffaireRef,
   type GenreRenfort,
   type JourEquipe,
   type Renfort,
   type RenfortsJour,
 } from "@/lib/heures-equipe";
-import { ChoixHeure, ChoixPause, rpcHeures, useGestes, useLectureHeures } from "./commun";
+import {
+  ChoixHeure,
+  ChoixPause,
+  rpcHeures,
+  useGestes,
+  useLectureHeures,
+  useRafraichirHeures,
+} from "./commun";
 
 /** Les chantiers du jour et leurs horaires : le formulaire s'ouvre déjà rempli. */
 export type ModeleRenfort = {
@@ -46,6 +55,10 @@ export function Renforts({ data, modeles }: { data: JourEquipe; modeles: ModeleR
     setOuvert(null);
     setARetirer(null);
     setHier(null);
+  };
+  const changer = (id: string) => {
+    fermer();
+    setOuvert(id);
   };
   const comptes = GENRES_RENFORT.map((g) => ({
     ...g,
@@ -145,7 +158,13 @@ export function Renforts({ data, modeles }: { data: JourEquipe; modeles: ModeleR
         </div>
       )}
       {ouvert === "neuf" && (
-        <FormRenfort r={r} jour={data.jour} modeles={modeles} onFermer={fermer} />
+        <FormRenfort
+          r={r}
+          jour={data.jour}
+          modeles={modeles}
+          onFermer={fermer}
+          onChanger={changer}
+        />
       )}
 
       {r.lignes.length > 0 && (
@@ -153,7 +172,14 @@ export function Renforts({ data, modeles }: { data: JourEquipe; modeles: ModeleR
           {r.lignes.map((l) =>
             ouvert === l.id ? (
               <li key={l.id}>
-                <FormRenfort r={r} jour={data.jour} modeles={modeles} ligne={l} onFermer={fermer} />
+                <FormRenfort
+                  r={r}
+                  jour={data.jour}
+                  modeles={modeles}
+                  ligne={l}
+                  onFermer={fermer}
+                  onChanger={changer}
+                />
               </li>
             ) : (
               <li key={l.id} className="space-y-2 px-4 py-3">
@@ -168,6 +194,7 @@ export function Renforts({ data, modeles }: { data: JourEquipe; modeles: ModeleR
                     <span className="block text-sm text-muted-foreground">
                       {horaires(l.debut, l.fin, l.pause)}
                       {l.metier ? ` · compté avec : ${l.metier.toLowerCase()}` : ""}
+                      {l.en_plus ? " · d'autres personnes" : ""}
                     </span>
                     {l.noms && (
                       <span className="block text-[13px] text-muted-foreground">{l.noms}</span>
@@ -196,10 +223,7 @@ export function Renforts({ data, modeles }: { data: JourEquipe; modeles: ModeleR
                       variant="outline"
                       className="h-11"
                       aria-label={`Changer les renforts de ${l.societe.nom}`}
-                      onClick={() => {
-                        fermer();
-                        setOuvert(l.id);
-                      }}
+                      onClick={() => changer(l.id)}
                     >
                       Changer
                     </Button>
@@ -278,14 +302,17 @@ function FormRenfort({
   modeles,
   ligne,
   onFermer,
+  onChanger,
 }: {
   r: RenfortsJour;
   jour: string;
   modeles: ModeleRenfort[];
   ligne?: Renfort;
   onFermer: () => void;
+  onChanger: (id: string) => void;
 }) {
   const gestes = useGestes();
+  const rafraichir = useRafraichirHeures();
   const m0 = modeles[0];
   const [affaire, setAffaire] = useState(ligne?.affaire.id ?? m0?.affaire.id ?? "");
   const [recherche, setRecherche] = useState("");
@@ -312,7 +339,19 @@ function FormRenfort({
   const duJour = [...new Map(modeles.map((m) => [m.affaire.id, m.affaire])).values()];
   const connue = r.societes.find((s) => cleSociete(s.nom) === cleSociete(societe));
   const c = calculHeures(h.debut, h.fin, h.pause);
-  const pret = !!affaire && societe.trim().length > 1 && nombre >= 1 && nombre <= 60 && c.total > 0;
+  // La même société au même moment : les mêmes personnes, ou d'autres ? Tant que ce n'est pas dit, rien ne part.
+  const deja = renfortsCroises(
+    { id: ligne?.id, affaire_id: affaire, societe, debut: h.debut, fin: h.fin },
+    societe.trim().length > 1 ? r.lignes : [],
+  );
+  const [autres, setAutres] = useState(!!ligne?.en_plus);
+  const pret =
+    !!affaire &&
+    societe.trim().length > 1 &&
+    nombre >= 1 &&
+    nombre <= 60 &&
+    c.total > 0 &&
+    (!deja.length || autres);
 
   const choisirSociete = (nom: string) => {
     setSociete(nom);
@@ -339,9 +378,11 @@ function FormRenfort({
           nombre,
           ...h,
           noms: noms.trim(),
+          ...(autres && (deja.length || ligne) ? { en_plus: true } : {}),
         },
       ],
-      { onSuccess: onFermer },
+      // Un autre chef a pu les noter entre-temps : on relit, et le formulaire le dit.
+      { onSuccess: onFermer, onError: () => void rafraichir() },
     );
 
   return (
@@ -520,6 +561,36 @@ function FormRenfort({
           />
         </Champ>
       </div>
+      {deja.length > 0 && (
+        <div role="status" className="space-y-1 rounded-lg bg-secondary px-3 py-2.5">
+          <p>
+            <strong>Déjà noté :</strong>{" "}
+            {deja
+              .map(
+                (l) =>
+                  `${nbRenforts(l.genre, l.nombre)} de ${l.societe.nom}, de ${heureTexte(l.debut)} à ${heureTexte(l.fin)}${l.par ? ` (${l.par})` : ""}`,
+              )
+              .join(" ; ")}
+            .
+          </p>
+          <div className="flex flex-wrap items-center gap-x-4">
+            <label className="flex min-h-11 items-center gap-2.5 font-medium">
+              <input
+                type="checkbox"
+                className="h-5 w-5 flex-none accent-primary"
+                checked={autres}
+                onChange={(e) => setAutres(e.target.checked)}
+              />
+              Ce sont d'autres personnes
+            </label>
+            {!autres && (
+              <Button variant="link" className="h-11 px-0" onClick={() => onChanger(deja[0]!.id)}>
+                Changer leur nombre
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p>
           <strong>

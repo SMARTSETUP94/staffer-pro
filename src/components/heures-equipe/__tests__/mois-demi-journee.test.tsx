@@ -30,6 +30,8 @@ vi.mock("@/integrations/supabase/client", () => ({
               }
             : nom === "heures_manquants"
               ? { personnes: [] }
+              : nom === "heures_prestataires_lire"
+                ? { mois: "2027-01-01", arrete: false, lignes: [], detail: [] }
               : {
                   mois: "2027-01-01",
                   du: "2027-01-01",

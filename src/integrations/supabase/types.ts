@@ -9036,6 +9036,7 @@ export type Database = {
         Row: {
           affaire_id: string
           debut: string
+          en_plus: boolean
           fin: string
           fournisseur_id: string
           genre: string
@@ -9060,6 +9061,7 @@ export type Database = {
         Insert: {
           affaire_id: string
           debut: string
+          en_plus?: boolean
           fin: string
           fournisseur_id: string
           genre: string
@@ -9083,6 +9085,7 @@ export type Database = {
         Update: {
           affaire_id?: string
           debut?: string
+          en_plus?: boolean
           fin?: string
           fournisseur_id?: string
           genre?: string
@@ -17641,6 +17644,10 @@ export type Database = {
       }
       rh_heures_chantiers: { Args: { _mois: string }; Returns: Json }
       rh_int_absence: { Args: { _employe: string }; Returns: boolean }
+      rh_int_absence_valide: {
+        Args: { _employe: string; _valide: boolean }
+        Returns: boolean
+      }
       rh_int_adresse: {
         Args: {
           _e: Omit<

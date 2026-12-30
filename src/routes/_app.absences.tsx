@@ -35,6 +35,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 import { ABSENCE_ICON, ABSENCE_LABEL } from "@/lib/absence-helpers";
 import { fuzzyMatch } from "@/lib/string-normalize";
 import type { AbsenceType } from "@/hooks/use-planning-data";
@@ -64,6 +65,7 @@ interface EmployeOpt {
   prenom: string;
   nom: string;
   type_contrat: "CDI" | "Interim" | "CDD" | "Independant";
+  profile_id: string | null;
 }
 
 interface AbsencesSearch {
@@ -94,6 +96,7 @@ export const Route = createFileRoute("/_app/absences")({
 function AbsencesPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const { user } = useAuth();
   const [rows, setRows] = useState<AbsenceRow[]>([]);
   const [employes, setEmployes] = useState<EmployeOpt[]>([]);
   const [loading, setLoading] = useState(true);
@@ -108,6 +111,9 @@ function AbsencesPage() {
   const [conflictBusy, setConflictBusy] = useState(false);
   // Compte RH seul : pas d'absence pour un intermittent (il donne ses dispos), et le planning reste au chef.
   const [rhSeule, setRhSeule] = useState(false);
+  // Personne ne valide sa propre absence : la RH pose la sienne, la direction la valide (la base le vérifie aussi).
+  const maFiche = rhSeule ? employes.find((x) => !!x.profile_id && x.profile_id === user?.id)?.id : undefined;
+  const aMoi = (employeId: string) => !!maFiche && employeId === maFiche;
 
   async function load() {
     setLoading(true);
@@ -118,7 +124,7 @@ function AbsencesPage() {
         .order("date_debut", { ascending: false }),
       supabase
         .from("employes")
-        .select("id, prenom, nom, type_contrat")
+        .select("id, prenom, nom, type_contrat, profile_id")
         .eq("actif", true)
         .order("nom"),
       supabase.rpc("rh_absences_personnes"),
@@ -253,7 +259,7 @@ function AbsencesPage() {
       type: editing.type,
       demi_journee: editing.demi_journee,
       motif: editing.motif?.trim() || null,
-      valide: editing.valide,
+      valide: aMoi(editing.employe_id) ? false : editing.valide,
     };
     const res = editing.id
       ? await supabase.from("absences").update(payload).eq("id", editing.id)
@@ -262,7 +268,9 @@ function AbsencesPage() {
       toast.error(res.error.message);
       return false;
     }
-    toast.success(editing.id ? "Absence modifiée" : "Absence créée");
+    toast.success(
+      aMoi(editing.employe_id) ? "Demande envoyée : la direction la valide" : editing.id ? "Absence modifiée" : "Absence créée",
+    );
     return true;
   }
 
@@ -478,6 +486,10 @@ function AbsencesPage() {
                       <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
                         <Check className="h-3 w-3" /> Validée
                       </span>
+                    ) : aMoi(r.employe_id) ? (
+                      <span className="inline-flex rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-semibold text-warning">
+                        À valider par la direction
+                      </span>
                     ) : (
                       <button
                         onClick={() => toggleValide(r)}
@@ -488,22 +500,26 @@ function AbsencesPage() {
                     )}
                   </td>
                   <td className="p-3 text-right">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => openEdit(r)}
-                      className="h-7 w-7"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      onClick={() => setConfirmDeleteId(r.id)}
-                      className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    {aMoi(r.employe_id) && r.valide ? null : (
+                      <>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => openEdit(r)}
+                          className="h-7 w-7"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => setConfirmDeleteId(r.id)}
+                          className="h-7 w-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -633,15 +649,21 @@ function AbsencesPage() {
                 )}
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={editing.valide}
-                  onChange={(e) => setEditing({ ...editing, valide: e.target.checked })}
-                  className="h-4 w-4 rounded border-input"
-                />
-                Validée
-              </label>
+              {aMoi(editing.employe_id) ? (
+                <p className="text-sm text-muted-foreground">
+                  Votre propre absence : la direction la valide.
+                </p>
+              ) : (
+                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={editing.valide}
+                    onChange={(e) => setEditing({ ...editing, valide: e.target.checked })}
+                    className="h-4 w-4 rounded border-input"
+                  />
+                  Validée
+                </label>
+              )}
 
               {overlappingAbsences.length > 0 && (
                 <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">

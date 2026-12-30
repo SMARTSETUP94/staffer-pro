@@ -7,9 +7,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useCapability } from "@/hooks/use-capability";
 import { useModuleHeures } from "@/hooks/use-module-heures";
-import { duree, pluriel } from "@/lib/heures-equipe";
+import { duree, GENRES_RENFORT, pluriel } from "@/lib/heures-equipe";
 import { faites, jusquAu, reste, type SuiviChantier } from "@/lib/heures-chantier";
 
+/** « 40 h de renforts » : déjà comptées dans « Fait », mais ce ne sont pas celles de l'équipe. */
+const deRenforts = (x: { renfort?: number }) =>
+  Number(x.renfort) > 0 ? `${duree(x.renfort).replaceAll(" ", "\u00a0")} de renforts` : "";
 const aValider = (x: { a_valider: number }) =>
   Number(x.a_valider) > 0 ? `${duree(x.a_valider)} à valider` : "";
 
@@ -64,7 +67,9 @@ export function SuiviHeures({ affaireId }: { affaireId: string }) {
         <Chiffre
           titre="Fait"
           valeur={duree(faites(suivi))}
-          sous={pluriel(suivi.personnes, "personne")}
+          sous={[pluriel(suivi.personnes, "personne"), deRenforts(suivi)]
+            .filter(Boolean)
+            .join(" et ")}
         />
         <Chiffre titre="Dont à valider" valeur={duree(suivi.a_valider)} />
         {r && (
@@ -132,7 +137,10 @@ export function SuiviHeures({ affaireId }: { affaireId: string }) {
                       <td colSpan={avecDevis ? (trop ? 3 : 4) : 2} className="pb-2.5 pr-2">
                         {m.derniere &&
                           [
-                            `${pluriel(m.personnes, "personne")}, ${jusquAu(m.derniere)}`,
+                            m.personnes || !Number(m.renfort)
+                              ? `${pluriel(m.personnes, "personne")}, ${jusquAu(m.derniere)}`
+                              : jusquAu(m.derniere).replace(/^j/, "J"),
+                            deRenforts(m),
                             aValider(m),
                           ]
                             .filter(Boolean)
@@ -166,6 +174,48 @@ export function SuiviHeures({ affaireId }: { affaireId: string }) {
           </Button>
         )}
       </div>
+
+      {!!suivi.renforts?.length && (
+        <section
+          aria-label="Renforts"
+          className="rounded-xl border border-border bg-card p-3 sm:p-4"
+        >
+          <table className="w-full text-sm sm:text-[15px]">
+            <thead>
+              <tr className="text-[13px] text-muted-foreground">
+                <th className="pb-2 text-left font-medium">Renforts</th>
+                <th className="w-[20%] pb-2 text-right font-medium">Journées</th>
+                <th className="w-[24%] pb-2 text-right font-medium">Fait</th>
+              </tr>
+            </thead>
+            <tbody>
+              {suivi.renforts.map((x) => (
+                <Fragment key={x.societe}>
+                  <tr className="border-t border-border align-baseline">
+                    <th scope="row" className="pr-2 pt-2.5 text-left font-semibold">
+                      {x.societe}
+                    </th>
+                    <td className="pt-2.5 text-right tabular-nums">{x.personnes_jours}</td>
+                    <td className="whitespace-nowrap pt-2.5 text-right font-semibold tabular-nums">
+                      {duree(x.heures)}
+                    </td>
+                  </tr>
+                  <tr className="align-top text-[13px] text-muted-foreground">
+                    <td colSpan={3} className="pb-2.5">
+                      {[
+                        x.genres
+                          .map((g) => GENRES_RENFORT.find((y) => y.genre === g)?.nom ?? g)
+                          .join(", "),
+                        jusquAu(x.derniere),
+                      ].join(" · ")}
+                    </td>
+                  </tr>
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       {!!suivi.metiers.length &&
         (suivi.detail ? (

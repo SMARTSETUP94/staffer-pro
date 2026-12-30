@@ -35,6 +35,7 @@ export const CODES_HEURES = [
   "maladie",
   "non_travaille",
 ] as const;
+export const GENRES_RENFORT = ["road", "interim", "independant", "autre"] as const;
 export const VUES_HEURES = [
   "moi",
   "jour",
@@ -126,13 +127,60 @@ export const gesteSchema = z.union([
       employe_id: uuid,
     })
     .strict(),
+  z
+    .object({
+      type: z.literal("renfort"),
+      jour: dateSchema,
+      affaire_id: uuid,
+      societe_id: uuid.optional().describe("Vue « jour », renforts.societes : à préférer au nom."),
+      societe: z.string().trim().min(2).max(120).optional().describe("Société pas encore connue."),
+      genre: z.enum(GENRES_RENFORT).describe("road, interim (agence), independant ou autre."),
+      nombre: z.number().int().min(1).max(60),
+      lieu: z.enum(["atelier", "terrain"]),
+      metier_id: z
+        .number()
+        .int()
+        .optional()
+        .describe("Vue « jour », renforts.metiers. Sur place, machiniste par défaut."),
+      debut: quart,
+      fin: quart,
+      pause,
+      noms: z.string().trim().max(300).optional(),
+      en_plus: z
+        .boolean()
+        .optional()
+        .describe(
+          "Société déjà notée sur ce chantier à ces heures : true seulement si la personne confirme que ce sont d'autres gens.",
+        ),
+    })
+    .strict()
+    .refine(
+      (r) => (r.societe_id === undefined) !== (r.societe === undefined),
+      "Indiquer soit societe_id, soit societe",
+    )
+    .describe(
+      "Des personnes d'une autre société : roads, intérimaires, sous-traitants. Jamais quelqu'un qui a une fiche.",
+    ),
+  z
+    .object({
+      type: z.literal("renfort"),
+      id: uuid,
+      nombre: z.number().int().min(1).max(60).optional(),
+      debut: quart.optional(),
+      fin: quart.optional(),
+      pause: pause.optional(),
+      en_plus: z.boolean().optional(),
+    })
+    .strict()
+    .describe("Changer des renforts déjà notés."),
+  z.object({ type: z.literal("renfort_retirer"), id: uuid, motif }).strict(),
 ]);
 
 export const heuresEquipeSchema = {
   vue: z
     .enum(VUES_HEURES)
     .describe(
-      "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi) ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut ; oublis : qui n'a rien envoyé dans la semaine de date (la RH voit tout le monde, un chef son équipe) ; mes_oublis : mes jours sans heures et mon lieu habituel ; demarrage : ce qui reste à régler (RH et administrateurs).",
+      "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi), et les renforts du jour ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut ; oublis : qui n'a rien envoyé dans la semaine de date (la RH voit tout le monde, un chef son équipe) ; mes_oublis : mes jours sans heures et mon lieu habituel ; demarrage : ce qui reste à régler (RH et administrateurs).",
     ),
   date: dateSchema.optional().describe("Par défaut aujourd'hui (heure de Paris)."),
   affaire_id: uuid.optional(),
@@ -277,6 +325,7 @@ async function preparer(
           retirees: d["retirees"],
           repas: d["repas"],
           equipe: d["equipe"],
+          renforts: d["renforts"],
         }
       : { jour: args["jour"], semaine: d["semaine"] };
   return { affaireId: null, snapshot: String(e.data), payload: payload(String(e.data)), vue };

@@ -104,6 +104,9 @@ const ONZE = [
   lire("drizzle/migrations/0225_heures_telephones_code.sql"),
 ];
 const NOMS_CORRECTIF = lire("drizzle/migrations/0226_heures_telephones_code_correctif.sql");
+const ABSENCE_SOI = lire("drizzle/migrations/0228_heures_absence_soi.sql");
+const RENFORTS_PRECIS = lire("drizzle/migrations/0229_heures_renforts_precis.sql");
+const PRECIS = { corps: {} as Record<string, string> };
 const RENFORTS = lire("drizzle/migrations/0227_heures_renforts.sql");
 const CINQ_RENFORTS: Record<string, string> = {
   heures_int_renfort: "88792e9ec0ce4b15ce32529539b15126",
@@ -461,6 +464,10 @@ beforeAll(async () => {
   await db.exec(RENFORTS);
   renforts.autres[1] = await value<Record<string, string>>(AVANT_RENFORTS);
   renforts.corps = await value<Record<string, string>>(CORPS_RENFORTS);
+
+  await db.exec(ABSENCE_SOI);
+  await db.exec(RENFORTS_PRECIS);
+  PRECIS.corps = await value<Record<string,string>>(`SELECT jsonb_object_agg(proname, md5(prosrc)) result FROM pg_proc WHERE proname IN ('rh_int_absence_valide','heures_int_renfort','heures_int_renforts','heures_controle_enregistrer')`);
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -2286,14 +2293,53 @@ describe("Les renforts : une société et un nombre de personnes, déclarés par
   it("la même équipe ne se déclare pas deux fois ; une autre heure, si", async () => {
     expect(await declarer(C_PEINT)).toBeNull();
     expect(await declarer(RH, { societe: "SARL roads  du nord", nombre: 2 })).toContain(
-      "déjà déclaré de 8 h à 17 h",
+      "est déjà noté",
     );
     expect(await declarer(RH, { debut: "18:00", fin: "23:00", pause: 0 })).toBeNull();
     const deux = await appel(RH, FEUILLE, [
       JSON.stringify([geste({ societe: "Autre SARL" }), geste({ societe: "Autre SARL" })]),
     ]);
-    expect(deux.ok ? "" : deux.message).toContain("déjà déclaré");
+    expect(deux.ok ? "" : deux.message).toContain("est déjà noté");
     expect((await jour(RH)).lignes).toHaveLength(2);
+  });
+
+  it("les quatre empreintes figées du quatorzième envoi", () => {
+    expect(PRECIS.corps).toEqual({ rh_int_absence_valide: "7b88f9d3df91f15ef8d75f7332f29761", heures_int_renfort: "0b4960019d7dddf3086c84e73ac01ad8", heures_int_renforts: "b9da7892ecd51737eaa773ddb7c052bd", heures_controle_enregistrer: "ce7fdca14eabf4f5659b6ddc9ef13671" });
+  });
+  it("horaires qui se croisent : refus sauf autres personnes, même sur deux jours de nuit", async () => {
+    expect(await declarer(C_PEINT)).toBeNull();
+    expect(await declarer(RH, { debut: "16:45", fin: "20:00" })).toContain("est déjà noté");
+    expect(await declarer(RH, { debut: "16:45", fin: "20:00", en_plus: true })).toBeNull();
+    expect((await jour(RH)).lignes.some((l) => l.en_plus)).toBe(true);
+    expect(await declarer(RH, { societe: "Les nocturnes", jour: "2027-01-11", debut: "22:00", fin: "06:00", pause: 0 })).toBeNull();
+    expect(await declarer(RH, { societe: "Les nocturnes", debut: "05:00", fin: "08:00", pause: 0 })).toContain("est déjà noté");
+    expect(await declarer(RH, { societe: "Les nocturnes", debut: "05:00", fin: "08:00", pause: 0, en_plus: true })).toBeNull();
+  });
+  it("l'auteur perd son droit : ne lit, ne change et ne retire plus", async () => {
+    expect(await declarer(C.montage)).toBeNull();
+    const l = await premiere();
+    await db.query("DELETE FROM affaire_roles WHERE employe_id=$1", [fiche(C.montage)]);
+    expect((await jour(C.montage)).lignes).toEqual([]);
+    for (const g of [{ type: "renfort", id: l.id, nombre: 5 }, { type: "renfort_retirer", id: l.id, motif: "Erreur" }]) {
+      const r = await envoyer(C.montage, g);
+      expect(r.ok ? "" : r.message).toContain("les renforts se déclarent par un chef");
+    }
+  });
+  it("retrait sur chantier fermé voulu ; au-delà de 62 jours, RH et direction seulement", async () => {
+    expect(await declarer(C_PEINT, { jour: "2026-11-11" })).toBeNull();
+    const l = (await jour(RH, "2026-11-11")).lignes[0];
+    await heureDeParis("2027-01-13 20:00:00");
+    await db.query("UPDATE affaires SET statut='annule' WHERE id=$1", [SIGNE]);
+    const g = { type: "renfort_retirer", id: l.id, motif: "Erreur trouvée sur facture" };
+    const r = await envoyer(C_PEINT, g);
+    expect(r.ok ? "" : r.message).toContain("Au-delà de 62 jours");
+    expect((await envoyer(RH, g)).ok).toBe(true);
+  });
+  it("à 62 jours, un chef peut retirer, même sur chantier fermé", async () => {
+    expect(await declarer(C_PEINT, { jour: "2026-11-11" })).toBeNull();
+    const l = (await jour(RH, "2026-11-11")).lignes[0];
+    await db.query("UPDATE affaires SET statut='annule' WHERE id=$1", [SIGNE]);
+    expect((await envoyer(C_PEINT, { type: "renfort_retirer", id: l.id, motif: "Erreur" })).ok).toBe(true);
   });
 
   it.each([
@@ -2499,5 +2545,33 @@ describe("Les renforts : une société et un nombre de personnes, déclarés par
     expect(JSON.stringify(l)).not.toMatch(/montant|taux|prix|_ht|ttc/);
     expect((await noter(RH, { retirer: note.ok ? note.r.id : "" })).ok).toBe(true);
     expect((await ok<any>(RH, lire)).lignes[0].factures).toEqual([]);
+  });
+});
+
+describe("Quatorzième envoi : propre absence de la RH", () => {
+  const compter = async (qui: string, sql: string, args: unknown[] = []) => {
+    const r = await appel<number>(qui, `WITH x AS (${sql} RETURNING 1) SELECT count(*)::int result FROM x`, args);
+    return r.ok ? r.r : r.message;
+  };
+  it("sa propre absence part non validée et ne se valide pas par elle", async () => {
+    const insert = "INSERT INTO absences(employe_id,date_debut,date_fin,type,valide) VALUES ($1,'2027-02-01','2027-02-02','conges',$2)";
+    expect(await compter(RH, insert, [E.rh, true])).toMatch(/row-level security/);
+    expect(await compter(RH, insert, [E.rh, false])).toBe(1);
+    expect(await compter(RH, "UPDATE absences SET valide=true WHERE employe_id=$1", [E.rh])).toMatch(/row-level security/);
+    expect(await compter(RH, "UPDATE absences SET motif='Famille' WHERE employe_id=$1", [E.rh])).toBe(1);
+    expect(await compter(ADMIN, "UPDATE absences SET valide=true WHERE employe_id=$1", [E.rh])).toBe(1);
+    expect(await compter(RH, "UPDATE absences SET motif='Autre' WHERE employe_id=$1", [E.rh])).toBe(0);
+    expect(await compter(RH, "UPDATE absences SET valide=false WHERE employe_id=$1", [E.rh])).toBe(0);
+    expect(await compter(RH, "DELETE FROM absences WHERE employe_id=$1", [E.rh])).toBe(0);
+    expect(await value<boolean>("SELECT valide result FROM absences WHERE employe_id=$1", [E.rh])).toBe(true);
+  });
+  it("celle d'une autre personne peut être validée, corrigée et retirée par la RH", async () => {
+    expect(await compter(RH, "INSERT INTO absences(employe_id,date_debut,date_fin,type,valide) VALUES ($1,'2027-02-01','2027-02-02','conges',true)", [E.nina])).toBe(1);
+    expect(await compter(RH, "UPDATE absences SET motif='Famille' WHERE employe_id=$1", [E.nina])).toBe(1);
+    expect(await compter(RH, "DELETE FROM absences WHERE employe_id=$1", [E.nina])).toBe(1);
+  });
+  it("sa demande encore non validée peut être retirée", async () => {
+    await db.query("INSERT INTO absences(employe_id,date_debut,date_fin,type,valide) VALUES ($1,'2027-02-01','2027-02-02','conges',false)", [E.rh]);
+    expect(await compter(RH, "DELETE FROM absences WHERE employe_id=$1", [E.rh])).toBe(1);
   });
 });

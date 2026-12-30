@@ -15,9 +15,11 @@
 - [ ] À voir avec Gabin : deux fiches (« Gabin Chaussegros » et « Gabin C ») sont liées à smart@setup.paris, « Mes missions » reste vide pour ce compte ; à fusionner dans « Qualité des données ».
 - [x] Douzième envoi : accès de la RH aux fiches et aux absences hors intermittents, administrateurs sans fiche (migration **0224**), numéro protégé et code pour un nouveau téléphone (migration **0225**, correctif **0226** : le prénom seul ne suffit plus). Accord de Gabin du 30 décembre. À publier par Gabin.
 - [x] Treizième envoi : renforts en base et carte du chef (migration **0227**). Aucune fiche salarié, aucun montant. À publier par Gabin.
-- [ ] Envoi 14 à recevoir : écrans du mois et du chantier pour les renforts.
-- [ ] À voir avec Gabin (renforts) : celui qui a déclaré peut encore changer sa ligne après avoir perdu son rôle ; « Retirer » ne regarde ni les 62 jours ni la fermeture du chantier ; une équipe saisie avec des horaires un peu différents est comptée deux fois.
-- [ ] À voir avec Gabin : la page « Absences » montre encore aux chefs le motif, dont « Arrêt maladie » (règle : « Absent » seulement).
+- [x] Envoi 14 : migrations **0228/0229** exactes, quatre empreintes vérifiées, onze fichiers, manifeste Claude (95 outils, version 2.20.0 inchangée), concurrence PostgreSQL native et écrans à 1280/390 px (compte admin, RH et renforts simulés, aucune écriture Cloud). À publier par Gabin.
+- [x] Envoi 14 : typage au vert, **316 fichiers / 3 797 essais réussis, 1 à faire** ; relecture indépendante sans défaut critique ou grave. Contrôle de style global expiré, contrôle ciblé non vert (format du patch exact et avertissements/erreurs historiques), aucun reformatage demandé.
+- [ ] À voir avec Gabin : la carte ne lit que le jour affiché ; un chevauchement avec une nuit de la veille est refusé par la base sans offrir la case « autres personnes » sur ce jour.
+- [ ] Gabin et RH : rendre inactives les fausses fiches, ranger les intérimaires en « agence » ; chef du jour sans compte via son chef.
+- [ ] Décision de Gabin attendue : libellé « Arrêt maladie » dans la page Absences (envoi 14 : laisser inchangé).
 - Heures de 2027 saisies dans Staffing dès le 01/01/2027 ; ProGBat s'arrête à décembre 2026.
 
 ## Comptabilité (lot 2.21, demandé le 29 décembre) — 12 envois

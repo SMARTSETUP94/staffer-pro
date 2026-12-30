@@ -156,6 +156,8 @@ export type Renfort = {
   mot: string | null;
   par: string | null;
   maj: string;
+  /** D'autres personnes que celles de la même société déjà notées à ces heures. */
+  en_plus?: boolean;
 };
 export type RenfortsJour = {
   /** Ce compte peut en déclarer sur au moins un chantier ; la base décide ensuite chantier par chantier. */
@@ -288,6 +290,7 @@ export type Geste =
       pause?: number;
       noms?: string;
       mot?: string;
+      en_plus?: boolean;
     }
   | { type: "renfort_retirer"; id: string; maj?: string; motif: string };
 
@@ -956,14 +959,32 @@ export const cleSociete = (nom: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/\b(sarl|sasu|sas|eurl|sa|snc|scop|societe|ets|etablissements)\b/g, " ")
     .replace(/[^a-z0-9]+/g, "");
+/**
+ * La même société, sur le même chantier, à des heures qui se croisent : sans doute les mêmes personnes.
+ * La base refuse la ligne tant qu'on n'a pas dit que ce sont d'autres gens (« en_plus »).
+ */
+export const renfortsCroises = <L extends Pick<Renfort, "affaire" | "debut" | "fin" | "en_plus">>(
+  x: { id?: string; affaire_id: string; societe: string; debut: string; fin: string },
+  lignes: readonly (L & { id?: string; societe: { nom: string } })[],
+) => {
+  const [a, b] = intervalle(x.debut, x.fin);
+  return lignes.filter((l) => {
+    if (l.affaire.id !== x.affaire_id || cleSociete(l.societe.nom) !== cleSociete(x.societe))
+      return false;
+    // Une ligne qu'on change ne se compare ni à elle-même, ni à celles notées en plus d'elle.
+    if (x.id && (l.id === x.id || l.en_plus)) return false;
+    const [c, d] = intervalle(l.debut, l.fin);
+    return a < d && c < b;
+  });
+};
 /** Ceux de la veille qui ne sont pas encore notés aujourd'hui. */
 export const renfortsAReprendre = (hier: readonly Renfort[], auj: readonly Renfort[]) =>
   hier.filter(
     (h) =>
-      !auj.some(
-        (a) =>
-          a.affaire.id === h.affaire.id && a.societe.id === h.societe.id && a.debut === h.debut,
-      ),
+      !renfortsCroises(
+        { affaire_id: h.affaire.id, societe: h.societe.nom, debut: h.debut, fin: h.fin },
+        auj,
+      ).length,
   );
 /** La même ligne, un autre jour. */
 export const renfortLeJour = (h: Renfort, jour: string): Geste => ({
@@ -979,6 +1000,7 @@ export const renfortLeJour = (h: Renfort, jour: string): Geste => ({
   fin: h.fin,
   pause: h.pause,
   ...(h.noms ? { noms: h.noms } : {}),
+  ...(h.en_plus ? { en_plus: true } : {}),
 });
 
 // ---------------------------------------------------------------- CSV

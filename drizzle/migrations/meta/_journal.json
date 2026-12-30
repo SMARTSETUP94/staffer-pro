@@ -1597,6 +1597,20 @@
       "when": 1798635243355,
       "tag": "0227_heures_renforts",
       "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1798636403908,
+      "tag": "0228_heures_absence_soi",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1798636428267,
+      "tag": "0229_heures_renforts_precis",
+      "breakpoints": true
     }
   ]
 }

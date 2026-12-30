@@ -6426,7 +6426,7 @@
                 "mes_oublis",
                 "demarrage"
               ],
-              "description": "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi) ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut ; oublis : qui n'a rien envoyé dans la semaine de date (la RH voit tout le monde, un chef son équipe) ; mes_oublis : mes jours sans heures et mon lieu habituel ; demarrage : ce qui reste à régler (RH et administrateurs)."
+              "description": "moi : ma semaine ; jour / semaine : heures de mon équipe (date = jour ou lundi), et les renforts du jour ; prochaine : besoins et dispos ; personnes : pour ajouter quelqu'un ; chantiers : chercher un chantier ; compte : ce qui m'attend ; affaire : totaux par métier (affaire_id) ; mois et annee : RH et administrateurs ; reglages : chefs par défaut ; oublis : qui n'a rien envoyé dans la semaine de date (la RH voit tout le monde, un chef son équipe) ; mes_oublis : mes jours sans heures et mon lieu habituel ; demarrage : ce qui reste à régler (RH et administrateurs)."
             },
             "date": {
               "type": "string",
@@ -6700,6 +6700,143 @@
                       "etape_id",
                       "jour",
                       "employe_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "renfort"
+                      },
+                      "jour": {
+                        "$ref": "#/properties/actions/items/anyOf/4/properties/jour"
+                      },
+                      "affaire_id": {
+                        "$ref": "#/properties/actions/items/anyOf/0/properties/id"
+                      },
+                      "societe_id": {
+                        "$ref": "#/properties/actions/items/anyOf/0/properties/id",
+                        "description": "Vue « jour », renforts.societes : à préférer au nom."
+                      },
+                      "societe": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 120,
+                        "description": "Société pas encore connue."
+                      },
+                      "genre": {
+                        "type": "string",
+                        "enum": [
+                          "road",
+                          "interim",
+                          "independant",
+                          "autre"
+                        ],
+                        "description": "road, interim (agence), independant ou autre."
+                      },
+                      "nombre": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 60
+                      },
+                      "lieu": {
+                        "type": "string",
+                        "enum": [
+                          "atelier",
+                          "terrain"
+                        ]
+                      },
+                      "metier_id": {
+                        "type": "integer",
+                        "description": "Vue « jour », renforts.metiers. Sur place, machiniste par défaut."
+                      },
+                      "debut": {
+                        "$ref": "#/properties/actions/items/anyOf/1/properties/debut"
+                      },
+                      "fin": {
+                        "$ref": "#/properties/actions/items/anyOf/1/properties/debut"
+                      },
+                      "pause": {
+                        "$ref": "#/properties/actions/items/anyOf/1/properties/pause"
+                      },
+                      "noms": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "en_plus": {
+                        "type": "boolean",
+                        "description": "Société déjà notée sur ce chantier à ces heures : true seulement si la personne confirme que ce sont d'autres gens."
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "jour",
+                      "affaire_id",
+                      "genre",
+                      "nombre",
+                      "lieu",
+                      "debut",
+                      "fin",
+                      "pause"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Des personnes d'une autre société : roads, intérimaires, sous-traitants. Jamais quelqu'un qui a une fiche."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "renfort"
+                      },
+                      "id": {
+                        "$ref": "#/properties/actions/items/anyOf/0/properties/id"
+                      },
+                      "nombre": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 60
+                      },
+                      "debut": {
+                        "$ref": "#/properties/actions/items/anyOf/1/properties/debut"
+                      },
+                      "fin": {
+                        "$ref": "#/properties/actions/items/anyOf/1/properties/debut"
+                      },
+                      "pause": {
+                        "$ref": "#/properties/actions/items/anyOf/1/properties/pause"
+                      },
+                      "en_plus": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "id"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Changer des renforts déjà notés."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "const": "renfort_retirer"
+                      },
+                      "id": {
+                        "$ref": "#/properties/actions/items/anyOf/0/properties/id"
+                      },
+                      "motif": {
+                        "$ref": "#/properties/actions/items/anyOf/1/properties/motif"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "id",
+                      "motif"
                     ],
                     "additionalProperties": false
                   }

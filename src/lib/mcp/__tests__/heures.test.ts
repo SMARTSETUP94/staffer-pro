@@ -99,6 +99,45 @@ describe("Arguments stricts", () => {
     for (const actions of [[], Array(121).fill(valider)])
       expect(equipe.safeParse({ mode: "conversation", actions }).success).toBe(false);
   });
+  it("renforts : une société, un nombre, des horaires ; changer et retirer par l'identifiant", () => {
+    const r = {
+      type: "renfort",
+      jour: "2027-01-11",
+      affaire_id: ID,
+      societe: "Roads du Nord",
+      genre: "road",
+      nombre: 4,
+      lieu: "terrain",
+      debut: "08:00",
+      fin: "17:00",
+      pause: 60,
+    };
+    const passe = (a: unknown) => equipe.safeParse({ mode: "conversation", actions: [a] }).success;
+    const { societe: _s, ...sans } = r;
+    for (const a of [
+      r,
+      { ...sans, societe_id: ID, metier_id: 6, noms: "Karim, Lucas" },
+      { ...r, en_plus: true },
+      { type: "renfort", id: ID, nombre: 5 },
+      { type: "renfort", id: ID, en_plus: true },
+      { type: "renfort", id: ID, debut: "07:00", fin: "16:00", pause: 30 },
+      { type: "renfort_retirer", id: ID, motif: "Annulés le matin" },
+    ])
+      expect(passe(a), JSON.stringify(a)).toBe(true);
+    for (const a of [
+      sans,
+      { ...r, societe_id: ID },
+      { ...r, nombre: 0 },
+      { ...r, nombre: 61 },
+      { ...r, debut: "08:10" },
+      { ...r, genre: "stagiaire" },
+      { ...r, en_plus: "oui" },
+      { ...r, taux: 1 },
+      { ...r, employe_id: ID },
+      { type: "renfort_retirer", id: ID },
+    ])
+      expect(passe(a), JSON.stringify(a)).toBe(false);
+  });
   it("ma journée : une à six lignes, mot de 300 caractères au plus", () => {
     const l = { affaire_id: ID, debut: "08:00", fin: "17:00", pause: 60 };
     expect(moi.safeParse({ mode: "conversation", jour: "2027-01-11", lignes: [l] }).success).toBe(
