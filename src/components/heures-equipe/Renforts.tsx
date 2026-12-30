@@ -344,14 +344,19 @@ function FormRenfort({
     { id: ligne?.id, affaire_id: affaire, societe, debut: h.debut, fin: h.fin },
     societe.trim().length > 1 ? r.lignes : [],
   );
+  const premier = deja[0];
   const [autres, setAutres] = useState(!!ligne?.en_plus);
+  // Une nuit commencée la veille ne se voit pas ici : la base la signale, et l'on peut alors répondre.
+  const [refus, setRefus] = useState<{ cle: string; dit: string } | null>(null);
+  const cle = [affaire, cleSociete(societe), h.debut, h.fin].join("|");
+  const refuse = !deja.length && refus?.cle === cle ? refus.dit : "";
   const pret =
     !!affaire &&
     societe.trim().length > 1 &&
     nombre >= 1 &&
     nombre <= 60 &&
     c.total > 0 &&
-    (!deja.length || autres);
+    (!(deja.length || refuse) || autres);
 
   const choisirSociete = (nom: string) => {
     setSociete(nom);
@@ -378,11 +383,18 @@ function FormRenfort({
           nombre,
           ...h,
           noms: noms.trim(),
-          ...(autres && (deja.length || ligne) ? { en_plus: true } : {}),
+          ...(autres && (deja.length || refuse || ligne) ? { en_plus: true } : {}),
         },
       ],
-      // Un autre chef a pu les noter entre-temps : on relit, et le formulaire le dit.
-      { onSuccess: onFermer, onError: () => void rafraichir() },
+      {
+        onSuccess: onFermer,
+        // Un autre chef a pu les noter entre-temps : on relit, et le formulaire le dit.
+        onError: (e) => {
+          if (e.message.includes(" est déjà noté sur le "))
+            setRefus({ cle, dit: `${e.message.split(". Changez")[0]}.` });
+          void rafraichir();
+        },
+      },
     );
 
   return (
@@ -561,18 +573,22 @@ function FormRenfort({
           />
         </Champ>
       </div>
-      {deja.length > 0 && (
+      {(deja.length > 0 || refuse) && (
         <div role="status" className="space-y-1 rounded-lg bg-secondary px-3 py-2.5">
-          <p>
-            <strong>Déjà noté :</strong>{" "}
-            {deja
-              .map(
-                (l) =>
-                  `${nbRenforts(l.genre, l.nombre)} de ${l.societe.nom}, de ${heureTexte(l.debut)} à ${heureTexte(l.fin)}${l.par ? ` (${l.par})` : ""}`,
-              )
-              .join(" ; ")}
-            .
-          </p>
+          {refuse ? (
+            <p>{refuse}</p>
+          ) : (
+            <p>
+              <strong>Déjà noté :</strong>{" "}
+              {deja
+                .map(
+                  (l) =>
+                    `${nbRenforts(l.genre, l.nombre)} de ${l.societe.nom}, de ${heureTexte(l.debut)} à ${heureTexte(l.fin)}${l.par ? ` (${l.par})` : ""}`,
+                )
+                .join(" ; ")}
+              .
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-x-4">
             <label className="flex min-h-11 items-center gap-2.5 font-medium">
               <input
@@ -583,8 +599,8 @@ function FormRenfort({
               />
               Ce sont d'autres personnes
             </label>
-            {!autres && (
-              <Button variant="link" className="h-11 px-0" onClick={() => onChanger(deja[0]!.id)}>
+            {!autres && premier && (
+              <Button variant="link" className="h-11 px-0" onClick={() => onChanger(premier.id)}>
                 Changer leur nombre
               </Button>
             )}
