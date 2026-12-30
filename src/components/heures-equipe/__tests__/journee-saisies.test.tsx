@@ -47,7 +47,10 @@ const journee = () => ({
 });
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: () => {
+    // La feuille lit aussi « qui n'a rien envoyé » : seules les lectures de la journée se comptent.
+    rpc: (nom: string) => {
+      if (nom === "heures_manquants")
+        return Promise.resolve({ data: { personnes: [] }, error: null });
       base.lectures++;
       return Promise.resolve({ data: journee(), error: null });
     },

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { aujourdhuiParisIso, pluriel, type PersonneDuJour } from "@/lib/heures-equipe";
 import { Etats, rpcHeures, useLectureHeures, useRafraichirHeures } from "./commun";
+import { Regimes, ResteAFaire, TelephonesReconnus } from "./Demarrage";
 
 export type ReglagesHeures = {
   total: boolean;
@@ -76,6 +77,8 @@ export function Reglages() {
     <Etats chargement={q.isLoading} erreur={q.error}>
       {data && (
         <div className="space-y-6">
+          {data.total && <ResteAFaire />}
+          <TelephonesReconnus total={data.total} />
           <section
             aria-label="Chefs par défaut"
             className="space-y-3 rounded-xl border border-border bg-card p-4"
@@ -167,10 +170,10 @@ export function Reglages() {
             aria-label="Téléphones"
             className="space-y-3 rounded-xl border border-border bg-card p-4"
           >
-            <h2 className="text-base font-semibold">Téléphones</h2>
+            <h2 className="text-base font-semibold">Tous les téléphones</h2>
             <p className="text-sm text-muted-foreground">
-              Un téléphone ne montre des heures qu'une fois confirmé. Vérifiez que le numéro est
-              bien celui de la personne.
+              Un téléphone ne montre des heures qu'une fois confirmé. Un appareil perdu ou prêté : «
+              Refuser » lui retire l'accès aussitôt.
             </p>
             {data.total && (
               <label className="flex min-h-11 items-center gap-3">
@@ -284,6 +287,7 @@ export function Reglages() {
               </ul>
             )}
           </section>
+          {data.total && <Regimes />}
         </div>
       )}
     </Etats>

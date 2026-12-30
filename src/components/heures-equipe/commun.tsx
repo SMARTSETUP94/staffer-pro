@@ -5,7 +5,15 @@ import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { duree, heureTexte, PAUSES, pluriel, QUARTS, type Geste } from "@/lib/heures-equipe";
+import {
+  duree,
+  heureTexte,
+  lienSms,
+  PAUSES,
+  pluriel,
+  QUARTS,
+  type Geste,
+} from "@/lib/heures-equipe";
 
 /** Une erreur de la base porte déjà une phrase lisible. */
 export async function rpcHeures<T>(nom: string, args?: Record<string, unknown>): Promise<T> {
@@ -221,10 +229,13 @@ export function Etats({
 export function MessagesACopier({
   titre,
   messages,
+  destinataires,
   onFermer,
 }: {
   titre: string;
   messages: string[];
+  /** Même ordre que les messages : prénom et portable, pour ouvrir le SMS déjà écrit. */
+  destinataires?: { prenom: string; telephone: string | null }[];
   onFermer: () => void;
 }) {
   const [copie, setCopie] = useState(false);
@@ -240,11 +251,22 @@ export function MessagesACopier({
   return (
     <section aria-label={titre} className="space-y-2.5 rounded-xl border border-border bg-card p-4">
       <h2 className="text-base font-semibold">{titre}</h2>
-      {messages.map((m) => (
-        <p key={m} className="select-all break-words text-[15px]">
-          {m}
-        </p>
-      ))}
+      {messages.map((m, i) => {
+        const d = destinataires?.[i];
+        return (
+          <div key={`${i}-${m}`} className="space-y-1">
+            <p className="select-all break-words text-[15px]">{m}</p>
+            {d?.telephone && (
+              <a
+                className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline md:hidden"
+                href={lienSms(d.telephone, m)}
+              >
+                Ouvrir le SMS pour {d.prenom}
+              </a>
+            )}
+          </div>
+        );
+      })}
       {copie && (
         <p role="alert" className="text-sm text-destructive">
           La copie automatique est bloquée : sélectionnez le texte.

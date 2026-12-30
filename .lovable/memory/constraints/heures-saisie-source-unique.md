@@ -6,6 +6,9 @@ type: constraint
 
 # Saisie d'heures — source unique
 
+**Depuis le 01/01/2027, les heures se saisissent dans Staffing** (décision de Gabin, 30/12/2026). ProGBat s'arrête
+à décembre 2026 : les heures de 2027 ne s'y saisissent pas.
+
 Depuis v0.52, **toutes** les surfaces de saisie d'heures (création/édition
 d'une ligne `heures_saisies`) doivent router leurs INSERT/UPDATE via :
 

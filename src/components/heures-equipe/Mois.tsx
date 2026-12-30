@@ -19,10 +19,12 @@ import {
   nomRegime,
   REGIMES,
   lignesCsvMois,
+  moisComplet,
+  phraseAbsences,
   type MoisHeures,
   type AnneeHeures,
 } from "@/lib/heures-mois";
-import { csv, dateCourte, duree, nomMois, pluriel } from "@/lib/heures-equipe";
+import { csv, dateCourte, duree, nomMois, pluriel, type Manquants } from "@/lib/heures-equipe";
 import { Etats, NavigationJour, rpcHeures, useLectureHeures, useRafraichirHeures } from "./commun";
 
 const decalerMois = (iso: string, n: number) => {
@@ -45,6 +47,12 @@ function telecharger(nom: string, contenu: string) {
 export function Mois({ date, onDate }: { date: string; onDate: (d: string) => void }) {
   const mois = `${date.slice(0, 7)}-01`;
   const q = useLectureHeures<MoisHeures>(["mois", mois], "heures_mois_lire", { _mois: mois });
+  const fin = `${decalerMois(mois, 1).slice(0, 7)}-01`;
+  const manquants = useLectureHeures<Manquants>(["manquants", mois, "mois"], "heures_manquants", {
+    _du: mois,
+    _au: new Date(Date.parse(`${fin}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10),
+  });
+  const donnees = q.data ? moisComplet(q.data, manquants.data) : undefined;
   const rafraichir = useRafraichirHeures();
   const [occupe, setOccupe] = useState(false);
   const libelle = `${nomMois(mois).replace(/^./, (c) => c.toUpperCase())} ${mois.slice(0, 4)}`;
@@ -61,7 +69,7 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
       setOccupe(false);
     }
   };
-  const personnes = (q.data?.personnes ?? []).map((p) => {
+  const personnes = (donnees?.personnes ?? []).map((p) => {
     const b = bilanMois(p, q.data!.du, q.data!.au);
     return { p, b, complet: !p.manques.length && b.reste <= 0 && !b.lignesAValider };
   });
@@ -81,9 +89,9 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
           <Button
             variant="outline"
             className="h-11"
-            disabled={!q.data?.personnes.length}
+            disabled={!personnes.length || manquants.isLoading}
             onClick={() =>
-              telecharger(`heures-${mois.slice(0, 7)}.csv`, csv(lignesCsvMois(q.data!)))
+              telecharger(`heures-${mois.slice(0, 7)}.csv`, csv(lignesCsvMois(donnees!)))
             }
           >
             Exporter en CSV
@@ -140,7 +148,7 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
       )}
 
       <Etats
-        chargement={q.isLoading}
+        chargement={q.isLoading || manquants.isLoading}
         erreur={q.error}
         vide={personnes.length ? null : "Aucune heure ni prévu ce mois-ci."}
       >
@@ -174,7 +182,7 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
                 <span
                   className={`rounded-full px-2.5 py-1 text-xs font-medium ${complet ? "bg-emerald-500/15 text-emerald-800" : "bg-amber-500/20 text-amber-900"}`}
                 >
-                  {complet ? "Complet" : "À compléter"}
+                  {complet ? "Complet" : p.lignes.length ? "À compléter" : "Rien reçu"}
                 </span>
                 <label className="flex items-center gap-2 text-sm">
                   <span className="sr-only">Régime de {p.personne}</span>
@@ -244,6 +252,7 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
                   )}
                 </>
               )}
+              {phraseAbsences(b, duree) && <p className="text-sm">{phraseAbsences(b, duree)}</p>}
               {b.semaines46.length > 0 && (
                 <p className="text-sm font-medium text-amber-800">
                   Au-delà de 46 h :{" "}
@@ -257,7 +266,13 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
                   {[
                     p.repas.length ? pluriel(p.repas.length, "repas demandé") : "",
                     p.manques.length
-                      ? `jours manquants : ${p.manques.map(dateCourte).sort().join(", ")}`
+                      ? `${pluriel(p.manques.length, "jour")} sans heures : ${[...p.manques]
+                          .sort()
+                          .slice(0, 8)
+                          .map(dateCourte)
+                          .join(
+                            ", ",
+                          )}${p.manques.length > 8 ? ` et ${p.manques.length - 8} de plus` : ""}`
                       : "",
                   ]
                     .filter(Boolean)

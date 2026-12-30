@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { ajouterJours, DISPOS_URL_PUBLIQUE, joursSemaine } from "@/lib/dispos";
+import { ajouterJours, HEURES_URL_PUBLIQUE, joursSemaine, MES_HEURES_URL } from "@/lib/dispos";
 import {
   alertesSemaine,
+  avecManquants,
   duAu,
   duree,
   gestesValiderSemaine,
@@ -18,6 +19,7 @@ import {
   pluriel,
   type Geste,
   type LigneSemaineEquipe,
+  type Manquants,
   type PersonneSemaine,
   type SemaineEquipe,
 } from "@/lib/heures-equipe";
@@ -37,7 +39,14 @@ const LIBRES = new Set(["conge", "maladie", "ecole"]);
 
 function cellule(p: PersonneSemaine, jour: string) {
   const l = p.lignes.filter((x) => x.jour === jour);
-  if (!l.length) return null;
+  if (!l.length)
+    return p.manques.includes(jour)
+      ? {
+          texte: "?",
+          sous: "manque",
+          classe: "border border-dashed border-muted-foreground/60",
+        }
+      : null;
   const saisies = l.filter((x) => x.statut);
   const h = saisies.reduce((a, x) => a + Number(x.heures ?? 0), 0);
   const autre = l.every((x) => x.droit === "autre");
@@ -83,6 +92,11 @@ export function Semaine({ lundi, onDate }: { lundi: string; onDate: (d: string) 
   const q = useLectureHeures<SemaineEquipe>(["semaine", lundi], "heures_equipe_semaine", {
     _lundi: lundi,
   });
+  // Ceux qui n'ont rien envoyé et que le planning ne connaît pas : sans cette lecture, la semaine reste celle d'avant.
+  const m = useLectureHeures<Manquants>(["manquants", lundi], "heures_manquants", {
+    _du: lundi,
+    _au: ajouterJours(lundi, 6),
+  });
   const mobile = useIsMobile();
   const [filtre, setFiltre] = useState<"tous" | "valider" | "alertes">("tous");
   const [texte, setTexte] = useState("");
@@ -90,11 +104,12 @@ export function Semaine({ lundi, onDate }: { lundi: string; onDate: (d: string) 
   const [relance, setRelance] = useState(false);
   const gestes = useGestes();
 
-  const personnes = q.data?.personnes ?? [];
+  const personnes = q.data ? avecManquants(q.data.personnes, m.data) : [];
   const sansAlerte = personnes.filter(
     (p) => !alertesSemaine(p).length && gestesValiderSemaine(p).length,
   );
   const aRelancer = personnes.filter((p) => p.manques.length);
+  const contact = new Map((m.data?.personnes ?? []).map((p) => [p.employe_id, p]));
   const t = texte.trim().toLowerCase();
   const visibles = personnes.filter(
     (p) =>
@@ -184,8 +199,16 @@ export function Semaine({ lundi, onDate }: { lundi: string; onDate: (d: string) 
         <MessagesACopier
           titre="Les messages à envoyer"
           messages={aRelancer.map((p) =>
-            messageRelanceHeures(p.prenom, p.manques, `${DISPOS_URL_PUBLIQUE}?vue=heures`),
+            messageRelanceHeures(
+              p.prenom,
+              p.manques,
+              contact.get(p.employe_id)?.acces === "compte" ? MES_HEURES_URL : HEURES_URL_PUBLIQUE,
+            ),
           )}
+          destinataires={aRelancer.map((p) => ({
+            prenom: p.prenom,
+            telephone: contact.get(p.employe_id)?.telephone ?? null,
+          }))}
           onFermer={() => setRelance(false)}
         />
       )}
@@ -373,6 +396,12 @@ function Detail({ p, jour, aujourdhui }: { p: PersonneSemaine; jour: string; auj
       {note?.mot && <p className="text-muted-foreground">« {note.mot} »</p>}
       {note?.repas_non_fourni && (
         <p className="font-medium text-amber-800">Pas de repas fourni sur place.</p>
+      )}
+      {!lignes.length && (
+        <p className="text-[15px]">
+          Rien reçu, et rien au planning. Pour saisir à sa place : « La journée », puis « Ajouter
+          une personne ».
+        </p>
       )}
       {lignes.map((l, i) => {
         if (!detaillee(l))

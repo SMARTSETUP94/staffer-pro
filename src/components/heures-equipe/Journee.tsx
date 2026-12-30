@@ -27,6 +27,7 @@ import {
   type JourEquipe,
   type LigneFeuille,
   type LigneJourEquipe,
+  type Manquants,
   type PersonneDuJour,
   type Saisie,
 } from "@/lib/heures-equipe";
@@ -144,6 +145,14 @@ function Feuille({ data }: { data: JourEquipe }) {
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [veille, setVeille] = useState(false);
   const gestes = useGestes();
+  const manquants = useLectureHeures<Manquants>(
+    ["manquants", data.jour, "jour"],
+    "heures_manquants",
+    {
+      _du: data.jour,
+      _au: data.jour,
+    },
+  );
   const enregistrer = () =>
     gestes.mutate(aEnregistrer, {
       // Après un enregistrement réussi, la base fait foi.
@@ -159,6 +168,10 @@ function Feuille({ data }: { data: JourEquipe }) {
     [data.lignes, ajoutees],
   );
   const groupes = useMemo(() => blocs(lignes), [lignes]);
+  // Ni au planning, ni rien d'envoyé : sans ce rappel, personne ne les verrait.
+  const oublis = (manquants.data?.personnes ?? []).filter(
+    (p) => !lignes.some((l) => l.employe_id === p.employe_id),
+  );
   const saisie = (l: LigneFeuille) => saisies[l.cle] ?? saisieInitiale(l);
   const regler = (l: LigneFeuille, patch: Partial<Saisie>) =>
     setSaisies((s) => ({ ...s, [l.cle]: { ...(s[l.cle] ?? saisieInitiale(l)), ...patch } }));
@@ -273,10 +286,32 @@ function Feuille({ data }: { data: JourEquipe }) {
           Journée à venir : voici le prévu, rien ne se saisit encore.
         </p>
       )}
-      {!groupes.length && (
+      {!groupes.length && !oublis.length && (
         <p className="rounded-xl border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
           Personne de votre équipe n'est prévu ni n'a envoyé d'heures ce jour-là.
         </p>
+      )}
+      {oublis.length > 0 && !data.arrete && (
+        <section
+          aria-label="Rien reçu"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3"
+        >
+          <p className="min-w-0 flex-1 basis-56 text-[15px]">
+            <strong>Rien reçu, et pas au planning :</strong>{" "}
+            {personnesPrenom(
+              oublis.length > 8
+                ? [
+                    ...oublis.slice(0, 7).map((p) => p.personne),
+                    `${pluriel(oublis.length - 7, "autre")}`,
+                  ]
+                : oublis.map((p) => p.personne),
+            )}
+            .
+          </p>
+          <Button variant="outline" className="h-11" onClick={() => setAjout(true)}>
+            {oublis.length > 1 ? "Saisir leurs heures" : "Saisir ses heures"}
+          </Button>
+        </section>
       )}
       {prenoms.length > 0 && (
         <Button
@@ -650,9 +685,11 @@ function Feuille({ data }: { data: JourEquipe }) {
             jour={data.jour}
             blocs={groupes.filter((g) => g.affaire)}
             presents={new Set(lignes.map((l) => l.employe_id))}
+            oublis={new Set(oublis.map((p) => p.employe_id))}
             onAjouter={(l) => {
               setAjoutees((a) => [...a, l]);
-              setAjout(false);
+              // Plusieurs oublis : on reste sur la liste pour enchaîner.
+              if (oublis.filter((p) => p.employe_id !== l.employe_id).length === 0) setAjout(false);
             }}
           />
         )}
@@ -741,11 +778,13 @@ function Ajouter({
   jour,
   blocs: liste,
   presents,
+  oublis,
   onAjouter,
 }: {
   jour: string;
   blocs: Bloc[];
   presents: Set<string>;
+  oublis: Set<string>;
   onAjouter: (l: LigneFeuille) => void;
 }) {
   const q = useLectureHeures<PersonneDuJour[]>(["personnes", jour], "heures_equipe_personnes", {
@@ -765,15 +804,22 @@ function Ajouter({
   const t = texte.trim().toLowerCase();
   const personnes = (q.data ?? [])
     .filter(
-      (p) => !presents.has(p.employe_id) && (t ? p.personne.toLowerCase().includes(t) : libre(p)),
+      (p) =>
+        !presents.has(p.employe_id) &&
+        (t ? p.personne.toLowerCase().includes(t) : libre(p) || oublis.has(p.employe_id)),
     )
-    .sort((a, b) => Number(libre(b)) - Number(libre(a)))
-    .slice(0, 12);
+    .sort(
+      (a, b) =>
+        Number(oublis.has(b.employe_id)) - Number(oublis.has(a.employe_id)) ||
+        Number(libre(b)) - Number(libre(a)),
+    )
+    .slice(0, 20);
 
   const ajouter = (p: PersonneDuJour) => {
     if (!affaire) return;
     const modele = plusPartagee(bloc?.lignes ?? []);
-    const lieu = bloc?.lieu ?? "terrain";
+    // Sans bloc choisi, le métier de la personne donne le lieu (en base) : un menuisier reste à l'atelier.
+    const lieu = bloc?.lieu ?? null;
     onAjouter({
       ...p,
       id: null,
@@ -848,7 +894,13 @@ function Ajouter({
           />
         </label>
       </div>
-      <strong className="block">{t ? "Résultats" : "Dispos ce jour-là, pas encore prévus"}</strong>
+      <strong className="block">
+        {t
+          ? "Résultats"
+          : oublis.size
+            ? "Rien reçu, puis les dispos"
+            : "Dispos ce jour-là, pas encore prévus"}
+      </strong>
       <Etats
         chargement={q.isLoading}
         erreur={q.error}
@@ -865,11 +917,13 @@ function Ajouter({
             <span className="text-[15px]">
               {p.personne}
               {p.metier ? `, ${p.metier}` : ""}
-              {p.pris
-                ? " · déjà prévu ailleurs"
-                : p.dispo === "pas_dispo"
-                  ? " · avait dit : pas dispo"
-                  : ""}
+              {oublis.has(p.employe_id)
+                ? " · rien reçu"
+                : p.pris
+                  ? " · déjà prévu ailleurs"
+                  : p.dispo === "pas_dispo"
+                    ? " · avait dit : pas dispo"
+                    : ""}
             </span>
             <Button
               variant="outline"
