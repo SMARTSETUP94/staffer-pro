@@ -29,6 +29,8 @@ export type ReglagesHeures = {
     metier: string | null;
     statut: "demande" | "confirme" | "refuse" | null;
     demande_le: string | null;
+    /** Un nouveau téléphone sur une fiche qui a déjà des heures : il s'accepte plus haut, avec son code. */
+    code?: boolean;
   }[];
 };
 const STATUT = { demande: "Demande d'accès", confirme: "Confirmé", refuse: "Refusé" } as const;
@@ -232,7 +234,7 @@ export function Reglages() {
                         type="checkbox"
                         className="h-5 w-5 accent-primary"
                         aria-label={`Sélectionner ${x.personne}`}
-                        disabled={!x.fiche || x.statut === "confirme"}
+                        disabled={!x.fiche || x.statut === "confirme" || x.code}
                         checked={coches.has(x.intervenant_id)}
                         onChange={(e) =>
                           setCoches((s) => {
@@ -252,6 +254,11 @@ export function Reglages() {
                           ? ` · fiche ${x.fiche}${x.metier ? `, ${x.metier}` : ""}`
                           : " · pas reliée à une fiche salarié"}
                       </span>
+                      {x.code && x.statut !== "confirme" && (
+                        <span className="block text-[13px] text-amber-800">
+                          Nouveau téléphone : à accepter plus haut, avec son code.
+                        </span>
+                      )}
                     </div>
                     <span
                       className={`text-sm ${x.statut === "demande" ? "font-semibold text-amber-800" : "text-muted-foreground"}`}
@@ -259,7 +266,7 @@ export function Reglages() {
                       {x.statut ? STATUT[x.statut] : "Pas d'accès"}
                     </span>
                     <span className="flex gap-2">
-                      {x.statut !== "confirme" && (
+                      {x.statut !== "confirme" && !x.code && (
                         <Button
                           variant="outline"
                           className="h-11"

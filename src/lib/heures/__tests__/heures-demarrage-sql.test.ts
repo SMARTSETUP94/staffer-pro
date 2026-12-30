@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
 
 // « Mise en service des heures » (lot 2.22) : la migration exécutée telle quelle sur un PostgreSQL jetable,
@@ -15,7 +16,8 @@ import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
 // Enfin, jamais deux fois la même heure : deux fonctions remplacées, cinq ajoutées, les deux vues du suivi chantier,
 // puis un correctif d'une ligne (la migration précédente appelait une fonction qui n'existe pas).
 // Une seule porte : deux déclencheurs, trois fonctions ajoutées, deux remplacées et la fusion de fiches complétée.
-// Enfin, un devis signé dans Staffing l'emporte sur l'ancien devis importé même à 0 h : une lecture interne remplacée.
+// Puis, un devis signé dans Staffing l'emporte sur l'ancien devis importé même à 0 h : une lecture interne remplacée.
+// Enfin, l'accès de la RH (fiches, absences hors intermittents) et le code demandé à un nouveau téléphone.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0214_heures_demarrage.sql");
@@ -94,6 +96,43 @@ const AUTRES_NEUF = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_g
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname <> 'heures_int_devis_metiers'`;
 const DROITS_NEUF = `SELECT coalesce(p.proacl::text,'') result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname = 'heures_int_devis_metiers'`;
+const ONZE = [
+  lire("drizzle/migrations/0224_heures_rh_acces.sql"),
+  lire("drizzle/migrations/0225_heures_telephones_code.sql"),
+];
+const CORPS_DOUZIEME: Record<string, string> = {
+  audit_heures_validation: "9ce1f729b193fca01f97d9d49a4466c8",
+  dispos_int_meme_personne: "8494e168d213de67de1bde923de59fca",
+  dispos_int_noms: "cfcdec8270b902b5e537c9d1b5b29d14",
+  dispos_public_identifier: "7344e7efd44a232b68c0b4b382208c8e",
+  heures_int_code: "6a50f4e72b2b9050e49a8aaf4163d62f",
+  heures_int_code_requis: "72c8337a6da210b2ca08538ef83c2b0c",
+  heures_int_porte: "df87d617b5242757eb85363ed5d1c3d3",
+  heures_public_contexte: "30ca32d655c86b1a111e16a9266f7605",
+  heures_public_demander: "d60dce79f5db8f1ad854177ef420e510",
+  heures_public_moi: "ec45964bebfbe11ed0aed85b33bf0b9b",
+  heures_reglages: "14b85f0a5e160a3bb558d963a9064779",
+  heures_telephones_accepter: "6e18f4e093f1a01646bb11022c30ee75",
+  heures_telephones_decider: "ca50acd43d3461bb24d29c0300a7858a",
+  heures_telephones_reconnus: "3f7cee248f91c6045f3c7fa099e198d5",
+  heures_telephones_retenir: "8c9a1308cfe46553d025aacd08842496",
+  notify_absence_change: "25e7a1be597705aa717957fc4ef3549f",
+  rh_absence_planning: "d8141aa30e7fe622127145810681fbbe",
+  rh_absences_personnes: "321f8ecadf9d1008e28dfbcca37fcc60",
+  rh_int_absence: "39b326cf5936f8830c62245616f484fc",
+  rh_int_compte: "5ce886b2a2117457dcc16686e720e3bf",
+};
+const NOMS_DOUZIEME = `(${Object.keys(CORPS_DOUZIEME)
+  .map((n) => `'${n}'`)
+  .join(",")})`;
+const AUTRES_DOUZIEME = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${NOMS_DOUZIEME}`;
+// Les droits des fonctions déjà là : ceux d'une fonction ajoutée se vérifient un par un.
+const DROITS_DOUZIEME = `SELECT jsonb_object_agg(p.proname, coalesce(p.proacl::text,'')) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${NOMS_DOUZIEME}`;
+const CORPS_ONZE = `SELECT jsonb_object_agg(p.proname, md5(p.prosrc)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${NOMS_DOUZIEME}`;
 const NOMS_SEPT = `(${Object.keys(SEPT)
   .map((n) => `'${n}'`)
   .join(",")})`;
@@ -232,6 +271,11 @@ const porte = {
   fusionAvant: "",
 };
 const neuf = { avant: ["", ""], apres: ["", ""], corps: "" };
+const douze = {
+  autres: ["", ""],
+  droits: [{}, {}] as Record<string, string>[],
+  corps: {} as Record<string, string>,
+};
 let md5Avant = "";
 let md5Apres = "";
 const correctif = { avant: ["", ""], apres: ["", ""] };
@@ -246,7 +290,7 @@ const doubles = {
   corrige: {} as Record<string, string>,
 };
 beforeAll(async () => {
-  db = new PGlite({ extensions: { unaccent } });
+  db = new PGlite({ extensions: { unaccent, pg_trgm } });
   await db.exec(lire("src/lib/mcp/__tests__/sql/banc-charge-affaires.sql"));
   for (const r of ["atelier_chef", "atelier_metier", "ecran_atelier"])
     await db.exec(`ALTER TYPE public.app_role ADD VALUE '${r}'`);
@@ -363,6 +407,14 @@ beforeAll(async () => {
   neuf.corps = await value<string>(
     "SELECT md5(prosrc) result FROM pg_proc WHERE proname='heures_int_devis_metiers'",
   );
+
+  await db.exec(lire("src/lib/heures/__tests__/reference-avant-rh.sql"));
+  douze.autres[0] = await value<string>(AUTRES_DOUZIEME);
+  douze.droits[0] = await value<Record<string, string>>(DROITS_DOUZIEME);
+  for (const m of ONZE) await db.exec(m);
+  douze.autres[1] = await value<string>(AUTRES_DOUZIEME);
+  douze.droits[1] = await value<Record<string, string>>(DROITS_DOUZIEME);
+  douze.corps = await value<Record<string, string>>(CORPS_ONZE);
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -1729,5 +1781,304 @@ describe("Une seule porte pour les heures de 2027", () => {
       expect(neuf.corps).toBe("6ff0cb2c370674651a5391616059510d");
       expect(neuf.apres).toEqual(neuf.avant);
     });
+  });
+});
+
+describe("Accès de la RH : fiches salarié et absences", () => {
+  const CHEF = u(9),
+    SANS = u(10);
+  const NEUVE = u(250);
+  const combien = async (qui: string, sql: string, args: unknown[] = [], client?: string) => {
+    const r = await appel<number>(
+      qui,
+      `WITH x AS (${sql} RETURNING 1) SELECT count(*)::int result FROM x`,
+      args,
+      client,
+    );
+    return r.ok ? r.r : r.message;
+  };
+  const fiches = async (qui: string, client?: string) => {
+    const r = await appel<number>(qui, "SELECT count(*)::int result FROM employes", [], client);
+    return r.ok ? r.r : r.message;
+  };
+  const absence = (qui: string, employe: string, client?: string, valide = true) =>
+    combien(
+      qui,
+      "INSERT INTO absences(employe_id,date_debut,date_fin,type,valide) VALUES ($1,'2027-02-01','2027-02-02','conges',$2)",
+      [employe, valide],
+      client,
+    );
+  const permises = async (qui: string, client?: string) => {
+    const r = await appel<string[] | null>(
+      qui,
+      "SELECT rh_absences_personnes() result",
+      [],
+      client,
+    );
+    if (!r.ok) throw new Error(r.message);
+    return r.r;
+  };
+  beforeEach(async () => {
+    await db.exec(`INSERT INTO profiles(id,full_name) VALUES ('${CHEF}','Compte fictif'),('${SANS}','Compte fictif');
+      INSERT INTO user_roles(user_id,role) VALUES ('${CHEF}','chef_chantier'),('${SANS}','employe')`);
+  });
+
+  it("les empreintes attendues ; rien d'autre ne change ; les droits des fonctions remplacées restent", () => {
+    expect(douze.corps).toEqual(CORPS_DOUZIEME);
+    expect(douze.autres[1]).toBe(douze.autres[0]);
+    for (const [nom, droits] of Object.entries(douze.droits[0] ?? {}))
+      expect(douze.droits[1]?.[nom]).toBe(droits);
+  });
+  it("la RH lit, crée et modifie une fiche, et ne la supprime pas", async () => {
+    const toutes = await value<number>("SELECT count(*)::int result FROM employes");
+    expect(await fiches(RH)).toBe(toutes);
+    expect(await fiches(SANS)).toBe(0);
+    expect(
+      await combien(
+        RH,
+        "INSERT INTO employes(id,prenom,nom,type_contrat) VALUES ($1,'Lou','Neuve','CDI')",
+        [NEUVE],
+      ),
+    ).toBe(1);
+    expect(await combien(RH, "UPDATE employes SET nom='Renommée' WHERE id=$1", [NEUVE])).toBe(1);
+    expect(
+      await combien(RH, "INSERT INTO employe_metiers(employe_id,metier_id) VALUES ($1,3)", [NEUVE]),
+    ).toBe(1);
+    expect(await combien(RH, "DELETE FROM employes WHERE id=$1", [NEUVE])).toBe(0);
+  });
+  it("la RH pose, corrige et retire une absence d'un permanent, pas d'un intermittent", async () => {
+    expect(await absence(RH, E.nina)).toBe(1);
+    expect(
+      await combien(RH, "UPDATE absences SET motif='Famille' WHERE employe_id=$1", [E.nina]),
+    ).toBe(1);
+    expect(
+      await combien(RH, "UPDATE absences SET employe_id=$1 WHERE employe_id=$2", [E.ines, E.nina]),
+    ).toMatch(/row-level security/);
+    expect(await combien(RH, "DELETE FROM absences WHERE employe_id=$1", [E.nina])).toBe(1);
+    expect(await absence(RH, E.ines)).toMatch(/row-level security/);
+    // Posée par un autre, une absence d'intermittent ne se lit ni ne se retire côté RH.
+    await db.query(
+      "INSERT INTO absences(employe_id,date_debut,date_fin) VALUES ($1,'2027-03-01','2027-03-01')",
+      [E.ines],
+    );
+    expect(await combien(RH, "DELETE FROM absences WHERE employe_id=$1", [E.ines])).toBe(0);
+    // Le régime fait foi : rangée « annualisé », elle peut poser son absence.
+    await db.query("INSERT INTO heures_regimes(employe_id,regime) VALUES ($1,'annualise')", [
+      E.ines,
+    ]);
+    expect(await absence(RH, E.ines)).toBe(1);
+  });
+  it("la liste réservée à un compte RH seul : sans les intermittents, vide pour un chef et un administrateur", async () => {
+    const liste = await permises(RH);
+    expect(liste).toContain(E.nina);
+    expect(liste).not.toContain(E.ines);
+    expect(await permises(CHEF)).toBeNull();
+    expect(await permises(ADMIN)).toBeNull();
+    expect(await permises(SANS)).toBeNull();
+  });
+  it("déjà au planning : la RH le lit, un autre compte sans droit ne lit rien", async () => {
+    await db.query(
+      "INSERT INTO assignations(employe_id,affaire_id,date,heures,demi_journee) VALUES ($1,$2,'2027-02-01',7,'JOURNEE')",
+      [E.nina, SIGNE],
+    );
+    const lu = (qui: string) =>
+      ok<{ date: string; affaires: { numero: string } }[]>(
+        qui,
+        "SELECT rh_absence_planning($1,'2027-02-01','2027-02-02') result",
+        [E.nina],
+      );
+    expect(await lu(RH)).toMatchObject([{ date: "2027-02-01", affaires: { numero: "7014" } }]);
+    expect(await lu(SANS)).toEqual([]);
+  });
+  it("tout est refusé au connecteur et à un compte RH désactivé", async () => {
+    const connecteur = async () => {
+      expect(await fiches(RH, "claude")).toBe(1); // sa propre fiche, comme tout compte
+      expect(await absence(RH, E.nina, "claude")).toMatch(/row-level security/);
+      expect(await combien(RH, "UPDATE employes SET nom='X' WHERE id=$1", [E.nina], "claude")).toBe(
+        0,
+      );
+      expect(await permises(RH, "claude")).toBeNull();
+      expect(
+        await appel(
+          RH,
+          "SELECT rh_absence_planning($1,'2027-02-01','2027-02-02') result",
+          [E.nina],
+          "claude",
+        ),
+      ).toEqual({ ok: true, r: [] });
+    };
+    await connecteur();
+    await db.query("UPDATE user_roles SET status='desactive' WHERE user_id=$1", [RH]);
+    expect(await fiches(RH)).toBe(1);
+    expect(await absence(RH, E.nina)).toMatch(/row-level security/);
+  });
+  it("« Mes heures » est ouvert à la RH ; la demande d'un arrêt ne dit plus son nom aux chefs", async () => {
+    expect(
+      await value<boolean>(
+        "SELECT granted result FROM role_capabilities WHERE role='rh' AND capability='heures.personnelles.saisir'",
+      ),
+    ).toBe(true);
+    await db.query(
+      "INSERT INTO absences(employe_id,date_debut,date_fin,type,valide) VALUES ($1,'2027-02-01','2027-02-01','arret_maladie',false)",
+      [E.nina],
+    );
+    const { rows } = await db.query<{ message: string }>(
+      "SELECT message FROM notifications WHERE type='absence_demandee'",
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      expect(r.message).toContain("motif connu de la RH");
+      expect(r.message).not.toMatch(/arret|maladie/);
+    }
+  });
+  it("un administrateur sans fiche salarié valide une heure de chantier", async () => {
+    await db.query("UPDATE employes SET profile_id=NULL WHERE id=$1", [E.admin]);
+    const id = await value<string>(
+      "INSERT INTO heures_saisies(employe_id,affaire_id,date,heures_reelles,statut) VALUES ($1,$2,'2027-01-05',7,'soumis') RETURNING id::text result",
+      [E.nina, SIGNE],
+    );
+    await gestes(ADMIN, { type: "valider", id });
+    expect(
+      await value<string>("SELECT statut::text result FROM heures_saisies WHERE id=$1", [id]),
+    ).toBe("valide");
+    expect(
+      await value<number>(
+        "SELECT count(*)::int result FROM heures_validations WHERE heure_saisie_id=$1",
+        [id],
+      ),
+    ).toBe(0);
+  });
+});
+
+describe("Un numéro déjà connu, et le code d'un nouveau téléphone", () => {
+  const NUMERO = "0611111111";
+  const AUTRE_NOM = "Ce numéro est déjà enregistré à un autre nom";
+  const PREMIER = jetonDe("c");
+  const identifier = (prenom: string, nom: string) =>
+    ok<{ jeton?: string; erreur?: string }>(
+      "",
+      "SELECT dispos_public_identifier($1,$2,$3) result",
+      [prenom, nom, NUMERO],
+    );
+  const porte = (fn: string, jeton: string) =>
+    ok<{ acces: string; code?: string }>("", `SELECT ${fn}($1) result`, [jeton]);
+  const enPlace = () =>
+    value<string>("SELECT jeton_hash result FROM dispos_intervenants WHERE id=$1", [SUR]);
+  const attendu = (jeton: string) =>
+    String(
+      parseInt(
+        createHash("md5")
+          .update(`code:${hash(jeton)}`)
+          .digest("hex")
+          .slice(0, 7),
+        16,
+      ) % 10000,
+    ).padStart(4, "0");
+  const avecCode = (qui: string, code?: string) =>
+    appel(qui, "SELECT heures_telephones_accepter($1::jsonb) result", [
+      JSON.stringify([{ intervenant_id: SUR, employe_id: E.nina, ...(code ? { code } : {}) }]),
+    ]);
+  const decider = (ok_: boolean) =>
+    appel(RH, "SELECT heures_telephones_decider(ARRAY[$1]::uuid[],$2) result", [SUR, ok_]);
+  const noter = () =>
+    db.query(
+      "INSERT INTO heures_saisies(employe_id,affaire_id,date,heures_reelles,statut) VALUES ($1,$2,'2027-01-05',7,'soumis')",
+      [E.nina, SIGNE],
+    );
+  const nouveau = async () => {
+    const r = await identifier("Nina", "Peintre");
+    if (!r.jeton) throw new Error(r.erreur);
+    return r.jeton;
+  };
+  beforeEach(async () => {
+    await db.exec(
+      "INSERT INTO heures_options(cle,valeur) VALUES ('telephone','ouvert') ON CONFLICT (cle) DO UPDATE SET valeur='ouvert'",
+    );
+    await telephone(SUR, NUMERO, PREMIER, null);
+  });
+
+  it("le même numéro sous un autre nom est refusé, sans toucher au téléphone en place", async () => {
+    expect((await accepter(RH, SUR, E.nina)).ok).toBe(true);
+    const r = await identifier("Mohamed", "Diallo");
+    expect(r.erreur).toContain(AUTRE_NOM);
+    expect(r.jeton).toBeUndefined();
+    expect(await enPlace()).toBe(hash(PREMIER));
+    expect(await accesDe(PREMIER)).toBe("ouvert");
+  });
+  it.each([
+    ["Nina", "Peintr"],
+    ["Nina", "Le Peintre"],
+    ["Nina", "Peintre-Durand"],
+    ["Ninette", "PEINTRE"],
+  ])("une faute de frappe, une particule ou un nom composé passent : %s %s", async (p, n) => {
+    expect((await identifier(p, n)).jeton).toMatch(/^[0-9a-f]{64}$/);
+  });
+  it("la première fois, un seul geste et sans code", async () => {
+    await noter();
+    expect((await porte("heures_public_demander", PREMIER)).acces).toBe("en_attente");
+    expect((await avecCode(C_PEINT)).ok).toBe(true);
+    expect(await accesDe(PREMIER)).toBe("ouvert");
+  });
+  it("une fiche sans heures : un nouveau téléphone s'ouvre sans code", async () => {
+    expect((await accepter(RH, SUR, E.nina)).ok).toBe(true);
+    const jeton = await nouveau();
+    await porte("heures_public_demander", jeton);
+    expect((await avecCode(C_PEINT)).ok).toBe(true);
+    expect(await accesDe(jeton)).toBe("ouvert");
+  });
+  it("après des heures : le code s'affiche sur le téléphone et lui seul l'ouvre", async () => {
+    expect((await accepter(RH, SUR, E.nina)).ok).toBe(true);
+    await noter();
+    const jeton = await nouveau();
+    const demande = await porte("heures_public_demander", jeton);
+    expect(demande).toEqual({ acces: "en_attente", code: attendu(jeton) });
+    expect(await porte("heures_public_contexte", jeton)).toEqual(demande);
+    expect(await porte("heures_public_moi", jeton)).toEqual(demande);
+
+    const reconnus = await ok<{ propositions: { sur: boolean; code: boolean }[] }[]>(
+      RH,
+      "SELECT heures_telephones_reconnus() result",
+    );
+    expect(reconnus[0]?.propositions[0]).toMatchObject({ sur: false, code: true });
+    const reglages = await ok<{ telephones: unknown[] }>(RH, "SELECT heures_reglages() result");
+    expect(JSON.stringify(reglages)).toContain('"code":true');
+
+    const sans = await avecCode(C_PEINT);
+    expect(sans.ok ? "" : sans.message).toContain("Tapez le code à quatre chiffres");
+    const faux = await avecCode(RH, attendu(jeton) === "0000" ? "0001" : "0000");
+    expect(faux.ok).toBe(false);
+    const lot = await decider(true);
+    expect(lot.ok ? "" : lot.message).toContain("avec le code affiché sur son écran");
+    expect(await accesDe(jeton)).toBe("en_attente");
+
+    expect((await avecCode(C_PEINT, attendu(jeton))).ok).toBe(true);
+    expect(await porte("heures_public_contexte", jeton)).not.toHaveProperty("code");
+    expect(await accesDe(jeton)).toBe("ouvert");
+    expect(await accesDe(PREMIER)).toBe("session");
+  });
+  it("un téléphone refusé ne fait pas oublier que la fiche en avait un", async () => {
+    expect((await accepter(RH, SUR, E.nina)).ok).toBe(true);
+    await noter();
+    await porte("heures_public_demander", await nouveau());
+    expect((await decider(false)).ok).toBe(true);
+    const encore = await nouveau();
+    await porte("heures_public_demander", encore);
+    expect((await avecCode(RH)).ok).toBe(false);
+    expect((await avecCode(RH, attendu(encore))).ok).toBe(true);
+  });
+  it("les fonctions internes ne s'appellent ni par un compte ni sans compte", async () => {
+    for (const f of [
+      "heures_int_code(text)",
+      "heures_int_code_requis(uuid,uuid)",
+      "heures_int_porte(text,uuid)",
+      "dispos_int_meme_personne(uuid,text,text)",
+    ])
+      for (const role of ["anon", "authenticated"])
+        expect(
+          await value<boolean>("SELECT has_function_privilege($1, $2, 'EXECUTE') result", [
+            role,
+            `public.${f}`,
+          ]),
+        ).toBe(false);
   });
 });

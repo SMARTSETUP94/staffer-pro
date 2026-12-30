@@ -106,10 +106,12 @@ function AbsencesPage() {
   const [prefillHandled, setPrefillHandled] = useState(false);
   const [conflicts, setConflicts] = useState<ConflictAssignation[] | null>(null);
   const [conflictBusy, setConflictBusy] = useState(false);
+  // Compte RH seul : pas d'absence pour un intermittent (il donne ses dispos), et le planning reste au chef.
+  const [rhSeule, setRhSeule] = useState(false);
 
   async function load() {
     setLoading(true);
-    const [{ data: a, error: aErr }, { data: e }] = await Promise.all([
+    const [{ data: a, error: aErr }, { data: e }, { data: permises }] = await Promise.all([
       supabase
         .from("absences")
         .select("id, employe_id, date_debut, date_fin, type, demi_journee, motif, valide, employes!inner(prenom, nom, type_contrat)")
@@ -119,10 +121,14 @@ function AbsencesPage() {
         .select("id, prenom, nom, type_contrat")
         .eq("actif", true)
         .order("nom"),
+      supabase.rpc("rh_absences_personnes"),
     ]);
     if (aErr) toast.error(aErr.message);
     setRows((a ?? []) as AbsenceRow[]);
-    setEmployes((e ?? []) as EmployeOpt[]);
+    // Vide pour un administrateur ou un chef : leur liste ne change pas.
+    const limite = Array.isArray(permises) ? new Set(permises as string[]) : null;
+    setRhSeule(limite !== null);
+    setEmployes(((e ?? []) as EmployeOpt[]).filter((x) => !limite || limite.has(x.id)));
     setLoading(false);
   }
 
@@ -185,7 +191,8 @@ function AbsencesPage() {
       type: "conges",
       demi_journee: null,
       motif: "",
-      valide: false,
+      // Posée par la RH, elle est validée : une absence « à valider » préviendrait tous les chefs.
+      valide: rhSeule,
       employes: null,
     });
     setDialogOpen(true);
@@ -208,6 +215,20 @@ function AbsencesPage() {
 
   async function fetchConflicts(): Promise<ConflictAssignation[]> {
     if (!editing) return [];
+    if (rhSeule) {
+      const r = await supabase.rpc("rh_absence_planning", {
+        _employe: editing.employe_id,
+        _du: editing.date_debut,
+        _au: editing.date_fin,
+      });
+      if (r.error) {
+        toast.error(r.error.message);
+        return [];
+      }
+      return ((r.data ?? []) as unknown as ConflictAssignation[]).filter((a) =>
+        slotOverlaps(editing.demi_journee, a.demi_journee),
+      );
+    }
     const { data, error } = await supabase
       .from("assignations")
       .select("id, date, demi_journee, heures, affaires!inner(numero, nom)")
@@ -376,6 +397,12 @@ function AbsencesPage() {
           <Plus className="mr-1.5 h-4 w-4" /> Nouvelle absence
         </Button>
       </div>
+
+      {rhSeule && (
+        <p className="mb-4 text-sm text-muted-foreground">
+          Les intermittents ne sont pas dans cette liste : ils donnent leurs disponibilités.
+        </p>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="flex gap-1 rounded-lg border bg-muted/30 p-1 text-xs">
@@ -599,6 +626,11 @@ function AbsencesPage() {
                   onChange={(e) => setEditing({ ...editing, motif: e.target.value })}
                   maxLength={500}
                 />
+                {editing.type === "arret_maladie" && (
+                  <p className="text-xs text-muted-foreground">
+                    Les chefs ouvrent aussi cette page : rien de médical ici.
+                  </p>
+                )}
               </div>
 
               <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -676,12 +708,14 @@ function AbsencesPage() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {conflicts?.length ?? 0} assignation{(conflicts?.length ?? 0) > 1 ? "s" : ""} en conflit
+              {rhSeule
+                ? "Déjà au planning"
+                : `${conflicts?.length ?? 0} assignation${(conflicts?.length ?? 0) > 1 ? "s" : ""} en conflit`}
             </DialogTitle>
             <DialogDescription>
-              Cet employé a déjà des créneaux planifiés sur la période de l'absence. Tu peux les
-              supprimer en cascade ou enregistrer l'absence sans toucher au planning (à corriger
-              manuellement après).
+              {rhSeule
+                ? "Cette personne est déjà prévue ces jours-là. L'absence peut s'enregistrer, le planning ne change pas : prévenez son chef."
+                : "Cet employé a déjà des créneaux planifiés sur la période de l'absence. Tu peux les supprimer en cascade ou enregistrer l'absence sans toucher au planning (à corriger manuellement après)."}
             </DialogDescription>
           </DialogHeader>
           {conflicts && conflicts.length > 0 && (
@@ -729,20 +763,22 @@ function AbsencesPage() {
                 onClick={handleConfirmKeepAssignations}
                 disabled={conflictBusy}
               >
-                Garder les assignations
+                {rhSeule ? "Enregistrer l'absence" : "Garder les assignations"}
               </Button>
-              <Button
-                onClick={handleDeleteConflictsAndSave}
-                disabled={conflictBusy}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                {conflictBusy ? (
-                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-                ) : (
-                  <Trash2 className="mr-1 h-4 w-4" />
-                )}
-                Supprimer toutes les assignations conflictuelles
-              </Button>
+              {!rhSeule && (
+                <Button
+                  onClick={handleDeleteConflictsAndSave}
+                  disabled={conflictBusy}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  {conflictBusy ? (
+                    <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="mr-1 h-4 w-4" />
+                  )}
+                  Supprimer toutes les assignations conflictuelles
+                </Button>
+              )}
             </div>
           </DialogFooter>
         </DialogContent>

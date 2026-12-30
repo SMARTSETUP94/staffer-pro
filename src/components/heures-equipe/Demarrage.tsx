@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { dateCourte, personnesPrenom, pluriel, type PersonneEquipe } from "@/lib/heures-equipe";
 import { REGIMES } from "@/lib/heures-mois";
 import { Etats, rpcHeures, useLectureHeures, useRafraichirHeures } from "./commun";
@@ -29,6 +30,8 @@ export type TelephoneReconnu = {
     sur: boolean;
     pourquoi: string;
     deja: boolean;
+    /** Cette fiche a déjà un téléphone et des heures : il faut le code affiché sur l'écran de la personne. */
+    code?: boolean;
   }[];
 };
 type PersonneRegime = PersonneEquipe & {
@@ -146,6 +149,7 @@ export function TelephonesReconnus({ total }: { total: boolean }) {
   const { occupe, agir } = useAgir();
   const [choix, setChoix] = useState<Record<string, string>>({});
   const [coches, setCoches] = useState<Set<string>>(new Set());
+  const [codes, setCodes] = useState<Record<string, string>>({});
   const liste = q.data ?? [];
   const sure = (x: TelephoneReconnu) => x.propositions.find((p) => p.sur);
   const reconnus = liste.filter(sure);
@@ -156,14 +160,16 @@ export function TelephonesReconnus({ total }: { total: boolean }) {
     (x.propositions.length === 1 && (x.reliee || x.propositions[0]!.pourquoi.startsWith("même nom"))
       ? x.propositions[0]!.employe_id
       : "");
-  const memeNom = autres.filter(
-    (x) => ficheDe(x) && x.propositions.find((p) => p.employe_id === ficheDe(x))?.deja === false,
-  );
-  const selection = autres
+  const retenueDe = (x: TelephoneReconnu) =>
+    x.propositions.find((p) => p.employe_id === ficheDe(x));
+  // Un code se demande à la personne : ces lignes s'acceptent une par une, jamais en lot.
+  const sansCode = autres.filter((x) => !retenueDe(x)?.code);
+  const memeNom = sansCode.filter((x) => retenueDe(x)?.deja === false);
+  const selection = sansCode
     .filter((x) => coches.has(x.intervenant_id) && ficheDe(x))
     .map((x) => ({ intervenant_id: x.intervenant_id, employe_id: ficheDe(x) }));
   if (!liste.length) return null;
-  const accepter = (l: { intervenant_id: string; employe_id: string }[]) =>
+  const accepter = (l: { intervenant_id: string; employe_id: string; code?: string }[]) =>
     agir(
       () => rpcHeures("heures_telephones_accepter", { _liste: l }),
       `${pluriel(l.length, "téléphone")} accepté${l.length > 1 ? "s" : ""}.`,
@@ -214,11 +220,13 @@ export function TelephonesReconnus({ total }: { total: boolean }) {
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
             <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground">
-              {total
-                ? "À vérifier : lisez le numéro, choisissez la fiche si besoin, cochez, puis acceptez."
-                : "À vérifier par la RH ou un administrateur : la raison est écrite sous chaque fiche."}
+              {!sansCode.length
+                ? "Un nouveau téléphone : il s'ouvre avec le code affiché sur l'écran de la personne."
+                : total
+                  ? "À vérifier : lisez le numéro, choisissez la fiche si besoin, cochez, puis acceptez."
+                  : "À vérifier par la RH ou un administrateur : la raison est écrite sous chaque fiche."}
             </p>
-            {total && (
+            {total && sansCode.length > 0 && (
               <span className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
@@ -243,8 +251,9 @@ export function TelephonesReconnus({ total }: { total: boolean }) {
           <ul className="divide-y divide-border">
             {autres.map((x) => {
               const id = ficheDe(x);
-              const retenue = x.propositions.find((p) => p.employe_id === id);
+              const retenue = retenueDe(x);
               const peut = !!id && (total || x.reliee);
+              const code = (codes[x.intervenant_id] ?? "").replace(/\D/g, "");
               return (
                 <li
                   key={x.intervenant_id}
@@ -255,8 +264,8 @@ export function TelephonesReconnus({ total }: { total: boolean }) {
                       type="checkbox"
                       className="h-5 w-5 accent-primary disabled:opacity-40"
                       aria-label={`Accepter ${x.personne}`}
-                      disabled={occupe || !peut || !total}
-                      checked={peut && coches.has(x.intervenant_id)}
+                      disabled={occupe || !peut || !total || retenue?.code}
+                      checked={peut && !retenue?.code && coches.has(x.intervenant_id)}
                       onChange={(e) =>
                         setCoches((c) => {
                           const n = new Set(c);
@@ -303,6 +312,41 @@ export function TelephonesReconnus({ total }: { total: boolean }) {
                           : x.propositions[0]!.pourquoi}
                       </span>
                     </span>
+                  )}
+                  {retenue?.code && peut && (
+                    <form
+                      className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/60 p-2.5 [grid-column:2/-1]"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void accepter([{ intervenant_id: x.intervenant_id, employe_id: id, code }]);
+                      }}
+                    >
+                      <span className="min-w-0 flex-1 basis-56 text-sm">
+                        {x.demande
+                          ? "Nouveau téléphone, et des heures déjà notées. Demandez-lui le code affiché sur son écran."
+                          : "Nouveau téléphone, et des heures déjà notées. Son code s'affichera quand il demandera ses heures."}
+                      </span>
+                      <Input
+                        className="h-11 w-24 text-center text-lg tabular-nums tracking-[0.15em]"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={5}
+                        placeholder="0000"
+                        aria-label={`Code affiché sur l'écran de ${x.personne}`}
+                        value={codes[x.intervenant_id] ?? ""}
+                        onChange={(e) =>
+                          setCodes((c) => ({ ...c, [x.intervenant_id]: e.target.value }))
+                        }
+                      />
+                      <Button
+                        type="submit"
+                        className="h-11"
+                        disabled={occupe || code.length !== 4}
+                        aria-label={`Accepter ${x.personne} avec son code`}
+                      >
+                        Accepter
+                      </Button>
+                    </form>
                   )}
                 </li>
               );

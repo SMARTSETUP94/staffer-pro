@@ -9247,6 +9247,7 @@ export type Database = {
           decide_par: string | null
           demande_le: string
           intervenant_id: string
+          jeton_accepte: string | null
           jeton_hash: string
           statut: string
         }
@@ -9256,6 +9257,7 @@ export type Database = {
           decide_par?: string | null
           demande_le?: string
           intervenant_id: string
+          jeton_accepte?: string | null
           jeton_hash: string
           statut?: string
         }
@@ -9264,6 +9266,7 @@ export type Database = {
           decide_par?: string | null
           demande_le?: string
           intervenant_id?: string
+          jeton_accepte?: string | null
           jeton_hash?: string
           statut?: string
         }
@@ -15445,6 +15448,11 @@ export type Database = {
         Args: { _cle: string; _max?: number }
         Returns: undefined
       }
+      dispos_int_meme_personne: {
+        Args: { _intervenant: string; _nom: string; _prenom: string }
+        Returns: boolean
+      }
+      dispos_int_noms: { Args: { _nom: string }; Returns: string[] }
       dispos_intervenant_par_jeton: {
         Args: { _jeton: string }
         Returns: {
@@ -16134,6 +16142,11 @@ export type Database = {
         Returns: Record<string, unknown>
       }
       heures_int_chantiers: { Args: { _recherche: string }; Returns: Json }
+      heures_int_code: { Args: { _jeton_hash: string }; Returns: string }
+      heures_int_code_requis: {
+        Args: { _employe: string; _intervenant: string }
+        Returns: boolean
+      }
       heures_int_compte_actif: { Args: { _uid: string }; Returns: boolean }
       heures_int_contexte: { Args: { _employe: string }; Returns: Json }
       heures_int_creneaux: {
@@ -16247,6 +16260,10 @@ export type Database = {
         Returns: boolean
       }
       heures_int_portable: { Args: { _tel: string }; Returns: string }
+      heures_int_porte: {
+        Args: { _etat: string; _intervenant: string }
+        Returns: Json
+      }
       heures_int_prevu: {
         Args: { _au: string; _du: string; _employe?: string }
         Returns: {
@@ -17342,6 +17359,14 @@ export type Database = {
         }[]
       }
       restore_inbox_item: { Args: { p_item_key: string }; Returns: undefined }
+      rh_absence_planning: {
+        Args: { _au: string; _du: string; _employe: string }
+        Returns: Json
+      }
+      rh_absences_personnes: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
       rh_accueil: { Args: Record<PropertyKey, never>; Returns: Json }
       rh_compte: { Args: Record<PropertyKey, never>; Returns: number }
       rh_contrat_ajuster: {
@@ -17401,6 +17426,7 @@ export type Database = {
         Returns: boolean
       }
       rh_heures_chantiers: { Args: { _mois: string }; Returns: Json }
+      rh_int_absence: { Args: { _employe: string }; Returns: boolean }
       rh_int_adresse: {
         Args: {
           _e: Omit<
@@ -17416,6 +17442,7 @@ export type Database = {
         Args: { _au: string; _du: string; _employe: string; _sauf: string[] }
         Returns: undefined
       }
+      rh_int_compte: { Args: Record<PropertyKey, never>; Returns: boolean }
       rh_int_contrat: {
         Args: {
           _c: Omit<

@@ -41,6 +41,8 @@ export const Route = createFileRoute("/dispos")({
 });
 
 type AccesHeures = "session" | "ferme" | "a_demander" | "en_attente" | "refuse" | "ouvert";
+/** En attente, la base donne aussi le code de ce téléphone : le chef le demande quand la personne en a changé. */
+type Porte = { acces: AccesHeures; code?: string };
 
 const CLE = "setup_dispos_jeton";
 
@@ -89,6 +91,8 @@ function DisposPage() {
   const { vue: vueDemandee } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [acces, setAcces] = useState<AccesHeures | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+  const recevoir = (r: Porte) => { setAcces(r.acces); setCode(r.code ?? null); };
   const [planning, setPlanning] = useState<SemainePerso | null>(null);
   const onglets = moduleOuvert && !!moi && !!jeton && !!acces && acces !== "ferme" && acces !== "session";
   const vue = onglets ? (vueDemandee ?? (acces === "ouvert" ? "heures" : "dispos")) : "dispos";
@@ -105,8 +109,8 @@ function DisposPage() {
     void supabase.rpc("heures_public_moi", { _jeton: jeton, _jour: debutDispos }).then(({ data, error }) => {
       if (annule) return;
       if (error) { setPanneHeures(true); return; }
-      const r = data as unknown as { acces: AccesHeures; semaine?: SemainePerso };
-      setAcces(r.acces);
+      const r = data as unknown as Porte & { semaine?: SemainePerso };
+      recevoir(r);
       // La semaine des dispos : les jours déjà prévus s'affichent à la place des boutons.
       setPlanning(r.semaine && r.semaine.lundi === debutDispos ? r.semaine : null);
     });
@@ -117,7 +121,7 @@ function DisposPage() {
     if (!jeton) return;
     const { data, error } = await supabase.rpc("heures_public_demander", { _jeton: jeton });
     if (error) { setErreur(messageErreur(error)); return; }
-    setErreur(null); setAcces((data as { acces: AccesHeures }).acces);
+    setErreur(null); recevoir(data as unknown as Porte);
   };
   // Venu pour ses heures : la demande part avec l'inscription, sans un geste de plus.
   const [demandeAuto, setDemandeAuto] = useState(false);
@@ -132,7 +136,7 @@ function DisposPage() {
     const { data, error } = await supabase.rpc("heures_public_moi", { _jeton: jeton });
     setRelecture(false);
     if (error) { setErreur(messageErreur(error)); return; }
-    setErreur(null); setAcces((data as unknown as { acces: AccesHeures }).acces);
+    setErreur(null); recevoir(data as unknown as Porte);
   };
   useEffect(() => {
     if (acces !== "en_attente") return;
@@ -230,6 +234,12 @@ function DisposPage() {
           <Carte className="space-y-3">
             <p className="font-sora text-lg font-semibold">Demande envoyée{moi ? `, merci ${moi.prenom}` : ""}</p>
             <p>Votre chef ou la RH confirme ce téléphone, une seule fois. Vos heures s'ouvriront ensuite ici, avec le même lien.</p>
+            {code && (
+              <p className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-su-filet px-3 py-2.5">
+                <span className="min-w-0 flex-1 basis-44">Vous avez changé de téléphone ? Donnez ce code à votre chef.</span>
+                <strong className="font-sora text-2xl font-semibold tabular-nums tracking-[0.18em]" aria-label={`Code ${code.split("").join(" ")}`}>{code}</strong>
+              </p>
+            )}
             <button type="button" disabled={relecture} onClick={() => void relireAcces()}
               className="min-h-[48px] w-full rounded-lg border border-su-filet bg-su-carte px-3 text-base font-medium disabled:opacity-60">
               {relecture ? "Un instant…" : "C'est confirmé ? Vérifier"}

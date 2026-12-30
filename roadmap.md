@@ -13,7 +13,9 @@
 - [x] Dixième envoi : une seule porte pour écrire les heures de 2027 (migration **0222**), onglet « Heures » sur la fiche d'un chantier signé, « Mes missions » renvoie vers « Mes heures », carte d'accueil. À publier par Gabin.
 - [x] Onzième envoi : devis signé à 0 h prioritaire sur l'ancien devis importé (migration **0223**), date du dernier jour avec son mois, onglet « Heures » après « Planning », précisions lisibles au téléphone. À publier par Gabin.
 - [ ] À voir avec Gabin : deux fiches (« Gabin Chaussegros » et « Gabin C ») sont liées à smart@setup.paris, « Mes missions » reste vide pour ce compte ; à fusionner dans « Qualité des données ».
-- [ ] Accès RH aux fiches et absences, et administrateurs sans fiche : `docs/propositions/heures-rh-acces-a-approuver.sql`, essayé sur le banc, **attend l'accord de Gabin**.
+- [x] Douzième envoi : accès de la RH aux fiches et aux absences hors intermittents, administrateurs sans fiche (migration **0224**), numéro protégé et code pour un nouveau téléphone (migration **0225**). Accord de Gabin du 30 décembre. À publier par Gabin.
+- [ ] Deux envois à recevoir : les renforts (roads, intérimaires, sous-traitants).
+- [ ] À voir avec Gabin : la page « Absences » montre encore aux chefs le motif, dont « Arrêt maladie » (règle : « Absent » seulement).
 - Heures de 2027 saisies dans Staffing dès le 01/01/2027 ; ProGBat s'arrête à décembre 2026.
 
 ## Comptabilité (lot 2.21, demandé le 29 décembre) — 12 envois
