@@ -179,8 +179,12 @@ function Feuille({ data }: { data: JourEquipe }) {
   const saisie = (l: LigneFeuille) => saisies[l.cle] ?? saisieInitiale(l);
   const regler = (l: LigneFeuille, patch: Partial<Saisie>) =>
     setSaisies((s) => ({ ...s, [l.cle]: { ...(s[l.cle] ?? saisieInitiale(l)), ...patch } }));
+  // « Absent » posé par la RH : déjà compté, et le chef n'a pas le motif à enregistrer.
   const modifiable = (l: LigneFeuille) =>
-    l.droit === "valider" && !data.arrete && data.jour <= data.aujourdhui;
+    l.droit === "valider" &&
+    !data.arrete &&
+    data.jour <= data.aujourdhui &&
+    (!!l.id || l.code !== "absent");
 
   const futur = data.jour > data.aujourdhui;
   const sansEnvoi = lignes.filter(

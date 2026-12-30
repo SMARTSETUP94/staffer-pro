@@ -3,12 +3,14 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
+import { bilanMois, type MoisHeures } from "@/lib/heures-mois";
 
 // « Mise en service des heures » (lot 2.22) : la migration exécutée telle quelle sur un PostgreSQL jetable,
 // par-dessus toute la chaîne des heures, des contrats, de l'atelier et de la comptabilité. Données fictives.
 // Seule l'horloge est remplacée après la migration, pour se placer après le 1er janvier 2027.
 // La fin du lot : quatre fonctions remplacées (dont le geste « retirer » et ce qui a été changé) et un index.
 // Puis la vie privée : cinq fonctions remplacées, un chef lit « absent » et jamais le motif.
+// Puis les absences posées : une lecture interne ajoutée, quatre lectures remplacées, pour que la paie les compte.
 let db: PGlite;
 const lire = (f: string) => readFileSync(f, "utf8");
 const MIGRATION = lire("drizzle/migrations/0214_heures_demarrage.sql");
@@ -31,6 +33,15 @@ const AUTRES_MOTIF = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${DISCRETES}`;
 const DROITS_MOTIF = `SELECT string_agg(p.proname || ' ' || coalesce(p.proacl::text,''), ' ; ' ORDER BY p.proname) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${DISCRETES}`;
+const POSEES = lire("drizzle/migrations/0218_heures_demarrage_5.sql");
+const PAIE =
+  "('heures_int_absences','heures_int_attendus','heures_mois_lire','heures_annee_lire','heures_telephones_reconnus')";
+const AUTRES_POSEES = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${PAIE}`;
+// La lecture ajoutée n'existe pas avant : seuls les droits des quatre remplacées se comparent.
+const DROITS_POSEES = `SELECT string_agg(p.proname || ' ' || coalesce(p.proacl::text,''), ' ; ' ORDER BY p.proname) result
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ${PAIE} AND p.proname <> 'heures_int_absences'`;
 const AUTRES = `SELECT md5(string_agg(p.oid::regprocedure::text || md5(pg_get_functiondef(p.oid)) || coalesce(p.proacl::text,''), '' ORDER BY p.oid::regprocedure::text)) result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.prokind = 'f' AND p.proname NOT IN ${REMPLACEES}`;
@@ -155,6 +166,7 @@ let md5Apres = "";
 const correctif = { avant: ["", ""], apres: ["", ""] };
 const fin = { avant: ["", ""], apres: ["", ""] };
 const motif = { avant: ["", ""], apres: ["", ""] };
+const posees = { avant: ["", ""], apres: ["", ""] };
 beforeAll(async () => {
   db = new PGlite({ extensions: { unaccent } });
   await db.exec(lire("src/lib/mcp/__tests__/sql/banc-charge-affaires.sql"));
@@ -226,6 +238,9 @@ beforeAll(async () => {
   motif.avant = [await value<string>(AUTRES_MOTIF), await value<string>(DROITS_MOTIF)];
   await db.exec(MOTIF);
   motif.apres = [await value<string>(AUTRES_MOTIF), await value<string>(DROITS_MOTIF)];
+  posees.avant = [await value<string>(AUTRES_POSEES), await value<string>(DROITS_POSEES)];
+  await db.exec(POSEES);
+  posees.apres = [await value<string>(AUTRES_POSEES), await value<string>(DROITS_POSEES)];
 
   // L'horloge du banc : les vraies définitions, « now() » remplacé. La règle des 19 h reste celle de la migration.
   await db.exec(`CREATE FUNCTION public.banc_maintenant() RETURNS timestamptz LANGUAGE sql STABLE AS
@@ -275,6 +290,14 @@ describe("Mise en place", () => {
   });
   it("la vie privée ne change aucune autre fonction, ni les droits des cinq qu'elle remplace", () => {
     expect(motif.apres).toEqual(motif.avant);
+  });
+  it("les absences posées ne changent aucune autre fonction ; la lecture ajoutée ne s'appelle pas", async () => {
+    expect(posees.apres).toEqual(posees.avant);
+    expect(
+      await value<boolean>(
+        "SELECT has_function_privilege('anon', 'public.heures_int_absences(date,date,uuid)', 'EXECUTE') OR has_function_privilege('authenticated', 'public.heures_int_absences(date,date,uuid)', 'EXECUTE') result",
+      ),
+    ).toBe(false);
   });
   it("seize fonctions neuves ; sans compte, une seule ; les internes ne s'appellent pas", async () => {
     const { rows } = await db.query<{ nom: string; anon: boolean; connecte: boolean }>(
@@ -801,6 +824,107 @@ describe("Un numéro confirmé depuis « Tous les téléphones »", () => {
           sur: true,
           pourquoi: expect.stringMatching(/^même numéro, déjà accepté le \d\d\/\d\d$/),
         }),
+      ]);
+  });
+});
+
+describe("Les absences posées dans « Absences » comptent pour la paie", () => {
+  // Le 8 janvier 2027 est un vendredi, le 12 un mardi.
+  const JOUR = "2027-01-11";
+  const poser = (du: string, au: string, type = "conges", demi: string | null = null, ok = true) =>
+    db.query(
+      "INSERT INTO absences(employe_id,date_debut,date_fin,type,demi_journee,valide) VALUES ($1,$2,$3,$4,$5,$6)",
+      [E.nina, du, au, type, demi, ok],
+    );
+  const noter = (jour: string, heures: number) =>
+    db.query(
+      "INSERT INTO heures_saisies(employe_id,affaire_id,date,heures_reelles,statut) VALUES ($1,$2,$3,$4,'valide')",
+      [E.nina, SIGNE, jour, heures],
+    );
+  const mois = async () => {
+    const m = await ok<MoisHeures>(RH, "SELECT heures_mois_lire('2027-01-01') result");
+    const p = m.personnes.find((x) => x.employe_id === E.nina);
+    const bilan = p ? bilanMois(p, m.du, m.au) : null;
+    return {
+      lignes: (p?.lignes ?? []).map((l) => [l.jour, l.code, "posee" in l]),
+      conges: bilan?.conges ?? 0,
+      maladie: bilan?.maladie ?? 0,
+      jours: bilan?.jours ?? 0,
+    };
+  };
+  const annee = async () => {
+    const a = await ok<{
+      personnes: { employe_id: string; absences: { jour: string; code: string }[] }[];
+    }>(RH, "SELECT heures_annee_lire(2027) result");
+    return a.personnes.find((p) => p.employe_id === E.nina)?.absences ?? [];
+  };
+  beforeEach(async () => {
+    await db.query("INSERT INTO heures_regimes(employe_id,regime) VALUES ($1,'annualise')", [
+      E.nina,
+    ]);
+  });
+
+  it("un congé du vendredi au mardi fait 3 jours dans le mois, sans le week-end", async () => {
+    await poser("2027-01-08", "2027-01-12");
+    expect(await mois()).toMatchObject({
+      conges: 3,
+      lignes: [
+        ["2027-01-08", "conge", true],
+        ["2027-01-11", "conge", true],
+        ["2027-01-12", "conge", true],
+      ],
+    });
+  });
+  it("un arrêt posé compte en jours de maladie dans le mois et dans l'année", async () => {
+    await poser("2027-01-11", "2027-01-12", "arret_maladie");
+    expect(await mois()).toMatchObject({ maladie: 2, conges: 0 });
+    expect(await annee()).toEqual([
+      { jour: "2027-01-11", code: "maladie" },
+      { jour: "2027-01-12", code: "maladie" },
+    ]);
+  });
+  it("posé et noté : compté une seule fois", async () => {
+    await poser(JOUR, JOUR, "arret_maladie");
+    await gestes(RH, { type: "saisir", employe_id: E.nina, jour: JOUR, code: "maladie" });
+    expect(await mois()).toMatchObject({ maladie: 1, lignes: [[JOUR, "maladie", false]] });
+    expect(await annee()).toEqual([{ jour: JOUR, code: "maladie" }]);
+  });
+  it("des heures notées ce jour-là : le congé ne compte plus", async () => {
+    await poser(JOUR, JOUR);
+    await noter(JOUR, 7);
+    expect(await mois()).toMatchObject({ conges: 0, jours: 1, lignes: [[JOUR, null, false]] });
+    expect(await annee()).toEqual([]);
+  });
+  it("une demi-journée posée et des heures : les deux comptent", async () => {
+    await poser(JOUR, JOUR, "conges", "AM");
+    await noter(JOUR, 4);
+    expect(await mois()).toMatchObject({ conges: 0.5, jours: 1 });
+  });
+  it("une formation posée laisse le jour attendu, sans rien compter", async () => {
+    await poser(JOUR, JOUR, "formation");
+    expect(await joursDe(RH, E.nina)).toContain(JOUR);
+    expect((await mois()).lignes).toEqual([]);
+  });
+  it("une absence non validée ne compte pour rien", async () => {
+    await poser(JOUR, JOUR, "conges", null, false);
+    expect((await mois()).lignes).toEqual([]);
+    expect(await annee()).toEqual([]);
+    expect(await joursDe(RH, E.nina)).toContain(JOUR);
+  });
+});
+
+describe("Un téléphone refusé depuis", () => {
+  it("accepté, refusé, puis réinscrit : plus « sûr »", async () => {
+    await telephone(NOUVEAU, "0622222222", jetonDe("b"), null);
+    expect((await accepter(RH, NOUVEAU, E.nina)).ok).toBe(true);
+    await ok(RH, "SELECT heures_telephones_decider($1::uuid[], false) result", [[NOUVEAU]]);
+    await db.query("UPDATE dispos_intervenants SET jeton_hash=$2 WHERE id=$1", [
+      NOUVEAU,
+      hash(jetonDe("d")),
+    ]);
+    for (const qui of [C_PEINT, RH])
+      expect(await reconnu(qui, NOUVEAU)).toEqual([
+        expect.objectContaining({ employe_id: E.nina, sur: false }),
       ]);
   });
 });

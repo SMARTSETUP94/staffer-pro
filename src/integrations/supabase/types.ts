@@ -16120,6 +16120,14 @@ export type Database = {
       heures_equipe_personnes: { Args: { _jour: string }; Returns: Json }
       heures_equipe_prochaine: { Args: { _lundi?: string }; Returns: Json }
       heures_equipe_semaine: { Args: { _lundi: string }; Returns: Json }
+      heures_int_absences: {
+        Args: { _au: string; _du: string; _employe?: string }
+        Returns: {
+          code: string
+          employe_id: string
+          jour: string
+        }[]
+      }
       heures_int_acces: {
         Args: { _jeton: string }
         Returns: Record<string, unknown>

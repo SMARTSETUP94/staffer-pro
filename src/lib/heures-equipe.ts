@@ -688,6 +688,8 @@ export function resumeJour(lignes: readonly LigneFeuille[], saisies: Record<stri
     // Les lignes d'un autre chef ne sont pas dans « mes » totaux.
     if (l.droit !== "valider") continue;
     const s = saisies[l.cle] ?? saisieInitiale(l);
+    // Un congé ou un arrêt déjà posé n'est pas une personne « sans heures ».
+    if (!l.id && !s.on && l.code && !codeAvecHoraires(l.code)) continue;
     tous.add(l.employe_id);
     if (l.id) recu.add(l.employe_id);
     if (s.on) {

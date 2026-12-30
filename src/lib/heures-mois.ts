@@ -30,6 +30,8 @@ export type LigneMois = {
   heures: number;
   nuit: number;
   statut: Statut;
+  /** Congé ou arrêt posé dans « Absences » : il compte sans que personne l'envoie. */
+  posee?: boolean;
 };
 export type PersonneMois = PersonneEquipe & {
   matricule: string | null;
