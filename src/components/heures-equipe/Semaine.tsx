@@ -32,6 +32,7 @@ import {
   useGestes,
   useLectureHeures,
 } from "./commun";
+import { SansNouvelles } from "./SansNouvelles";
 
 type Ligne = Extract<LigneSemaineEquipe, { id: string | null }>;
 const detaillee = (l: LigneSemaineEquipe): l is Ligne => l.droit !== "autre";
@@ -349,6 +350,14 @@ export function Semaine({ lundi, onDate }: { lundi: string; onDate: (d: string) 
           </>
         )}
       </Etats>
+      {/* À partir du jeudi soir : avant, la semaine est encore à venir. */}
+      {!!m.data && m.data.jusqu_au >= ajouterJours(lundi, 3) && (
+        <SansNouvelles
+          du={lundi}
+          au={ajouterJours(lundi, 6)}
+          quand={duAu(lundi).replace(/^D/, "d")}
+        />
+      )}
     </div>
   );
 }

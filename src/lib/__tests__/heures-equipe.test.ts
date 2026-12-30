@@ -2,15 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
   brouillonDuJour,
   calculHeures,
+  chevauchements,
   csv,
   dePrenom,
+  derniereTrace,
   duree,
   ecartPrevu,
   gestesDuJour,
+  heuresDeJour,
   horaires,
+  horairesSuite,
   ligneNeuve,
   lignesAEnvoyer,
   messageRelanceHeures,
+  messageSansNouvelles,
   personnesLibres,
   alertesSemaine,
   cleLigne,
@@ -23,6 +28,7 @@ import {
   type LigneFeuille,
   type PersonneProchaine,
   type PersonneSemaine,
+  type SansNouvelles,
 } from "../heures-equipe";
 
 const AFF = { id: "a1", numero: "7014", nom: "Plateau télé" };
@@ -227,11 +233,69 @@ describe("Une deuxième ligne pour la même personne", () => {
     expect(g).toMatchObject({ affaire_id: "a2" });
     expect(g).not.toHaveProperty("repas_non_fourni");
   });
-  it("une personne ajoutée seule envoie son repas", () => {
-    expect(gestesDuJour("2027-01-05", [ajoutee], {})[0]).toMatchObject({
-      type: "saisir",
-      repas_non_fourni: true,
+  it("le repas ne part que si le chef le change : un autre chef l'a peut-être déjà noté", () => {
+    const seule = feuille({ affaire: autre, ajoutee: true });
+    expect(gestesDuJour("2027-01-05", [seule], {})[0]).not.toHaveProperty("repas_non_fourni");
+    expect(
+      gestesDuJour("2027-01-05", [seule], {
+        [seule.cle]: { ...saisieInitiale(seule), repas: true },
+      })[0],
+    ).toMatchObject({ type: "saisir", repas_non_fourni: true });
+  });
+  const matin = feuille({
+    id: "l1",
+    debut: "08:00",
+    fin: "12:00",
+    pause: 0,
+    heures: 4,
+    nuit: 0,
+    statut: "soumis",
+  });
+  it("commence où la première finit, sauf si son horaire prévu est libre", () => {
+    expect(horairesSuite(null, [matin])).toEqual({ debut: "12:00", fin: "17:00", pause: 0 });
+    expect(horairesSuite(null, [{ debut: "08:00", fin: "18:00" }])).toEqual({
+      debut: "18:00",
+      fin: "19:00",
+      pause: 0,
     });
+    expect(horairesSuite({ debut: "14:00", fin: "20:00", heures: 6 }, [matin])).toBeNull();
+    expect(horairesSuite(null, [])).toBeNull();
+    expect(horairesSuite(null, [{ debut: "16:00", fin: "02:00" }])).toBeNull();
+  });
+  it("deux lignes au même moment : dit sur celle que le chef ajoute ou change", () => {
+    const soir = feuille({ affaire: autre, ajoutee: true, prevu: null });
+    const a = (x: object) => ({ [soir.cle]: { ...saisieInitiale(soir), ...x } });
+    expect(chevauchements([matin, soir], a({ debut: "12:00" }))).toEqual({});
+    expect(chevauchements([matin, soir], a({ debut: "10:00" }))).toEqual({
+      [soir.cle]: "7014, 8 h à 12 h",
+    });
+    expect(chevauchements([matin, soir], a({ debut: "10:00", on: false }))).toEqual({});
+    expect(chevauchements([matin, { ...soir, employe_id: "e2" }], a({ debut: "10:00" }))).toEqual(
+      {},
+    );
+  });
+  it("le repas se demande sur les heures de la journée, pas de la ligne", () => {
+    const soir = feuille({ affaire: autre, ajoutee: true, debut: "12:00", fin: "17:00", pause: 0 });
+    expect(heuresDeJour("e1", [matin, soir], {})).toBe(9);
+    expect(heuresDeJour("e2", [matin, soir], {})).toBe(0);
+  });
+});
+
+describe("Pas prévus, et rien reçu", () => {
+  const p = (x: object) => x as SansNouvelles["personnes"][number];
+  it("dit la dernière trace, la plus récente", () => {
+    expect(derniereTrace(p({ heures_le: "2027-01-08", prevu_le: "2027-01-05" }))).toBe(
+      "dernières heures le 8 janvier",
+    );
+    expect(derniereTrace(p({ heures_le: null, prevu_le: "2026-12-01" }))).toBe(
+      "au planning le 1er décembre",
+    );
+    expect(derniereTrace(p({ heures_le: null, prevu_le: null }))).toBe("vient de s'inscrire");
+  });
+  it("demande sans accuser", () => {
+    expect(messageSansNouvelles("Nina", "du 4 au 10 janvier", "lien")).toBe(
+      "Bonjour Nina, si vous avez travaillé chez SET UP du 4 au 10 janvier, il manque vos heures. Vous pouvez les envoyer ici : lien Sinon, rien à faire. Merci !",
+    );
   });
 });
 
@@ -244,6 +308,22 @@ describe("Semaine et semaine prochaine", () => {
       lignes: [{ jour: "2027-01-07", droit: "voir", statut: "soumis", heures: 13 }],
     } as unknown as PersonneSemaine;
     expect(alertesSemaine(p)).toEqual(["il manque mardi", "plus de 46 h", "plus de 12 h jeudi"]);
+  });
+  it("une absence et presque toute une journée : à regarder avant de valider", () => {
+    const p = (heures: number, code = "conge") =>
+      ({
+        manques: [],
+        plus_46: false,
+        plus_12: false,
+        lignes: [
+          { jour: "2027-01-05", droit: "valider", id: "a", code, statut: "soumis", heures: 0 },
+          { jour: "2027-01-05", droit: "valider", id: "b", code: null, statut: "soumis", heures },
+        ],
+      }) as unknown as PersonneSemaine;
+    expect(alertesSemaine(p(4))).toEqual([]);
+    expect(alertesSemaine(p(8))).toEqual(["absence et heures le même jour, mardi"]);
+    expect(alertesSemaine(p(8, "absent"))).toEqual(["absence et heures le même jour, mardi"]);
+    expect(alertesSemaine(p(8, "ecole"))).toEqual([]);
   });
   it("libres : dispo qui convient à l'horaire, rien de prévu, pas d'absence", () => {
     const p = (id: string, x: Partial<PersonneProchaine["jours"][number]>): PersonneProchaine =>

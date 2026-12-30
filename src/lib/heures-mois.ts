@@ -7,8 +7,8 @@ import {
   ANNUALISE,
   type ResultatInter,
 } from "@/lib/regles-heures";
-import type { Manquants, PersonneEquipe, Statut } from "@/lib/heures-equipe";
-import { pluriel } from "@/lib/heures-equipe";
+import type { Lieu, Manquants, PersonneEquipe, Statut } from "@/lib/heures-equipe";
+import { nomCode, nomJour, pluriel } from "@/lib/heures-equipe";
 
 export const REGIMES = [
   { value: "annualise", label: "Annualisé" },
@@ -115,6 +115,22 @@ const joursDe = (p: PersonneMois, code: string, du: string, au: string) => {
     );
   return [...jours.values()].reduce((a, n) => a + n, 0);
 };
+/** Une absence et plus de 5 h le même jour : l'une des deux est sans doute une erreur, et la paie compterait une demi-journée d'absence. */
+export const absencesAVerifier = (p: PersonneMois, du: string, au: string): string[] =>
+  [
+    ...new Set(
+      p.lignes
+        .filter((l) => (l.code === "conge" || l.code === "maladie") && l.jour >= du && l.jour <= au)
+        .map((l) => l.jour),
+    ),
+  ]
+    .filter(
+      (j) =>
+        p.lignes
+          .filter((l) => l.jour === j && l.statut !== "rejete")
+          .reduce((t, l) => t + Number(l.heures), 0) > 5,
+    )
+    .sort();
 /** « 2 jours de congé · 1 jour de maladie · 14 h d'école » : ce que la paie a besoin de savoir. */
 export const phraseAbsences = (b: ReturnType<typeof bilanMois>, heures: (h: number) => string) =>
   [
@@ -238,4 +254,102 @@ export function lignesCsvMois(m: MoisHeures): (string | number | null)[][] {
     }
   }
   return lignes;
+}
+
+export type LigneDetail = {
+  employe_id: string;
+  matricule: string | null;
+  nom: string;
+  prenom: string;
+  metier: string | null;
+  regime: string;
+  jour: string;
+  affaire: string | null;
+  chantier: string | null;
+  code: string | null;
+  lieu: Lieu | null;
+  etape: string | null;
+  debut: string | null;
+  fin: string | null;
+  pause: number;
+  heures: number;
+  nuit: number;
+  statut: Statut;
+  valide_par: string | null;
+  posee: boolean;
+  part: number;
+  repas: boolean;
+};
+/** Numéro de semaine européen : la semaine 1 contient le premier jeudi de l'année, comme dans ProGBat. */
+export function semaineIso(jour: string): number {
+  const jeudi = plusJours(lundiDe(jour), 3);
+  const premier = lundiDe(`${jeudi.slice(0, 4)}-01-04`);
+  return (
+    1 +
+    Math.round(
+      (Date.parse(`${lundiDe(jour)}T12:00:00Z`) - Date.parse(`${premier}T12:00:00Z`)) / 6048e5,
+    )
+  );
+}
+const LIEU_EXPORT = { atelier: "Atelier", terrain: "Sur place", bureau: "Bureau" } as const;
+const STATUT_EXPORT = { valide: "validé", soumis: "à valider", rejete: "à revoir" } as const;
+/** Le détail du mois : une ligne par personne, par jour et par chantier, comme l'export de ProGBat. Les totaux sont ceux de l'export de paie. */
+export function lignesCsvDetail(lignes: readonly LigneDetail[]): (string | number | null)[][] {
+  const repas = new Set<string>();
+  return [
+    [
+      "Matricule",
+      "Nom",
+      "Prénom",
+      "Métier",
+      "Régime",
+      "Semaine",
+      "Date",
+      "Jour",
+      "Chantier",
+      "Nom du chantier",
+      "Hors chantier",
+      "Lieu",
+      "Étape",
+      "Début",
+      "Fin",
+      "Pause",
+      "Heures",
+      "Dont nuit",
+      "Repas demandé",
+      "État",
+      "Validé par",
+    ],
+    ...lignes.map((l) => {
+      // Un repas par journée, sur la première ligne : la colonne s'additionne.
+      const cle = `${l.employe_id}|${l.jour}`;
+      const un = l.repas && !repas.has(cle);
+      if (un) repas.add(cle);
+      return [
+        l.matricule,
+        l.nom,
+        l.prenom,
+        l.metier,
+        nomRegime(l.regime),
+        semaineIso(l.jour),
+        `${l.jour.slice(8, 10)}/${l.jour.slice(5, 7)}/${l.jour.slice(0, 4)}`,
+        nomJour(l.jour),
+        l.affaire,
+        l.chantier,
+        l.code
+          ? `${nomCode(l.code)}${l.posee && Number(l.part) < 1 ? ", demi-journée" : ""}`
+          : null,
+        l.lieu ? LIEU_EXPORT[l.lieu] : null,
+        l.etape,
+        l.debut,
+        l.fin,
+        l.debut ? Number(l.pause) / 60 : null,
+        Number(l.heures),
+        Number(l.nuit),
+        un ? 1 : null,
+        l.posee ? "posé" : STATUT_EXPORT[l.statut],
+        l.valide_par,
+      ];
+    }),
+  ];
 }

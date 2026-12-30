@@ -635,6 +635,75 @@ export const personnesPrenom = (noms: string[]) =>
     ? (noms[0] ?? "")
     : `${noms.slice(0, -1).join(", ")} et ${noms[noms.length - 1]}`;
 
+const intervalle = (debut: string, fin: string): [number, number] => {
+  const d = minutes(debut),
+    f = minutes(fin);
+  return [d, f <= d ? f + 1440 : f];
+};
+/** Le créneau que la ligne occupera : ce que le chef va enregistrer, sinon ce qui est déjà en base. */
+function creneau(l: LigneFeuille, s: Saisie) {
+  const [debut, fin] =
+    l.droit === "valider" && s.on ? [s.debut, s.fin] : l.id ? [l.debut, l.fin] : [null, null];
+  return debut && fin ? { debut, fin, plage: intervalle(debut, fin) } : null;
+}
+/** Une personne notée deux fois à la même heure : la base refuserait la feuille, autant le dire sur la ligne. Clé de ligne → « 6101, 8 h à 17 h ». */
+export function chevauchements(
+  lignes: readonly LigneFeuille[],
+  saisies: Record<string, Saisie>,
+): Record<string, string> {
+  const r: Record<string, string> = {};
+  const vus = lignes.map((l) => ({ l, c: creneau(l, saisies[l.cle] ?? saisieInitiale(l)) }));
+  for (const { l, c } of vus) {
+    const s = saisies[l.cle] ?? saisieInitiale(l);
+    // Seulement sur la ligne que le chef ajoute ou change : celles qui sont déjà en base ne bougent pas.
+    if (!c || l.droit !== "valider" || !s.on || (l.id && !horairesModifies(l, s))) continue;
+    const autre = vus.find(
+      (x) =>
+        x.l !== l &&
+        x.l.employe_id === l.employe_id &&
+        x.c &&
+        x.c.plage[0] < c.plage[1] &&
+        c.plage[0] < x.c.plage[1],
+    );
+    if (autre)
+      r[l.cle] =
+        `${autre.l.affaire?.numero ?? nomCode(autre.l.code)}, ${heureTexte(autre.c!.debut)} à ${heureTexte(autre.c!.fin)}`;
+  }
+  return r;
+}
+/** Un deuxième chantier le même jour : son horaire prévu s'il est libre, sinon la suite du premier, sans pause, comme sur le téléphone. */
+export function horairesSuite(
+  prevu: PrevuHeures | null | undefined,
+  autres: readonly { debut: string | null; fin: string | null }[],
+): { debut: string; fin: string; pause: number } | null {
+  const pris = autres.flatMap((a) => (a.debut && a.fin ? [intervalle(a.debut, a.fin)] : []));
+  if (!pris.length) return null;
+  const debut = prevu?.debut ?? DEBUT_DEFAUT,
+    fin = prevu?.fin ?? FIN_DEFAUT;
+  const [d, f] = intervalle(debut, fin);
+  if (!pris.some(([a, b]) => a < f && d < b)) return null;
+  const suite = Math.max(...pris.map(([, b]) => b));
+  const jusqua = f > suite ? f : suite + 60;
+  return jusqua > 1440 ? null : { debut: deMinutes(suite), fin: deMinutes(jusqua), pause: 0 };
+}
+/** Heures de jour de la personne, toutes ses lignes ensemble : le repas se demande à partir de 7 h dans la journée. */
+export function heuresDeJour(
+  employe: string,
+  lignes: readonly LigneFeuille[],
+  saisies: Record<string, Saisie>,
+): number {
+  return r2(
+    lignes
+      .filter((l) => l.employe_id === employe)
+      .reduce((t, l) => {
+        const s = saisies[l.cle] ?? saisieInitiale(l);
+        if (l.droit !== "valider") return t + Number(l.heures ?? 0) - Number(l.nuit ?? 0);
+        const c = calculHeures(s.debut, s.fin, s.pause);
+        return s.on || l.id ? t + c.total - c.nuit : t;
+      }, 0),
+  );
+}
+
 /** Les gestes à enregistrer depuis la feuille du jour. Une ligne reçue non cochée n'est pas touchée. */
 export function gestesDuJour(
   jour: string,
@@ -656,11 +725,8 @@ export function gestesDuJour(
         ...(s.debut && s.fin ? { debut: s.debut, fin: s.fin, pause: s.pause } : {}),
         ...(l.affaire && l.lieu ? { lieu: l.lieu } : {}),
         ...(l.affaire && l.etape ? { etape: l.etape } : {}),
-        // Le repas est celui de la journée : une deuxième ligne de la même personne n'y touche pas.
-        ...(s.repas !== l.repas_non_fourni ||
-        (l.ajoutee && !lignes.some((x) => x !== l && x.employe_id === l.employe_id))
-          ? { repas_non_fourni: s.repas }
-          : {}),
+        // Le repas est celui de la journée, peut-être déjà noté chez un autre chef : on n'envoie que ce qui change.
+        ...(s.repas !== l.repas_non_fourni ? { repas_non_fourni: s.repas } : {}),
       });
       vus.add(l.employe_id);
       continue;
@@ -742,6 +808,23 @@ export function alertesSemaine(p: PersonneSemaine): string[] {
       `plus de 12 h ${personnesPrenom([...parJour].filter(([, h]) => h > 12).map(([j]) => nomJour(j)))}`.trim(),
     );
   }
+  // Une absence et presque toute une journée : l'une des deux est sans doute une erreur. Jamais validé d'un seul geste.
+  const doubles = [
+    ...new Set(
+      p.lignes.flatMap((l) =>
+        l.droit !== "autre" && ["conge", "maladie", "absent"].includes(l.code ?? "")
+          ? [l.jour]
+          : [],
+      ),
+    ),
+  ].filter(
+    (j) =>
+      p.lignes
+        .filter((l) => l.jour === j && (l.statut === "soumis" || l.statut === "valide"))
+        .reduce((t, l) => t + Number(l.heures ?? 0), 0) > 5,
+  );
+  if (doubles.length)
+    a.push(`absence et heures le même jour, ${personnesPrenom(doubles.sort().map(nomJour))}`);
   if (p.lignes.some((l) => l.statut === "rejete")) a.push("correction demandée");
   return a;
 }
@@ -758,6 +841,28 @@ export const gestesValiderSemaine = (p: PersonneSemaine, jour?: string): Geste[]
 
 export const messageRelanceHeures = (prenom: string, manques: string[], lien: string) =>
   `Bonjour ${prenom}, il manque vos heures ${manques.length > 1 ? "des" : "du"} ${personnesPrenom([...manques].sort().map(jourCourt))}. Vous pouvez les envoyer ici : ${lien} Merci !`;
+export type SansNouvelles = {
+  du: string;
+  au: string;
+  total: boolean;
+  personnes: (PersonneEquipe & {
+    chef: string | null;
+    /** Dernières heures notées, ou dernière journée au planning, dans les trois semaines d'avant. */
+    heures_le: string | null;
+    prevu_le: string | null;
+    compte: boolean;
+    telephone: string | null;
+  })[];
+};
+/** « dernières heures le 8 janvier », « au planning le 18 décembre », « inscrit, rien envoyé depuis ». */
+export const derniereTrace = (p: SansNouvelles["personnes"][number]) => {
+  const le = (iso: string) => `${numero(iso)} ${nomMois(iso)}`;
+  if (p.heures_le && (!p.prevu_le || p.heures_le >= p.prevu_le))
+    return `dernières heures le ${le(p.heures_le)}`;
+  return p.prevu_le ? `au planning le ${le(p.prevu_le)}` : "vient de s'inscrire";
+};
+export const messageSansNouvelles = (prenom: string, quand: string, lien: string) =>
+  `Bonjour ${prenom}, si vous avez travaillé chez SET UP ${quand}, il manque vos heures. Vous pouvez les envoyer ici : ${lien} Sinon, rien à faire. Merci !`;
 export const messageRelanceDispos = (lundi: string, lien: string) =>
   `Bonjour, il me manque vos dispos de la semaine prochaine (${duAu(lundi).toLowerCase()}). C'est ici, 20 secondes : ${lien} Merci !`;
 

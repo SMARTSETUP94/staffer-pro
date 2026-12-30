@@ -9,8 +9,9 @@
 - [x] Sixième envoi : congés et arrêts posés comptés dans le mois et l'année, formation et demi-journée encore attendues, case « Absent » fermée, téléphone refusé non reproposé (migration **0218**). À publier par Gabin.
 - [x] Septième envoi : demi-journées posées à 0,5 (3 h 30 dans l'année) même avec atelier, bureau ou école ; « Ajouter une personne » permet un deuxième chantier et les heures d'une personne avec absence posée (migration **0219**). À publier par Gabin.
 - [x] Huitième envoi, base seulement : même heure jamais comptée deux fois, heures des équipes dans le suivi du chantier, lectures « pas prévus, rien reçu » et détail du mois (migrations **0220** et correctif **0221** : `public.maintenant()` n'existait pas). À publier par Gabin.
-- [ ] Neuvième envoi : les écrans, à recevoir.
-- [ ] Avant le 01/01/2027, à décider : « Mes missions » et la saisie par Claude écrivent encore des heures sans contrôle de chevauchement.
+- [x] Neuvième envoi : écrans (« pas prévus, rien reçu », export du détail, deux lignes au même moment, absence et heures, fiche chantier). Aucune migration. À publier par Gabin.
+- [ ] Dixième envoi (base) à recevoir : fermer « Mes missions » et l'écriture directe (vérifier que la saisie par Claude est couverte), retrait de « pas travaillé » au journal, deux envois autour de minuit.
+- [ ] « Synthèse » et « Équipe » sont masqués : Gabin doit dire où montrer les heures d'un chantier.
 - [ ] Accès RH aux fiches et absences, et administrateurs sans fiche : `docs/propositions/heures-rh-acces-a-approuver.sql`, essayé sur le banc, **attend l'accord de Gabin**.
 - Heures de 2027 saisies dans Staffing dès le 01/01/2027 ; ProGBat s'arrête à décembre 2026.
 

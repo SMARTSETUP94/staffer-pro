@@ -21,7 +21,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { useMetiers } from "@/hooks/use-metiers";
-import { TotauxAffaire } from "@/components/heures/TotauxAffaire";
+import { TotauxAffaire, useTotauxAffaire } from "@/components/heures/TotauxAffaire";
 import { getAffaireHeuresReelles } from "@/lib/server-fns/affaire-heures-reelles.functions";
 import type { HeuresReellesRow } from "@/lib/server-fns/affaire-heures-reelles.functions";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -73,6 +73,9 @@ function AffaireEquipePage() {
     queryKey: ["affaire-heures-reelles", affaireId],
     queryFn: () => fetchHeures({ data: { affaireId } }),
   });
+  // Le total existe, mais aucun nom n'est lisible par ce compte (un chargé d'affaires quand il y a un chef de projet) : le dire, plutôt que « aucune heure ».
+  const totaux = useTotauxAffaire(affaireId);
+  const sansNoms = !loadingHeures && !heuresRows?.length && !!totaux.metiers?.length;
 
   const [phaseFilter, setPhaseFilter] = useState<string>("all");
   const [metierFilter, setMetierFilter] = useState<number | "all">("all");
@@ -191,9 +194,14 @@ function AffaireEquipePage() {
   return (
     <div className="space-y-6">
       <TotauxAffaire affaireId={affaireId} />
+      {sansNoms && (
+        <p className="text-sm text-muted-foreground">
+          Le détail par personne se lit chez le chef de projet, la RH et la direction.
+        </p>
+      )}
 
       {/* Bloc 1 — Heures réelles */}
-      <section className="space-y-3">
+      <section className="space-y-3" hidden={sansNoms}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat
             label="Validées"

@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { consolidateByMetier, type RawConsoLine } from "@/lib/affaire-marge-consolidation";
 import { AffaireInfosPoseSection } from "@/components/affaire/AffaireInfosPoseSection";
 import { StockageCard } from "@/components/suivi/Stockage";
+import { TotauxAffaire } from "@/components/heures/TotauxAffaire";
 
 type ConsoLine = RawConsoLine & {
   heures_restantes: number | null;
@@ -369,6 +370,13 @@ function AffaireSynthesePage() {
           </div>
         )}
       </section>
+
+      {/* Un métier que le devis ne prévoit pas, ou un chantier sans heures au devis : ses heures se lisent ici. */}
+      <TotauxAffaire
+        affaireId={affaireId}
+        dejaVus={groups.map((g) => g.metier_id)}
+        titre={groups.length ? "Heures notées hors devis" : "Heures par métier"}
+      />
 
       {canManageAffaires && (
         <section>

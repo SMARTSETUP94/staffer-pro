@@ -15,17 +15,21 @@ import {
 } from "@/components/ui/alert-dialog";
 import { calculerAnnee } from "@/lib/regles-heures";
 import {
+  absencesAVerifier,
   bilanMois,
   nomRegime,
   REGIMES,
+  lignesCsvDetail,
   lignesCsvMois,
   moisComplet,
   phraseAbsences,
   type MoisHeures,
   type AnneeHeures,
+  type LigneDetail,
 } from "@/lib/heures-mois";
 import { csv, dateCourte, duree, nomMois, pluriel, type Manquants } from "@/lib/heures-equipe";
 import { Etats, NavigationJour, rpcHeures, useLectureHeures, useRafraichirHeures } from "./commun";
+import { SansNouvelles } from "./SansNouvelles";
 
 const decalerMois = (iso: string, n: number) => {
   const d = new Date(`${iso.slice(0, 7)}-01T12:00:00Z`);
@@ -48,9 +52,12 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
   const mois = `${date.slice(0, 7)}-01`;
   const q = useLectureHeures<MoisHeures>(["mois", mois], "heures_mois_lire", { _mois: mois });
   const fin = `${decalerMois(mois, 1).slice(0, 7)}-01`;
+  const dernierJour = new Date(Date.parse(`${fin}T12:00:00Z`) - 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   const manquants = useLectureHeures<Manquants>(["manquants", mois, "mois"], "heures_manquants", {
     _du: mois,
-    _au: new Date(Date.parse(`${fin}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10),
+    _au: dernierJour,
   });
   const donnees = q.data ? moisComplet(q.data, manquants.data) : undefined;
   const rafraichir = useRafraichirHeures();
@@ -94,7 +101,22 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
               telecharger(`heures-${mois.slice(0, 7)}.csv`, csv(lignesCsvMois(donnees!)))
             }
           >
-            Exporter en CSV
+            Exporter la paie
+          </Button>
+          <Button
+            variant="outline"
+            className="h-11"
+            disabled={!personnes.length || occupe}
+            onClick={() =>
+              void agir(async () => {
+                const detail = await rpcHeures<LigneDetail[]>("heures_mois_detail", {
+                  _mois: mois,
+                });
+                telecharger(`heures-detail-${mois.slice(0, 7)}.csv`, csv(lignesCsvDetail(detail)));
+              }, "Détail exporté : une ligne par personne, par jour et par chantier.")
+            }
+          >
+            Exporter le détail
           </Button>
           {q.data && (
             <AlertDialog>
@@ -253,6 +275,13 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
                 </>
               )}
               {phraseAbsences(b, duree) && <p className="text-sm">{phraseAbsences(b, duree)}</p>}
+              {absencesAVerifier(p, q.data!.du, q.data!.au).length > 0 && (
+                <p className="text-sm font-medium text-amber-800">
+                  Absence et plus de 5 h le même jour :{" "}
+                  {absencesAVerifier(p, q.data!.du, q.data!.au).map(dateCourte).join(", ")}. À
+                  vérifier.
+                </p>
+              )}
               {b.semaines46.length > 0 && (
                 <p className="text-sm font-medium text-amber-800">
                   Au-delà de 46 h :{" "}
@@ -290,6 +319,11 @@ export function Mois({ date, onDate }: { date: string; onDate: (d: string) => vo
           ))}
         </ul>
       </Etats>
+
+      {/* En fin de mois : avant, beaucoup n'ont simplement pas encore travaillé. */}
+      {!!manquants.data && manquants.data.jusqu_au >= `${mois.slice(0, 8)}25` && (
+        <SansNouvelles du={mois} au={dernierJour} quand={`en ${nomMois(mois)}`} />
+      )}
 
       <Annee an={Number(mois.slice(0, 4))} />
     </div>

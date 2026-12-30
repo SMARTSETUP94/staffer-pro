@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   calculHeures,
+  chevauchements,
   cleLigne,
   codeAvecHoraires,
   decaler,
@@ -14,9 +15,11 @@ import {
   empreinteJour,
   etatRecu,
   gestesDuJour,
+  heuresDeJour,
   heureTexte,
   horaires,
   horairesModifies,
+  horairesSuite,
   jourLong,
   nomCode,
   personnesPrenom,
@@ -199,6 +202,7 @@ function Feuille({ data }: { data: JourEquipe }) {
   const prenoms = [...new Set(sansEnvoi.map((l) => l.prenom))];
   const aEnregistrer = gestesDuJour(data.jour, lignes, saisies);
   const resume = resumeJour(lignes, saisies);
+  const doubles = chevauchements(lignes, saisies);
   const motifManque = lignes.some(
     (l) =>
       saisie(l).on &&
@@ -411,7 +415,7 @@ function Feuille({ data }: { data: JourEquipe }) {
                           >
                             {e.texte}
                           </span>
-                          <Notes l={l} />
+                          <Notes l={l} double={doubles[l.cle]} />
                         </div>
                         <div className="text-right">
                           <strong className="block whitespace-nowrap text-base">
@@ -495,7 +499,12 @@ function Feuille({ data }: { data: JourEquipe }) {
                                 </div>
                               );
                             })}
-                          <Repas l={l} s={s} total={c.total - c.nuit} regler={regler} />
+                          <Repas
+                            l={l}
+                            s={s}
+                            total={heuresDeJour(l.employe_id, lignes, saisies)}
+                            regler={regler}
+                          />
                         </div>
                       )}
                       {ecrit && l.statut === "valide" && horairesModifies(l, s) && (
@@ -553,7 +562,7 @@ function Feuille({ data }: { data: JourEquipe }) {
                             <span className="block text-[13px] font-normal text-muted-foreground">
                               {l.metier}
                             </span>
-                            <Notes l={l} />
+                            <Notes l={l} double={doubles[l.cle]} />
                           </th>
                           <td className="px-3 py-3">
                             <span
@@ -617,7 +626,7 @@ function Feuille({ data }: { data: JourEquipe }) {
                                 <Repas
                                   l={l}
                                   s={s}
-                                  total={c.total - c.nuit}
+                                  total={heuresDeJour(l.employe_id, lignes, saisies)}
                                   regler={regler}
                                   seul
                                   desactive={!ecrit}
@@ -695,7 +704,11 @@ function Feuille({ data }: { data: JourEquipe }) {
             lignes={lignes}
             oublis={new Set(oublis.map((p) => p.employe_id))}
             onAjouter={(l) => {
-              setAjoutees((a) => [...a, l]);
+              // Deuxième chantier de la journée : il commence où le premier finit.
+              const siens = lignes
+                .filter((x) => x.employe_id === l.employe_id && (x.id || saisie(x).on))
+                .map((x) => (x.droit === "valider" ? saisie(x) : x));
+              setAjoutees((a) => [...a, { ...l, ...horairesSuite(l.prevu, siens) }]);
               // Plusieurs oublis : on reste sur la liste pour enchaîner.
               if (oublis.filter((p) => p.employe_id !== l.employe_id).length === 0) setAjout(false);
             }}
@@ -717,9 +730,14 @@ function Feuille({ data }: { data: JourEquipe }) {
   );
 }
 
-function Notes({ l }: { l: LigneFeuille }) {
+function Notes({ l, double }: { l: LigneFeuille; double?: string }) {
   return (
     <>
+      {double && (
+        <span className="block text-[13px] font-medium text-destructive">
+          En même temps que {double} : changez l'un des deux.
+        </span>
+      )}
       {l.mot && (
         <span className="block text-[13px] font-normal text-muted-foreground">« {l.mot} »</span>
       )}
