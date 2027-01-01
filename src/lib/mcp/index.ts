@@ -48,6 +48,7 @@ import documentsAffaireTeleverser from "./tools/documents_affaire_televerser";
 import materiauxProposer from "./tools/materiaux_proposer";
 import fabricationPieces from "./tools/fabrication_pieces";
 import fabricationPlanRattacher from "./tools/fabrication_plan_rattacher";
+import fabricationFicheRattacher from "./tools/fabrication_fiche_rattacher";
 import fabricationPieceModifier from "./tools/fabrication_piece_modifier";
 import fabricationPiecesAjouter from "./tools/fabrication_pieces_ajouter";
 import ficheClient from "./tools/fiche_client";
@@ -105,7 +106,7 @@ export default defineMcp({
   tools: [rechercherAffaires, ficheAffaire, documentsAffaire, pipelineOpportunites, quiEstOu, chargeAtelier, heuresAffaire, echeances, demandesClients, monProfil, relancesAFaire,
     rechercherClients, planningLogistique, vehiculesDisponibles, propositionsLogistiques, planningPilotage,
     creerOpportunite, ajouterAction, mettreAJour, modifierChantier, ajouterNote, creerEtape, modifierEtape, deplacerEtape, annulerEtape, affecterRoleProjet, traiterDemande,
-    devisLister, devisLire, devisProposerPhotos, devisNoteVersion, devisReferentiel, materiauxRechercher, devisChargeBe, devisExporterPdf, devisCreerBrouillon, devisRemplir, devisModifierEntete, devisAjouterPhoto, devisNouvelleVersion, devisSoumettre, devisExporterProgbat, devisEnregistrerTransfert, devisAjouterPhotos, documentsAffaireTeleverser, materiauxProposer, fabricationPieces, fabricationPlanRattacher, fabricationPieceModifier, fabricationPiecesAjouter, personnesDisponibles, affecterPersonneEtape, retirerPersonneEtape,
+    devisLister, devisLire, devisProposerPhotos, devisNoteVersion, devisReferentiel, materiauxRechercher, devisChargeBe, devisExporterPdf, devisCreerBrouillon, devisRemplir, devisModifierEntete, devisAjouterPhoto, devisNouvelleVersion, devisSoumettre, devisExporterProgbat, devisEnregistrerTransfert, devisAjouterPhotos, documentsAffaireTeleverser, materiauxProposer, fabricationPieces, fabricationPlanRattacher, fabricationFicheRattacher, fabricationPieceModifier, fabricationPiecesAjouter, personnesDisponibles, affecterPersonneEtape, retirerPersonneEtape,
     ficheClient, devisControles, devisObjetsRechercher, clientEnregistrer, documentsAffaireClasser, devisFinaliser, devisMarquerEnvoye, opportuniteSigner, bonDeCommandeEnregistrer,
     clientsSuivi, rappelsCommerciaux, opportunitesPerdues, facturationSuivi, stockagesSuivi, entrepriseRechercher, mesNotesDeFrais, budgetClientEnregistrer, opportuniteRaisonPerte, rappelCommercialEnregistrer, facturationDemander, stockagePeriodeEnregistrer, noteDeFraisCreer,
     fabricationAvancement, sousTraitantsRechercher, chantierSuiviLire, fabricationMetiersTerminer, fabricationMetierRouvrir, fabricationSignalementTraiter, sousTraitantEnregistrer, chantierSuiviEnregistrer, agentsIaLister, travauxIaLister, travailIaDeposer, travailIaDecider, mesHeures, heuresEquipe, heuresEquipeEnregistrer, heuresMoiEnvoyer, atelier, atelierEnregistrer, compta, comptaEnregistrer],

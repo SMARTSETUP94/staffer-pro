@@ -3,7 +3,7 @@ import { supabaseForUser } from "./supabase";
 import { MAX_RESPONSE_BYTES, TOOL_CAPS, type ToolName } from "./config";
 import { lireCapsAccesPersonne } from "@/lib/mcp-acces";
 
-export type McpAppContext = { db: ReturnType<typeof supabaseForUser>; userId: string; clientId: string; caps: Set<string>; canWrite?: boolean; writeScopes?: Set<string>; roles?: Set<string>; heuresPretes?: boolean; atelierPret?: boolean; comptaPret?: boolean };
+export type McpAppContext = { db: ReturnType<typeof supabaseForUser>; userId: string; clientId: string; caps: Set<string>; canWrite?: boolean; writeScopes?: Set<string>; roles?: Set<string>; heuresPretes?: boolean; atelierPret?: boolean; comptaPret?: boolean; fichesPretes?: boolean };
 export async function createAppContext({ auth }: CreateAppContextInput): Promise<McpAppContext> {
   const userId = auth.getUserId(), clientId = auth.getClientId();
   if (!userId || !clientId || !auth.getToken()) throw new ToolError("Connexion OAuth requise");
@@ -26,7 +26,7 @@ export async function createAppContext({ auth }: CreateAppContextInput): Promise
   const writeCaps = ["action.create_opportunite", "action.edit_opportunite", "section.affaires", "logistique.etape.edit", "devis.rediger", "clients.update", "action.sign_opportunite"];
   const writeScopes = new Set([...(caps.data ?? []).filter(r => r.scope === "all").map(r => r.capability), ...personnel]);
   // Les écritures d'heures ne sont proposées que si la base est prête ; sonde absente ou en erreur : non proposées.
-  let heuresPretes = false, atelierPret = false, comptaPret = false;
+  let heuresPretes = false, atelierPret = false, comptaPret = false, fichesPretes = false;
   if (!writeFlag.error && writeFlag.data === true && writeScopes.has("api.mcp.write")) {
     const pret = await db.rpc("mcp_heures_equipe_prete");
     heuresPretes = !pret?.error && pret?.data === true;
@@ -34,8 +34,10 @@ export async function createAppContext({ auth }: CreateAppContextInput): Promise
     atelierPret = !atelier?.error && atelier?.data === true;
     const compta = await db.rpc("mcp_compta_pret");
     comptaPret = !compta?.error && compta?.data === true;
+    const fiches = await db.rpc("mcp_fiches_atelier_pretes");
+    fichesPretes = !fiches?.error && fiches?.data === true;
   }
-  return { db, userId, clientId, caps: effectiveCaps, writeScopes, heuresPretes, atelierPret, comptaPret, roles: new Set((roles.data ?? []).map(r => String(r.role))), canWrite: !writeFlag.error && writeFlag.data === true && effectiveCaps.has("api.mcp.write") && writeCaps.some(c => writeScopes.has(c)) };
+  return { db, userId, clientId, caps: effectiveCaps, writeScopes, heuresPretes, atelierPret, comptaPret, fichesPretes, roles: new Set((roles.data ?? []).map(r => String(r.role))), canWrite: !writeFlag.error && writeFlag.data === true && effectiveCaps.has("api.mcp.write") && writeCaps.some(c => writeScopes.has(c)) };
 }
 export function safeAuditArguments(args: Record<string, unknown>) {
   const result: Record<string, string | number> = {};

@@ -70,6 +70,7 @@ function lectureDb(over: Record<string, unknown> = {}) {
       avancement: [{ metier_id: 1, pieces_total: 2, pieces_terminees: 1 }], droits: { modifier: false, heures: false } }, error: null };
     if (name === "fabrication_origines_lire") return { data: (a._pieces as string[]).map(piece_id => ({ piece_id, numero_devis: "9999-R1", statut_devis: "signe" })), error: null };
     if (name === "fabrication_documents_lire") return { data: { total: 1, lignes: [{ id: C, piece_id: P1, usage: "plan", document_id: D, filename: "plan.pdf", mime_type: "application/pdf", taille_bytes: 10, storage_path: "a/b.pdf" }] }, error: null };
+    if (name === "fabrication_fiches_lire") return { data: null, error: { code: "PGRST202", message: "fonction absente" } };
     return { data: null, error: { message: "inconnu" } };
   });
   const q: any = {}; for (const k of ["select", "eq", "is", "limit"]) q[k] = () => q;
@@ -93,7 +94,15 @@ describe("fabrication_pieces : lecture sous les droits de l'appelant", () => {
     expect((r.rows as any[])[0]).toMatchObject({ id: P1, source: { devis_numero: "9999-R1" } });
     expect(r.documents).toEqual([{ document_id: D, filename: "plan.pdf", mime_type: "application/pdf", usage: "plan", piece_id: P1 }]);
     expect((r.rows as any[])[0].note_atelier).toBe("note interne");
+    expect((r.rows as any[])[0]).not.toHaveProperty("fiche_montage");
     expect(JSON.stringify(r)).not.toMatch(/storage_path|a\/b\.pdf|signed|heures/);
+  });
+  it("avec SQL : chaque pièce reçoit seulement la date et le compte de coches", async () => {
+    const db = lectureDb({ fabrication_fiches_lire: { data: [{ fiche_id: G, piece_id: P1, genre: "montage", cree_le: "2027-01-01", coches: 2 }], error: null } });
+    const r = await lireFabricationMcp({ db } as any, { affaire_id: A, tout: true, limit: 25, cursor: "0" });
+    expect((r.rows as any[]).find(p => p.id === P1).fiche_montage).toEqual({ deposee_le: "2027-01-01", lignes_cochees: 2 });
+    expect((r.rows as any[]).find(p => p.id === P2).fiche_montage).toBeNull();
+    expect(JSON.stringify(r)).not.toContain("contenu");
   });
   it("accès fabrication refusé par la base : message clair ; affaire_id et numero ensemble refusés", async () => {
     const db = lectureDb({ fabrication_lire: { data: null, error: { code: "42501", message: "x" } } });

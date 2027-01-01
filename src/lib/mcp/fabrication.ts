@@ -9,6 +9,7 @@ import { obtenirFichier } from "./devis";
 import { documentsWriteEnabled, snapshotAffaire } from "./ecritures-complementaires";
 import { ATELIER_METIERS, ajoutSchema, chantiersSchema, documentSchema, fabricationSchema, metierSchema, origineSchema, valeursPieceSchema } from "@/lib/fabrication/contracts";
 import { chantierAVenir, checkFichier } from "@/lib/fabrication/helpers";
+import { fichesParPiece } from "./fiche-atelier";
 
 /**
  * Écran atelier pour le connecteur Claude : lecture des chantiers et des pièces (mêmes lecteurs que le bureau,
@@ -129,9 +130,10 @@ export async function lireFabricationMcp(ctx: McpAppContext, args: Record<string
     const p = docPage.parse(await rpc("fabrication_documents_lire", { _affaire: affaire.id, _piece: null, _debut: debut, _limite: 200 }));
     docs = { ...docs, lignes: [...docs.lignes, ...p.lignes] };
   }
+  const fiches = await fichesParPiece(ctx, affaire.id);
   return { affaire, filtre: { metier: args.metier ?? null, tout: args.tout === true },
     avancement: fab.avancement.map(a => compteur(a.metier_id, a.pieces_total, a.pieces_terminees)),
-    ...vue, rows, documents: documentsMcp(docs.lignes, rows) };
+    ...vue, rows: fiches ? rows.map(p => ({ ...p, fiche_montage: fiches.get(p.id) ?? null })) : rows, documents: documentsMcp(docs.lignes, rows) };
 }
 
 /** Nom du fichier déposé : extension cohérente avec le contenu réel, mêmes contrôles que le dépôt du bureau (checkFichier). */
