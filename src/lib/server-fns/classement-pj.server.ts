@@ -5,7 +5,7 @@
  * db = client de l'utilisateur (RLS) ou, pour la relance serveur, client service ; l'auteur des documents est
  * toujours la personne inscrite dans la trace (rattache_par), jamais un compte choisi au hasard.
  */
-import { isDocumentAffaireCode, validateEmailDocument } from "@/lib/affaire-document-rules";
+import { isDocumentAffaireCode, typeConfirme, typeDocumentEmail, validateEmailDocument } from "@/lib/affaire-document-rules";
 import { estLogoSignature, cleImage, dimensionsImage, etatBilan, MOTIF_LOGO, PIECES_MAX, type BilanClassement, type PieceBilan } from "@/lib/pieces-jointes-classement";
 
 import { categorieParRegle, nomLisibleParRegle } from "@/lib/devis/images-ia";
@@ -85,17 +85,20 @@ export async function classerPiecesJointes(db: any, emailId: string, auteurId: s
   let reseau = false;
   const repetees = fichiers.some((a) => a.isInline) ? await imagesRepetees(db, g, emailId, email.from_email ?? null) : new Set<string>();
   for (const a of fichiers) {
-    const att = String(a.id), nom = String(a.name ?? "piece-jointe").slice(0, 300), mime = String(a.contentType ?? "application/octet-stream");
+    const att = String(a.id), nom = String(a.name ?? "piece-jointe").slice(0, 300), annonce = String(a.contentType ?? "").split(";")[0].trim().toLowerCase();
+    const type = typeDocumentEmail(nom, annonce);
     const { data: deja } = await db.from("affaire_documents").select("id").eq("affaire_id", affaireId).eq("source_email_id", emailId).eq("source_attachment_id", att).is("deleted_at", null).maybeSingle();
     if (deja) { pieces.push({ attachment_id: att, nom, resultat: "doublon", document_id: deja.id }); continue; }
-    try {
-      validateEmailDocument(mime, Number(a.size ?? 0));
-    } catch (e: any) { pieces.push({ attachment_id: att, nom, resultat: "refusee", motif: String(e.message).slice(0, 300) }); continue; }
-    if (estLogoSignature({ nom, mime, taille: Number(a.size ?? 0), inline: !!a.isInline, repetee: repetees.has(cleImage(nom, a.size)) })) { pieces.push({ attachment_id: att, nom, resultat: "ecartee_logo", motif: MOTIF_LOGO }); continue; }
+    if (estLogoSignature({ nom, mime: type ?? annonce, taille: Number(a.size ?? 0), inline: !!a.isInline, repetee: repetees.has(cleImage(nom, a.size)) })) { pieces.push({ attachment_id: att, nom, resultat: "ecartee_logo", motif: MOTIF_LOGO }); continue; }
+    try { validateEmailDocument(type ?? "", Number(a.size ?? 0)); }
+    catch (e: any) { pieces.push({ attachment_id: att, nom, resultat: "refusee", motif: String(e.message).slice(0, 300) }); continue; }
     // Une pièce à la fois, contenu brut : une erreur sur une pièce n'arrête pas les suivantes.
     let bytes: Uint8Array;
     try { bytes = await graphBrut(g, att, opts.essais ?? 3); }
     catch (e: any) { if (e?.reseau) reseau = true; pieces.push({ attachment_id: att, nom, resultat: "refusee", motif: `Lecture Microsoft impossible : ${String(e?.message ?? e).slice(0, 150)}` }); continue; }
+    // Type déduit du nom : le contenu doit lui ressembler. Type annoncé par la messagerie : comportement inchangé.
+    const mime = type === annonce ? annonce : typeConfirme(type!, bytes);
+    if (!mime) { pieces.push({ attachment_id: att, nom, resultat: "refusee", motif: "Le contenu de ce fichier ne correspond pas à son nom" }); continue; }
     if (estLogoSignature({ nom, mime, taille: bytes.byteLength, inline: !!a.isInline, dims: dimensionsImage(bytes) })) { pieces.push({ attachment_id: att, nom, resultat: "ecartee_logo", motif: MOTIF_LOGO }); continue; }
     try { validateEmailDocument(mime, bytes.byteLength); } catch (e: any) { pieces.push({ attachment_id: att, nom, resultat: "refusee", motif: String(e.message).slice(0, 300) }); continue; }
     const id = crypto.randomUUID();
@@ -143,7 +146,7 @@ export async function bilanReprise(db: any, detailMax = 150) {
       for (const a of fichiers) {
         p.total++;
         if (deja.has(a.id)) p.deja_classees++;
-        else if (estLogoSignature({ nom: a.name ?? "", mime: a.contentType ?? "", taille: Number(a.size ?? 0), inline: !!a.isInline })) p.logos_probables++;
+        else if (estLogoSignature({ nom: a.name ?? "", mime: typeDocumentEmail(a.name ?? "", a.contentType) ?? a.contentType ?? "", taille: Number(a.size ?? 0), inline: !!a.isInline })) p.logos_probables++;
         else p.a_classer++;
       }
       p.mails_examines++;

@@ -93,6 +93,24 @@ async function telephonesContacts(ctx: McpAppContext, lignes: Row[]): Promise<Ro
     return { ...l, contact: { ...l.contact, telephone: c?.telephone ?? null } };
   });
 }
+/**
+ * Heures validées par objet et par métier, lues avec les droits de l'appelant (même règle que v_objet_heures_consolidees, qui reste fermée au connecteur).
+ * null : l'appelant ne voit pas toutes les heures, ou la lecture a échoué. Une somme partielle tromperait, et la fiche doit rester lisible.
+ */
+async function heuresReellesObjets(ctx: McpAppContext, ids: string[]): Promise<Row[] | null> {
+  if (!ctx.caps.has("heures.audit")) return null;
+  const tout = await ctx.db.rpc("heures_voit_tout");
+  if (tout.error || tout.data !== true) return null;
+  const lignes: Row[] = [];
+  for (let de = 0; de < 20000; de += 1000) {
+    const { data, error } = await ctx.db.from("heures_saisies").select("id,fabrication_objet_id,metier_id,heures_reelles").in("fabrication_objet_id", ids).eq("statut", "valide").order("id").range(de, de + 999);
+    if (error) return null;
+    for (const r of data ?? []) lignes.push({ objet_id: r.fabrication_objet_id, metier_id: r.metier_id, heures_reelles: r.heures_reelles });
+    if ((data?.length ?? 0) < 1000) return lignes;
+  }
+  return null;
+}
+
 export async function readData(ctx: McpAppContext, name: ToolName, args: Args): Promise<{ rows: unknown[]; [key: string]: unknown }> {
   const db = ctx.db;
   validateRange(args);
@@ -198,9 +216,8 @@ export async function readData(ctx: McpAppContext, name: ToolName, args: Args): 
         const ids = objets.map(r => r.id);
         const prevues = ids.length ? await bounded(db.from("objet_heures_metier").select("objet_id,metier_id,heures_prevues").in("objet_id", ids)) : [];
         const planning = ids.length ? await bounded(db.from("atelier_planning").select("objet_id,metier_id,nb_pers,date").in("objet_id", ids)) : [];
-        // Materialized consolidated view has no RLS: never expose it to scoped callers.
-        const reelles = ids.length && ctx.caps.has("heures.audit") ? await bounded(db.from("v_objet_heures_consolidees").select("objet_id,metier_id,heures_reelles").eq("affaire_id", affaire.id).in("objet_id", ids)) : [];
-        detail.objets = objets.map(o => ({ ...o, heures_metier: prevues.filter(p => p.objet_id === o.id).map(p => ({ ...p, heures_planifiees: planning.filter(v => v.objet_id === o.id && v.metier_id === p.metier_id).reduce((s,v) => s + Number(v.nb_pers)*8,0), heures_reelles_validees: ctx.caps.has("heures.audit") ? reelles.filter(v => v.objet_id === o.id && v.metier_id === p.metier_id).reduce((s,v) => s+Number(v.heures_reelles),0) : null })) }));
+        const reelles = ids.length ? await heuresReellesObjets(ctx, ids) : [];
+        detail.objets = objets.map(o => ({ ...o, heures_metier: prevues.filter(p => p.objet_id === o.id).map(p => ({ ...p, heures_planifiees: planning.filter(v => v.objet_id === o.id && v.metier_id === p.metier_id).reduce((s,v) => s + Number(v.nb_pers)*8,0), heures_reelles_validees: reelles ? reelles.filter(v => v.objet_id === o.id && v.metier_id === p.metier_id).reduce((s,v) => s+Number(v.heures_reelles),0) : null })) }));
         detail.objets_pagination = { limit: args.limit, cursor: args.cursor, plus: objets.length > args.limit };
       }
       if (ctx.caps.has("devis.view")) detail.devis = await rowsOf(pageQuery(db.from("devis").select("id,numero,libelle,montant_ht,statut").eq("affaire_id", affaire.id).eq("archive", false).order("id"), args));

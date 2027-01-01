@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { categorieParRegle, nomLisibleParRegle } from "@/lib/devis/images-ia";
 import { empreinte } from "@/lib/devis/empreinte";
-import { isDocumentAffaireCode, validateEmailDocument } from "@/lib/affaire-document-rules";
+import { isDocumentAffaireCode, typeConfirme, typeDocumentEmail, validateEmailDocument } from "@/lib/affaire-document-rules";
 
 export const saveEmailDocument = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -23,16 +23,19 @@ export const saveEmailDocument = createServerFn({ method: "POST" })
     const { resolveMessage, getToken } = await import("@/lib/server-fns/shared-inbox-attachments.functions");
     const base = await resolveMessage(supabase, data.emailId);
     const token = await getToken();
-    const response = await fetch(`${base}/attachments/${encodeURIComponent(data.attachmentId)}`, { headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetch(`${base}/attachments/${encodeURIComponent(data.attachmentId)}?$select=id,name,contentType,size,isInline`, { headers: { Authorization: `Bearer ${token}` } });
     if (!response.ok) throw new Error(`Lecture de la pièce jointe impossible (${response.status})`);
-    const attachment = await response.json() as { name?: string; contentType?: string; contentBytes?: string; size?: number };
-    if (!attachment.contentBytes) throw new Error("Cette pièce jointe est un lien ou un email joint, pas un fichier.");
-    const mime = attachment.contentType ?? "application/octet-stream";
-    validateEmailDocument(mime, attachment.size ?? Math.floor(attachment.contentBytes.length * 3 / 4));
-    const bytes = Uint8Array.from(atob(attachment.contentBytes), (c) => c.charCodeAt(0));
+    const attachment = await response.json() as { "@odata.type"?: string; name?: string; contentType?: string; size?: number };
+    if (attachment["@odata.type"] && attachment["@odata.type"] !== "#microsoft.graph.fileAttachment") throw new Error("Cette pièce jointe est un lien ou un email joint, pas un fichier.");
+    const filename = attachment.name ?? "piece-jointe", annonce = (attachment.contentType ?? "").split(";")[0].trim().toLowerCase();
+    const type = typeDocumentEmail(filename, annonce);
+    validateEmailDocument(type ?? "", attachment.size ?? 0);
+    const { graphBrut } = await import("@/lib/server-fns/classement-pj.server");
+    const bytes = await graphBrut({ base, token }, data.attachmentId);
+    const mime = type === annonce ? annonce : typeConfirme(type!, bytes);
+    if (!mime) throw new Error("Le contenu de ce fichier ne correspond pas à son nom.");
     validateEmailDocument(mime, bytes.byteLength);
     const id = crypto.randomUUID();
-    const filename = attachment.name ?? "piece-jointe";
     const ext = filename.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12) || "bin";
     const path = `${affaire.id}/${id}.${ext}`;
     const { error: uploadError } = await supabase.storage.from("affaires-photos").upload(path, bytes, { contentType: mime, upsert: false });

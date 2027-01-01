@@ -6,6 +6,36 @@ import { logisticsRows } from "./v2-read-data";
 import { normalizeTypologieArgs } from "./typologie";
 import { conflitsVehicules } from "@/lib/logistique/etapes";
 
+/** Même rapprochement que app_creer_opportunite_client : sans majuscules, accents ni ponctuation. */
+const cleClient = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ø/g, "o").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, "");
+type ClientConnu = { id: string; nom: string; actif: boolean; fusionne_dans: string | null };
+async function trouverClient(context: McpAppContext, args: Record<string, unknown>): Promise<ClientConnu | null> {
+  const champs = "id,nom,actif,fusionne_dans", lire = async (id: string) => {
+    const r = await context.db.from("clients").select(champs).eq("id", id).maybeSingle();
+    if (r.error) throw new ToolError("Vérification client indisponible");
+    return (r.data as ClientConnu | null) ?? null;
+  };
+  let c: ClientConnu | null = null;
+  if (args.client_id) {
+    c = await lire(String(args.client_id));
+    if (!c) throw new ToolError("Client introuvable");
+  } else {
+    const exact = String(args.client_nom).trim().toLowerCase(), cle = cleClient(args.client_nom), trouves: ClientConnu[] = [];
+    for (let de = 0; de < 20000; de += 1000) {
+      const r = await context.db.from("clients").select(champs).order("created_at").order("id").range(de, de + 999);
+      if (r.error) throw new ToolError("Vérification client indisponible");
+      const lot = (r.data ?? []) as ClientConnu[];
+      trouves.push(...lot.filter((x) => x.nom.trim().toLowerCase() === exact || (cle !== "" && cleClient(x.nom) === cle)));
+      if (lot.length < 1000) break;
+    }
+    const e = (x: ClientConnu) => Number(x.nom.trim().toLowerCase() === exact);
+    c = trouves.sort((a, b) => e(b) - e(a) || Number(b.actif) - Number(a.actif))[0] ?? null;
+  }
+  for (let n = 0; c?.fusionne_dans && n < 5; n++) c = await lire(c.fusionne_dans);
+  if (c && !c.actif) throw new ToolError(`Ce client existe déjà, mais sa fiche est archivée : « ${c.nom} ». Réactivez-la dans Staffing, puis recommencez.`);
+  return c;
+}
+
 const AFFAIRE_FIELDS = "id,numero,nom,client,client_id,phase,charge_affaires_id,date_montage,date_demontage,date_evenement_debut,date_evenement_fin,date_pat,lieu,notes,typologie_future,ca_estime_ht,chef_projet_id,dessinateur_id,statut,statut_opportunite,contact_site_nom,contact_site_tel,montage_nb_techniciens,montage_travail_nuit,montage_nb_semi,montage_nb_20m3,montage_nature_prestation,montage_notes,updated_at";
 export async function prepareWrite(context: McpAppContext, tool: WriteName, args: Record<string, unknown>): Promise<WritePreview> {
   args = normalizeTypologieArgs(args);
@@ -23,14 +53,17 @@ export async function prepareWrite(context: McpAppContext, tool: WriteName, args
   }
   if (tool === "creer_opportunite") {
     if (Boolean(args.client_id) === Boolean(args.client_nom)) throw new ToolError("Indiquer soit client_id, soit client_nom");
-    const client = args.client_id ? await context.db.from("clients").select("id,nom").eq("id", args.client_id).eq("actif", true).maybeSingle() : await context.db.from("clients").select("id,nom").ilike("nom", String(args.client_nom).replace(/[%_]/g, " ")).eq("actif", true).limit(2);
-    if (client.error) throw new ToolError("Vérification client indisponible");
-    const clients = Array.isArray(client.data) ? client.data : client.data ? [client.data] : [];
-    if (clients.length > 1) throw new ToolError("Plusieurs clients correspondent : utiliser client_id");
-    const known = clients[0];
+    const client = await trouverClient(context, args), known = client ? { id: client.id, nom: client.nom } : undefined;
     if (!known) {
-      if (args.client_id) throw new ToolError("Client introuvable");
       warnings.push(args.creer_client ? "Création du client incluse dans la confirmation." : "Client inconnu : refaire l’aperçu avec creer_client=true pour inclure sa création.");
+    }
+    if (known && !args.client_id && known.nom.trim() !== String(args.client_nom).trim()) warnings.push(`Client déjà connu : « ${known.nom} » sera repris, aucun doublon ne sera créé.`);
+    const contact = args.contact as { nom?: string; email?: string } | undefined;
+    if (known && contact) {
+      const mail = contact.email?.trim().toLowerCase(), nom = cleClient(contact.nom);
+      const r = await context.db.from("client_contacts").select("id,prenom,nom,email,actif").eq("client_id", known.id).limit(1000);
+      const deja = (r.data ?? []).find((x: any) => mail ? x.email?.trim().toLowerCase() === mail : x.actif && nom !== "" && cleClient([x.prenom, x.nom].filter(Boolean).join(" ")) === nom);
+      if (!r.error && deja) warnings.push(`Contact déjà connu chez ce client (${mail ? "même e-mail" : "même nom"}) : il sera repris, seules ses cases vides seront complétées.`);
     }
     let query = context.db.from("affaires").select("id,numero,nom,date_montage,date_demontage,date_evenement_debut").is("archived_at", null).limit(1000);
     if (known) query = query.eq("client_id", known.id); else query = query.eq("client", args.client_nom);

@@ -1,5 +1,13 @@
 # Roadmap
 
+## Lot 2.24 — trois corrections
+- [x] Code exact : pièces jointes et dessins, fiche MCP avec heures validées, aperçu client/contact connu. Aucune publication.
+- [x] SQL exact rangé seulement dans docs/propositions/client-contact-deja-connus-a-approuver.sql.
+- [x] Essais : 327 fichiers, 3 937 réussis et 1 à faire déjà existant ; typage au vert ; zip/SketchUp vérifiés avec fichiers fictifs.
+- [x] Relecture : décalage aperçu/confirmation confirmé, volontairement conservé selon le code exact demandé ; attendre le SQL approuvé avant publication.
+- [ ] Construction de production.
+- [ ] SQL à appliquer uniquement après approbation de Gabin.
+
 ## « Mon planning » (lot 2.23, demandé le 30 décembre)
 - [x] Envoi 1 : base (migration **0234** exacte, dix empreintes vérifiées), mots et comparaisons, connecteur (vue « mon_planning »). Aucun écran. À publier par Gabin.
 - [x] Envoi 2 : écrans (onglet de /dispos, /mon-planning, accueil employé, suite après envoi des heures). À publier par Gabin.

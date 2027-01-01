@@ -1,5 +1,7 @@
 /** Règles pures du lot « Images des devis par l'IA » (partagées app, serveur, outil Claude et tests). */
 
+import { estDessinTechnique } from "@/lib/affaire-document-rules";
+
 export const CATEGORIES_BOITE = ["brief", "plan", "visuel", "moodboard", "esquisse_commerciale", "reperage", "offre_fournisseur", "devis_setup", "autre"] as const;
 export type CategorieBoite = typeof CATEGORIES_BOITE[number];
 export const CATEGORIE_LABEL: Record<string, string> = {
@@ -21,7 +23,7 @@ export function nomLisibleParRegle(nom: string): string | null {
   return `Devis Set Up ${n} — renvoyé dans le fil`.replace(/\s+/g, " ").trim();
 }
 export function categorieParRegle(nom: string): CategorieBoite | null {
-  return estDevisSetUp(nom) ? "devis_setup" : null;
+  return estDevisSetUp(nom) ? "devis_setup" : estDessinTechnique(nom) ? "plan" : null;
 }
 /** Visible client par défaut : oui pour visuels, moodboards, rendus, esquisses ; non sinon. */
 export function visibleClientParDefaut(categorie: string | null | undefined): boolean {

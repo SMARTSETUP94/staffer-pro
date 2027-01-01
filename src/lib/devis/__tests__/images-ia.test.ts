@@ -7,6 +7,12 @@ const D1 = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", D2 = "bbbbbbbb-bbbb-bbbb-bbbb
 const ctx = () => ({ lignes: new Set([L1, L2]), documents: new Map([[D1, { categorie: "visuel" }], [D2, { categorie: "plan" }], [DS, { categorie: "devis_setup" }]]), dejaAuDevis: new Set<string>() });
 
 describe("images des devis par l'IA", () => {
+  it.each(["skp", "3dm", "dwg", "dxf", "stp", "step", "igs", "iges"])("range le dessin .%s avec les plans", (ext) => {
+    expect(categorieParRegle(`dessin.${ext}`)).toBe("plan");
+  });
+  it("ne range pas une archive zip avec les plans", () => {
+    expect(categorieParRegle("dessins.zip")).toBeNull();
+  });
   it("reconnaît notre propre devis renvoyé dans un fil", () => {
     expect(categorieParRegle("Devis 9516-R1.pdf")).toBe("devis_setup");
     expect(categorieParRegle("CHIFFRAGE_MIROIR_09_11_2026.pdf")).toBeNull();

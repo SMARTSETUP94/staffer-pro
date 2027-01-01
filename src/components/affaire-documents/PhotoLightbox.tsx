@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Loader2, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, FileText, Loader2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -167,10 +167,12 @@ export function PhotoLightbox({
           <iframe title={`Lecture ${doc.filename}`} src={url} className="h-full w-full border-0 bg-card" />
         ) : (
           <div className="flex flex-col items-center gap-3">
+            <FileText className="h-10 w-10 text-muted-foreground" />
+            <span className="text-sm uppercase text-muted-foreground">{doc.filename.split(".").pop() ?? "Fichier"}</span>
             <p className="text-sm text-muted-foreground">Ce format s'ouvre dans son application.</p>
             <Button asChild className="rounded-xl">
-              <a href={url} target="_blank" rel="noopener noreferrer">
-                Ouvrir dans un nouvel onglet
+              <a href={url} target="_blank" rel="noopener noreferrer" download={doc.filename}>
+                Télécharger
               </a>
             </Button>
           </div>
