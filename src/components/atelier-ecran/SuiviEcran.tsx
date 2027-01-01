@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useImperativeHandle, useReducer, useRef, useState, type Ref } from 'react';
 import { Minus, Plus, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { nettoyerPrenom, PRENOM_MAX } from '@/lib/fabrication/ecran-suivi';
+import { creerCompteur, nettoyerPrenom, PRENOM_MAX, type Compteur } from '@/lib/fabrication/ecran-suivi';
 
 /** « Qui travaille ? » : les prénoms du planning du jour, ou un autre prénom. Aucun compte, aucun mot de passe. */
 export function QuiTravaille({ ouvert, prenoms, actuel, onChoisir, onFermer }: {
@@ -40,13 +40,27 @@ export function BoutonQui({ prenom, inactif, onOuvrir }: { prenom: string | null
   );
 }
 
-/** « Faits : 2 sur 4 » avec deux gros boutons. */
-export function CompteFaits({ faits, total, inactif, onCompter }: { faits: number; total: number; inactif: boolean; onCompter: (faits: number) => void }) {
+export type PoigneeCompte = Pick<Compteur, 'vider'>;
+/**
+ * « Faits 2 sur 4 » avec deux gros boutons (règles : creerCompteur). `vider` envoie ce qui reste avant « Terminer » ; fermer la
+ * fiche l'envoie aussi. `lu` change à chaque relecture du suivi. `demander` : question à poser avant de compter.
+ */
+export function CompteFaits({ ref, faits, lu, total, inactif, onCompter, demander }: {
+  ref?: Ref<PoigneeCompte>; faits: number; lu: number; total: number; inactif: boolean; onCompter: (ecart: number) => Promise<number | null>; demander?: (() => void) | undefined;
+}) {
+  const envoyer = useRef(onCompter); envoyer.current = onCompter;
+  const [, redessiner] = useReducer((n: number) => n + 1, 0);
+  const [compteur] = useState(() => creerCompteur(faits, total, ecart => envoyer.current(ecart), redessiner));
+  useEffect(() => { compteur.relire(faits, total); }, [compteur, faits, total, lu]);
+  useImperativeHandle(ref, () => ({ vider: compteur.vider }), [compteur]);
+  useEffect(() => () => { void compteur.vider(); }, [compteur]);
+  const nombre = compteur.lire();
+  const toucher = (pas: 1 | -1) => { if (demander) demander(); else compteur.toucher(pas); };
   return (
     <div className="ae-compte" role="group" aria-label="Pièces faites">
-      <Button variant="outline" size="icon" aria-label="Une de moins" disabled={inactif || faits <= 0} onClick={() => onCompter(faits - 1)}><Minus /></Button>
-      <p aria-live="polite">Faits : <b>{faits} sur {total}</b></p>
-      <Button variant="outline" size="icon" aria-label="Une de plus" disabled={inactif || faits >= total} onClick={() => onCompter(faits + 1)}><Plus /></Button>
+      <Button variant="outline" size="icon" aria-label="Une de moins" disabled={inactif || nombre <= 0} onClick={() => toucher(-1)}><Minus /></Button>
+      <p aria-live="polite"><span>Faits</span> <b>{nombre} sur {total}</b></p>
+      <Button variant="outline" size="icon" aria-label="Une de plus" disabled={inactif || nombre >= total} onClick={() => toucher(1)}><Plus /></Button>
     </div>
   );
 }

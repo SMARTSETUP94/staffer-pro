@@ -73,7 +73,7 @@ const mutation=z.discriminatedUnion('action',[
  z.object({action:z.literal('signaler'),metier,piece:id,motif:z.enum(['plan_manquant_illisible','cote_a_verifier','matiere_manquante','piece_a_refaire']),note:z.string().max(3000),operation:id,prenom}).strict(),
  z.object({action:z.literal('commencer'),metier,piece:id,prenom}).strict(),
  z.object({action:z.literal('pas_commence'),metier,piece:id}).strict(),
- z.object({action:z.literal('compter'),metier,piece:id,faits:z.number().int().min(0).max(200),prenom}).strict(),
+ z.object({action:z.literal('compter'),metier,piece:id,ecart:z.number().int().min(-200).max(200),operation:id,prenom}).strict(),
 ]);
 export type ScreenMutation=z.infer<typeof mutation>;
 export const mutateScreen=createServerFn({method:'POST'}).inputValidator((input:ScreenMutation)=>mutation.parse(input)).handler(async({data})=>{
@@ -84,7 +84,7 @@ export const mutateScreen=createServerFn({method:'POST'}).inputValidator((input:
  if(data.action==='annuler')await gateway.undo(hash,data.metier,data.piece,data.validation);
  else if(data.action==='signaler')await gateway.problem(hash,data.metier,data.piece,data.motif,notePrefixee(data.prenom,data.note),data.operation);
  else if(data.action==='commencer')geste=await gateway.commencer(hash,data.metier,data.piece,data.prenom??'');
- else if(data.action==='compter')geste=await gateway.compter(hash,data.metier,data.piece,data.faits,data.prenom??'');
+ else if(data.action==='compter')geste=await gateway.compter(hash,data.metier,data.piece,data.ecart,data.operation,data.prenom??'');
  else await gateway.pasCommence(hash,data.metier,data.piece);
  return {done:null,geste,serverNow:new Date().toISOString()};
 });

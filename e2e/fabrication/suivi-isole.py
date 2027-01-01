@@ -123,10 +123,14 @@ async def main():
         await a.get_by_role('button', name='Je commence').click()
         await expect(badge(a)).to_contain_text(re.compile(r'EN COURS\s*Inès · \d\d:\d\d'))
         faits = a.get_by_role('group', name='Pièces faites')
-        await expect(faits).to_contain_text('Faits : 0 sur 4')
-        for n in (1, 2):
-            await faits.get_by_role('button', name='Une de plus').click()
-            await expect(faits).to_contain_text(f'Faits : {n} sur 4')
+        await expect(faits).to_contain_text('0 sur 4')
+        # Deux appuis de suite : le nombre change tout de suite, un seul envoi part.
+        envois = []
+        a.on('request', lambda r: envois.append(json.loads(r.post_data)) if r.url.endswith('/mutateScreen') and '"compter"' in (r.post_data or '') else None)
+        await a.evaluate("() => { const b = document.querySelector('[aria-label=\"Une de plus\"]'); b.click(); b.click(); }")
+        await expect(faits).to_contain_text('2 sur 4')
+        await a.wait_for_timeout(1500)
+        assert [e['ecart'] for e in envois] == [2], envois
         await a.screenshot(path=str(OUT / '3-fiche-en-cours.png'))
         await retour(a)
         await expect(carte(a, 'Caissons fictifs').locator('.ae-badge')).to_have_text(re.compile(r'EN COURS\s*2 sur 4'))
@@ -149,19 +153,20 @@ async def main():
         await b.reload()
         print('ok 4 : la seconde tablette lit « Déjà commencé par Inès à … » et continue')
 
-        # 5. Réponse perdue au moment du clic, puis réseau rétabli : rien en double.
+        # 5. Réponses perdues au moment du clic, puis réseau rétabli : rien en double.
         await ouvrir(a, 'Caissons fictifs')
         async def perdre(route):
             await route.fetch()
             await route.abort()
         await a.route('**/__recette/mutateScreen', perdre)
         await faits.get_by_role('button', name='Une de plus').click()
-        await expect(a.get_by_role('alert')).to_contain_text('Non enregistré')
+        await expect(a.get_by_role('alert')).to_contain_text('Compte non enregistré')
         await a.unroute('**/__recette/mutateScreen')
-        await expect(faits).to_contain_text('Faits : 3 sur 4')
+        await expect(faits).to_contain_text('3 sur 4')
         await a.get_by_role('button', name='Recharger').click()
         await faits.get_by_role('button', name='Une de plus').click()
-        await expect(faits).to_contain_text('Faits : 4 sur 4')
+        await expect(faits).to_contain_text('4 sur 4')
+        await expect(a.get_by_role('status').filter(has_text='terminez la pièce')).to_be_visible()
         assert (await post(admin, 'base', {'sql': f"SELECT faits FROM fabrication_ecran_suivi WHERE piece_id='{caissons}'"}))[0]['faits'] == 4
         terminer = a.get_by_role('button', name='Terminer – Peinture')
         await expect(terminer).to_have_attribute('data-complet', 'true')

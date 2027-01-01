@@ -187,19 +187,20 @@
 .ae-tous-aide{font-size:18px;color:var(--muted-foreground)}
 .dark .atelier-ecran .ae-metiers button[aria-pressed=true] b{color:var(--m)}
 /* ── Suivi : qui travaille, « Je commence », « 2 sur 4 » ── */
-.atelier-ecran{--ae-cours:oklch(0.86 0.14 82);--ae-cours-texte:oklch(0.25 0.06 60);--ae-cours-bord:oklch(0.62 0.14 65)}
-.dark .atelier-ecran{--ae-cours:oklch(0.8 0.14 78);--ae-cours-texte:oklch(0.2 0.04 60);--ae-cours-bord:oklch(0.8 0.14 78)}
-.ae-qui{display:flex;align-items:center;gap:10px;min-height:56px;min-width:0;max-width:340px;padding:0 20px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;font-size:22px;font-weight:700;cursor:pointer;flex-shrink:1}
+/* Sur la racine : les fenêtres de confirmation sont dessinées hors de .atelier-ecran. */
+:root{--ae-cours:oklch(0.86 0.14 82);--ae-cours-texte:oklch(0.25 0.06 60);--ae-cours-bord:oklch(0.62 0.14 65)}
+.dark{--ae-cours:oklch(0.8 0.14 78);--ae-cours-texte:oklch(0.2 0.04 60);--ae-cours-bord:oklch(0.8 0.14 78)}
+.ae-qui{display:flex;align-items:center;gap:10px;min-height:56px;min-width:0;max-width:340px;padding:0 20px;border-radius:999px;border:2px solid currentColor;background:transparent;color:inherit;font-size:22px;font-weight:700;cursor:pointer;flex-shrink:0}
 .ae-qui span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ae-qui svg{width:24px;height:24px;flex-shrink:0}.ae-qui:disabled{opacity:.6;cursor:default}.ae-qui:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
 .ae-badge[data-etat=en_cours]{background:var(--ae-cours);color:var(--ae-cours-texte)}
 .ae-badge[data-etat=en_cours] span::before{content:'· '}
 .ae-ob .ae-piece[data-etat=en_cours]{border-left-color:var(--ae-cours-bord)}.ae-ob-carte[data-etat=en_cours]{border-left-color:var(--ae-cours-bord)}
 .ae-ob-cours{align-self:flex-start;max-width:100%;padding:0 8px;border-radius:999px;background:var(--ae-cours);color:var(--ae-cours-texte);font-size:calc(18px*var(--ae-ob-e));font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ae-commencer{background:var(--ae-cours);color:var(--ae-cours-texte);font-weight:700;gap:8px}.ae-commencer:hover{background:color-mix(in oklch,var(--ae-cours) 88%,black);color:var(--ae-cours-texte)}
-.ae-detail-actions>.ae-commencer{height:72px;flex-shrink:0;font-size:24px}
-.ae-detail-actions>.ae-pas-commence{height:52px;flex-shrink:0;font-size:18px}
-.ae-compte{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px;border:2px solid var(--ae-cours-bord);border-radius:10px}
-.ae-compte button{width:76px;height:76px;flex-shrink:0;border-width:2px}.ae-compte button svg{width:38px;height:38px;stroke-width:3}
+.ae-fin{display:flex;flex-wrap:wrap;gap:10px;flex-shrink:0}.ae-fin>button{flex:1 1 auto;height:auto;min-height:68px;padding:8px 14px;font-size:24px;font-weight:600;line-height:1.15}.ae-fin>button svg{flex-shrink:0}.atelier-ecran .ae-fin>button{white-space:normal}
+.ae-detail-etat .ae-pas-commence{margin-left:auto;height:44px;padding:0 10px;font-size:16px;text-decoration:underline;text-underline-offset:4px}.ae-detail-etat:has(.ae-pas-commence) .ae-metier-ligne{display:none}
+.ae-compte{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0;padding:8px;border:2px solid var(--ae-cours-bord);border-radius:10px}
+.ae-compte button{width:68px;height:68px;flex-shrink:0;border-width:2px}.ae-compte button svg{width:34px;height:34px;stroke-width:3}
 .ae-compte p{font-size:22px;text-align:center;min-width:0}.ae-compte b{font-size:28px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ae-complet{font-size:18px;font-weight:700;text-align:center}
 .atelier-ecran .ae-done[data-complet=true]{outline:5px solid var(--ae-cours-bord);outline-offset:2px}
@@ -213,3 +214,42 @@
 .ae-pdf-fond,.ae-pdf-detail{position:absolute;inset:0;pointer-events:none}.ae-pdf-fond canvas{width:100%;height:100%;display:block}.ae-pdf-detail canvas{position:absolute;display:block}
 .ae-pdf-numero{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:4px 14px;border-radius:999px;background:rgb(0 0 0 / .72);color:#fff;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
 .ae-pdf-erreur{display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px;text-align:center}.ae-pdf-erreur p{font-size:22px;font-weight:700}.ae-pdf-erreur>div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}.ae-pdf-erreur button,.ae-pdf-erreur a{min-height:56px;font-size:18px}
+/* ── Réglages après essai aux tailles des tablettes ── */
+/* La note du bureau d'études passe juste sous le nom de la pièce : les boutons du bas ne la cachent jamais. */
+.ae-details h2{order:-2}.ae-details .ae-note{order:-1}
+/* « Terminer – Menuiserie » se lit en entier sur une carte étroite. */
+.ae-ob .ae-piece-actions .ae-done{white-space:normal;line-height:1.15;padding:4px 10px}
+@media(max-width:700px){.ae-compte b{font-size:24px}}
+@media(min-width:701px){
+ /* Les gros boutons restent visibles en bas de la fiche, sans défiler. */
+ .ae-details{padding-bottom:0}.ae-detail-actions{position:sticky;bottom:0;z-index:1;flex-shrink:0;gap:10px;padding:12px 0 16px;background:var(--card);border-top:1px solid var(--color-su-filet)}
+ /* Le prénom se lit en entier : c'est le message « En direct » qui se raccourcit. */
+ .ae-header:has(.ae-qui)>div:first-child{min-width:0}.ae-header:has(.ae-qui) h1,.ae-header:has(.ae-qui) .ae-poste{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .ae-header:has(.ae-qui) .ae-state{min-width:0;flex:0 1 auto}.ae-header:has(.ae-qui) .ae-state svg{flex-shrink:0}.ae-header:has(.ae-qui) .ae-state span{min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+}
+/* Tablettes : les sept onglets tiennent à 1 280 px, « Tous » compris ; dans « Tous », les métiers d'une carte ne sont pas coupés. */
+@media(min-width:701px) and (max-width:1366px){
+ .ae-metiers{gap:6px;padding-left:16px;padding-right:16px}.ae-metiers button{padding-left:13px;padding-right:13px}
+ .ae-fin>button{font-size:18px;min-height:64px}.ae-fin>button svg{width:22px;height:22px}.ae-detail-etat{gap:6px 8px}.ae-detail-etat .ae-badge{padding:4px 10px;font-size:17px}.ae-detail-etat .ae-pas-commence{padding:0 4px;font-size:15px}
+ .atelier-ecran[data-onglet=tous] .ae-ob .ae-piece-actions{padding:5px 10px}.atelier-ecran[data-onglet=tous] .ae-ob .ae-piece-actions button{flex:1;height:48px}
+ .ae-ob .ae-piece .ae-chaine-action{gap:6px}.ae-ob .ae-piece .ae-chaine-action .ae-pastille{flex-shrink:0;min-width:0;padding:0 10px}
+}
+@media(min-width:701px) and (max-width:1240px){.ae-metiers button{gap:6px;padding-left:9px;padding-right:9px;font-size:16px}}
+@media(min-width:701px) and (max-width:1100px){.ae-ob .ae-piece-actions{gap:8px;padding:10px}.ae-ob .ae-piece-actions button{min-width:60px;padding:4px 6px}.ae-ob .ae-piece-actions .ae-done svg{display:none}}
+/* Tablette debout : en-tête et fiche étroite plus serrés ; « Faits » passe au-dessus du nombre, qui reste entier entre les deux boutons. */
+@media(min-width:701px) and (max-width:900px){
+ .ae-header:has(.ae-qui){gap:14px}.ae-header:has(.ae-qui) h1{font-size:24px}.ae-header:has(.ae-qui) time{font-size:26px}.ae-qui{max-width:250px;padding:0 14px;gap:8px;font-size:19px}
+ .ae-details{gap:14px;padding-top:16px}.ae-details h2{font-size:24px}.ae-detail-etat .ae-badge[data-etat=en_cours]{flex-wrap:wrap;border-radius:14px}
+ .ae-compte{gap:6px}.ae-compte button{width:54px;height:60px}.ae-compte p{line-height:1.15}.ae-compte p span{display:block;font-size:15px}.ae-compte b{font-size:22px}
+ .ae-fin{flex-wrap:nowrap}.ae-fin>button{flex:1 1 0;min-width:0;padding:6px 8px;font-size:17px}.ae-fin>button svg{display:none}
+ .atelier-ecran[data-onglet=tous] .ae-ob .ae-piece-top:has(.ae-pastille:nth-child(3)) p{display:none}
+}
+/* Tablette couchée (peu de hauteur) : dans la fiche, les onglets se replient pour laisser la place au plan, aux cotes et aux boutons ; « Pièces » les fait revenir. */
+@media(min-width:701px) and (max-height:860px){
+ .atelier-ecran:has(.ae-detail) .ae-metiers,.atelier-ecran:has(.ae-detail) .ae-view-tabs{display:none}
+ .atelier-ecran:has(.ae-detail) .ae-header{height:64px}.atelier-ecran:has(.ae-detail) .ae-header h1{font-size:26px}.atelier-ecran:has(.ae-detail) .ae-qui{min-height:48px}
+ .atelier-ecran:has(.ae-detail) .ae-toolbar{min-height:56px;padding-top:4px;padding-bottom:4px}.atelier-ecran:has(.ae-detail) .ae-media-tabs{min-height:52px;padding-top:6px;padding-bottom:6px}
+ .ae-details{gap:12px;padding-top:14px}.ae-details h2{font-size:24px}.ae-note{padding:2px 0 2px 14px}.ae-note h3{margin-bottom:2px}.ae-specs{gap:8px 18px}.ae-specs dt{margin-bottom:0}.ae-specs dd{font-size:18px;line-height:1.3}
+ .ae-detail-actions{gap:8px;padding:10px 0 12px}.ae-compte button{height:58px}.ae-secondary-actions>*{min-height:48px}
+ .atelier-ecran[data-onglet=tous] .ae-ob .ae-piece-top p{display:none}.ae-ob .ae-piece .ae-chaine-action{flex-wrap:nowrap;overflow-x:auto}
+}

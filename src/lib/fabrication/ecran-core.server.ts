@@ -38,7 +38,7 @@ export function createScreenGateway(transport:ScreenTransport) {
   suivi:async(hash:string,metier:number,affaire:string):Promise<Suivi[]|null>=>{try{return z.array(suiviSchema).parse(await call('fabrication_ecran_suivi',{_empreinte:hash,_metier:metier,_affaire:affaire}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;return null;}},
   commencer:async(hash:string,metier:number,piece:string,prenom:string)=>gesteSchema.parse(await call('fabrication_ecran_commencer',{_empreinte:hash,_metier:metier,_piece:piece,_prenom:prenom})),
   pasCommence:async(hash:string,metier:number,piece:string)=>{await call('fabrication_ecran_pas_commence',{_empreinte:hash,_metier:metier,_piece:piece});},
-  compter:async(hash:string,metier:number,piece:string,faits:number,prenom:string)=>gesteSchema.parse(await call('fabrication_ecran_compter',{_empreinte:hash,_metier:metier,_piece:piece,_faits:faits,_prenom:prenom})),
+  compter:async(hash:string,metier:number,piece:string,ecart:number,operation:string,prenom:string)=>gesteSchema.parse(await call('fabrication_ecran_compter',{_empreinte:hash,_metier:metier,_piece:piece,_ecart:ecart,_operation:operation,_prenom:prenom})),
   // « Terminer » avec prénom ; sans prénom, ou si la fonction manque, c'est exactement la validation d'aujourd'hui.
   donePar:async(hash:string,metier:number,piece:string,prenom:string)=>{
    const args={_empreinte:hash,_metier:metier,_piece:piece};

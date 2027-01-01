@@ -20,6 +20,7 @@ const sonneries = () => nombre(`SELECT count(*)::int n FROM realtime.test_events
 const suivi = (piece: string, metier = 3) => lignes<{ commence_par: string; faits: number }>('SELECT commence_par,faits FROM fabrication_ecran_suivi WHERE piece_id=$1 AND metier_id=$2', [piece, metier]);
 const etat = async (piece: string, metier = 3) => (await lignes<{ statut: string; termine_par_libelle: string | null; termine_par: string | null }>('SELECT statut,termine_par_libelle,termine_par FROM fabrication_piece_metiers WHERE piece_id=$1 AND metier_id=$2', [piece, metier]))[0];
 const admin = (nom: string, args: Record<string, unknown>) => banc.rpc(nom, args, true);
+const compter = (session: string, piece: string, ecart: number, prenom = '', operation: string = crypto.randomUUID()) => banc.gateway.compter(session, 3, piece, ecart, operation, prenom);
 async function ajouter(nom: string, quantite: number, metiers: number[]) {
   const ids = await admin('fabrication_liste_ajouter', { _affaire: AFFAIRE, _lignes: JSON.stringify([{ nom, quantite, metiers }]) }) as string[];
   const id = ids[0]; if (!id) throw new Error('Pièce absente'); return id;
@@ -81,25 +82,33 @@ describe('Suivi des tablettes — SQL proposé exact, données inventées', () =
     expect(await banc.gateway.suivi(s2, 3, AFFAIRE)).toEqual([expect.objectContaining({ id: quatre, commence_par: 'Inès', faits: 0 })]);
   });
 
-  it('compte : envoi répété sans double compte, la pièce ne se termine pas seule à 4 sur 4', async () => {
-    await banc.gateway.compter(s1, 3, quatre, 2, 'Inès');
-    await banc.gateway.compter(s1, 3, quatre, 2, 'Inès');
-    expect(await suivi(quatre)).toEqual([{ commence_par: 'Inès', faits: 2 }]);
-    await banc.gateway.compter(s2, 3, quatre, 4, 'Alberto');
-    expect(await suivi(quatre)).toEqual([{ commence_par: 'Inès', faits: 4 }]);
+  it('compte : deux tablettes s’ajoutent, un envoi répété compte une fois, la pièce ne se termine pas seule à 4 sur 4', async () => {
+    const envoi = crypto.randomUUID();
+    expect(await compter(s1, quatre, 2, 'Inès', envoi)).toMatchObject({ par: 'Inès', faits: 2 });
+    const signaux = await sonneries();
+    expect((await compter(s1, quatre, 2, 'Inès', envoi)).faits).toBe(2);
+    expect(await sonneries()).toBe(signaux);
+    expect((await compter(s2, quatre, 1, 'Alberto')).faits).toBe(3);
+    expect(await suivi(quatre)).toEqual([{ commence_par: 'Inès', faits: 3 }]);
+    expect((await compter(s1, quatre, -1)).faits).toBe(2);
+    expect((await compter(s2, quatre, 9)).faits).toBe(4);
+    expect((await compter(s2, quatre, -9)).faits).toBe(0);
+    expect((await compter(s2, quatre, 4)).faits).toBe(4);
     expect((await etat(quatre))?.statut).toBe('a_faire');
-    for (const faits of [5, -1]) await expect(banc.gateway.compter(s1, 3, quatre, faits, '')).rejects.toThrow();
+    for (const ecart of [201, -201]) await expect(compter(s1, quatre, ecart)).rejects.toThrow();
+    await expect(banc.rpc('fabrication_ecran_compter', { _empreinte: s1, _metier: 3, _piece: quatre, _ecart: 1, _operation: null, _prenom: '' })).rejects.toThrow();
+    expect(await suivi(quatre)).toEqual([{ commence_par: 'Inès', faits: 4 }]);
   });
 
   it('quantité 1 et 2,5 : pas de compte, mais « Je commence » reste possible ; zéro ne commence rien', async () => {
-    await expect(banc.gateway.compter(s1, 3, seule, 1, '')).rejects.toThrow();
-    await expect(banc.gateway.compter(s1, 3, demi, 1, '')).rejects.toThrow();
+    await expect(compter(s1, seule, 1)).rejects.toThrow();
+    await expect(compter(s1, demi, 1)).rejects.toThrow();
     expect((await banc.gateway.commencer(s1, 3, demi, '')).par).toBe('Peinture 2');
     await banc.gateway.pasCommence(s1, 3, demi);
     const vide = await ajouter('Lot fictif', 3, [3]);
-    await banc.gateway.compter(s1, 3, vide, 0, 'Inès');
+    for (const ecart of [0, -1]) expect((await compter(s1, vide, ecart, 'Inès')).faits).toBe(0);
     expect(await suivi(vide)).toEqual([]);
-    await banc.gateway.compter(s1, 3, vide, 1, 'Inès');
+    await compter(s1, vide, 1, 'Inès');
     expect(await suivi(vide)).toEqual([{ commence_par: 'Inès', faits: 1 }]);
     await banc.gateway.pasCommence(s2, 3, vide);
     expect(await suivi(vide)).toEqual([]);
@@ -182,7 +191,7 @@ describe('Suivi des tablettes — SQL proposé exact, données inventées', () =
     const poste = banc.postes[1]; if (!poste) throw new Error('Poste absent');
     await admin('fabrication_ecran_poste_revoquer', { _poste: poste.id, _desactiver: true });
     const gateway = createScreenGateway({ rpc: (n, a) => banc.rpc(n, a) });
-    for (const essai of [() => gateway.suivi(s2, 3, AFFAIRE), () => gateway.commencer(s2, 3, seule, 'Inès'), () => gateway.compter(s2, 3, quatre, 1, ''), () => gateway.pasCommence(s2, 3, quatre), () => gateway.donePar(s2, 3, quatre, 'Inès')]) await expect(essai()).rejects.toThrow();
+    for (const essai of [() => gateway.suivi(s2, 3, AFFAIRE), () => gateway.commencer(s2, 3, seule, 'Inès'), () => gateway.compter(s2, 3, quatre, 1, crypto.randomUUID(), ''), () => gateway.pasCommence(s2, 3, quatre), () => gateway.donePar(s2, 3, quatre, 'Inès')]) await expect(essai()).rejects.toThrow();
     expect((await banc.gateway.suivi(s1, 3, AFFAIRE))?.length).toBeGreaterThan(0);
   });
 

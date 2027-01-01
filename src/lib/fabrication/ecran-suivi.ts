@@ -9,7 +9,7 @@ export const suiviSchema = z.object({ id: z.string().uuid(), commence_le: z.stri
 export type Suivi = z.infer<typeof suiviSchema>;
 export type SuiviMetier = Suivi & { metier_id: number };
 /** Réponse de « Je commence » et du compte. */
-export const gesteSchema = z.object({ deja_termine: z.boolean(), deja_commence: z.boolean(), par: z.string().nullable(), quand: z.string().nullable() }).strict();
+export const gesteSchema = z.object({ deja_termine: z.boolean(), deja_commence: z.boolean(), par: z.string().nullable(), quand: z.string().nullable(), faits: z.number().int().min(0).optional() }).strict();
 export type Geste = z.infer<typeof gesteSchema>;
 /** Identifiant sans chantier : sert à savoir si le suivi existe quand aucun chantier n'est affiché. */
 export const AUCUNE_AFFAIRE = '00000000-0000-0000-0000-000000000000';
@@ -25,6 +25,46 @@ export function nettoyerPrenom(saisie: string): string {
 /** Quantité qui se compte : entière, de 2 à 200 (la quantité d'une pièce est décimale en base). */
 export function quantiteComptee(quantite: number): number | null {
   return Number.isInteger(quantite) && quantite >= 2 && quantite <= 200 ? quantite : null;
+}
+
+/** Le compte part quand le doigt s'arrête. */
+export const PAUSE_COMPTE_MS = 600;
+export type Compteur = { lire: () => number; toucher: (pas: 1 | -1) => void; relire: (faits: number, total: number) => void; vider: () => Promise<void> };
+/**
+ * Compte d'une pièce, sans écran. Chaque appui change le nombre tout de suite ; l'écart (+3, −1) part en une fois quand le
+ * doigt s'arrête, ou dès `vider`, un envoi à la fois. Deux tablettes qui comptent ensemble s'ajoutent donc.
+ * `envoyer` rend le nombre de la base, ou null si rien n'est confirmé : le nombre revient alors à la dernière relecture.
+ */
+export function creerCompteur(faits: number, total: number, envoyer: (ecart: number) => Promise<number | null>, changer: () => void): Compteur {
+  let base = faits; let relu = faits; let max = total;
+  let attente = 0; let partis = 0; // appuis pas encore confirmés par la base ; parmi eux, ceux déjà envoyés
+  let file: Promise<void> = Promise.resolve();
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
+  function vider(): Promise<void> {
+    clearTimeout(minuteur);
+    const ecart = attente - partis;
+    if (ecart !== 0) {
+      partis += ecart;
+      file = file.then(async () => {
+        const recu = await envoyer(ecart).catch(() => null);
+        attente -= ecart; partis -= ecart; base = recu ?? relu;
+        changer();
+      });
+    }
+    return file;
+  }
+  return {
+    lire: () => Math.min(max, Math.max(0, base + attente)),
+    toucher: pas => {
+      const voulu = base + attente + pas;
+      if (voulu < 0 || voulu > max) return;
+      attente += pas; changer();
+      clearTimeout(minuteur); minuteur = setTimeout(() => { void vider(); }, PAUSE_COMPTE_MS);
+    },
+    // Pendant un envoi, la relecture contient peut-être déjà ces appuis : on attend la réponse.
+    relire: (lus, quantite) => { relu = lus; max = quantite; if (partis === 0) base = lus; changer(); },
+    vider,
+  };
 }
 
 /** La note d'un signalement commence par « Inès : » quand un prénom est choisi. */

@@ -29,4 +29,6 @@
 - On phones the Objets view always uses full cards and a native chantier dropdown; the pagination row is rendered only when there are several pages, so its height goes to the cards.
 - Fabrication uses guarded physical-piece RPCs; quote budgets remain isolated.
 - Tablet follow-up (who works, started, count) is read apart by fabrication_ecran_suivi (STABLE twin for the preview) and written only by its service-only functions; existing screen readers keep their shape and a missing function (PGRST202) means « feature off », so un-reloaded tablets and an unapplied proposal keep working. No per-person duration is ever derived.
+- The tablet count is sent as a signed difference with an operation id, never as a total (pure creerCompteur: each tap shows at once, one send when the finger stops): two tablets add up, a repeated send counts once, and « Terminer » waits for the pending taps.
+- On a tablet held landscape (height ≤ 860 px) the trade and view tabs fold while a piece is open, so the plan, the dimensions and the main buttons stay visible together; « Pièces » brings them back. The bureau note sits right under the piece name for the same reason.
 - PDF plans are drawn by PlanPdf with the legacy pdf.js build (old Android), its worker and image decoders served as app assets and left out of the server bundle; never an iframe or an outside host.

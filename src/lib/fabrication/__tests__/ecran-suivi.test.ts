@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createScreenGateway, ScreenAccessError } from '../ecran-core.server';
 import { createApercuGateway } from '../apercu-gateway';
-import { lireSuiviMetiers, momentDe, nettoyerPrenom, notePrefixee, prenomsDuJour, quantiteComptee } from '../ecran-suivi';
+import { creerCompteur, lireSuiviMetiers, momentDe, nettoyerPrenom, notePrefixee, PAUSE_COMPTE_MS, prenomsDuJour, quantiteComptee } from '../ecran-suivi';
 import { etatCarte, etatPiece, auteurEtHeure } from '../ecran-objets-etat';
 import { jourDeParis, lirePrenom } from '../ecran-affichage';
 import { borneZoom, finesse, pagesGardees, pagesVisibles, COTE_MAX, PIXELS_PAR_PAGE } from '../ecran-plan';
@@ -103,5 +103,73 @@ describe('Plan PDF', () => {
     expect(Math.max(l, h) * net).toBeLessThanOrEqual(COTE_MAX);
     expect(finesse(800, 560, 2)).toBe(2);
     expect([borneZoom(0.2), borneZoom(99)]).toEqual([1, 8]);
+  });
+});
+describe('Compte au doigt', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  // Base d'essai : ajoute l'écart reçu, entre 0 et le total, et répond après `delai`.
+  function banc(faits: number, total: number, delai = 0) {
+    const base = { faits, envois: [] as number[], panne: false };
+    const compteur = creerCompteur(faits, total, async ecart => {
+      base.envois.push(ecart); const panne = base.panne;
+      if (delai) await new Promise(r => setTimeout(r, delai));
+      if (panne) return null;
+      base.faits = Math.min(total, Math.max(0, base.faits + ecart)); return base.faits;
+    }, () => {});
+    return { base, compteur };
+  }
+  it('trois appuis rapides : trois tout de suite à l’écran, un seul envoi', async () => {
+    const { base, compteur } = banc(2, 14);
+    compteur.toucher(1); compteur.toucher(1); compteur.toucher(1);
+    expect([compteur.lire(), base.envois]).toEqual([5, []]);
+    await vi.advanceTimersByTimeAsync(PAUSE_COMPTE_MS);
+    expect([compteur.lire(), base.faits, base.envois]).toEqual([5, 5, [3]]);
+    // Appuis plus lents : on attend toujours que le doigt s'arrête.
+    for (let i = 0; i < 3; i++) { compteur.toucher(1); await vi.advanceTimersByTimeAsync(PAUSE_COMPTE_MS - 100); }
+    expect(base.envois).toEqual([3]);
+    await vi.advanceTimersByTimeAsync(100); expect([base.faits, base.envois]).toEqual([8, [3, 3]]);
+  });
+  it('un de plus puis un de moins : rien ne part ; jamais sous zéro ni au-dessus de la quantité', async () => {
+    const { base, compteur } = banc(0, 2);
+    compteur.toucher(-1); expect(compteur.lire()).toBe(0);
+    compteur.toucher(1); compteur.toucher(-1);
+    await vi.advanceTimersByTimeAsync(2000); expect(base.envois).toEqual([]);
+    for (let i = 0; i < 5; i++) compteur.toucher(1);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect([compteur.lire(), base.envois]).toEqual([2, [2]]);
+  });
+  it('deux tablettes qui comptent ensemble s’ajoutent', async () => {
+    const { base, compteur } = banc(3, 14, 200);
+    compteur.toucher(1); base.faits = 5; // l'autre tablette en a ajouté deux entre-temps
+    await vi.advanceTimersByTimeAsync(PAUSE_COMPTE_MS + 200);
+    expect([compteur.lire(), base.faits]).toEqual([6, 6]);
+  });
+  it('relecture pendant un envoi : les appuis ne sont pas comptés deux fois ; on continue de toucher', async () => {
+    const { base, compteur } = banc(0, 14, 1000);
+    compteur.toucher(1); compteur.toucher(1);
+    await vi.advanceTimersByTimeAsync(PAUSE_COMPTE_MS);
+    compteur.relire(2, 14); expect(compteur.lire()).toBe(2);
+    compteur.toucher(1); expect(compteur.lire()).toBe(3);
+    await vi.advanceTimersByTimeAsync(1000); expect([compteur.lire(), base.faits]).toEqual([3, 2]); // première réponse reçue, second envoi en route
+    await vi.advanceTimersByTimeAsync(3000);
+    expect([compteur.lire(), base.faits, base.envois]).toEqual([3, 3, [2, 1]]);
+  });
+  it('rien de confirmé : le nombre revient à la dernière relecture, et le compte repart', async () => {
+    const { base, compteur } = banc(4, 14, 500);
+    base.panne = true; compteur.toucher(1);
+    await vi.advanceTimersByTimeAsync(PAUSE_COMPTE_MS); expect(compteur.lire()).toBe(5);
+    base.faits = 7; compteur.relire(7, 14); // l'autre tablette a compté pendant la panne
+    await vi.advanceTimersByTimeAsync(500); expect(compteur.lire()).toBe(7);
+    base.panne = false; compteur.toucher(1);
+    await vi.advanceTimersByTimeAsync(PAUSE_COMPTE_MS + 500); expect([compteur.lire(), base.faits]).toEqual([8, 8]);
+  });
+  it('« vider » envoie tout de suite ce qui reste et attend la réponse (avant « Terminer », en fermant la fiche)', async () => {
+    const { base, compteur } = banc(1, 4, 300);
+    compteur.toucher(1); compteur.toucher(1);
+    let fini = false; void compteur.vider().then(() => { fini = true; });
+    await vi.advanceTimersByTimeAsync(100); expect([base.envois, fini]).toEqual([[2], false]);
+    await vi.advanceTimersByTimeAsync(300); expect([base.faits, fini]).toEqual([3, true]);
+    await vi.advanceTimersByTimeAsync(2000); expect(base.envois).toEqual([2]);
   });
 });

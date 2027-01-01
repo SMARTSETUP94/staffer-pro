@@ -575,3 +575,4 @@
 - [ ] Accord de Gabin pour appliquer A.
 - [ ] Publication par Gabin, puis accord pour appliquer B (reprise de Patrick) — dans cet ordre.
 - [ ] D'ici là, ne pas modifier les rôles de Patrick (le rôle provisoire serait retiré).
+- [x] Lot 2.25 — relecture : douze fichiers corrigés à l’identique ; typage OK, 3 971 essais réussis (1 à faire), quatre parcours isolés OK ; ESLint refuse la mise en forme exacte (896 erreurs, 8 avertissements) ; SQL en proposition, aucune migration ni publication.

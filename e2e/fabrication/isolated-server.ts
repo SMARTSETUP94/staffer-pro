@@ -191,7 +191,7 @@ const server=await createServer({
           if(d.action==='annuler')await bank.gateway.undo(h,d.metier,d.piece,d.validation);
           else if(d.action==='signaler')await bank.gateway.problem(h,d.metier,d.piece,d.motif,notePrefixee(d.prenom,d.note),d.operation);
           else if(d.action==='commencer')geste=await suiviGateway.commencer(h,d.metier,d.piece,d.prenom??'');
-          else if(d.action==='compter')geste=await suiviGateway.compter(h,d.metier,d.piece,d.faits,d.prenom??'');
+          else if(d.action==='compter')geste=await suiviGateway.compter(h,d.metier,d.piece,d.ecart,d.operation,d.prenom??'');
           else if(d.action==='pas_commence')await suiviGateway.pasCommence(h,d.metier,d.piece);
           else throw new Error('Action refusée');
           await prevenir();json({done:null,geste,serverNow:new Date().toISOString()});return;

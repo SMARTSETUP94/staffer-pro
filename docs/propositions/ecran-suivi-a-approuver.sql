@@ -16,6 +16,7 @@ CREATE TABLE public.fabrication_ecran_suivi (
  commence_le timestamptz NOT NULL DEFAULT clock_timestamp(),
  commence_par text NOT NULL CHECK (length(commence_par) BETWEEN 1 AND 40),
  faits integer NOT NULL DEFAULT 0 CHECK (faits >= 0),
+ operations uuid[] NOT NULL DEFAULT '{}', -- numéros des vingt derniers envois du compte
  maj_le timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY (piece_id, metier_id),
  FOREIGN KEY (piece_id, metier_id) REFERENCES public.fabrication_piece_metiers(piece_id, metier_id) ON DELETE CASCADE
@@ -97,40 +98,44 @@ $fn$;
 REVOKE ALL ON FUNCTION public.fabrication_ecran_pas_commence(text,integer,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.fabrication_ecran_pas_commence(text,integer,uuid) TO service_role;
 
--- 6. « 2 sur 4 » : le nombre fait est envoyé tel quel (jamais « un de plus »), un envoi répété ne compte pas deux fois.
+-- 6. « 2 sur 4 » : l'écran envoie un écart (+3, -1), jamais un total : deux tablettes qui comptent en même temps s'ajoutent.
+-- Chaque envoi porte son numéro : le même envoi reçu deux fois compte une seule fois. Le nombre reste entre 0 et la quantité.
 -- Quantité entière de 2 à 200 seulement. Compter sur une pièce pas commencée la commence. Rien ne se termine tout seul.
-CREATE FUNCTION public.fabrication_ecran_compter(_empreinte text,_metier integer,_piece uuid,_faits integer,_prenom text)
+CREATE FUNCTION public.fabrication_ecran_compter(_empreinte text,_metier integer,_piece uuid,_ecart integer,_operation uuid,_prenom text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
 DECLARE s public.fabrication_ecran_sessions; p public.fabrication_pieces; m public.fabrication_piece_metiers;
- x public.fabrication_ecran_suivi; nom text;
+ x public.fabrication_ecran_suivi; nom text; q integer;
 BEGIN
- IF _piece IS NULL THEN RAISE EXCEPTION 'Pièce requise'; END IF;
+ IF _piece IS NULL OR _operation IS NULL THEN RAISE EXCEPTION 'Pièce et numéro d''envoi requis'; END IF;
  s:=public.fabrication_ecran_assert_interne(_empreinte,_metier,_piece);
  SELECT * INTO p FROM public.fabrication_pieces WHERE id=_piece;
  PERFORM pg_advisory_xact_lock(hashtextextended('fabrication:'||p.affaire_id::text,0));
  PERFORM public.fabrication_ecran_assert_interne(_empreinte,_metier,_piece);
  SELECT * INTO p FROM public.fabrication_pieces WHERE id=_piece;
- IF p.quantite<>trunc(p.quantite) OR p.quantite NOT BETWEEN 2 AND 200 OR _faits IS NULL OR _faits<0 OR _faits>p.quantite
+ IF p.quantite<>trunc(p.quantite) OR p.quantite NOT BETWEEN 2 AND 200 OR _ecart IS NULL OR _ecart NOT BETWEEN -200 AND 200
  THEN RAISE EXCEPTION 'Compte impossible pour cette pièce'; END IF;
+ q:=p.quantite::integer;
  SELECT * INTO m FROM public.fabrication_piece_metiers WHERE piece_id=_piece AND metier_id=_metier AND actif FOR UPDATE;
  IF m.statut='termine' THEN
   RETURN jsonb_build_object('deja_termine',true,'deja_commence',false,'par',m.termine_par_libelle,'quand',m.termine_le);
  END IF;
  SELECT * INTO x FROM public.fabrication_ecran_suivi WHERE piece_id=_piece AND metier_id=_metier;
  IF x.piece_id IS NULL THEN
-  IF _faits=0 THEN RETURN jsonb_build_object('deja_termine',false,'deja_commence',false,'par',NULL,'quand',NULL); END IF;
+  IF _ecart<=0 THEN RETURN jsonb_build_object('deja_termine',false,'deja_commence',false,'par',NULL,'quand',NULL,'faits',0); END IF;
   nom:=coalesce(public.fabrication_ecran_prenom_interne(_prenom),
    (SELECT left(btrim(libelle),40) FROM public.fabrication_ecran_postes WHERE id=s.poste_id));
-  INSERT INTO public.fabrication_ecran_suivi(piece_id,metier_id,commence_par,faits) VALUES(_piece,_metier,nom,_faits) RETURNING * INTO x;
- ELSE
-  UPDATE public.fabrication_ecran_suivi SET faits=_faits,maj_le=clock_timestamp()
-   WHERE piece_id=_piece AND metier_id=_metier RETURNING * INTO x;
+  INSERT INTO public.fabrication_ecran_suivi(piece_id,metier_id,commence_par,faits,operations)
+   VALUES(_piece,_metier,nom,least(q,_ecart),ARRAY[_operation]) RETURNING * INTO x;
+ ELSIF NOT _operation=ANY(x.operations) THEN
+  UPDATE public.fabrication_ecran_suivi y SET faits=least(q,greatest(0,least(q,y.faits)+_ecart)),
+   operations=(ARRAY[_operation]||y.operations)[1:20],maj_le=clock_timestamp()
+   WHERE y.piece_id=_piece AND y.metier_id=_metier RETURNING * INTO x;
  END IF;
- RETURN jsonb_build_object('deja_termine',false,'deja_commence',false,'par',x.commence_par,'quand',x.commence_le);
+ RETURN jsonb_build_object('deja_termine',false,'deja_commence',false,'par',x.commence_par,'quand',x.commence_le,'faits',least(q,x.faits));
 END;
 $fn$;
-REVOKE ALL ON FUNCTION public.fabrication_ecran_compter(text,integer,uuid,integer,text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.fabrication_ecran_compter(text,integer,uuid,integer,text) TO service_role;
+REVOKE ALL ON FUNCTION public.fabrication_ecran_compter(text,integer,uuid,integer,uuid,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.fabrication_ecran_compter(text,integer,uuid,integer,uuid,text) TO service_role;
 
 -- 7. Comme fabrication_ecran_terminer (0162), avec « Prénom · Poste » comme libellé. termine_par reste la session :
 -- l'annulation de 6 secondes (fabrication_ecran_annuler, inchangée) en dépend. Sans prénom : libellé du poste seul.
@@ -234,7 +239,7 @@ CREATE TRIGGER fabrication_ecran_suivi_retrait AFTER DELETE ON public.fabricatio
 --RETOUR DROP FUNCTION public.fabrication_ecran_suivi_zero();
 --RETOUR DROP FUNCTION public.fabrication_ecran_apercu_suivi(integer,uuid);
 --RETOUR DROP FUNCTION public.fabrication_ecran_terminer_par(text,integer,uuid,text);
---RETOUR DROP FUNCTION public.fabrication_ecran_compter(text,integer,uuid,integer,text);
+--RETOUR DROP FUNCTION public.fabrication_ecran_compter(text,integer,uuid,integer,uuid,text);
 --RETOUR DROP FUNCTION public.fabrication_ecran_pas_commence(text,integer,uuid);
 --RETOUR DROP FUNCTION public.fabrication_ecran_commencer(text,integer,uuid,text);
 --RETOUR DROP FUNCTION public.fabrication_ecran_suivi(text,integer,uuid);
