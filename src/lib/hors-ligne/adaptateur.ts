@@ -8,7 +8,7 @@ import { aujourdhuiParisIso, type AffaireRef, type ContextePerso, type SemainePe
 import type { MonPlanning } from "@/lib/mon-planning";
 import { effacerLectures, garderLecture, lireLecture } from "./coffre";
 import { avecDelai, estPanne, sansReseau } from "./etat";
-import { noter, type Proprio } from "./envois";
+import { ecarterRefusee, noter, type Proprio } from "./envois";
 import { signalerLecture } from "./bulletin";
 import { nettoyerPlanning, nettoyerSemaine, planningAujourdhui, semaineAujourdhui } from "./nettoyer";
 
@@ -89,8 +89,11 @@ export function adaptateurHorsLigne(
       return planningAujourdhui(copie.valeur, aujourdhuiParisIso());
     },
     noter: async (jour, vu, saisie): Promise<Noter> => {
-      if (!(await ouvert()))
-        return { etat: "envoye", semaine: await base.envoyer(jour, saisie.lignes, saisie.repas, saisie.mot) };
+      if (!(await ouvert())) {
+        const semaine = await base.envoyer(jour, saisie.lignes, saisie.repas, saisie.mot);
+        await ecarterRefusee(proprio, `moi:${jour}`);
+        return { etat: "envoye", semaine };
+      }
       const r = await noter(proprio, `moi:${jour}`, { genre: "moi", jour, ...saisie }, vu ?? 0);
       if (r.etat === "impossible" && !sansReseau())
         // Le téléphone ne sait pas garder : la saisie part directement, comme sans le hors ligne.

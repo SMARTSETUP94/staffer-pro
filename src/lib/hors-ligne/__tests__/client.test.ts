@@ -3,9 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { coffreMemoire, definirCoffre, effacerLectures, garderLecture, lireLecture, DUREE_LECTURES } from "../coffre";
 import { CLE_MEMOIRE, compteGarde, lireOuverture, majCompte, majTelephone, debutJeton } from "../etat";
-import { avantDeconnexion, envoyerElement, fileDe, noter, oublierFiles, synchroniser, tousLesEnvois } from "../envois";
+import { avantDeconnexion, envoyerElement, fileDe, noter, oublierFiles, synchroniser, tousLesEnvois, RETIRE } from "../envois";
 import { nettoyerJourEquipe, nettoyerPlanning, nettoyerSemaine, planningAujourdhui, semaineAujourdhui } from "../nettoyer";
 import { autorise } from "../installation";
+import { adaptateurHorsLigne } from "../adaptateur";
 import { sessionGardee } from "../session";
 import { ecrireJeton } from "../jeton";
 
@@ -137,12 +138,32 @@ describe("Envois", () => {
     expect(base.appels).toHaveLength(0);
     expect((await tousLesEnvois())[0]!.nom).toBe("Nina");
   });
-  it("SQL retiré avec des saisies en attente : elles partent comme avant", async () => {
+  it("SQL retiré avec des saisies en attente : rien ne part sans clé, la personne décide", async () => {
+    // La journée a pu changer entre-temps : l'ancienne façon d'envoyer l'écraserait sans le dire.
     base.rpc.mockImplementation((_n: string, a: Record<string, unknown>) =>
       "_cle" in a ? { data: null, error: { code: "PGRST202", message: "Could not find" }, status: 404 } : ok(),
     );
-    expect((await noter(NINA, "moi:2027-01-11", saisie(), "v1")).etat).toBe("envoye");
-    expect(base.appels[1]![1]).not.toHaveProperty("_cle");
+    reseau(false);
+    expect((await noter(NINA, "moi:2027-01-11", saisie(), "v1")).etat).toBe("garde");
+    reseau(true);
+    await synchroniser({ maintenant: true });
+    await synchroniser({ maintenant: true });
+    const envois = base.appels.filter(([n]) => n === "heures_moi_envoyer");
+    expect(envois).toHaveLength(1);
+    expect(envois[0]![1]).toHaveProperty("_cle");
+    const reste = await fileDe(NINA).liste();
+    expect(reste).toHaveLength(1);
+    expect(reste[0]).toMatchObject({ etat: "refuse", raison: RETIRE });
+  });
+  it("interrupteur refermé : la journée renvoyée à la main remplace la saisie refusée gardée", async () => {
+    localStorage.setItem(CLE_MEMOIRE, JSON.stringify({ actif: false, comptes: {} }));
+    base.rpc.mockReturnValue({ data: null, error: { message: "Le mois est arrêté", code: "P0001" }, status: 400 });
+    expect((await noter(NINA, "moi:2027-01-11", saisie(), "v1")).etat).toBe("refus");
+    const envoyer = vi.fn(async () => ({}) as never);
+    const ad = adaptateurHorsLigne({ envoyer } as never, NINA, async () => false);
+    await ad.noter!("2027-01-11", "v1", saisie());
+    expect(envoyer).toHaveBeenCalledTimes(1);
+    expect(await fileDe(NINA).liste()).toHaveLength(0);
   });
   it("accès fermé pour un téléphone : la phrase, et les lectures s'effacent", async () => {
     const jeton = "c".repeat(64);

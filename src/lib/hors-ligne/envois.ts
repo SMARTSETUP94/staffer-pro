@@ -18,7 +18,7 @@ import {
 } from "@/lib/heures-equipe";
 import { analyser, fileEnvoi, type Element, type Reponse, type Version } from "./file-envoi";
 import { coffre, effacerLectures, type Envois } from "./coffre";
-import { avecDelai, compteGarde, estPanne, lireMemoire, sansReseau, telephoneGarde } from "./etat";
+import { avecDelai, compteGarde, estPanne, jamaisOuvert, lireMemoire, sansReseau, telephoneGarde } from "./etat";
 import { lireJeton } from "./jeton";
 
 export type Proprio = { qui: string; nom: string };
@@ -54,6 +54,8 @@ export type Leur = { par?: string; le?: string; lignes: (LignePerso | LigneJourE
 export type ElementEnvoi = Element<Donnees, Leur>;
 
 export const ACCES_FERME = "Cet accès a été fermé. Montre cette saisie à ton chef.";
+export const RETIRE =
+  "Le hors ligne a été retiré : cette saisie n'est pas partie. Vérifie la journée avant de la noter de nouveau, ou montre-la à ton chef.";
 export const TRENTE_JOURS = 30 * 24 * 3600 * 1000;
 
 // ---------------------------------------------------------------- Abonnés
@@ -159,14 +161,15 @@ async function appeler(qui: string, x: ElementEnvoi): Promise<Retour> {
     nom = "heures_public_envoyer";
     args = { _jeton: jeton, _jour: d.jour, _lignes: d.lignes, _repas: d.repas, _mot: d.mot };
   }
-  const r = await avecDelai(rpc(nom, { ...args, ...cles }), 30_000);
-  // La base est revenue en arrière (plus de réglages de clé) : l'envoi part comme avant, rien ne se perd.
-  return r.error?.code === "PGRST202" ? avecDelai(rpc(nom, args), 30_000) : r;
+  return avecDelai(rpc(nom, { ...args, ...cles }), 30_000);
 }
 
 export async function envoyerElement(qui: string, x: ElementEnvoi): Promise<Reponse<Leur>> {
   if (!(await peutEnvoyer(qui))) throw panne();
   const { data, error, status } = await appeler(qui, x);
+  // La base est revenue en arrière : sans clé ni version vue, cette saisie pourrait écraser plus récent qu'elle.
+  // Elle ne part pas toute seule ; la personne la voit et décide.
+  if (error?.code === "PGRST202") return { refus: RETIRE };
   if (error) {
     // Pas de réponse, session à renouveler ou trop d'appels : on attend, ce n'est pas un refus.
     if (estPanne(error, status) || status === 401 || /JWT|Trop de tentatives/i.test(error.message)) throw panne();
@@ -297,6 +300,19 @@ export async function noter(p: Proprio, cible: string, donnees: Donnees, version
   if (x.etat === "refuse") return { etat: "refus", raison: x.raison ?? "Refusé" };
   if (x.etat === "conflit") return { etat: "conflit" };
   return { etat: "garde", nonConfirme: x.essais > 0 };
+}
+
+/** La personne vient de renvoyer cette journée elle-même : la saisie refusée gardée pour elle n'a plus d'objet. */
+export async function ecarterRefusee(p: Proprio, cible: string) {
+  if (jamaisOuvert()) return;
+  try {
+    const x = await fileDe(p).a("heures", cible);
+    if (x?.etat !== "refuse" && x?.etat !== "conflit") return;
+    await fileDe(p).abandonner(x.cle);
+    signaler();
+  } catch {
+    /* le téléphone ne répond pas : la saisie refusée reste affichée */
+  }
 }
 
 /** « 2 saisies ne sont pas parties. » avant de quitter le compte ; les lectures s'effacent, les envois restent. */
