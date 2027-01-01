@@ -270,7 +270,8 @@ export type Note =
   | { etat: "envoye"; reponse: Record<string, unknown> | null }
   | { etat: "garde"; nonConfirme: boolean }
   | { etat: "conflit" }
-  | { etat: "refus"; raison: string }
+  /** « ici » : refusée par le téléphone, rien n'est gardé. */
+  | { etat: "refus"; raison: string; ici?: boolean }
   | { etat: "impossible" };
 
 /** Garde la saisie (avec sa clé) puis tente de l'envoyer. Ne dit « envoyé » qu'après la réponse de la base. */

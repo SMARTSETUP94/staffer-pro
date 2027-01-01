@@ -52,8 +52,8 @@ import {
   titreMission,
   type JourPlanning,
 } from "@/lib/mon-planning";
-import { abonnerJour, lectureCourante } from "@/lib/hors-ligne/bulletin";
-import { jamaisOuvert } from "@/lib/hors-ligne/etat";
+import { abonnerJour, abonnerRetrait, lectureCourante } from "@/lib/hors-ligne/bulletin";
+import { jamaisOuvert, sansReseau } from "@/lib/hors-ligne/etat";
 import { abonner, fileDe, quandConfirme, type ElementEnvoi } from "@/lib/hors-ligne/envois";
 import type { AdaptateurHeures } from "./adaptateurs-heures";
 
@@ -222,10 +222,38 @@ export function MesHeures({
     [charger],
   );
 
+  // L'écran affiché, le téléphone garde aussi ce que liront les autres onglets.
+  const affiche = !!semaine;
+  useEffect(() => {
+    if (affiche) void adaptateur.garderDAvance?.();
+  }, [affiche, adaptateur]);
+
+  // « Abandonner » : la journée à l'écran revient à ce que Staffing connaît, puis la semaine se relit.
+  const semaineRef = useRef(semaine);
+  semaineRef.current = semaine;
+  useEffect(
+    () =>
+      abonnerRetrait((genre, d) => {
+        if (genre !== "moi") return;
+        void lireAttente().then(() => {
+          const s = semaineRef.current;
+          if (!s?.jours.some((x) => x.jour === d)) return;
+          const montre = jourRef.current ?? d;
+          if (montre === d) {
+            ouvrirJour(s, d);
+            setVue((v) => (v === "garde" ? "jour" : v));
+          }
+          if (!sansReseau()) void charger(montre);
+        });
+      }),
+    [lireAttente, ouvrirJour, charger],
+  );
+
   // Le réseau revient sur une page qui montre une copie : elle se relit.
   useEffect(() => {
     const retour = () => {
-      if (lectureCourante()) void charger(jourRef.current ?? undefined);
+      if (lectureCourante())
+        void charger(jourRef.current ?? undefined).then(() => adRef.current.garderDAvance?.());
     };
     window.addEventListener("online", retour);
     return () => window.removeEventListener("online", retour);
@@ -336,8 +364,12 @@ export function MesHeures({
             window.scrollTo(0, 0);
           } else if (r.etat === "impossible")
             setErreur("Ce téléphone n'a pas pu garder la saisie. Elle reste à l'écran.");
-          // Refus ou deux versions : la journée le dit elle-même, en tête.
-          else window.scrollTo(0, 0);
+          // Refus ou deux versions : la journée le dit elle-même, en tête. Refusée par le téléphone : rien n'attend,
+          // la phrase s'affiche ici et la saisie reste à l'écran.
+          else {
+            if (r.etat === "refus" && r.ici) setErreur(r.raison);
+            window.scrollTo(0, 0);
+          }
           return;
         }
         await lireAttente();

@@ -4,7 +4,7 @@ Banc local, personnes inventées, aucune requête vers l'extérieur.
 
 - `banc.ts` : fausse base sur le port 8090 (migrations rejouées en mémoire puis le SQL de
   `docs/propositions/hors-ligne-1-a-approuver.sql`). `bun e2e/hors-ligne/banc.ts`
-- `parcours-isole.py` : 18 étapes au navigateur sur une **version construite** (le service worker ne s'inscrit pas en
+- `parcours-isole.py` : étapes 0 à 21 au navigateur sur une **version construite** (le service worker ne s'inscrit pas en
   développement). `python3 e2e/hors-ligne/parcours-isole.py`
 
 La version construite doit pointer sur le banc, jamais sur la vraie base. Dans une copie du projet hors du dépôt :

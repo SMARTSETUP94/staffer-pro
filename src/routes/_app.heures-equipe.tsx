@@ -13,7 +13,7 @@ import { HorsLigne } from "@/components/hors-ligne/HorsLigne";
 import { ouverturePour, useCompteHorsLigne } from "@/components/hors-ligne/useCompteHorsLigne";
 import { useSansReseau } from "@/components/hors-ligne/useSansReseau";
 import { EquipeHorsLigne } from "@/components/hors-ligne/EquipeHorsLigne";
-import { lectureCourante } from "@/lib/hors-ligne/bulletin";
+import { abonnerRetrait, lectureCourante } from "@/lib/hors-ligne/bulletin";
 import { lireAvecCopie, ouvrirCopieEquipe } from "@/lib/hors-ligne/equipe";
 import { quandConfirme } from "@/lib/hors-ligne/envois";
 import { Journee } from "@/components/heures-equipe/Journee";
@@ -76,6 +76,8 @@ function Contenu() {
   const coupe = horsLigneOuvert === true && sansReseau;
   const rafraichir = useRafraichirHeures();
   useEffect(() => quandConfirme((c) => c.donnees.genre === "equipe" && void rafraichir()), [rafraichir]);
+  // « Abandonner » ou « Garder la sienne » : la feuille lue date d'avant, elle se relit.
+  useEffect(() => abonnerRetrait((genre) => genre === "equipe" && void rafraichir()), [rafraichir]);
   // Le réseau revient sur une journée lue sur le téléphone : elle se relit, la saisie en cours reste.
   useEffect(() => {
     const retour = () => {

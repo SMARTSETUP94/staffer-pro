@@ -119,6 +119,10 @@ function DisposPage() {
       ? adaptateurHorsLigne(base, { qui: `t:${fiche}`, nom: prenom }, async () => telephoneGarde(jeton)?.ouvert === true)
       : base;
   }, [jeton, fiche, prenom]);
+  // Sur l'onglet des dispos aussi, le téléphone garde les heures et le planning (les deux autres onglets le font eux-mêmes).
+  useEffect(() => {
+    if (vue === "dispos" && acces === "ouvert") void adaptateur?.garderDAvance?.();
+  }, [vue, acces, adaptateur]);
   const debutDispos = moi?.semaine.debut;
   const [panneHeures, setPanneHeures] = useState(false);
   const [essai, setEssai] = useState(0);

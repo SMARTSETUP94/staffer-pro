@@ -14,6 +14,7 @@ export const ADMIN = u(1),
   NINA = u(5);
 const E = { admin: u(201), chef: u(203), nina: u(205), yann: u(206), karim: u(207) };
 const SIGNE = u(100),
+  VITRINE = u(101),
   JETON = "a".repeat(64);
 const hash = (j: string) => createHash("sha256").update(j).digest("hex");
 
@@ -22,12 +23,15 @@ await monterBase(db);
 const comptes = [ADMIN, CHEF, NINA];
 const jour = (await db.query<{ d: string }>("SELECT public.heures_int_aujourdhui()::text d")).rows[0]!.d;
 const plus = (n: number) => new Date(Date.parse(`${jour}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const semaine = [0, 3, 4, 5, 10].map(plus);
+// Nina travaille aussi le lundi qui vient, quel que soit le jour où la recette tourne (étape 7).
+const lundiQuiVient = plus(7 - ((new Date(`${jour}T12:00:00Z`).getUTCDay() + 6) % 7));
+const semaine = [...new Set([...[0, 3, 4, 5, 10].map(plus), lundiQuiVient])];
 await db.exec(`
   INSERT INTO metiers(id,libelle,code,ordre) VALUES (1,'Construction','construction',1),(3,'Peinture','peinture',3) ON CONFLICT DO NOTHING;
   INSERT INTO user_roles(user_id,role) VALUES ('${ADMIN}','admin'),('${CHEF}','employe'),('${NINA}','employe');
   INSERT INTO profiles(id,full_name) SELECT x::uuid,'Compte fictif' FROM unnest(ARRAY['${comptes.join("','")}']) x;
-  INSERT INTO affaires(id,numero,nom,phase,statut,lieu) VALUES ('${SIGNE}','7014','Plateau fictif','signe','en_cours','12 rue Inventée, Paris');
+  INSERT INTO affaires(id,numero,nom,phase,statut,lieu) VALUES ('${SIGNE}','7014','Plateau fictif','signe','en_cours','12 rue Inventée, Paris'),
+    ('${VITRINE}','7015','Vitrine fictive','signe','en_cours','3 rue Imaginée, Paris');
   INSERT INTO employes(id,profile_id,prenom,nom,metier_principal_id,type_contrat) VALUES
     ('${E.admin}','${ADMIN}','Ada','Admin',NULL,'CDI'),('${E.chef}','${CHEF}','Oscar','Couleur',3,'CDI'),
     ('${E.nina}','${NINA}','Nina','Peintre',3,'CDI'),('${E.yann}',NULL,'Yann','Fictif',3,'Interim'),('${E.karim}',NULL,'Karim','Inventé',3,'CDI');
@@ -38,6 +42,9 @@ await db.exec(`
 for (const d of semaine)
   await db.exec(`INSERT INTO assignations(employe_id,affaire_id,metier_id,date,demi_journee,pole_planning,heures,terrain) VALUES
     ('${E.nina}','${SIGNE}',3,'${d}','JOURNEE','atelier',0,true),('${E.yann}','${SIGNE}',3,'${d}','JOURNEE','atelier',0,true)`).catch((e) => console.error("assignation", (e as Error).message));
+// Un deuxième chantier au planning (pas pour Nina) : de quoi en choisir un autre.
+await db.exec(`INSERT INTO assignations(employe_id,affaire_id,metier_id,date,demi_journee,pole_planning,heures,terrain) VALUES
+  ('${E.karim}','${VITRINE}',3,'${jour}','JOURNEE','atelier',0,true)`);
 await db.exec(readFileSync("docs/propositions/hors-ligne-1-a-approuver.sql", "utf8"));
 
 /** Une demande à la fois : la base en mémoire n'a qu'une connexion. */

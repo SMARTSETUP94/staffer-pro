@@ -5,7 +5,7 @@
 import { ajouterJours } from "@/lib/dispos";
 import { aujourdhuiParisIso, type AffaireRef, type JourEquipe, type PersonneDuJour } from "@/lib/heures-equipe";
 import { garderLecture, lireLecture } from "./coffre";
-import { avecDelai, estPanne, lireMemoire, sansReseau, surPageHorsLigne } from "./etat";
+import { avecDelai, estPanne, lireMemoire, majCompte, sansReseau, surPageHorsLigne } from "./etat";
 import { signalerLecture } from "./bulletin";
 import { nettoyerJourEquipe } from "./nettoyer";
 
@@ -58,6 +58,9 @@ export async function lireAvecCopie<T>(nom: string, args: Args, appel: () => Pro
     try {
       const r = await avecDelai(appel(), 8000);
       if (cle) await garderLecture(q, cle, aGarder(nom, r));
+      const prenom = nom === "heures_moi" ? (r as { prenom?: string | null }).prenom : null;
+      // Le prénom du chef, pour dire à qui sont les saisies qui attendent.
+      if (prenom && q.startsWith("c:")) majCompte(q.slice(2), { nom: prenom });
       if (nom === "heures_equipe_jour") signalerLecture(null);
       return r;
     } catch (e) {

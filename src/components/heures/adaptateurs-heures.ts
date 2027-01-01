@@ -33,6 +33,8 @@ export type AdaptateurHeures = {
   contexte: () => Promise<ContextePerso | null>;
   /** Cette semaine et la suivante, lues dans les plannings de Staffing. */
   planning: () => Promise<MonPlanning>;
+  /** Hors ligne seulement : une fois l'écran affiché, garde aussi ce que les autres onglets liront. */
+  garderDAvance?: () => Promise<void>;
 };
 type AppelLibre = (
   n: string,
@@ -90,9 +92,13 @@ function lireJetonReponse(data: unknown): ReponseJeton {
   return r;
 }
 
+/** Distingue les brouillons gardés sur l'appareil, personne par personne. */
+export const cleTelephone = (jeton: string) => `tel-${jeton.slice(0, 8)}`;
+export const cleCompte = (userId: string) => `compte-${userId.slice(0, 8)}`;
+
 export function adaptateurJeton(jeton: string): AdaptateurHeures {
   return {
-    cle: `tel-${jeton.slice(0, 8)}`,
+    cle: cleTelephone(jeton),
     charger: async (jour) => {
       const { data, error } = await supabase.rpc("heures_public_moi", {
         _jeton: jeton,
@@ -133,7 +139,7 @@ export function adaptateurCompte(userId: string): AdaptateurHeures {
     return { prenom: r.prenom ?? "", semaine: r.semaine };
   };
   return {
-    cle: `compte-${userId.slice(0, 8)}`,
+    cle: cleCompte(userId),
     charger: async (jour) => {
       const { data, error } = await supabase.rpc("heures_moi", { _jour: jour });
       verifier(error);

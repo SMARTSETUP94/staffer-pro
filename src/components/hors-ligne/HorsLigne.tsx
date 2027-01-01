@@ -4,12 +4,13 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { abonnerLecture, lectureCourante, type Lecture } from "@/lib/hors-ligne/bulletin";
+import { abonnerLecture, lectureCourante, signalerRetrait, type Lecture } from "@/lib/hors-ligne/bulletin";
 import { effacerLectures, DUREE_LECTURES } from "@/lib/hors-ligne/coffre";
 import {
   abonner,
   fileDe,
   peutEnvoyer,
+  signaler,
   synchroniser,
   tousLesEnvois,
   TRENTE_JOURS,
@@ -18,7 +19,9 @@ import {
   type Proprio,
 } from "@/lib/hors-ligne/envois";
 import { desinscrire, installer, poserManifeste } from "@/lib/hors-ligne/installation";
-import { jamaisOuvert } from "@/lib/hors-ligne/etat";
+import { compteGarde, jamaisOuvert } from "@/lib/hors-ligne/etat";
+import { lireJeton } from "@/lib/hors-ligne/jeton";
+import { cleCompte, cleTelephone } from "@/components/heures/adaptateurs-heures";
 import { duree, heureTexte, horaires, jourLong, nomCode, calculHeures } from "@/lib/heures-equipe";
 import { useSansReseau } from "./useSansReseau";
 
@@ -26,6 +29,10 @@ export const heureDe = (iso: string | number) =>
   heureTexte(
     new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).format(new Date(iso)),
   );
+
+/** Le nom sous lequel « Mes heures » range les brouillons de cette personne. */
+const brouillonsDe = (qui: string) =>
+  qui.startsWith("c:") ? cleCompte(qui.slice(2)) : cleTelephone(lireJeton() ?? "");
 
 const QUOI = { planning: "planning lu", heures: "heures lues", journée: "journée lue" } as const;
 
@@ -54,8 +61,11 @@ export function HorsLigne({
     const tout = await tousLesEnvois();
     setFiles(tout);
     const autres: string[] = [];
-    for (const f of tout) if (f.qui !== proprio?.qui && !(await peutEnvoyer(f.qui))) autres.push(f.nom);
-    setBloques(autres);
+    for (const f of tout)
+      if (f.qui !== proprio?.qui && !(await peutEnvoyer(f.qui)))
+        // "" : prénom inconnu, la phrase se passe de nom.
+        autres.push((f.qui.startsWith("c:") && compteGarde(f.qui.slice(2))?.nom) || f.nom);
+    setBloques([...new Set(autres)]);
   }, [proprio?.qui]);
 
   useEffect(() => {
@@ -124,7 +134,9 @@ export function HorsLigne({
       )}
       {bloques.map((nom) => (
         <p key={nom} className="rounded-xl border border-su-orange bg-su-carte px-4 py-3 text-[15px]">
-          Des saisies de {nom} attendent. {nom} doit se reconnecter.
+          {nom
+            ? `Des saisies de ${nom} attendent. ${nom} doit se reconnecter.`
+            : "Des saisies attendent sur ce téléphone. La personne qui les a notées doit se reconnecter."}
         </p>
       ))}
       {n > 0 && (
@@ -151,12 +163,14 @@ export function HorsLigne({
               x={x}
               onChoisir={async (mienne) => {
                 await fileDe(proprio).choisir(x.cle, mienne);
-                await relire();
+                if (!mienne) signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
+                signaler();
                 void synchroniser({ maintenant: true });
               }}
               onAbandonner={async () => {
                 await fileDe(proprio).abandonner(x.cle);
-                await relire();
+                signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
+                signaler();
                 void synchroniser({ maintenant: true });
               }}
               {...(onCorriger

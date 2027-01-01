@@ -703,6 +703,11 @@ const intervalle = (debut: string, fin: string): [number, number] => {
     f = minutes(fin);
   return [d, f <= d ? f + 1440 : f];
 };
+/** Deux créneaux d'un même envoi en même temps : la règle de la base (17 h et 17 h se touchent seulement). */
+export function creneauxSeChevauchent(lignes: readonly Envoi[]): boolean {
+  const plages = lignes.flatMap((l) => (l.debut && l.fin ? [intervalle(l.debut, l.fin)] : []));
+  return plages.some(([a, b], i) => plages.slice(i + 1).some(([c, d]) => a < d && c < b));
+}
 /** Le créneau que la ligne occupera : ce que le chef va enregistrer, sinon ce qui est déjà en base. */
 function creneau(l: LigneFeuille, s: Saisie) {
   const [debut, fin] =

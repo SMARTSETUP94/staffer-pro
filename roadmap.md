@@ -6,6 +6,7 @@
 - [ ] SQL à approuver par Gabin : docs/propositions/hors-ligne-1-a-approuver.sql (non appliqué).
 - [ ] À essayer sur un vrai iPhone et un vrai Android (interrupteur « à l'essai »).
 - [ ] Plus tard : passer l'accès de Safari à l'icône sans s'identifier de nouveau.
+- [x] Quatre corrections après essais : lectures gardées d'avance, prénom au lieu de l'adresse, chevauchement refusé sans réseau, « Abandonner » rend la journée de Staffing. SQL inchangé ; publication par Gabin.
 
 ## Lot 2.25 — tablette d'atelier (demandé le 1er janvier 2027)
 - [x] Écran et aperçu : « Qui travaille ? », « Je commence », « 2 sur 4 », prénom à la validation et au signalement. Invisible tant que le SQL n'est pas appliqué. Aucune publication.

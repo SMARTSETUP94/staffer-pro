@@ -97,7 +97,7 @@ export function MonPlanning({
     document.addEventListener("visibilitychange", relire);
     // Le réseau revient sur une page qui montre une copie : elle se relit.
     const retour = () => {
-      if (lectureCourante()) void lire();
+      if (lectureCourante()) void lire().then(() => adRef.current.garderDAvance?.());
     };
     window.addEventListener("online", retour);
     return () => {
@@ -106,6 +106,12 @@ export function MonPlanning({
       document.removeEventListener("visibilitychange", relire);
     };
   }, [lire, cleVu]);
+
+  // L'écran affiché, le téléphone garde aussi ce que liront les autres onglets.
+  const affiche = !!planning;
+  useEffect(() => {
+    if (affiche) void adaptateur.garderDAvance?.();
+  }, [affiche, adaptateur]);
 
   const change = planning ? changements(vu, planning) : [];
   const retenir = useCallback(

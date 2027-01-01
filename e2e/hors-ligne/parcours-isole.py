@@ -3,7 +3,9 @@ Aucune requête vers l'extérieur ; personnes inventées. Voir e2e/hors-ligne/RE
   python3 e2e/hors-ligne/parcours-isole.py
 """
 import asyncio, json, os, sys, urllib.request
+from datetime import date, datetime, time
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from playwright.async_api import async_playwright, expect
 
 APP = os.environ.get("APP", "http://127.0.0.1:8095")
@@ -40,6 +42,8 @@ def mode(v):
 
 
 def vider_heures():
+    # Un seul téléphone inventé sert à toute la recette : son compteur d'appels (90 en dix minutes) repart avec elle.
+    sql("DELETE FROM dispos_rate_limit")
     for t in ["heures_saisies", "heures_hors_chantier", "heures_journees", "heures_journal", "heures_envois_recus"]:
         sql(f"ALTER TABLE {t} DISABLE TRIGGER USER")
         sql(f"DELETE FROM {t}")
@@ -114,6 +118,8 @@ async def parcours(navigateur):
         mode("ferme")
         vider_heures()
         c, p = await telephone(navigateur)
+        appels = []
+        p.on("request", lambda r: appels.append(r.url.split("/rpc/")[1].split("?")[0]) if "/rpc/" in r.url else None)
         await p.goto(f"{APP}/dispos?vue=heures")
         await expect(p.get_by_role("heading", name="Bonjour Nina")).to_be_visible()
         await expect(p.get_by_test_id("hors-ligne")).to_have_count(0)
@@ -123,6 +129,8 @@ async def parcours(navigateur):
         await p.get_by_role("button", name="C'est ça, envoyer").click()
         await expect(p.get_by_role("heading", name="C'est envoyé, merci Nina")).to_be_visible()
         assert nb("heures_envois_recus") == 0 and nb("heures_saisies") == 1
+        # Rien n'est lu d'avance : ni chantiers, ni semaine suivante (les deux lectures de la page, et c'est tout).
+        assert "heures_public_chantiers" not in appels and appels.count("heures_public_moi") == 2, appels
         print("0 ok : fermé, rien d'inscrit ni de gardé, envoi comme aujourd'hui")
         await c.close()
 
@@ -259,14 +267,17 @@ async def parcours(navigateur):
 
         # ---------------------------------------------------------------- 7. Lundi matin sans réseau, planning
         await coupure(c, True)
-        await p.clock.install(time="2027-01-04T07:30:00+01:00")
+        lundi = date.fromisoformat(sql("SELECT (date_trunc('week', heures_int_aujourdhui()) + interval '7 days')::date::text d")[0]["d"])
+        MOIS = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
+        nom_lundi = f"Lundi {'1er' if lundi.day == 1 else lundi.day} {MOIS[lundi.month - 1]}"
+        await p.clock.install(time=datetime.combine(lundi, time(7, 30), ZoneInfo("Europe/Paris")))
         await p.goto(f"{APP}/dispos?vue=planning")
         await expect(p.get_by_role("heading", name="Mon planning")).to_be_visible()
         await expect(p.get_by_text("Hors ligne, planning lu à")).to_be_visible()
-        await expect(p.get_by_role("region", name="Lundi 4 janvier")).to_be_visible()
+        await expect(p.get_by_role("region", name=nom_lundi)).to_be_visible()
         await p.screenshot(path=str(SORTIE / "7_lundi_planning.png"))
         await p.goto(f"{APP}/dispos?vue=heures")
-        await expect(p.get_by_role("heading", name="Lundi 4 janvier")).to_be_visible()
+        await expect(p.get_by_role("heading", name=nom_lundi)).to_be_visible()
         await expect(p.get_by_role("button", name="C'est ça, envoyer")).to_be_enabled()
         await p.screenshot(path=str(SORTIE / "7_lundi_heures.png"))
         print("7 ok : lundi matin sans réseau, la semaine lue est là et le jour se note")
@@ -480,6 +491,81 @@ async def parcours(navigateur):
         await expect(p.get_by_label("Prénom")).to_be_visible()
         await c.close()
         print("17 ok : iPhone, Messenger et Android")
+
+        # ---------------------------------------------------------------- 18. Seul « Mes heures » est ouvert, puis plus de réseau
+        vider_heures()
+        c, p = await telephone(navigateur)
+        await p.goto(f"{APP}/dispos?vue=heures")
+        await expect(p.get_by_role("heading", name="Bonjour Nina")).to_be_visible()
+        await version_gardee(p)
+        for motif, combien in [("|semaine:", 2), ("|planning", 1), ("|chantiers", 1), ("|contexte", 1)]:
+            await lectures_gardees(p, motif, combien)
+        await coupure(c, True)
+        await p.get_by_role("button", name="Mon planning", exact=True).click()
+        await expect(p.get_by_role("heading", name="Mon planning")).to_be_visible()
+        await expect(p.get_by_text("Hors ligne, planning lu à")).to_be_visible()
+        await p.screenshot(path=str(SORTIE / "18_planning_jamais_ouvert.png"))
+        await p.get_by_role("button", name="Mes heures", exact=True).click()
+        await expect(p.get_by_role("heading", name="Bonjour Nina")).to_be_visible()
+        envoyer = p.get_by_role("button", name="C'est ça, envoyer")
+        avant = (await envoyer.inner_text()).strip()
+        await p.get_by_role("button", name="Autre chantier").click()
+        await p.get_by_role("button", name="Vitrine fictive").click()
+        vitrine = p.get_by_role("region", name="7015 Vitrine fictive")
+        await expect(vitrine).to_be_visible()
+        print("18 ok : le planning et un autre chantier, jamais ouverts, se lisent sans réseau")
+
+        # ---------------------------------------------------------------- 19. Deux créneaux qui se chevauchent
+        await vitrine.get_by_role("button", name="Début : un quart d'heure de moins").click()
+        await vitrine.get_by_role("button", name="C'est bon").click()
+        await envoyer.click()
+        await expect(p.get_by_role("alert").filter(has_text="Deux créneaux se chevauchent")).to_be_visible()
+        await expect(vitrine).to_be_visible()
+        await expect(p.get_by_role("button", name="1 saisie à envoyer")).to_have_count(0)
+        assert nb("heures_saisies") == 0
+        await p.screenshot(path=str(SORTIE / "19_chevauchement.png"))
+        await vitrine.get_by_role("button", name="Changer 7015 Vitrine fictive").click()
+        await vitrine.get_by_role("button", name="Début : un quart d'heure de plus").click()
+        await vitrine.get_by_role("button", name="C'est bon").click()
+        await envoyer.click()
+        await expect(p.get_by_role("heading", name=GARDE)).to_be_visible()
+        print("19 ok : le chevauchement se dit sans réseau, et la saisie corrigée est gardée")
+
+        # ---------------------------------------------------------------- 20. « Abandonner » : la journée revient
+        async def refuser(route):
+            await route.fulfill(status=400, content_type="application/json", headers={"access-control-allow-origin": "*"},
+                                body=json.dumps({"code": "22023", "message": "Refus inventé pour l'essai"}))
+        await c.route("**/rpc/heures_public_envoyer", refuser)
+        await coupure(c, False)
+        await expect(p.get_by_role("alert").filter(has_text="Refus inventé").first).to_be_visible()
+        await expect(vitrine).to_be_visible()
+        await p.get_by_role("button", name="1 saisie à envoyer").click()
+        await p.get_by_role("region", name="Saisies à envoyer").get_by_role("button", name="Abandonner").click()
+        await expect(vitrine).to_have_count(0)
+        await expect(p.get_by_role("button", name=avant, exact=True)).to_be_visible()
+        assert nb("heures_saisies") == 0
+        await p.screenshot(path=str(SORTIE / "20_abandonnee.png"))
+        print(f"20 ok : abandonnée, la journée revient à « {avant} »")
+        await c.close()
+
+        # ---------------------------------------------------------------- 21. Compte : seul /mes-heures est ouvert
+        vider_heures()
+        c, p = await compte(navigateur, NINA)
+        await p.goto(f"{APP}/mes-heures")
+        await expect(p.get_by_role("heading", name="Bonjour Nina")).to_be_visible()
+        await version_gardee(p)
+        for motif, combien in [("|semaine:", 2), ("|planning", 1), ("|chantiers", 1), ("|contexte", 1)]:
+            await lectures_gardees(p, motif, combien)
+        await coupure(c, True)
+        await p.goto(f"{APP}/mon-planning")
+        await expect(p.get_by_role("heading", name="Mon planning")).to_be_visible()
+        await expect(p.get_by_text("Hors ligne, planning lu à")).to_be_visible()
+        await p.goto(f"{APP}/mes-heures")
+        await expect(p.get_by_role("heading", name="Bonjour Nina")).to_be_visible()
+        await p.get_by_role("button", name="Autre chantier").click()
+        await expect(p.get_by_role("button", name="Vitrine fictive")).to_be_visible()
+        print("21 ok : pareil avec un compte")
+        await c.close()
 
 
 

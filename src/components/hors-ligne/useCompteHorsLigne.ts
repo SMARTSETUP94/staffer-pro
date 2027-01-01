@@ -15,6 +15,19 @@ export function ouverturePour(uid: string): Promise<boolean> {
 }
 export const oublierOuvertures = () => lus.clear();
 
+/** La personne du compte : son prénom tel que Staffing l'a rendu, jamais un morceau d'adresse ("" : inconnu). */
+export function proprioCompte(uid: string): Proprio {
+  return {
+    qui: `c:${uid}`,
+    get nom() {
+      return compteGarde(uid)?.nom ?? "";
+    },
+    set nom(prenom: string) {
+      if (prenom && prenom !== compteGarde(uid)?.nom) majCompte(uid, { nom: prenom });
+    },
+  };
+}
+
 export function useCompteHorsLigne(): { ouvert: boolean | null; proprio: Proprio | null } {
   const { user, roles, passwordSetDone, passwordSetAt, profileCompleted, rolesLoaded } = useAuth();
   const uid = user?.id;
@@ -46,10 +59,7 @@ export function useCompteHorsLigne(): { ouvert: boolean | null; proprio: Proprio
     });
   }, [uid, ouvert, rolesLoaded, roles, passwordSetDone, passwordSetAt, profileCompleted]);
 
-  const proprio = useMemo<Proprio | null>(
-    () => (uid ? { qui: `c:${uid}`, nom: compteGarde(uid)?.nom ?? user?.email?.split("@")[0] ?? "ce compte" } : null),
-    [uid, user?.email],
-  );
+  const proprio = useMemo(() => (uid ? proprioCompte(uid) : null), [uid]);
   return { ouvert, proprio };
 }
 
