@@ -5,9 +5,9 @@ import { metierSchema } from './contracts';
 import { lirePiecesTous,METIERS_ATELIER } from './ecran-tous';
 import { lireSuiviMetiers } from './ecran-suivi';
 import { screenRequestSchema,screenChainesRequestSchema,screenTousRequestSchema,type ScreenRequest,type ScreenChaine } from './ecran-contracts';
-import { createApercuGateway,type ApercuArgs,type ApercuChainesArgs,type ApercuSuiviArgs } from './apercu-gateway';
+import { createApercuGateway,type ApercuArgs,type ApercuChainesArgs,type ApercuSuiviArgs,type ApercuFicheArgs } from './apercu-gateway';
 
-type Rpc = (name: string, args: ApercuArgs | ApercuChainesArgs | ApercuSuiviArgs) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
+type Rpc = (name: string, args: ApercuArgs | ApercuChainesArgs | ApercuSuiviArgs | ApercuFicheArgs) => PromiseLike<{ data: unknown; error: { code?: string } | null }>;
 // Lecture sous l'identité de l'utilisateur connecté : la base vérifie son rôle et n'écrit rien (fonction STABLE).
 const passerelle = (client: unknown) => createApercuGateway(async args => {
  const { data, error } = await (client as { rpc: Rpc }).rpc('fabrication_ecran_apercu', args);
@@ -24,7 +24,15 @@ const passerelle = (client: unknown) => createApercuGateway(async args => {
  if (error?.code === 'PGRST202') return null;
  if (error) throw new Error('Suivi indisponible.');
  return data;
+}, async args => {
+ const { data, error } = await (client as { rpc: Rpc }).rpc('fabrication_ecran_apercu_fiche', args);
+ if (error?.code === 'PGRST202') return null;
+ if (error) throw new Error('Fiche de montage indisponible.');
+ return data;
 });
+// Fiche de montage de l'aperçu : tout se voit, rien ne se coche.
+export const readApercuFiche = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: { metier: number; piece: string }) => z.object({ metier: metierSchema, piece: z.string().uuid() }).strict().parse(input)).handler(async ({ data, context }) => passerelle(context.supabase).fiche(data.metier, data.piece));
+export const readApercuFicheContenu = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: { metier: number; piece: string; fiche: string }) => z.object({ metier: metierSchema, piece: z.string().uuid(), fiche: z.string().uuid() }).strict().parse(input)).handler(async ({ data, context }) => passerelle(context.supabase).ficheContenu(data.metier, data.piece, data.fiche));
 // Suivi de l'aperçu : même forme que sur une tablette.
 export const readApercuSuivi = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: { metier: number; affaire: string }) => z.object({ metier: z.union([z.literal(0), metierSchema]), affaire: z.string().uuid() }).strict().parse(input)).handler(async ({ data, context }) => {
  const gateway = passerelle(context.supabase);

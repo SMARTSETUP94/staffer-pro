@@ -4,11 +4,12 @@ import { screenPlanningSchema } from './ecran-planning';
 import { tailleCartesSchema } from './ecran-objets-grille';
 import { metierSchema } from './contracts';
 import { suiviSchema,gesteSchema,type Suivi } from './ecran-suivi';
+import { etatFicheSchema,gesteCocheSchema,lireContenuFiche,type EtatFiche,type FicheMontage } from './fiche-montage';
 // theme : absent tant que la migration des réglages n'est pas appliquée (l'écran est alors en thème clair).
 // metier_defaut : métier du premier affichage (facultatif). tous_metiers : vrai dès que la base ouvre les six métiers à toute session écran.
 export const reglagesEcranSchema=z.object({taille_cartes:tailleCartesSchema,theme:z.enum(['clair','sombre']).default('clair'),metier_defaut:metierSchema.nullable().default(null),tous_metiers:z.boolean().default(false)}).strict();
 const REGLAGES_DEFAUT={taille_cartes:'automatique' as const,theme:'clair' as const,metier_defaut:null,tous_metiers:false};
-export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning_couleurs'|'fabrication_ecran_session'|'fabrication_ecran_lien_ouvrir'|'fabrication_ecran_reglages'|'fabrication_ecran_chaines'|'fabrication_ecran_suivi'|'fabrication_ecran_commencer'|'fabrication_ecran_pas_commence'|'fabrication_ecran_compter'|'fabrication_ecran_terminer_par';
+export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning_couleurs'|'fabrication_ecran_session'|'fabrication_ecran_lien_ouvrir'|'fabrication_ecran_reglages'|'fabrication_ecran_chaines'|'fabrication_ecran_suivi'|'fabrication_ecran_commencer'|'fabrication_ecran_pas_commence'|'fabrication_ecran_compter'|'fabrication_ecran_terminer_par'|'fabrication_ecran_fiche'|'fabrication_ecran_fiche_contenu'|'fabrication_ecran_fiche_cocher'|'fabrication_ecran_fiche_tout_decocher';
 // 42501 sur le contrôle d'identité = session révoquée, expirée ou poste désactivé ; toute autre erreur est une panne passagère.
 export class ScreenAccessError extends Error { constructor(message:string,readonly code?:string){super(message);this.name='ScreenAccessError';} }
 /** Code renvoyé par l'API de la base quand une fonction n'existe pas encore. */
@@ -45,6 +46,11 @@ export function createScreenGateway(transport:ScreenTransport) {
    if(prenom){try{return doneSchema.parse(await call('fabrication_ecran_terminer_par',{...args,_prenom:prenom}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;}}
    return doneSchema.parse(await call('fabrication_ecran_terminer',args));
   },
+  // Fiche de montage : null sans fiche, ou tant que ses fonctions manquent en base ; l'écran reste alors inchangé.
+  fiche:async(hash:string,metier:number,piece:string):Promise<EtatFiche|null>=>{try{return etatFicheSchema.nullable().parse(await call('fabrication_ecran_fiche',{_empreinte:hash,_metier:metier,_piece:piece,_genre:'montage'}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;return null;}},
+  ficheContenu:async(hash:string,metier:number,piece:string,fiche:string):Promise<FicheMontage|null>=>lireContenuFiche(await call('fabrication_ecran_fiche_contenu',{_empreinte:hash,_metier:metier,_piece:piece,_fiche:fiche})),
+  cocher:async(hash:string,metier:number,piece:string,fiche:string,cle:string,coche:boolean,prenom:string)=>gesteCocheSchema.parse(await call('fabrication_ecran_fiche_cocher',{_empreinte:hash,_metier:metier,_piece:piece,_fiche:fiche,_cle:cle,_coche:coche,_prenom:prenom})),
+  toutDecocher:async(hash:string,metier:number,piece:string,fiche:string)=>gesteCocheSchema.parse(await call('fabrication_ecran_fiche_tout_decocher',{_empreinte:hash,_metier:metier,_piece:piece,_fiche:fiche})),
   undo:async(hash:string,metier:number,piece:string,validation:string)=>{await call('fabrication_ecran_annuler',{_empreinte:hash,_metier:metier,_piece:piece,_validation:validation});},
   problem:async(hash:string,metier:number,piece:string,motif:string,note:string,operation:string)=>z.string().uuid().parse(await call('fabrication_ecran_signaler',{_empreinte:hash,_metier:metier,_piece:piece,_motif:motif,_note:note,_operation:operation})),
   photo:async(hash:string,metier:number,piece:string,document:string,extension:string,mime:string,size:number)=>z.string().uuid().parse(await call('fabrication_ecran_photo',{_empreinte:hash,_metier:metier,_piece:piece,_document:document,_extension:extension,_mime:mime,_taille:size})),

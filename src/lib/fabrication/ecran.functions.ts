@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { tailleCartesSchema } from './ecran-objets-grille';
 import { lirePiecesTous,METIERS_ATELIER } from './ecran-tous';
 import { lireSuiviMetiers,notePrefixee } from './ecran-suivi';
+import { CLE_COCHE_MAX } from './fiche-montage';
 import { screenRequestSchema,screenChainesRequestSchema,screenTousRequestSchema,ticketAppairage,jetonLien,etatLienSchema,type ScreenRequest,type ScreenChaine } from './ecran-contracts';
 const theme=z.enum(['clair','sombre']);
 const metier=z.union([z.literal(1),z.literal(2),z.literal(3),z.literal(4),z.literal(5),z.literal(9)]);
@@ -55,6 +56,15 @@ export const readScreenSuivi=createServerFn({method:'POST'}).inputValidator((inp
  const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
  return lireSuiviMetiers(m=>gateway.suivi(hash,m,data.affaire),data.metier===0?METIERS_ATELIER:[data.metier]);
 });
+// Fiche de montage d'une pièce : son état (relu souvent), puis son contenu (une fois par fiche). null : pas de fiche.
+export const readScreenFiche=createServerFn({method:'POST'}).inputValidator((input:{metier:number;piece:string})=>z.object({metier,piece:id}).strict().parse(input)).handler(async({data})=>{
+ const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
+ return gateway.fiche(hash,data.metier,data.piece);
+});
+export const readScreenFicheContenu=createServerFn({method:'POST'}).inputValidator((input:{metier:number;piece:string;fiche:string})=>z.object({metier,piece:id,fiche:id}).strict().parse(input)).handler(async({data})=>{
+ const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
+ return gateway.ficheContenu(hash,data.metier,data.piece,data.fiche);
+});
 export const readScreenReglages=createServerFn({method:'POST'}).handler(async()=>{
  const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
  return gateway.reglages(hash);
@@ -74,19 +84,23 @@ const mutation=z.discriminatedUnion('action',[
  z.object({action:z.literal('commencer'),metier,piece:id,prenom}).strict(),
  z.object({action:z.literal('pas_commence'),metier,piece:id}).strict(),
  z.object({action:z.literal('compter'),metier,piece:id,ecart:z.number().int().min(-200).max(200),operation:id,prenom}).strict(),
+ z.object({action:z.literal('cocher'),metier,piece:id,fiche:id,cle:z.string().min(3).max(CLE_COCHE_MAX),coche:z.boolean(),prenom}).strict(),
+ z.object({action:z.literal('tout_decocher'),metier,piece:id,fiche:id}).strict(),
 ]);
 export type ScreenMutation=z.infer<typeof mutation>;
 export const mutateScreen=createServerFn({method:'POST'}).inputValidator((input:ScreenMutation)=>mutation.parse(input)).handler(async({data})=>{
  const {screenPosteContext,screenWriteGuard}=await import('./ecran-runtime.server');screenWriteGuard();
  const {hash,gateway}=await screenPosteContext();
- if(data.action==='terminer')return {done:await gateway.donePar(hash,data.metier,data.piece,data.prenom??''),geste:null,serverNow:new Date().toISOString()};
+ if(data.action==='terminer')return {done:await gateway.donePar(hash,data.metier,data.piece,data.prenom??''),geste:null,coches:null,serverNow:new Date().toISOString()};
+ if(data.action==='cocher'||data.action==='tout_decocher')return {done:null,geste:null,serverNow:new Date().toISOString(),
+  coches:data.action==='cocher'?await gateway.cocher(hash,data.metier,data.piece,data.fiche,data.cle,data.coche,data.prenom??''):await gateway.toutDecocher(hash,data.metier,data.piece,data.fiche)};
  let geste=null;
  if(data.action==='annuler')await gateway.undo(hash,data.metier,data.piece,data.validation);
  else if(data.action==='signaler')await gateway.problem(hash,data.metier,data.piece,data.motif,notePrefixee(data.prenom,data.note),data.operation);
  else if(data.action==='commencer')geste=await gateway.commencer(hash,data.metier,data.piece,data.prenom??'');
  else if(data.action==='compter')geste=await gateway.compter(hash,data.metier,data.piece,data.ecart,data.operation,data.prenom??'');
  else await gateway.pasCommence(hash,data.metier,data.piece);
- return {done:null,geste,serverNow:new Date().toISOString()};
+ return {done:null,geste,coches:null,serverNow:new Date().toISOString()};
 });
 export const uploadScreenPhoto=createServerFn({method:'POST'}).inputValidator((form:FormData)=>form).handler(async({data})=>{
  const {screenPosteContext,screenWriteGuard}=await import('./ecran-runtime.server');screenWriteGuard();
