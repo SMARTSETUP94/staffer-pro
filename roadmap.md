@@ -5,7 +5,7 @@
 - [x] SQL exact rangé seulement dans docs/propositions/client-contact-deja-connus-a-approuver.sql.
 - [x] Essais : 327 fichiers, 3 937 réussis et 1 à faire déjà existant ; typage au vert ; zip/SketchUp vérifiés avec fichiers fictifs.
 - [x] Relecture : décalage aperçu/confirmation confirmé, volontairement conservé selon le code exact demandé ; attendre le SQL approuvé avant publication.
-- [ ] Construction de production.
+- [x] Construction de production réussie dans une copie isolée ; aucune publication.
 - [ ] SQL à appliquer uniquement après approbation de Gabin.
 
 ## « Mon planning » (lot 2.23, demandé le 30 décembre)
