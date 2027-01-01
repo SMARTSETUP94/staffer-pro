@@ -1646,6 +1646,13 @@
       "when": 1798650881791,
       "tag": "0234_mon_planning",
       "breakpoints": true
+    },
+    {
+      "idx": 235,
+      "version": "7",
+      "when": 1798830440229,
+      "tag": "0235_ecran_suivi",
+      "breakpoints": true
     }
   ]
 }

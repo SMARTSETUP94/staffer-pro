@@ -94,7 +94,7 @@ const server=await createServer({
           else signaux=await bank.ecrirePlanning(`DELETE FROM assignations WHERE employe_id='00000000-0000-0000-0000-000000000199' AND pole_planning IS NOT DISTINCT FROM $1`,[pole]);
           json({signaux});return;
         }
-        if(name==='activer-suivi'){await bank.db.exec(readFileSync(resolve(project,'docs/propositions/ecran-suivi-a-approuver.sql'),'utf8'));bank.listeners.forEach(fn=>fn());json({ok:true});return;}
+        if(name==='activer-suivi'){await bank.db.exec(readFileSync(resolve(project,'drizzle/migrations/0235_ecran_suivi.sql'),'utf8'));bank.listeners.forEach(fn=>fn());json({ok:true});return;}
         if(name==='plan'){planServi=d.base64?Buffer.from(String(d.base64),'base64'):d.type==='a4'?pdfBytes:planEssai(String(d.type));json({taille:planServi.length});return;}
         if(name==='ajouter-piece'){const ids=await bank.rpc('fabrication_liste_ajouter',{_affaire:AFFAIRE,_lignes:JSON.stringify([{nom:d.nom,quantite:d.quantite,metiers:d.metiers}])},true) as string[];bank.listeners.forEach(fn=>fn());json({id:ids[0]});return;}
         if(name==='document-plan'){await bank.rpc('fabrication_document_rattacher',{_affaire:AFFAIRE,_piece:d.piece,_document:DOCUMENT,_usage:'plan'},true);json({ok:true});return;}

@@ -5,8 +5,8 @@ import { createApercuGateway } from '../apercu-gateway';
 import { createScreenGateway, hashScreenToken } from '../ecran-core.server';
 import { nettoyerPrenom } from '../ecran-suivi';
 
-// Base jetable en mémoire, données inventées : docs/propositions/ecran-suivi-a-approuver.sql est exécutée telle quelle.
-const SQL = readFileSync('docs/propositions/ecran-suivi-a-approuver.sql', 'utf8');
+// Base jetable en mémoire, données inventées : drizzle/migrations/0235_ecran_suivi.sql est exécutée telle quelle.
+const SQL = readFileSync('drizzle/migrations/0235_ecran_suivi.sql', 'utf8');
 type Banc = Awaited<ReturnType<typeof createIsolatedDatabase>>;
 let banc: Banc; let s1: string; let s2: string;
 let quatre: string; let demi: string; let attente: string; let seule: string;

@@ -57,4 +57,4 @@ Le relais SSE de production est utilisé, mais ses abonnements Cloud sont rempla
 
 ## Suivi sur la tablette et plans PDF (lot 2.25)
 
-`python3 e2e/fabrication/suivi-isole.py` (banc redémarré) : l'écran d'abord sans le SQL, puis `docs/propositions/ecran-suivi-a-approuver.sql` exécutée telle quelle — prénom, « Je commence », « 2 sur 4 », deux tablettes, réponse perdue, aperçu, minuit, révocation, et des PDF fictifs (1 page, 30 pages, A0, scanné, abîmé, mot de passe). Aucune vraie tablette Android n'est exercée ; le zoom à deux doigts est simulé par Chromium. Captures dans `/tmp/browser/suivi`.
+`python3 e2e/fabrication/suivi-isole.py` (banc redémarré) : l'écran d'abord sans le SQL, puis `drizzle/migrations/0235_ecran_suivi.sql` exécutée telle quelle — prénom, « Je commence », « 2 sur 4 », deux tablettes, réponse perdue, aperçu, minuit, révocation, et des PDF fictifs (1 page, 30 pages, A0, scanné, abîmé, mot de passe). Aucune vraie tablette Android n'est exercée ; le zoom à deux doigts est simulé par Chromium. Captures dans `/tmp/browser/suivi`.

@@ -1,4 +1,4 @@
--- PROPOSITION À APPROUVER — NON APPLIQUÉE. Lot 2.25, tablette d'atelier : qui travaille, « Je commence », « 2 sur 4 ».
+-- APPLIQUÉE le 1er janvier 2027 après accord de Gabin — migration 0235_ecran_suivi.sql. Lot 2.25, tablette d'atelier : qui travaille, « Je commence », « 2 sur 4 ».
 --
 -- ADDITIF : une table, six fonctions appelables, trois fonctions internes, quatre déclencheurs
 -- (trois sur la table nouvelle, un sur fabrication_journal). Aucune fonction, policy, contrainte ou donnée
