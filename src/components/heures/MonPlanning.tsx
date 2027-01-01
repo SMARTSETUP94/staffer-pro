@@ -29,6 +29,7 @@ import {
   type Vu,
 } from "@/lib/mon-planning";
 import type { AdaptateurHeures } from "./adaptateurs-heures";
+import { lectureCourante } from "@/lib/hors-ligne/bulletin";
 
 const CARTE = "rounded-xl border border-su-filet bg-su-carte px-4 py-3.5";
 const FORME =
@@ -94,7 +95,13 @@ export function MonPlanning({
     };
     const t = setInterval(relire, RELECTURE);
     document.addEventListener("visibilitychange", relire);
+    // Le réseau revient sur une page qui montre une copie : elle se relit.
+    const retour = () => {
+      if (lectureCourante()) void lire();
+    };
+    window.addEventListener("online", retour);
     return () => {
+      window.removeEventListener("online", retour);
       clearInterval(t);
       document.removeEventListener("visibilitychange", relire);
     };
@@ -279,7 +286,12 @@ function Semaine({
           Revoir le début de la semaine
         </button>
       )}
-      {rien ? (
+      {semaine === 1 && (planning as Planning & { suiteNonLue?: boolean }).suiteNonLue ? (
+        <p className={CARTE}>
+          La semaine prochaine n'est pas lue sur ce téléphone.
+          <span className="block text-[15px] text-su-second">Demande du réseau.</span>
+        </p>
+      ) : rien ? (
         <p className={CARTE}>
           {semaine === 0
             ? "Rien d'autre n'est prévu cette semaine."

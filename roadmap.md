@@ -1,5 +1,12 @@
 # Roadmap
 
+## Lot 2.26 — hors ligne 1 : mon planning et les heures (demandé le 1er janvier 2027)
+- [x] Interrupteur fermé / à l'essai / ouvert (admins et RH), fermé au départ : rien ne change pour personne. Aucune publication.
+- [x] Lecture sans réseau, saisie gardée et envoyée une seule fois, conflits et refus ; recette au navigateur e2e/hors-ligne (personnes inventées).
+- [ ] SQL à approuver par Gabin : docs/propositions/hors-ligne-1-a-approuver.sql (non appliqué).
+- [ ] À essayer sur un vrai iPhone et un vrai Android (interrupteur « à l'essai »).
+- [ ] Plus tard : passer l'accès de Safari à l'icône sans s'identifier de nouveau.
+
 ## Lot 2.25 — tablette d'atelier (demandé le 1er janvier 2027)
 - [x] Écran et aperçu : « Qui travaille ? », « Je commence », « 2 sur 4 », prénom à la validation et au signalement. Invisible tant que le SQL n'est pas appliqué. Aucune publication.
 - [x] Plans PDF dessinés page par page (valable dès la publication, avec ou sans le SQL).

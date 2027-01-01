@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { avantDeconnexion } from "@/lib/hors-ligne/envois";
+import { avecDelai, compteGarde, estPanne, sansReseau, surPageHorsLigne } from "@/lib/hors-ligne/etat";
+import { sessionGardee } from "@/lib/hors-ligne/session";
 
 
 export type AppRole =
@@ -43,13 +46,35 @@ interface RoleRow {
   status: string | null;
 }
 
+/** Sur les pages hors ligne seulement, pour un compte où il est ouvert : le dernier état lu. */
+const secours = (userId: string) => {
+  if (typeof window === "undefined" || !surPageHorsLigne()) return null;
+  const c = compteGarde(userId);
+  return c?.ouvert && c.roles?.length ? c : null;
+};
+/** Une lecture qui échoue faute de réseau n'est jamais un refus. */
+async function lireOuSecours<T>(userId: string, lecture: PromiseLike<T & { error: unknown; status?: number }>) {
+  const garde = secours(userId);
+  if (!garde) return { r: await lecture, garde: null };
+  if (sansReseau()) return { r: null, garde };
+  try {
+    const r = await avecDelai(lecture, 6000);
+    return r.error && estPanne(r.error, r.status) ? { r: null, garde } : { r, garde: null };
+  } catch (e) {
+    if (!estPanne(e)) throw e;
+    return { r: null, garde };
+  }
+}
+
 async function fetchRoles(userId: string): Promise<RoleRow[]> {
-  const { data, error } = await supabase
-    .from("user_roles")
-    .select("role, status")
-    .eq("user_id", userId);
+  const { r, garde } = await lireOuSecours(
+    userId,
+    supabase.from("user_roles").select("role, status").eq("user_id", userId),
+  );
+  if (!r) return (garde?.roles ?? []).map((x) => ({ role: x.role as AppRole, status: x.status }));
+  const { data, error } = r;
   if (error || !data) return [];
-  return data.map((r) => ({ role: r.role as AppRole, status: r.status }));
+  return data.map((x) => ({ role: x.role as AppRole, status: x.status }));
 }
 
 interface ProfileFlags {
@@ -59,11 +84,16 @@ interface ProfileFlags {
 }
 
 async function fetchProfileFlags(userId: string): Promise<ProfileFlags> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("password_set_done, password_set_at, profile_completed_at")
-    .eq("id", userId)
-    .maybeSingle();
+  const { r, garde } = await lireOuSecours(
+    userId,
+    supabase
+      .from("profiles")
+      .select("password_set_done, password_set_at, profile_completed_at")
+      .eq("id", userId)
+      .maybeSingle(),
+  );
+  if (!r) return garde?.profil ?? { passwordSetDone: false, passwordSetAt: null, profileCompleted: false };
+  const { data, error } = r;
   if (error || !data) {
     return { passwordSetDone: false, passwordSetAt: null, profileCompleted: false };
   }
@@ -115,8 +145,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // permanent. L'utilisateur sera redirigé sur /login plutôt que rester bloqué.
     let lastUserId: string | null = null;
     let initialised = false;
+    /**
+     * Sans réseau, une session expirée ne se renouvelle pas : sur les pages hors ligne, on garde le compte lu en
+     * dernier. Au retour du réseau, si la session est refusée, la connexion est redemandée (et la file attend).
+     */
+    let enSecours = false;
+    const ouvrirEnSecours = (): boolean => {
+      const u = sessionGardee();
+      if (!u || !secours(u.id)) return false;
+      enSecours = true;
+      initialised = true;
+      setUser(u);
+      if (lastUserId !== u.id) {
+        lastUserId = u.id;
+        void loadUserData(u.id).finally(() => setLoading(false));
+      } else setLoading(false);
+      return true;
+    };
+    const auRetour = () => {
+      if (!enSecours) return;
+      void supabase.auth.getSession().then(({ data }) => {
+        if (data.session && lastUserId) {
+          enSecours = false;
+          void loadUserData(lastUserId);
+        }
+      });
+    };
+    window.addEventListener("online", auRetour);
+    if (sansReseau()) ouvrirEnSecours();
     const safetyTimer = window.setTimeout(() => {
-      if (!initialised) {
+      if (!initialised && !ouvrirEnSecours()) {
         console.warn("[auth] INITIAL_SESSION timeout — débloque loading");
         initialised = true;
         setRolesLoaded(true);
@@ -134,6 +192,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // ignore (SSR / private mode)
         }
       }
+      // Pas de session mais un compte gardé (refus de renouveler = SIGNED_OUT, qui l'efface).
+      if (!newSession && event !== "SIGNED_OUT" && (enSecours || ouvrirEnSecours())) return;
+      enSecours = false;
       const newUserId = newSession?.user?.id ?? null;
       // v0.39.0f — N'écrase user/session QUE si l'identité change ou au 1er event.
       // Sinon SIGNED_IN/INITIAL_SESSION/TOKEN_REFRESHED émis au refocus d'onglet
@@ -191,6 +252,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return () => {
+      window.removeEventListener("online", auRetour);
       window.clearTimeout(safetyTimer);
       subscription.unsubscribe();
     };
@@ -242,8 +304,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // Des saisies pas encore parties : on prévient avant de quitter le compte.
+    if (!(await avantDeconnexion(user?.id))) return;
     await supabase.auth.signOut();
-  }, []);
+  }, [user?.id]);
 
   const refreshRoles = useCallback(async () => {
     if (user) {

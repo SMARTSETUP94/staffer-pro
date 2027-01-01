@@ -52,6 +52,9 @@ import {
   titreMission,
   type JourPlanning,
 } from "@/lib/mon-planning";
+import { abonnerJour, lectureCourante } from "@/lib/hors-ligne/bulletin";
+import { jamaisOuvert } from "@/lib/hors-ligne/etat";
+import { abonner, fileDe, quandConfirme, type ElementEnvoi } from "@/lib/hors-ligne/envois";
 import type { AdaptateurHeures } from "./adaptateurs-heures";
 
 const CARTE = "rounded-xl border border-su-filet bg-su-carte px-4 py-3.5";
@@ -61,14 +64,30 @@ const LIEN =
   "min-h-[44px] text-[15px] font-medium text-su-second underline focus-visible:outline-2 focus-visible:outline-su-bleu";
 const TITRE = "font-sora text-2xl font-semibold leading-tight";
 
-type Vue = "jour" | "semaine" | "choix" | "absence" | "envoye";
+type Vue = "jour" | "semaine" | "choix" | "absence" | "envoye" | "garde";
+const GARDE = "Gardé sur ce téléphone, pas encore envoyé";
+const NON_CONFIRME = "Envoi non confirmé, il repartira";
+const dire = (x: ElementEnvoi) =>
+  x.etat === "refuse"
+    ? `Refusé : ${x.raison}`
+    : x.etat === "conflit"
+      ? "Quelqu'un a changé cette journée : choisissez dans « saisies à envoyer »."
+      : x.essais
+        ? NON_CONFIRME
+        : GARDE;
+/** Le rappel au navigateur : ne pas recharger la page pendant une saisie. */
+const saisieEnCours = (v: boolean) => {
+  (window as unknown as { __staffingSaisie?: boolean }).__staffingSaisie = v;
+};
+/** Un jour dont la copie ne montre pas tout (un arrêt noté) ne se change qu'avec du réseau. */
+const masque = (j: JourPerso) => !!(j as JourPerso & { masque?: boolean }).masque;
 
 const empreinte = (j: JourPerso) =>
   JSON.stringify([j.envoye_le, j.lignes.map((l) => [l.id, l.statut, l.debut, l.fin, l.pause])]);
 const titreLigne = (l: { affaire: AffaireRef | null; code: string | null }) =>
   l.affaire ? `${l.affaire.numero} ${l.affaire.nom}` : nomCode(l.code);
 const estFige = (j: JourPerso) =>
-  j.ferme || (j.lignes.length > 0 && j.lignes.every((l) => l.statut === "valide"));
+  j.ferme || masque(j) || (j.lignes.length > 0 && j.lignes.every((l) => l.statut === "valide"));
 const COULEUR_ETAT: Record<EtatJour, string> = {
   valide: "text-emerald-700",
   change: "text-su-profond",
@@ -107,6 +126,19 @@ export function MesHeures({
   const [suite, setSuite] = useState<{ jour: JourPlanning; quand: string } | null>(null);
   const adRef = useRef(adaptateur);
   adRef.current = adaptateur;
+  /** Les saisies gardées sur le téléphone, jour par jour (hors ligne seulement). */
+  const [attente, setAttente] = useState<Record<string, ElementEnvoi>>({});
+  const attenteRef = useRef(attente);
+  const lireAttente = useCallback(async () => {
+    const p = adRef.current.proprio;
+    if (!p || jamaisOuvert()) return;
+    const liste = await fileDe(p).liste().catch(() => []);
+    const par: Record<string, ElementEnvoi> = {};
+    for (const x of liste) if (x.donnees.genre === "moi") par[x.donnees.jour] = x;
+    attenteRef.current = par;
+    setAttente(par);
+  }, []);
+  useEffect(() => abonner(() => void lireAttente()), [lireAttente]);
   const lireLeContexte = useCallback(async () => {
     const c = await adRef.current.contexte();
     if (c) setContexte(c);
@@ -139,6 +171,10 @@ export function MesHeures({
       } catch {
         /* stockage indisponible */
       }
+      // Ce qui attend sur le téléphone est ce que la personne a noté en dernier.
+      const x = attenteRef.current[d];
+      if (x?.donnees.genre === "moi") b = x.donnees.brouillon;
+      saisieEnCours(false);
       setJour(d);
       setBrouillon(b);
       setOuverte(null);
@@ -153,6 +189,7 @@ export function MesHeures({
       setErreur(null);
       try {
         const r = await adRef.current.charger(cible);
+        await lireAttente();
         setPrenom(r.prenom);
         setSemaine(r.semaine);
         const d =
@@ -168,15 +205,45 @@ export function MesHeures({
         setCharge(false);
       }
     },
-    [ouvrirJour],
+    [ouvrirJour, lireAttente],
   );
   useEffect(() => {
     void charger();
   }, [charger, adaptateur.cle]);
+  // Une saisie partie en arrière-plan : la journée se relit dans Staffing.
+  const jourRef = useRef(jour);
+  jourRef.current = jour;
+  useEffect(
+    () =>
+      quandConfirme((c) => {
+        if (c.qui === adRef.current.proprio?.qui && c.donnees.genre === "moi")
+          void charger(jourRef.current ?? c.donnees.jour);
+      }),
+    [charger],
+  );
+
+  // Le réseau revient sur une page qui montre une copie : elle se relit.
+  useEffect(() => {
+    const retour = () => {
+      if (lectureCourante()) void charger(jourRef.current ?? undefined);
+    };
+    window.addEventListener("online", retour);
+    return () => window.removeEventListener("online", retour);
+  }, [charger]);
+  const bloquee = jour ? attente[jour]?.etat : undefined;
+  // Gardée puis refusée (ou changée par un autre) entre-temps : retour à la journée, qui le dit.
+  useEffect(() => {
+    if (bloquee === "refuse" || bloquee === "conflit") setVue((v) => (v === "garde" ? "jour" : v));
+  }, [bloquee]);
 
   const oublis = contexte?.manques ?? [];
   const vueSemaine = semaine ? marquerAttendus(semaine, oublis) : null;
   const courant = vueSemaine?.jours.find((x) => x.jour === jour) ?? null;
+  const enAttente = courant ? attente[courant.jour] : undefined;
+  const dejaGarde =
+    enAttente?.donnees.genre === "moi" &&
+    (enAttente.etat === "attente" || enAttente.etat === "envoi") &&
+    JSON.stringify(brouillon) === JSON.stringify(enAttente.donnees.brouillon);
   // Déjà envoyée et rien de changé depuis : le bouton le dit, il ne demande pas de recommencer.
   const dejaEnvoye =
     !!courant?.envoye_le &&
@@ -187,6 +254,7 @@ export function MesHeures({
   const modifier = (f: (b: Brouillon) => Brouillon) => {
     if (!brouillon || !courant) return;
     const b = f(brouillon);
+    saisieEnCours(true);
     setBrouillon(b);
     try {
       sessionStorage.setItem(
@@ -246,12 +314,36 @@ export function MesHeures({
     setEnvoi(true);
     setErreur(null);
     try {
-      const s = await adRef.current.envoyer(
-        courant.jour,
-        lignesAEnvoyer(brouillon),
-        repasPossible(brouillon) && brouillon.repas,
-        brouillon.mot.trim(),
-      );
+      const saisie = {
+        lignes: lignesAEnvoyer(brouillon),
+        repas: repasPossible(brouillon) && brouillon.repas,
+        mot: brouillon.mot.trim(),
+      };
+      let s: SemainePerso;
+      if (adRef.current.noter) {
+        const vu = (courant as JourPerso & { vu?: string }).vu;
+        const r = await adRef.current.noter(courant.jour, vu, { ...saisie, brouillon });
+        if (r.etat !== "envoye") {
+          await lireAttente();
+          if (r.etat === "garde") {
+            saisieEnCours(false);
+            try {
+              sessionStorage.removeItem(cleStockage(courant.jour));
+            } catch {
+              /* ignore */
+            }
+            setVue("garde");
+            window.scrollTo(0, 0);
+          } else if (r.etat === "impossible")
+            setErreur("Ce téléphone n'a pas pu garder la saisie. Elle reste à l'écran.");
+          // Refus ou deux versions : la journée le dit elle-même, en tête.
+          else window.scrollTo(0, 0);
+          return;
+        }
+        await lireAttente();
+        s = r.semaine;
+      } else s = await adRef.current.envoyer(courant.jour, saisie.lignes, saisie.repas, saisie.mot);
+      saisieEnCours(false);
       const d = aRetenir(courant.jour, brouillon);
       try {
         sessionStorage.removeItem(cleStockage(courant.jour));
@@ -290,6 +382,9 @@ export function MesHeures({
     setVue("jour");
     window.scrollTo(0, 0);
   };
+  const completerRef = useRef(completer);
+  completerRef.current = completer;
+  useEffect(() => abonnerJour((d) => void completerRef.current(d)), []);
 
   if (!semaine || !vueSemaine || !brouillon || !courant) {
     return (
@@ -424,6 +519,19 @@ export function MesHeures({
               ))}
             </section>
           ) : null}
+          {enAttente && (
+            <p
+              role={bloquee === "refuse" || bloquee === "conflit" ? "alert" : "status"}
+              className={`rounded-xl border bg-su-carte px-4 py-3 text-[15px] font-medium ${bloquee === "refuse" || bloquee === "conflit" ? "border-su-orange text-su-orange" : "border-su-bleu"}`}
+            >
+              {dire(enAttente)}
+            </p>
+          )}
+          {masque(courant) && (
+            <p className="rounded-xl border border-su-filet bg-su-carte px-4 py-3 text-[15px]">
+              Une absence est notée ce jour-là. Pour la changer, il faut du réseau.
+            </p>
+          )}
           {!toutValide && courant.ferme && (
             <p className="rounded-xl border border-su-filet bg-su-carte px-4 py-3 text-[15px]">
               {courant.jour > semaine.aujourdhui
@@ -718,15 +826,17 @@ export function MesHeures({
                 <div className="mx-auto max-w-[560px]">
                   <button
                     type="button"
-                    disabled={envoi || dejaEnvoye || rienAEnvoyer}
+                    disabled={envoi || (dejaEnvoye && !enAttente) || rienAEnvoyer || dejaGarde}
                     onClick={() => void envoyer()}
                     className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-su-bleu px-5 text-base font-semibold text-su-carte hover:bg-su-profond disabled:opacity-60"
                   >
                     {envoi && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {dejaEnvoye
-                      ? `Déjà envoyé${tot.total > 0 ? ` : ${duree(tot.total)}` : ""}`
-                      : tot.total > 0
-                        ? `C'est ça, envoyer ${duree(tot.total)}`
+                    {dejaGarde
+                      ? "Gardé, pas encore envoyé"
+                      : dejaEnvoye && !enAttente
+                        ? `Déjà envoyé${tot.total > 0 ? ` : ${duree(tot.total)}` : ""}`
+                        : tot.total > 0
+                          ? `C'est ça, envoyer ${duree(tot.total)}`
                         : rienAEnvoyer && brouillon.lignes.length > 0
                           ? "Rien à envoyer"
                           : "C'est ça, envoyer"}
@@ -837,6 +947,30 @@ export function MesHeures({
           </div>
           <button type="button" className={`${LIEN} w-full`} onClick={() => setVue("jour")}>
             Retour
+          </button>
+        </>
+      )}
+
+      {vue === "garde" && (
+        <>
+          <h1 className={TITRE}>{enAttente?.essais ? NON_CONFIRME : GARDE}</h1>
+          <section className={`${CARTE} flex items-center justify-between gap-3`}>
+            <span className="min-w-0">
+              <strong className="block font-semibold">{jourLong(courant.jour)}</strong>
+              {brouillon.lignes.map((l) => (
+                <span key={l.cle} className="block text-[15px] text-su-second">
+                  {titreLigne(l)}
+                  {l.debut ? `, ${horaires(l.debut, l.fin, l.pause)}` : ""}
+                </span>
+              ))}
+            </span>
+            <span className="whitespace-nowrap font-sora text-2xl font-semibold">
+              {duree(tot.total)}
+            </span>
+          </section>
+          <p className="text-su-second">Rouvre Staffing quand le réseau revient.</p>
+          <button type="button" className={`${LIEN} w-full`} onClick={() => setVue("jour")}>
+            Revoir ma journée
           </button>
         </>
       )}

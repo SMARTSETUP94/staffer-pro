@@ -13,6 +13,15 @@ import { MesHeures } from "@/components/heures/MesHeures";
 import { MonPlanning } from "@/components/heures/MonPlanning";
 import { adaptateurJeton } from "@/components/heures/adaptateurs-heures";
 import { horaires, type PrevuPerso, type SemainePerso } from "@/lib/heures-equipe";
+import { HorsLigne, DemandeReseau } from "@/components/hors-ligne/HorsLigne";
+import { Installation } from "@/components/hors-ligne/Installation";
+import { useSansReseau } from "@/components/hors-ligne/useSansReseau";
+import { adaptateurHorsLigne } from "@/lib/hors-ligne/adaptateur";
+import { demanderJour } from "@/lib/hors-ligne/bulletin";
+import { effacerLectures } from "@/lib/hors-ligne/coffre";
+import { fileDe, phraseRestantes } from "@/lib/hors-ligne/envois";
+import { avecDelai, debutJeton, estPanne, lireOuverture, majTelephone, sansReseau, telephoneGarde, type MemoireTelephone } from "@/lib/hors-ligne/etat";
+import { ecrireJeton, lireJeton } from "@/lib/hors-ligne/jeton";
 
 type Vue = "heures" | "planning" | "dispos";
 const VUES: readonly unknown[] = ["heures", "planning", "dispos"];
@@ -56,29 +65,12 @@ type AccesHeures = "session" | "ferme" | "a_demander" | "en_attente" | "refuse" 
 /** En attente, la base donne aussi le code de ce téléphone : le chef le demande quand la personne en a changé. */
 type Porte = { acces: AccesHeures; code?: string };
 
-const CLE = "setup_dispos_jeton";
-
 type Semaine = { debut: string; fin: string; heure_limite: string; close: boolean };
 type Moi = {
   prenom: string; permis: string[]; caces: string[]; caces_autre: string | null;
   semaine: Semaine; jours: JourDispo[]; precedente: JourDispo[]; note: string | null; envoye_le: string | null;
 };
 
-function lireJeton(): string | null {
-  const ls = window.localStorage.getItem(CLE);
-  if (ls) return ls;
-  const m = document.cookie.match(new RegExp(`(?:^|; )${CLE}=([0-9a-f]{64})`));
-  return m ? m[1] : null;
-}
-function ecrireJeton(j: string | null) {
-  if (j) {
-    window.localStorage.setItem(CLE, j);
-    document.cookie = `${CLE}=${j}; path=/dispos; max-age=${60 * 60 * 24 * 400}; samesite=lax; secure`;
-  } else {
-    window.localStorage.removeItem(CLE);
-    for (const chemin of ["/dispos", "/"]) document.cookie = `${CLE}=; path=${chemin}; max-age=0`;
-  }
-}
 /** Les fonctions publiques renvoient { erreur } pour un refus (le compteur anti-abus reste compté). */
 function erreurMetier(data: unknown): string | null {
   const e = (data as { erreur?: string } | null)?.erreur;
@@ -90,6 +82,11 @@ function messageErreur(e: unknown): string {
 }
 /** Seule la base peut dire que ce téléphone n'est plus connu : une panne ne doit jamais faire refaire l'inscription. */
 const sessionInconnue = (e: unknown) => (e as { code?: string })?.code === "P0002";
+/** Sans réseau, de quoi ouvrir ses heures et son planning : les dispos, elles, demandent du réseau. */
+const moiGarde = (prenom: string): Moi => ({
+  prenom, permis: [], caces: [], caces_autre: null, jours: [], precedente: [], note: null, envoye_le: null,
+  semaine: { debut: "", fin: "", heure_limite: "", close: true },
+});
 
 function DisposPage() {
   const [etat, setEtat] = useState<"chargement" | "panne" | "identite" | "dispos" | "envoye" | "qualifs">("chargement");
@@ -109,25 +106,59 @@ function DisposPage() {
   const onglets = moduleOuvert && !!moi && !!jeton && !!acces && acces !== "ferme" && acces !== "session";
   const vue = onglets ? (vueDemandee ?? (acces === "ouvert" ? "heures" : "dispos")) : "dispos";
   const allerVue = (v: Vue) => { setErreur(null); void navigate({ search: { vue: v }, replace: true }); };
-  const adaptateur = useMemo(() => (jeton ? adaptateurJeton(jeton) : null), [jeton]);
+  // Hors ligne : l'interrupteur lu pour ce téléphone (null : pas encore), et sa fiche quand il est ouvert.
+  const [horsLigne, setHorsLigne] = useState<boolean | null>(null);
+  const [fiche, setFiche] = useState<string | null>(null);
+  const [sansLecture, setSansLecture] = useState(false);
+  const sansReseauActuel = useSansReseau();
+  const prenom = moi?.prenom ?? "";
+  const adaptateur = useMemo(() => {
+    if (!jeton) return null;
+    const base = adaptateurJeton(jeton);
+    return fiche
+      ? adaptateurHorsLigne(base, { qui: `t:${fiche}`, nom: prenom }, async () => telephoneGarde(jeton)?.ouvert === true)
+      : base;
+  }, [jeton, fiche, prenom]);
   const debutDispos = moi?.semaine.debut;
   const [panneHeures, setPanneHeures] = useState(false);
   const [essai, setEssai] = useState(0);
 
+  /** Ce que la base dit de ce téléphone : gardé pour rouvrir sans réseau, effacé quand l'accès est fermé. */
+  const noterInterrupteur = (j: string, r: Porte & { hors_ligne?: boolean; fiche?: string }, qui: string) => {
+    const garde = telephoneGarde(j);
+    const sienne = r.fiche ?? garde?.fiche ?? null;
+    const ouvert = r.acces === "ouvert" && r.hors_ligne === true;
+    if (sienne && (ouvert || garde)) majTelephone({ jeton: debutJeton(j), fiche: sienne, prenom: qui, ouvert });
+    if (r.acces !== "ouvert" && sienne) void effacerLectures({ qui: `t:${sienne}` });
+    setHorsLigne(ouvert);
+    setFiche(sienne);
+  };
+  const ouvrirSansReseau = (j: string, t: MemoireTelephone) => {
+    setJeton(j); setMoi(moiGarde(t.prenom)); setAcces("ouvert"); setFiche(t.fiche);
+    setHorsLigne(true); setSansLecture(true); setEtat("envoye");
+  };
+
   useEffect(() => {
+    if (sansLecture) return;
     setAcces(null); setPlanning(null); setPanneHeures(false);
     if (!moduleOuvert || !jeton || !debutDispos) return;
     let annule = false;
     void supabase.rpc("heures_public_moi", { _jeton: jeton, _jour: debutDispos }).then(({ data, error }) => {
       if (annule) return;
-      if (error) { setPanneHeures(true); return; }
-      const r = data as unknown as Porte & { semaine?: SemainePerso };
+      if (error) {
+        const t = telephoneGarde(jeton);
+        if (t?.ouvert && estPanne(error)) ouvrirSansReseau(jeton, t);
+        else setPanneHeures(true);
+        return;
+      }
+      const r = data as unknown as Porte & { semaine?: SemainePerso; hors_ligne?: boolean; fiche?: string };
       recevoir(r);
+      noterInterrupteur(jeton, r, prenom);
       // La semaine des dispos : les jours déjà prévus s'affichent à la place des boutons.
       setPlanning(r.semaine && r.semaine.lundi === debutDispos ? r.semaine : null);
     });
     return () => { annule = true; };
-  }, [moduleOuvert, jeton, debutDispos, essai]);
+  }, [moduleOuvert, jeton, debutDispos, essai, sansLecture]);
 
   const demanderAcces = async () => {
     if (!jeton) return;
@@ -161,11 +192,21 @@ function DisposPage() {
   const pour = moduleOuvert ? venuPour : null;
 
   const chargerMoi = async (j: string) => {
-    const { data, error } = await supabase.rpc("dispos_public_moi", { _jeton: j });
+    const garde = telephoneGarde(j);
+    if (garde?.ouvert && sansReseau()) { ouvrirSansReseau(j, garde); return; }
+    const lecture = supabase.rpc("dispos_public_moi", { _jeton: j });
+    const { data, error } = garde?.ouvert
+      ? await avecDelai(lecture, 8000).catch((e: Error) => ({ data: null, error: e }))
+      : await lecture;
     if (error) {
-      if (sessionInconnue(error)) { ecrireJeton(null); setJeton(null); setEtat("identite"); } else setEtat("panne");
+      if (sessionInconnue(error)) {
+        if (garde) { majTelephone({ ...garde, ouvert: false }); void effacerLectures({ qui: `t:${garde.fiche}` }); setHorsLigne(false); }
+        ecrireJeton(null); setJeton(null); setEtat("identite");
+      } else if (garde?.ouvert && estPanne(error)) ouvrirSansReseau(j, garde);
+      else setEtat("panne");
       return;
     }
+    setSansLecture(false);
     // Rafraîchi à chaque visite ; sans effet sur la suite si le serveur ne répond pas.
     void retenirTelephone({ data: { jeton: j } }).catch(() => undefined);
     const m = data as unknown as Moi;
@@ -176,8 +217,20 @@ function DisposPage() {
   useEffect(() => {
     const j = lireJeton();
     supabase.rpc("dispos_public_semaine").then(({ data }) => data && setSemaine(data as unknown as Semaine));
-    if (j) { setJeton(j); void chargerMoi(j); } else setEtat("identite");
+    if (j) { setJeton(j); void chargerMoi(j); }
+    else {
+      setEtat("identite");
+      // Pas encore identifié : seul « ouvert à tous » montre l'ajout de l'icône.
+      void lireOuverture().then(setHorsLigne);
+    }
   }, []);
+  // Le réseau revient sur une page ouverte sans lui : tout se relit.
+  useEffect(() => {
+    if (!sansLecture || sansReseauActuel || !jeton) return;
+    const f = () => void chargerMoi(jeton);
+    window.addEventListener("online", f);
+    return () => window.removeEventListener("online", f);
+  });
 
   // Venu pour ses heures ou son planning : ni la page des dispos en attendant, ni une page vide si le réseau manque.
   const panne = etat === "panne" || (!!venuPour && ((!moduleOuvert && !moduleCharge) || (panneHeures && etat !== "identite")));
@@ -211,6 +264,12 @@ function DisposPage() {
             ))}
           </div>
         )}
+        <HorsLigne
+          ouvert={horsLigne}
+          proprio={adaptateur?.proprio ?? null}
+          page="telephone"
+          onCorriger={(x) => { allerVue("heures"); demanderJour(x.donnees.jour); }}
+        />
         {erreur && (
           <p role="alert" className="mb-4 rounded-lg border border-su-orange bg-su-carte px-4 py-3 text-sm">{erreur}</p>
         )}
@@ -222,14 +281,18 @@ function DisposPage() {
             <BoutonPrincipal onClick={reessayer}>Réessayer</BoutonPrincipal>
           </Carte>
         )}
-        {pret && etat === "identite" && (
-          <Identite
-            semaine={semaine}
-            pour={pour}
-            onErreur={setErreur}
-            onOk={async (j) => { setErreur(null); setDemandeAuto(!!pour); ecrireJeton(j); setJeton(j); await chargerMoi(j); }}
-          />
-        )}
+        {pret && moi && jeton && etat !== "identite" && horsLigne === true && !sansLecture && <Installation connu />}
+        {pret && etat === "identite" && (() => {
+          const formulaire = (
+            <Identite
+              semaine={semaine}
+              pour={pour}
+              onErreur={setErreur}
+              onOk={async (j) => { setErreur(null); setDemandeAuto(!!pour); ecrireJeton(j); setJeton(j); await chargerMoi(j); }}
+            />
+          );
+          return horsLigne === true ? <Installation connu={false}>{formulaire}</Installation> : formulaire;
+        })()}
         {pret && pour && acces === "ferme" && moi && (
           <Carte className="mb-4"><p>Bonjour {moi.prenom}. {pour === "heures" ? "La saisie des heures n'est pas encore ouverte." : "Votre planning ne s'affiche pas encore ici."} Vous pouvez déjà donner vos dispos.</p></Carte>
         )}
@@ -270,13 +333,21 @@ function DisposPage() {
         {vue !== "dispos" && acces === "refuse" && <Carte><p>Voyez avec votre chef.</p></Carte>}
         {pret && vue === "dispos" && etat === "dispos" && moi && jeton && (
           <MesDispos
+            bloque={horsLigne === true && sansReseauActuel}
             moi={moi} jeton={jeton} onErreur={setErreur} planning={planning}
             onEnvoye={(m) => { setErreur(null); setMoi(m); setEtat("envoye"); window.scrollTo(0, 0); }}
             onQualifs={() => setEtat("qualifs")}
-            onPasMoi={() => { ecrireJeton(null); setJeton(null); setMoi(null); setEtat("identite"); }}
+            onPasMoi={async () => {
+              const p = adaptateur?.proprio;
+              const n = p ? await fileDe(p).nombre().catch(() => 0) : 0;
+              if (n && !window.confirm(`${phraseRestantes(n)} Changer de personne quand même ? Elles restent sur ce téléphone.`)) return;
+              if (p) await effacerLectures({ qui: p.qui });
+              ecrireJeton(null); setJeton(null); setMoi(null); setFiche(null); setEtat("identite");
+            }}
           />
         )}
-        {pret && vue === "dispos" && etat === "envoye" && moi && (
+        {pret && vue === "dispos" && sansLecture && <DemandeReseau titre="Mes dispos" />}
+        {pret && vue === "dispos" && etat === "envoye" && moi && !sansLecture && (
           <Envoye moi={moi} onModifier={() => setEtat("dispos")} onQualifs={() => setEtat("qualifs")} />
         )}
         {pret && vue === "dispos" && etat === "qualifs" && moi && jeton && (
@@ -409,8 +480,10 @@ function Identite({ semaine, pour, onOk, onErreur }: { semaine: Semaine | null; 
   );
 }
 
-function MesDispos({ moi, jeton, onEnvoye, onErreur, onQualifs, onPasMoi, planning }: {
+function MesDispos({ moi, jeton, onEnvoye, onErreur, onQualifs, onPasMoi, planning, bloque }: {
   planning: SemainePerso | null;
+  /** Hors ligne : les dispos ne partent pas. */
+  bloque: boolean;
   moi: Moi; jeton: string; onEnvoye: (m: Moi) => void; onErreur: (m: string | null) => void;
   onQualifs: () => void; onPasMoi: () => void;
 }) {
@@ -490,7 +563,8 @@ function MesDispos({ moi, jeton, onEnvoye, onErreur, onQualifs, onPasMoi, planni
       <div className="fixed inset-x-0 bottom-0 border-t border-su-filet bg-su-carte px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
         <div className="mx-auto max-w-[560px] space-y-2">
           <p className="text-center text-sm text-su-second">{phraseResume(resume)}</p>
-          <BoutonPrincipal onClick={envoyer} disabled={envoi}>{envoi && <Loader2 className="h-4 w-4 animate-spin" />}Envoyer mes dispos</BoutonPrincipal>
+          <BoutonPrincipal onClick={envoyer} disabled={envoi || bloque}>{envoi && <Loader2 className="h-4 w-4 animate-spin" />}Envoyer mes dispos</BoutonPrincipal>
+          {bloque && <p className="text-center text-sm text-su-second">Demande du réseau.</p>}
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { MonPlanning } from "@/components/heures/MonPlanning";
-import { adaptateurCompte } from "@/components/heures/adaptateurs-heures";
+import { HorsLigne } from "@/components/hors-ligne/HorsLigne";
+import { useAdaptateurCompte } from "@/components/hors-ligne/useCompteHorsLigne";
 import { usePreview } from "@/lib/preview-context";
 import { useAuth } from "@/lib/auth-context";
 import { requireUneCapability } from "@/lib/capability-guard";
@@ -16,7 +16,8 @@ export const Route = createFileRoute("/_app/mon-planning")({
 function MonPlanningPage() {
   const { user } = useAuth();
   const { isEmployePreview } = usePreview();
-  const adaptateur = useMemo(() => adaptateurCompte(user?.id ?? ""), [user?.id]);
+  const { adaptateur, ouvert, proprio } = useAdaptateurCompte();
+  const navigate = useNavigate();
   return (
     <div className="mx-auto max-w-[560px] p-4 sm:p-6 lg:max-w-5xl">
       {isEmployePreview ? (
@@ -25,7 +26,17 @@ function MonPlanningPage() {
           Planning logistique, « Par employé ».
         </p>
       ) : (
-        user && <MonPlanning adaptateur={adaptateur} large />
+        user && (
+          <>
+            <HorsLigne
+              ouvert={ouvert}
+              proprio={proprio}
+              page="compte"
+              onCorriger={() => void navigate({ to: "/mes-heures" })}
+            />
+            <MonPlanning adaptateur={adaptateur} large />
+          </>
+        )
       )}
     </div>
   );

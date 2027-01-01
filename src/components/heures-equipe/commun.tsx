@@ -14,6 +14,7 @@ import {
   QUARTS,
   type Geste,
 } from "@/lib/heures-equipe";
+import { copiePossible, lireAvecCopie, NOMS_GARDES } from "@/lib/hors-ligne/equipe";
 
 /** Une erreur de la base porte déjà une phrase lisible. */
 export async function rpcHeures<T>(nom: string, args?: Record<string, unknown>): Promise<T> {
@@ -23,12 +24,10 @@ export async function rpcHeures<T>(nom: string, args?: Record<string, unknown>):
       a?: Record<string, unknown>,
     ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
   ).call(supabase, nom, args);
-  if (error)
-    throw new Error(
-      /fetch|network|load failed/i.test(error.message)
-        ? "Pas de réseau : rien n'a été enregistré. Réessayez."
-        : error.message,
-    );
+  if (error) {
+    const reseau = /fetch|network|load failed/i.test(error.message);
+    throw Object.assign(new Error(reseau ? "Pas de réseau : rien n'est parti. Réessayez." : error.message), reseau ? { reseau } : {});
+  }
   return data as T;
 }
 export const useLectureHeures = <T,>(
@@ -39,7 +38,9 @@ export const useLectureHeures = <T,>(
 ) =>
   useQuery({
     queryKey: ["heures-equipe", ...cle],
-    queryFn: () => rpcHeures<T>(nom, args),
+    queryFn: () => lireAvecCopie(nom, args, () => rpcHeures<T>(nom, args)),
+    // Avec une copie sur le téléphone, la lecture rend la main sans réseau.
+    ...(copiePossible() && NOMS_GARDES.has(nom) ? { networkMode: "always" as const } : {}),
     enabled: actif,
     staleTime: 15_000,
     retry: false,

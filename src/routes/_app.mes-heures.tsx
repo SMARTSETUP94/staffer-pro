@@ -1,12 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { startOfWeek } from "date-fns";
 import { Clock, Loader2 } from "lucide-react";
 import { WeekPicker } from "@/components/planning/WeekPicker";
 import { MesHeuresGrid } from "@/components/heures/MesHeuresGrid";
 import { MesHeures } from "@/components/heures/MesHeures";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { adaptateurCompte } from "@/components/heures/adaptateurs-heures";
+import { HorsLigne } from "@/components/hors-ligne/HorsLigne";
+import { useAdaptateurCompte } from "@/components/hors-ligne/useCompteHorsLigne";
+import { demanderJour } from "@/lib/hors-ligne/bulletin";
 import { lireModuleHeures, useModuleHeures } from "@/hooks/use-module-heures";
 import { useResolvedEmploye } from "@/hooks/use-resolved-employe";
 import { usePreview } from "@/lib/preview-context";
@@ -46,7 +48,7 @@ function MesHeuresPage() {
 function MesHeuresDuModule() {
   const { user } = useAuth();
   const { isEmployePreview } = usePreview();
-  const adaptateur = useMemo(() => adaptateurCompte(user?.id ?? ""), [user?.id]);
+  const { adaptateur, ouvert, proprio } = useAdaptateurCompte();
   const mobile = useIsMobile();
   const navigate = useNavigate();
   return (
@@ -57,11 +59,23 @@ function MesHeuresDuModule() {
         </p>
       ) : (
         user && (
-          <MesHeures
-            adaptateur={adaptateur}
-            avecPiedFixe={mobile}
-            allerPlanning={() => void navigate({ to: "/mon-planning" })}
-          />
+          <>
+            <HorsLigne
+              ouvert={ouvert}
+              proprio={proprio}
+              page="compte"
+              onCorriger={(x) =>
+                x.donnees.genre === "equipe"
+                  ? void navigate({ to: "/heures-equipe", search: { vue: "jour", date: x.donnees.jour } })
+                  : demanderJour(x.donnees.jour)
+              }
+            />
+            <MesHeures
+              adaptateur={adaptateur}
+              avecPiedFixe={mobile}
+              allerPlanning={() => void navigate({ to: "/mon-planning" })}
+            />
+          </>
         )
       )}
     </div>

@@ -24,8 +24,25 @@ const BOOTSTRAP_GUARD_SCRIPT = String.raw`
   };
   window.addEventListener('error', function (event) { push('error', event.error || event.message || 'unknown'); }, true);
   window.addEventListener('unhandledrejection', function (event) { push('unhandledrejection', event.reason || 'unknown'); }, true);
+  // Lot 2.26 : sur un appareil où le hors ligne est ouvert, jamais de rechargement sans réseau ni pendant une saisie.
+  try { window.__staffingHorsLigne = !!(JSON.parse(localStorage.getItem('staffing-hl') || '{}') || {}).actif; } catch (_) {}
+  var saisieEnCours = function () {
+    var a = document.activeElement;
+    return !!window.__staffingSaisie || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  };
+  var proposerMiseAJour = function () {
+    if (document.getElementById('staffing-maj')) return;
+    var b = document.createElement('button');
+    b.id = 'staffing-maj';
+    b.type = 'button';
+    b.textContent = 'Mettre à jour';
+    b.setAttribute('style', 'position:fixed;left:16px;right:16px;top:12px;z-index:2147483647;min-height:48px;border:0;border-radius:12px;background:#1d1d1b;color:#fff;font:600 16px system-ui,sans-serif;cursor:pointer');
+    b.onclick = function () { window.location.reload(); };
+    document.body.appendChild(b);
+  };
   window.addEventListener('vite:preloadError', function (event) {
     push('vite:preloadError', event && event.payload ? event.payload : 'preload failed');
+    if (window.__staffingHorsLigne && (navigator.onLine === false || saisieEnCours())) { proposerMiseAJour(); return; }
     try { event.preventDefault(); } catch (_) {}
     window.location.reload();
   }, true);
@@ -33,10 +50,16 @@ const BOOTSTRAP_GUARD_SCRIPT = String.raw`
   try {
     if ('serviceWorker' in navigator && !sessionStorage.getItem('setup_paris_sw_cleanup_v1')) {
       sessionStorage.setItem('setup_paris_sw_cleanup_v1', '1');
+      // Un seul est épargné, reconnu par l'adresse de son fichier : le hors ligne (lot 2.26).
+      var estNotre = function (w) {
+        try { var u = new URL(w.scriptURL); return u.origin === window.location.origin && u.pathname === '/hors-ligne.js'; } catch (_) { return false; }
+      };
       navigator.serviceWorker.getRegistrations().then(function (registrations) {
+        registrations = registrations.filter(function (r) { var w = r.active || r.waiting || r.installing; return !(w && estNotre(w)); });
         if (!registrations.length) return;
         Promise.all(registrations.map(function (registration) { return registration.unregister(); })).then(function () {
-          if (navigator.serviceWorker.controller) window.location.reload();
+          var c = navigator.serviceWorker.controller;
+          if (c && !estNotre(c)) window.location.reload();
         });
       }).catch(function (error) { push('serviceWorkerCleanup', error); });
     }

@@ -2,17 +2,31 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { AffaireRef, ContextePerso, Envoi, SemainePerso } from "@/lib/heures-equipe";
 import type { MonPlanning } from "@/lib/mon-planning";
+import type { Note, Proprio } from "@/lib/hors-ligne/envois";
+import type { Brouillon } from "@/lib/heures-equipe";
 
 /** Refus ou message de la base, à afficher tel quel. */
-export class ErreurHeures extends Error {}
-export const RESEAU =
-  "Pas de réseau : votre saisie est gardée sur cet appareil. Réessayez dans un instant.";
+export class ErreurHeures extends Error {
+  /** Pas de réponse de la base : réseau absent ou coupé. */
+  reseau = false;
+  /** La base a fermé l'accès à cet appareil. */
+  ferme = false;
+}
+export const RESEAU = "Pas de réseau : la saisie n'est pas partie. Réessayez dans un instant.";
+const erreur = (m: string, extra: Partial<Pick<ErreurHeures, "reseau" | "ferme">>) =>
+  Object.assign(new ErreurHeures(m), extra);
 const SANS_FICHE = "Aucune fiche salarié n'est reliée à votre compte : voyez avec la RH.";
 
+export type SaisieANoter = { lignes: Envoi[]; repas: boolean; mot: string; brouillon: Brouillon };
+export type Noter = { etat: "envoye"; semaine: SemainePerso } | Exclude<Note, { etat: "envoye" }>;
 export type AdaptateurHeures = {
   /** Distingue les brouillons gardés sur l'appareil. */
   cle: string;
   charger: (jour?: string) => Promise<{ prenom: string; semaine: SemainePerso }>;
+  /** Hors ligne seulement : garde la saisie sur le téléphone avant de l'envoyer. Absent : « envoyer », comme toujours. */
+  noter?: (jour: string, vu: string | undefined, saisie: SaisieANoter) => Promise<Noter>;
+  /** La personne dont la file d'envoi s'affiche sur l'écran. */
+  proprio?: Proprio;
   envoyer: (jour: string, lignes: Envoi[], repas: boolean, mot: string) => Promise<SemainePerso>;
   chantiers: (recherche?: string) => Promise<AffaireRef[]>;
   /** Lieu habituel et jours oubliés. Rien de grave si la lecture échoue : l'écran marche sans. */
@@ -42,7 +56,7 @@ async function lirePlanning(n: string, a?: Record<string, unknown>): Promise<Mon
   const r = data as (Partial<MonPlanning> & { acces?: string }) | null;
   if (r?.acces === "sans_fiche") throw new ErreurHeures(SANS_FICHE);
   if (r?.acces !== "ouvert" || !Array.isArray(r.jours))
-    throw new ErreurHeures("Cet appareil n'a plus accès à votre planning. Rouvrez la page.");
+    throw erreur("Cet appareil n'a plus accès à votre planning. Rouvrez la page.", { ferme: true });
   return r as MonPlanning;
 }
 
@@ -53,13 +67,16 @@ function verifier(
 ) {
   if (!error) return;
   const m = error.message ?? "";
-  if (!error.code && /fetch|network|load failed/i.test(m)) throw new ErreurHeures(reseau);
+  if (!error.code && /fetch|network|load failed/i.test(m)) throw erreur(reseau, { reseau: true });
   throw new ErreurHeures(m || autre);
 }
 
 type ReponseJeton = {
   acces: string;
   prenom?: string;
+  /** Avec le hors ligne : l'interrupteur pour ce téléphone, et sa fiche. */
+  hors_ligne?: boolean;
+  fiche?: string;
   semaine?: SemainePerso;
   erreur?: string;
   chantiers?: AffaireRef[];
@@ -69,7 +86,7 @@ const ACCES_PERDU = "Cet appareil n'a plus accès à vos heures. Rouvrez la page
 function lireJetonReponse(data: unknown): ReponseJeton {
   const r = data as ReponseJeton;
   if (r.erreur) throw new ErreurHeures(r.erreur);
-  if (r.acces !== "ouvert") throw new ErreurHeures(ACCES_PERDU);
+  if (r.acces !== "ouvert") throw erreur(ACCES_PERDU, { ferme: true });
   return r;
 }
 

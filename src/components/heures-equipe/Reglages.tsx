@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { aujourdhuiParisIso, pluriel, type PersonneDuJour } from "@/lib/heures-equipe";
 import { Etats, rpcHeures, useLectureHeures, useRafraichirHeures } from "./commun";
 import { Regimes, ResteAFaire, TelephonesReconnus } from "./Demarrage";
+import { ReglagesHorsLigne } from "./ReglagesHorsLigne";
 
 export type ReglagesHeures = {
   total: boolean;
@@ -294,6 +295,7 @@ export function Reglages() {
               </ul>
             )}
           </section>
+          {data.total && <ReglagesHorsLigne personnes={personnes.data ?? []} />}
           {data.total && <Regimes />}
         </div>
       )}

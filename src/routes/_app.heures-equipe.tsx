@@ -1,4 +1,5 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { requireCapability } from "@/lib/capability-guard";
 import { useModuleHeures } from "@/hooks/use-module-heures";
@@ -7,7 +8,14 @@ import { lundiDe, ajouterJours } from "@/lib/dispos";
 import { aujourdhuiParisIso, dePrenom } from "@/lib/heures-equipe";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
-import { useLectureHeures } from "@/components/heures-equipe/commun";
+import { rpcHeures, useLectureHeures, useRafraichirHeures } from "@/components/heures-equipe/commun";
+import { HorsLigne } from "@/components/hors-ligne/HorsLigne";
+import { ouverturePour, useCompteHorsLigne } from "@/components/hors-ligne/useCompteHorsLigne";
+import { useSansReseau } from "@/components/hors-ligne/useSansReseau";
+import { EquipeHorsLigne } from "@/components/hors-ligne/EquipeHorsLigne";
+import { lectureCourante } from "@/lib/hors-ligne/bulletin";
+import { lireAvecCopie, ouvrirCopieEquipe } from "@/lib/hors-ligne/equipe";
+import { quandConfirme } from "@/lib/hors-ligne/envois";
 import { Journee } from "@/components/heures-equipe/Journee";
 import { Semaine } from "@/components/heures-equipe/Semaine";
 import { Prochaine } from "@/components/heures-equipe/Prochaine";
@@ -59,6 +67,34 @@ function Contenu() {
   const { vue = "jour", date } = Route.useSearch();
   const navigate = Route.useNavigate();
   const auj = aujourdhuiParisIso();
+  // Hors ligne : « La journée » se lit depuis le téléphone, le reste demande du réseau.
+  const { ouvert: horsLigneOuvert, proprio } = useCompteHorsLigne();
+  const sansReseau = useSansReseau();
+  const uid = user?.id;
+  ouvrirCopieEquipe(uid ? async () => ((await ouverturePour(uid)) ? `c:${uid}` : null) : null);
+  useEffect(() => () => ouvrirCopieEquipe(null), []);
+  const coupe = horsLigneOuvert === true && sansReseau;
+  const rafraichir = useRafraichirHeures();
+  useEffect(() => quandConfirme((c) => c.donnees.genre === "equipe" && void rafraichir()), [rafraichir]);
+  // Le réseau revient sur une journée lue sur le téléphone : elle se relit, la saisie en cours reste.
+  useEffect(() => {
+    const retour = () => {
+      if (lectureCourante()) void rafraichir();
+    };
+    window.addEventListener("online", retour);
+    return () => window.removeEventListener("online", retour);
+  }, [rafraichir]);
+  // Aujourd'hui, la veille, les personnes et les chantiers à choisir : gardés d'avance.
+  useEffect(() => {
+    if (horsLigneOuvert !== true || sansReseau) return;
+    const lire = (nom: string, args?: Record<string, unknown>) =>
+      void lireAvecCopie(nom, args, () => rpcHeures(nom, args)).catch(() => undefined);
+    const j = aujourdhuiParisIso();
+    lire("heures_equipe_jour", { _jour: j });
+    lire("heures_equipe_jour", { _jour: ajouterJours(j, -1) });
+    lire("heures_equipe_personnes", { _jour: j });
+    lire("heures_chantiers");
+  }, [horsLigneOuvert, sansReseau]);
   // La RH et les administrateurs voient « Le mois » ; les réglages sont ouverts à eux et aux chefs par défaut.
   const moi = useLectureHeures<{ total: boolean; prenom: string | null }>(
     ["moi", user?.id],
@@ -67,9 +103,9 @@ function Contenu() {
   const reglages = useLectureHeures<unknown>(["reglages"], "heures_reglages");
   const total = moi.data?.total === true;
   const vues = VUES.filter((v) =>
-    v === "mois" ? total : v === "reglages" ? reglages.isSuccess : true,
+    v === "mois" ? total : v === "reglages" ? reglages.isSuccess || coupe : true,
   );
-  const active: Vue = vue === "mois" && moi.data && !total ? "jour" : vue;
+  const active: Vue = coupe || (vue === "mois" && moi.data && !total) ? "jour" : vue;
 
   const jour = date ?? auj;
   const lundi = active === "prochaine" ? lundiDe(date ?? ajouterJours(auj, 7)) : lundiDe(jour);
@@ -92,6 +128,7 @@ function Contenu() {
             key={v}
             variant={active === v ? "default" : "outline"}
             className="h-11 flex-none"
+            disabled={coupe && v !== "jour"}
             aria-pressed={active === v}
             onClick={() => aller(v, v === "prochaine" || v === "reglages" ? undefined : date)}
           >
@@ -99,7 +136,18 @@ function Contenu() {
           </Button>
         ))}
       </nav>
-      {active === "jour" && <Journee date={jour} onDate={(d) => aller("jour", d)} />}
+      {coupe && <p className="text-sm text-muted-foreground">Valider la semaine, le mois et les réglages demandent du réseau.</p>}
+      <HorsLigne
+        ouvert={horsLigneOuvert}
+        proprio={proprio}
+        page="compte"
+        onCorriger={(x) => aller("jour", x.donnees.jour)}
+      />
+      {active === "jour" && (
+        <EquipeHorsLigne.Provider value={horsLigneOuvert === true ? proprio : null}>
+          <Journee date={jour} onDate={(d) => aller("jour", d)} />
+        </EquipeHorsLigne.Provider>
+      )}
       {active === "semaine" && <Semaine lundi={lundi} onDate={(d) => aller("semaine", d)} />}
       {active === "prochaine" && <Prochaine lundi={lundi} onDate={(d) => aller("prochaine", d)} />}
       {active === "mois" && total && <Mois date={jour} onDate={(d) => aller("mois", d)} />}

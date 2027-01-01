@@ -1,5 +1,5 @@
 /** La journée d'une équipe : un bloc par chantier et lieu ; on coche qui était là, on ajuste, on valide d'un coup. */
-import { useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ajouterJours } from "@/lib/dispos";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import {
   resumeJour,
   saisieInitiale,
   type AffaireRef,
+  type Geste,
   type JourEquipe,
   type LigneFeuille,
   type LigneJourEquipe,
@@ -44,6 +45,11 @@ import {
   useLectureHeures,
 } from "./commun";
 import { Renforts, type ModeleRenfort } from "./Renforts";
+import { DemandeReseau } from "@/components/hors-ligne/HorsLigne";
+import { EquipeHorsLigne } from "@/components/hors-ligne/EquipeHorsLigne";
+import { useSansReseau } from "@/components/hors-ligne/useSansReseau";
+import { lireAvecCopie } from "@/lib/hors-ligne/equipe";
+import { abonner, fileDe, noter, type ElementEnvoi, type Note, type Voeu } from "@/lib/hors-ligne/envois";
 
 const TON = {
   vert: "bg-emerald-500/15 text-emerald-800",
@@ -153,6 +159,50 @@ function Feuille({ data }: { data: JourEquipe }) {
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [veille, setVeille] = useState(false);
   const gestes = useGestes();
+  // Hors ligne ouvert : la saisie est gardée sur le téléphone avant de partir.
+  const proprio = useContext(EquipeHorsLigne);
+  const sansReseau = useSansReseau();
+  const [enCours, setEnCours] = useState(false);
+  const [elements, setElements] = useState<ElementEnvoi[]>([]);
+  useEffect(() => {
+    if (!proprio) return;
+    const lire = () =>
+      void fileDe(proprio)
+        .liste()
+        .then((l) => setElements(l.filter((x) => x.donnees.genre === "equipe" && x.donnees.jour === data.jour)))
+        .catch(() => undefined);
+    lire();
+    return abonner(lire);
+  }, [proprio, data.jour]);
+  useEffect(() => {
+    (window as unknown as { __staffingSaisie?: boolean }).__staffingSaisie =
+      Object.keys(saisies).length > 0 || ajoutees.length > 0;
+    return () => {
+      (window as unknown as { __staffingSaisie?: boolean }).__staffingSaisie = false;
+    };
+  }, [saisies, ajoutees]);
+  /** Ce qui attend sur le téléphone reste affiché par-dessus la feuille lue. */
+  const garde = useMemo(() => {
+    const parPersonne = new Map<string, ElementEnvoi>();
+    for (const x of elements) if (x.donnees.genre === "equipe") parPersonne.set(x.donnees.employe_id, x);
+    const saisiesGardees: Record<string, Saisie> = {};
+    const lignesGardees: LigneFeuille[] = [];
+    for (const x of parPersonne.values()) {
+      if (x.donnees.genre !== "equipe") continue;
+      const emp = x.donnees.employe_id;
+      for (const v of x.donnees.voulu) {
+        const l = data.lignes.find(
+          (y) => y.employe_id === emp && (y.affaire?.id ?? null) === v.affaire_id && (y.affaire ? null : y.code) === v.code,
+        );
+        if (l) saisiesGardees[cleLigne(l)] = v.saisie;
+        else if (v.ajoutee) {
+          lignesGardees.push(v.ajoutee);
+          saisiesGardees[v.ajoutee.cle] = v.saisie;
+        }
+      }
+    }
+    return { parPersonne, saisies: saisiesGardees, lignes: lignesGardees };
+  }, [elements, data.lignes]);
   const manquants = useLectureHeures<Manquants>(
     ["manquants", data.jour, "jour"],
     "heures_manquants",
@@ -161,7 +211,8 @@ function Feuille({ data }: { data: JourEquipe }) {
       _au: data.jour,
     },
   );
-  const enregistrer = () =>
+  const enregistrer = () => {
+    if (proprio) return void enregistrerGarde();
     gestes.mutate(aEnregistrer, {
       // Après un enregistrement réussi, la base fait foi.
       onSuccess: () => {
@@ -170,19 +221,30 @@ function Feuille({ data }: { data: JourEquipe }) {
         setOuverte(null);
       },
     });
+  };
 
   const lignes = useMemo(
-    () => [...data.lignes.map((l) => ({ ...l, cle: cleLigne(l) })), ...ajoutees],
-    [data.lignes, ajoutees],
+    () => {
+      const base: LigneFeuille[] = data.lignes.map((l) => ({ ...l, cle: cleLigne(l) }));
+      const vues = new Set(base.map((l) => l.cle));
+      for (const l of [...garde.lignes, ...ajoutees])
+        if (!vues.has(l.cle)) {
+          vues.add(l.cle);
+          base.push(l);
+        }
+      return base;
+    },
+    [data.lignes, ajoutees, garde.lignes],
   );
+  const toutes = useMemo(() => ({ ...garde.saisies, ...saisies }), [garde.saisies, saisies]);
   const groupes = useMemo(() => blocs(lignes), [lignes]);
   // Ni au planning, ni rien d'envoyé : sans ce rappel, personne ne les verrait.
   const oublis = (manquants.data?.personnes ?? []).filter(
     (p) => !p.moi && !lignes.some((l) => l.employe_id === p.employe_id),
   );
-  const saisie = (l: LigneFeuille) => saisies[l.cle] ?? saisieInitiale(l);
+  const saisie = (l: LigneFeuille) => toutes[l.cle] ?? saisieInitiale(l);
   const regler = (l: LigneFeuille, patch: Partial<Saisie>) =>
-    setSaisies((s) => ({ ...s, [l.cle]: { ...(s[l.cle] ?? saisieInitiale(l)), ...patch } }));
+    setSaisies((s) => ({ ...s, [l.cle]: { ...(s[l.cle] ?? garde.saisies[l.cle] ?? saisieInitiale(l)), ...patch } }));
   // « Absent » posé par la RH : déjà compté, et le chef n'a pas le motif à enregistrer.
   const modifiable = (l: LigneFeuille) =>
     l.droit === "valider" &&
@@ -201,9 +263,22 @@ function Feuille({ data }: { data: JourEquipe }) {
       l.dispo !== "pas_dispo",
   );
   const prenoms = [...new Set(sansEnvoi.map((l) => l.prenom))];
-  const aEnregistrer = gestesDuJour(data.jour, lignes, saisies);
-  const resume = resumeJour(lignes, saisies);
-  const doubles = chevauchements(lignes, saisies);
+  const personneDe = (g: Geste) =>
+    "employe_id" in g ? g.employe_id : "id" in g ? lignes.find((l) => l.id === g.id)?.employe_id ?? "" : "";
+  const tousLesGestes = gestesDuJour(data.jour, lignes, toutes);
+  // Avec une file, une personne dont rien n'a changé depuis ce qui attend n'est pas renvoyée.
+  const dejaGardes = garde.parPersonne.size ? gestesDuJour(data.jour, lignes, garde.saisies) : [];
+  const signature = (l: Geste[], emp: string) => JSON.stringify(l.filter((g) => personneDe(g) === emp));
+  const changees = new Set(
+    [...new Set([...tousLesGestes.map(personneDe), ...garde.parPersonne.keys()])].filter((emp) =>
+      garde.parPersonne.has(emp)
+        ? signature(tousLesGestes, emp) !== signature(dejaGardes, emp)
+        : tousLesGestes.some((g) => personneDe(g) === emp),
+    ),
+  );
+  const aEnregistrer = garde.parPersonne.size ? tousLesGestes.filter((g) => changees.has(personneDe(g))) : tousLesGestes;
+  const resume = resumeJour(lignes, toutes);
+  const doubles = chevauchements(lignes, toutes);
   const motifManque = lignes.some(
     (l) =>
       saisie(l).on &&
@@ -211,15 +286,8 @@ function Feuille({ data }: { data: JourEquipe }) {
       horairesModifies(l, saisie(l)) &&
       !saisie(l).motif?.trim(),
   );
-  const nbPersonnes = new Set(
-    aEnregistrer.map((g) =>
-      "id" in g
-        ? lignes.find((l) => l.id === g.id)?.employe_id
-        : "employe_id" in g
-          ? g.employe_id
-          : "",
-    ),
-  ).size;
+  const nbPersonnes = changees.size;
+  const rien = !changees.size;
   const motBouton = nbPersonnes ? `Valider ${pluriel(nbPersonnes, "personne")}` : "Rien à valider";
 
   // Le chantier du jour, son lieu et ses horaires : les renforts arrivent d'habitude avec l'équipe.
@@ -238,12 +306,71 @@ function Feuille({ data }: { data: JourEquipe }) {
     ];
   });
 
+  /** Un envoi par personne et par jour, avec tous ses gestes de ce jour. */
+  const enregistrerGarde = async () => {
+    if (!proprio) return;
+    setEnCours(true);
+    const notes: { emp: string; note: Note; gestes: Geste[] }[] = [];
+    for (const emp of changees) {
+      const siennes = lignes.filter((l) => l.employe_id === emp);
+      const gestesDeLui = tousLesGestes.filter((g) => personneDe(g) === emp);
+      const attend = garde.parPersonne.get(emp);
+      if (!gestesDeLui.length && attend) {
+        await fileDe(proprio).abandonner(attend.cle);
+        notes.push({ emp, note: { etat: "envoye", reponse: null }, gestes: [] });
+        continue;
+      }
+      const voulu: Voeu[] = siennes
+        .filter((l) => modifiable(l) && (saisie(l).on || !!l.id))
+        .map((l) => ({
+          affaire_id: l.affaire?.id ?? null,
+          code: l.affaire ? null : l.code,
+          titre: l.affaire ? `${l.affaire.numero} ${l.affaire.nom}` : nomCode(l.code),
+          saisie: saisie(l),
+          ...(l.ajoutee ? { ajoutee: l } : {}),
+        }));
+      const vu = (siennes.find((l) => (l as { vu?: string }).vu) as { vu?: string } | undefined)?.vu ?? "vide";
+      const note = await noter(
+        proprio,
+        `equipe:${emp}:${data.jour}`,
+        {
+          genre: "equipe",
+          jour: data.jour,
+          employe_id: emp,
+          personne: siennes[0]?.personne ?? "",
+          gestes: gestesDeLui,
+          base: vu,
+          voulu,
+        },
+        vu,
+      );
+      notes.push({ emp, note, gestes: gestesDeLui });
+    }
+    const compte = (e: Note["etat"]) => notes.filter((n) => n.note.etat === e).length;
+    if (compte("envoye")) toast.success(`Enregistré : ${pluriel(compte("envoye"), "personne")}.`);
+    if (compte("garde"))
+      toast.info(`Gardé sur ce téléphone, pas encore envoyé : ${pluriel(compte("garde"), "personne")}.`, { duration: 8000 });
+    for (const n of notes) if (n.note.etat === "refus") toast.error(n.note.raison, { duration: 10_000 });
+    if (compte("conflit")) toast.error("Quelqu'un a changé la journée : choisissez dans « saisies à envoyer ».", { duration: 10_000 });
+    const impossibles = notes.filter((n) => n.note.etat === "impossible");
+    if (impossibles.length) {
+      toast.error("Ce téléphone n'a pas pu garder la saisie. Elle reste à l'écran.", { duration: 10_000 });
+      if (!sansReseau) gestes.mutate(impossibles.flatMap((n) => n.gestes));
+    }
+    // Ce qui est dans la file s'affiche depuis la file ; le reste reste à l'écran.
+    const partis = new Set(notes.filter((n) => n.note.etat !== "impossible").map((n) => n.emp));
+    const clesParties = new Set(lignes.filter((l) => partis.has(l.employe_id)).map((l) => l.cle));
+    setSaisies((s) => Object.fromEntries(Object.entries(s).filter(([k]) => !clesParties.has(k))));
+    setAjoutees((a) => a.filter((l) => !partis.has(l.employe_id)));
+    setOuverte(null);
+    setEnCours(false);
+  };
+
   const reprendreLaVeille = async () => {
     setVeille(true);
     try {
-      const hier = await rpcHeures<JourEquipe>("heures_equipe_jour", {
-        _jour: ajouterJours(data.jour, -1),
-      });
+      const args = { _jour: ajouterJours(data.jour, -1) };
+      const hier = await lireAvecCopie("heures_equipe_jour", args, () => rpcHeures<JourEquipe>("heures_equipe_jour", args));
       // Jamais les congés : seulement les lignes de chantier qui avaient des horaires.
       const veilles = hier.lignes.filter(
         (h): h is LigneJourEquipe & { affaire: AffaireRef; debut: string; fin: string } =>
@@ -432,7 +559,7 @@ function Feuille({ data }: { data: JourEquipe }) {
                           >
                             {e.texte}
                           </span>
-                          <Notes l={l} double={doubles[l.cle]} />
+                          <Notes l={l} double={doubles[l.cle]} attente={garde.parPersonne.get(l.employe_id)} />
                         </div>
                         <div className="text-right">
                           <strong className="block whitespace-nowrap text-base">
@@ -579,7 +706,7 @@ function Feuille({ data }: { data: JourEquipe }) {
                             <span className="block text-[13px] font-normal text-muted-foreground">
                               {l.metier}
                             </span>
-                            <Notes l={l} double={doubles[l.cle]} />
+                            <Notes l={l} double={doubles[l.cle]} attente={garde.parPersonne.get(l.employe_id)} />
                           </th>
                           <td className="px-3 py-3">
                             <span
@@ -670,7 +797,7 @@ function Feuille({ data }: { data: JourEquipe }) {
         );
       })}
 
-      <Renforts data={data} modeles={modeles} />
+      {proprio && (sansReseau || !data.renforts) ? <DemandeReseau titre="Renforts" /> : <Renforts data={data} modeles={modeles} />}
 
       <div className="space-y-3 rounded-xl border border-border bg-card px-4 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -703,7 +830,7 @@ function Feuille({ data }: { data: JourEquipe }) {
             {!mobile && (
               <Button
                 className="h-11 px-5"
-                disabled={!aEnregistrer.length || motifManque || gestes.isPending}
+                disabled={rien || motifManque || gestes.isPending || enCours}
                 onClick={enregistrer}
               >
                 {motBouton}
@@ -738,7 +865,7 @@ function Feuille({ data }: { data: JourEquipe }) {
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
           <Button
             className="h-12 w-full text-base"
-            disabled={!aEnregistrer.length || motifManque || gestes.isPending}
+            disabled={rien || motifManque || gestes.isPending || enCours}
             onClick={enregistrer}
           >
             {motBouton}
@@ -749,9 +876,20 @@ function Feuille({ data }: { data: JourEquipe }) {
   );
 }
 
-function Notes({ l, double }: { l: LigneFeuille; double?: string }) {
+function Notes({ l, double, attente }: { l: LigneFeuille; double?: string; attente?: ElementEnvoi | undefined }) {
   return (
     <>
+      {attente && (
+        <span className="block text-[13px] font-medium text-primary">
+          {attente.etat === "refuse"
+            ? `Refusé : ${attente.raison}`
+            : attente.etat === "conflit"
+              ? "Changé par quelqu'un d'autre : à choisir."
+              : attente.essais
+                ? "Envoi non confirmé, il repartira"
+                : "Gardé sur ce téléphone, pas encore envoyé"}
+        </span>
+      )}
       {double && (
         <span className="block text-[13px] font-medium text-destructive">
           En même temps que {double} : changez l'un des deux.
