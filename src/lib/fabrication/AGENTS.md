@@ -32,3 +32,5 @@
 - The tablet count is sent as a signed difference with an operation id, never as a total (pure creerCompteur: each tap shows at once, one send when the finger stops): two tablets add up, a repeated send counts once, and « Terminer » waits for the pending taps.
 - On a tablet held landscape (height ≤ 860 px) the trade and view tabs fold while a piece is open, so the plan, the dimensions and the main buttons stay visible together; « Pièces » brings them back. The bureau note sits right under the piece name for the same reason.
 - PDF plans are drawn by PlanPdf with the legacy pdf.js build (old Android), its worker and image decoders served as app assets and left out of the server bundle; never an iframe or an outside host.
+
+- Assembly-sheet tabs share fiche-montage.ts and useFicheMontage; screen and bureau preview read the same sheet state/content through separate guarded RPCs, and the preview never writes. Missing functions keep the tabs absent, because the proposed SQL must remain optional. Three.js assembly rendering stays lazy, respects reduced motion and releases its resources on closure; no personal duration is ever derived.

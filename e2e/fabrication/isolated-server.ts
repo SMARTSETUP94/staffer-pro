@@ -94,6 +94,8 @@ const server=await createServer({
           else signaux=await bank.ecrirePlanning(`DELETE FROM assignations WHERE employe_id='00000000-0000-0000-0000-000000000199' AND pole_planning IS NOT DISTINCT FROM $1`,[pole]);
           json({signaux});return;
         }
+        if(name==='activer-fiches'){await bank.db.exec("CREATE SCHEMA IF NOT EXISTS extensions; CREATE OR REPLACE FUNCTION extensions.digest(text,text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT sha256(convert_to($1,'UTF8'))$$;");const sql=readFileSync(resolve(project,'docs/propositions/fiches-atelier-a-approuver.sql'),'utf8');await bank.db.exec(sql.slice(0,sql.indexOf('-- ═══════════ PARTIE B')));json({ok:true});return;}
+        if(name==='deposer-fiche'){const contenu=d.contenu??JSON.parse(readFileSync(resolve(project,'src/lib/fabrication/__tests__/fiches/cloison-essai.json'),'utf8'));const lu=await bank.rpc('fabrication_fiche_deposer',{_affaire:AFFAIRE,_piece:d.piece,_genre:'montage',_contenu:contenu,_vue:d.vue??null},true);bank.listeners.forEach(fn=>fn());json(lu);return;}
         if(name==='activer-suivi'){await bank.db.exec(readFileSync(resolve(project,'drizzle/migrations/0235_ecran_suivi.sql'),'utf8'));bank.listeners.forEach(fn=>fn());json({ok:true});return;}
         if(name==='plan'){planServi=d.base64?Buffer.from(String(d.base64),'base64'):d.type==='a4'?pdfBytes:planEssai(String(d.type));json({taille:planServi.length});return;}
         if(name==='ajouter-piece'){const ids=await bank.rpc('fabrication_liste_ajouter',{_affaire:AFFAIRE,_lignes:JSON.stringify([{nom:d.nom,quantite:d.quantite,metiers:d.metiers}])},true) as string[];bank.listeners.forEach(fn=>fn());json({id:ids[0]});return;}
@@ -156,6 +158,7 @@ const server=await createServer({
         }
         if(name==='modifierFabrication'&&d.action==='traiter'){await admin('fabrication_signalement_traiter',{_signalement:d.signalement,_reponse:d.reponse});json({id:null,ids:[]});return;}
         // Aperçu : fonction proposée exécutée sous l'identité bureau fictive, sans cookie ni session de poste.
+        if(name==='readApercuFiche'||name==='readApercuFicheContenu'){const apercu=createApercuGateway(async()=>{throw new Error('hors périmètre');},undefined,undefined,async args=>{try{return await bank.rpc('fabrication_ecran_apercu_fiche',args,true);}catch(error){if(/does not exist/.test((error as Error).message))return null;throw error;}});json(name==='readApercuFiche'?await apercu.fiche(d.metier,d.piece):await apercu.ficheContenu(d.metier,d.piece,d.fiche));return;}
         if(name==='readApercuSuivi'){apercuLectures++;const apercu=createApercuGateway(async()=>{throw new Error('hors périmètre');},undefined,async args=>{try{return await bank.rpc('fabrication_ecran_apercu_suivi',args,true);}catch(error){if(/does not exist/.test((error as Error).message))return null;throw error;}});json(await lireSuiviMetiers(m=>apercu.suivi(m,d.affaire),d.metier===0?METIERS_ATELIER:[d.metier]));return;}
         if(name==='readApercu'||name==='readApercuPlanning'||name==='readApercuChaines'||name==='readApercuTous'){
           apercuLectures++;const apercu=createApercuGateway(args=>bank.rpc('fabrication_ecran_apercu',Object.fromEntries(Object.entries(args).filter(([,v])=>v!==undefined)),true));
@@ -174,6 +177,8 @@ const server=await createServer({
           if(data.affaire){json({kind:'pieces',...await bank.gateway.pieces(h,data.metier,data.affaire,data.tout,data.debut)});return;}
           json({kind:'chantiers',...await bank.gateway.chantiers(h,data.metier,data.debut)});return;
         }
+        if(name==='readScreenFiche'){json(await suiviGateway.fiche(h,d.metier,d.piece));return;}
+        if(name==='readScreenFicheContenu'){json(await suiviGateway.ficheContenu(h,d.metier,d.piece,d.fiche));return;}
         if(name==='readScreenTous'){json(await lirePiecesTous({pieces:(m,affaire,debut)=>bank.gateway.pieces(h,m,affaire,true,debut),chaines:(m,affaire,debut)=>bank.gateway.chaines(h,m,affaire,debut)},d.affaire));return;}
         if(name==='readScreenSuivi'){json(await lireSuiviMetiers(m=>suiviGateway.suivi(h,m,d.affaire),d.metier===0?METIERS_ATELIER:[d.metier]));return;}
         if(name==='readScreenReglages'){json(await bank.gateway.reglages(h));return;}
@@ -181,6 +186,7 @@ const server=await createServer({
         if(name==='readScreenPlanning'){json(await bank.gateway.planning(h,d.metier));return;}
         if(name==='readScreenEvents'){json((await bank.gateway.direct(h,d.metier,d.depuis)).lignes);return;}
         if(name==='mutateScreen'){
+          if(d.action==='cocher'||d.action==='tout_decocher'){const coches=d.action==='cocher'?await suiviGateway.cocher(h,d.metier,d.piece,d.fiche,d.cle,d.coche,d.prenom??''):await suiviGateway.toutDecocher(h,d.metier,d.piece,d.fiche);json({done:null,geste:null,coches,serverNow:new Date().toISOString()});return;}
           const avant=await sonneries();const prevenir=async()=>{if(await sonneries()>avant)bank.listeners.forEach(fn=>fn());};
           if(d.action==='terminer'){
             // Let both real browser requests arrive before either SQL call starts.

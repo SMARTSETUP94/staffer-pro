@@ -584,4 +584,4 @@
 - [ ] Publication par Gabin, puis accord pour appliquer B (reprise de Patrick) — dans cet ordre.
 - [ ] D'ici là, ne pas modifier les rôles de Patrick (le rôle provisoire serait retiré).
 - [x] Lot 2.25 — relecture : douze fichiers corrigés à l’identique ; typage OK, 3 971 essais réussis (1 à faire), quatre parcours isolés OK ; ESLint refuse la mise en forme exacte (896 erreurs, 8 avertissements) ; SQL en proposition, aucune migration ni publication.
-- [ ] Lot 2.27 — messages 1 et 2 posés à l’identique (quinze empreintes conformes) ; proposition fiches-atelier en attente d’accord, outil fermé sans sonde, essais jetables et catalogue du connecteur ; message 3 attendu, aucun écran branché, aucune migration ni publication.
+- [ ] Lot 2.27 — trois messages posés à l’identique (vingt empreintes conformes) ; Réunir / Monter / Guide branchés, proposition fiches-atelier en attente d’accord, outil fermé sans sonde. Comparaison des lectures (3 essais) et parcours isolé (9 étapes, 6 tailles) réussis ; types OK, relecture sans défaut grave ; suite complète : 340 fichiers, 4 124 réussis et 1 à faire. Seuls l’accord SQL et la publication par Gabin restent ouverts.

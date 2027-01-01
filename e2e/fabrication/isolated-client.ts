@@ -31,3 +31,8 @@ export const readScreenTous=(input:{data:unknown})=>call('readScreenTous',input)
 export const readApercuTous=(input:{data:unknown})=>call('readApercuTous',input);
 export const readScreenSuivi=(input:{data:unknown})=>call('readScreenSuivi',input);
 export const readApercuSuivi=(input:{data:unknown})=>call('readApercuSuivi',input);
+
+export const readScreenFiche=(input:{data:unknown})=>call('readScreenFiche',input);
+export const readScreenFicheContenu=(input:{data:unknown})=>call('readScreenFicheContenu',input);
+export const readApercuFiche=(input:{data:unknown})=>call('readApercuFiche',input);
+export const readApercuFicheContenu=(input:{data:unknown})=>call('readApercuFicheContenu',input);
