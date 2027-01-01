@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import { screenChantierSchema,screenPieceSchema,screenChaineSchema,screenDetailSchema,screenDocumentInternal } from './ecran-contracts';
 import { screenPlanningSchema } from './ecran-planning';
+import { suiviSchema,type Suivi } from './ecran-suivi';
 
 export type ApercuArgs = { _lecture: 'chantiers'|'pieces'|'piece'|'documents'|'planning'; _metier: number; _affaire?: string; _piece?: string; _tout?: boolean; _debut: number; _limite: number };
 /** Transport injectable (essais sur base jetable) : une seule fonction en base, validée par les contrats des écrans. */
 export type ApercuChainesArgs = { _metier: number; _affaire: string; _debut: number; _limite: number };
 /** `rpcChaines` : seconde fonction, en lecture seule elle aussi, pour la chaîne des métiers des cartes. */
-export function createApercuGateway(rpc: (args: ApercuArgs) => Promise<unknown>, rpcChaines?: (args: ApercuChainesArgs) => Promise<unknown>) {
+/** `rpcSuivi` : lecture du suivi ; elle rend null tant que la fonction manque en base. */
+export type ApercuSuiviArgs = { _metier: number; _affaire: string };
+export function createApercuGateway(rpc: (args: ApercuArgs) => Promise<unknown>, rpcChaines?: (args: ApercuChainesArgs) => Promise<unknown>, rpcSuivi?: (args: ApercuSuiviArgs) => Promise<unknown>) {
  const page = <T extends z.ZodTypeAny>(schema: T) => z.object({ total: z.number().nonnegative(), lignes: z.array(schema) }).strict();
  return {
   chantiers: async (metier: number, debut = 0) => page(screenChantierSchema).parse(await rpc({ _lecture: 'chantiers', _metier: metier, _debut: debut, _limite: 100 })),
@@ -14,6 +17,7 @@ export function createApercuGateway(rpc: (args: ApercuArgs) => Promise<unknown>,
   piece: async (metier: number, piece: string) => screenDetailSchema.parse(await rpc({ _lecture: 'piece', _metier: metier, _piece: piece, _debut: 0, _limite: 100 })),
   documents: async (metier: number, piece: string, debut = 0) => page(screenDocumentInternal).parse(await rpc({ _lecture: 'documents', _metier: metier, _piece: piece, _debut: debut, _limite: 100 })),
   chaines: async (metier: number, affaire: string, debut = 0) => rpcChaines ? page(screenChaineSchema).parse(await rpcChaines({ _metier: metier, _affaire: affaire, _debut: debut, _limite: 200 })) : { total: 0, lignes: [] },
+  suivi: async (metier: number, affaire: string): Promise<Suivi[] | null> => { const lu = rpcSuivi ? await rpcSuivi({ _metier: metier, _affaire: affaire }) : null; return lu === null ? null : z.array(suiviSchema).parse(lu); },
   planning: async (metier: number, debut = 0) => screenPlanningSchema.parse(await rpc({ _lecture: 'planning', _metier: metier, _debut: debut, _limite: 200 })),
  };
 }

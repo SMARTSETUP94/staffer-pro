@@ -7,12 +7,15 @@ import {
   densiteCartes, echelleEcran, geometrieCartes, lignesObjets, objetsEclates, ordonnerPieces, paginerObjets,
   OBJETS_PAGE_MS, OBJETS_PAUSE_MS, type Densite, type Geometrie, type LigneObjets, type TailleCartes,
 } from '@/lib/fabrication/ecran-objets-grille';
-import { chaineLue, chaineMetiers, etatPiece, jetonMetier, libelleTerminer, nomMetier, type MaillonChaine, type Pastille } from '@/lib/fabrication/ecran-objets-etat';
+import { chaineLue, chaineMetiers, etatCarte, jetonMetier, libelleTerminer, nomMetier, type etatPiece, type MaillonChaine, type Pastille, type SuiviEtat } from '@/lib/fabrication/ecran-objets-etat';
+import { quantiteComptee } from '@/lib/fabrication/ecran-suivi';
 
 type Props = {
   pieces: ScreenPiece[] | undefined; loading: boolean; affaire: string | null; titre: string;
   /** Chaîne des métiers par pièce (absente tant que sa lecture n'existe pas : les cartes gardent leur badge). */
   chaines?: ReadonlyMap<string, readonly MaillonChaine[]>;
+  /** Pièces commencées (vide tant que le suivi n'existe pas en base). */
+  suivi?: ReadonlyMap<string, SuiviEtat>;
   tout: boolean; metier: number; reglage: TailleCartes; disabled: boolean;
   /** Onglet « Tous » : chaque carte montre l'état de tous ses métiers ; on ne valide qu'en touchant une pastille (confirmation par l'écran). */
   tousMetiers?: boolean; onPastille?: (piece: string, metier: number) => void;
@@ -23,7 +26,7 @@ type Plan = { cle: string; zone: string; densite: Densite; g: Geometrie; pages: 
 const signature = (plan: Plan) => `${plan.cle}#${plan.densite}#${JSON.stringify(plan.pages)}`;
 
 /** Vue « Objets » : cartes calibrées sur le nombre de pièces et la zone mesurée, sans défilement ; le surplus tourne en pages. */
-export function ObjetsEcran({ pieces, loading, affaire, titre, chaines, tout, metier, reglage, disabled, tousMetiers = false, onPastille, page, onPageChange, onOuvrir, onTerminer }: Props) {
+export function ObjetsEcran({ pieces, loading, affaire, titre, chaines, suivi, tout, metier, reglage, disabled, tousMetiers = false, onPastille, page, onPageChange, onOuvrir, onTerminer }: Props) {
   const zone = useRef<HTMLDivElement>(null);
   const [taille, setTaille] = useState({ largeur: 0, hauteur: 0 });
   const [echelle, setEchelle] = useState(1);
@@ -124,7 +127,7 @@ export function ObjetsEcran({ pieces, loading, affaire, titre, chaines, tout, me
                       const p = parId.get(id);
                       // Pièce validée depuis le dernier calcul : sa place reste vide jusqu'à la page suivante, rien ne saute sous le doigt.
                       if (!p || (!tout && p.statut !== 'a_faire')) return <div key={id} className="ae-ob-vide" aria-hidden="true" />;
-                      return <Carte key={id} piece={p} densite={densite} repere={l.repere} metier={metier} chaine={chaines?.get(id)} maintenant={maintenant} disabled={disabled} tousMetiers={tousMetiers} onPastille={onPastille} onOuvrir={onOuvrir} onTerminer={onTerminer} />;
+                      return <Carte key={id} piece={p} densite={densite} repere={l.repere} metier={metier} chaine={chaines?.get(id)} suivi={suivi?.get(id)} maintenant={maintenant} disabled={disabled} tousMetiers={tousMetiers} onPastille={onPastille} onOuvrir={onOuvrir} onTerminer={onTerminer} />;
                     })}
                   </div>
                 );
@@ -136,7 +139,7 @@ export function ObjetsEcran({ pieces, loading, affaire, titre, chaines, tout, me
   );
 }
 
-/** Badge d'état : À FAIRE (contour du métier), TERMINÉ (vert plein, coche, auteur et heure), EN ATTENTE de … (gris). */
+/** Badge d'état : À FAIRE (contour du métier), EN COURS (commencée), TERMINÉ (vert plein, coche, auteur et heure), EN ATTENTE de … (gris). */
 export function BadgeEtat({ e, court }: { e: ReturnType<typeof etatPiece>; court?: boolean }) {
   return (
     <span className="ae-badge" data-etat={e.etat}>
@@ -164,12 +167,16 @@ export function Chaine({ pastilles, onPastille, disabled }: { pastilles: Pastill
   );
 }
 
-type CarteProps = { piece: ScreenPiece; densite: Densite; repere: boolean; metier: number; chaine: readonly MaillonChaine[] | undefined; maintenant: Date; disabled: boolean; tousMetiers: boolean; onPastille: ((piece: string, metier: number) => void) | undefined; onOuvrir: (id: string) => void; onTerminer: (id: string) => void };
-function Carte({ piece: p, densite, repere, metier, chaine, maintenant, disabled, tousMetiers, onPastille, onOuvrir, onTerminer }: CarteProps) {
-  const nom = nomRepere(p.nom, p.code); const e = etatPiece(p, maintenant); const cotes = dimensionsCompletes(p.dimensions);
+/** Tuile compacte : « EN COURS · 2 sur 4 ». */
+const enCours = (suivi: SuiviEtat | undefined, total: number | null) => suivi && total !== null ? `EN COURS · ${Math.min(suivi.faits, total)} sur ${total}` : 'EN COURS';
+type CarteProps = { piece: ScreenPiece; densite: Densite; repere: boolean; metier: number; chaine: readonly MaillonChaine[] | undefined; suivi: SuiviEtat | undefined; maintenant: Date; disabled: boolean; tousMetiers: boolean; onPastille: ((piece: string, metier: number) => void) | undefined; onOuvrir: (id: string) => void; onTerminer: (id: string) => void };
+function Carte({ piece: p, densite, repere, metier, chaine, suivi, maintenant, disabled, tousMetiers, onPastille, onOuvrir, onTerminer }: CarteProps) {
+  const nom = nomRepere(p.nom, p.code); const e = etatCarte(p, maintenant, suivi); const cotes = dimensionsCompletes(p.dimensions);
   const pastilles = chaine ? chaineMetiers(chaine, tousMetiers ? 0 : metier) : [];
   const valider = tousMetiers && onPastille ? (m: number) => onPastille(p.id, m) : undefined;
   const libelle = libelleTerminer(metier); const cible = p.code ?? p.nom;
+  // Compte complet : rien ne se termine tout seul, le bouton « Terminer » est mis en avant.
+  const total = quantiteComptee(p.quantite); const complet = e.etat === 'en_cours' && !tousMetiers && total !== null && (suivi?.faits ?? 0) >= total;
   const titre = `${p.code ? `${p.code} · ` : ''}${nom} — ${e.libelle}${e.detail ? ` ${e.detail}` : ''}`;
   if (densite === 'grande') {
     return (
@@ -183,7 +190,7 @@ function Carte({ piece: p, densite, repere, metier, chaine, maintenant, disabled
         </div>
         <div className="ae-piece-actions">
           <Button variant="outline" onClick={() => onOuvrir(p.id)} aria-label={`Ouvrir ${cible}`}>Fiche</Button>
-          {!tousMetiers && p.statut === 'a_faire' && <Button className="ae-done" disabled={disabled} aria-label={`${libelle} · ${cible}`} onClick={() => onTerminer(p.id)}><Check aria-hidden="true" />{libelle}</Button>}
+          {!tousMetiers && p.statut === 'a_faire' && <Button className="ae-done" data-complet={complet || undefined} disabled={disabled} aria-label={`${libelle} · ${cible}`} onClick={() => onTerminer(p.id)}><Check aria-hidden="true" />{libelle}</Button>}
         </div>
       </article>
     );
@@ -202,7 +209,7 @@ function Carte({ piece: p, densite, repere, metier, chaine, maintenant, disabled
         </button>
         {tousMetiers ? <Chaine pastilles={pastilles} onPastille={valider} disabled={disabled} />
           : p.statut === 'a_faire'
-          ? <Button className="ae-done" disabled={disabled} aria-label={`${libelle} · ${cible}`} onClick={() => onTerminer(p.id)}><Check aria-hidden="true" />{libelle}</Button>
+          ? <Button className="ae-done" data-complet={complet || undefined} disabled={disabled} aria-label={`${libelle} · ${cible}`} onClick={() => onTerminer(p.id)}><Check aria-hidden="true" />{libelle}</Button>
           : <span className="ae-ob-par">{e.detail || 'Terminé'}</span>}
       </article>
     );
@@ -213,14 +220,14 @@ function Carte({ piece: p, densite, repere, metier, chaine, maintenant, disabled
       <button type="button" className="ae-ob-fiche" onClick={() => onOuvrir(p.id)} aria-label={`Ouvrir ${cible}`} title={titre}>
         {repere ? <>
           <span className="ae-ob-code">{p.code}</span>
-          {e.etat === 'attente' ? <span className="ae-ob-attente">Attente</span> : p.quantite !== 1 && <span className="ae-ob-qte">Qté {p.quantite}</span>}
+          {e.etat === 'en_cours' ? <span className="ae-ob-cours">{enCours(suivi, total)}</span> : e.etat === 'attente' ? <span className="ae-ob-attente">Attente</span> : p.quantite !== 1 && <span className="ae-ob-qte">Qté {p.quantite}</span>}
         </> : <>
           <span className="ae-ob-code">{p.code ?? nom}</span>
-          {e.etat === 'attente' ? <span className="ae-ob-attente">En attente {e.detail}</span> : <span className="ae-ob-nom">{p.code ? nom : `Qté ${p.quantite}`}</span>}
+          {e.etat === 'en_cours' ? <span className="ae-ob-cours">{enCours(suivi, total)}</span> : e.etat === 'attente' ? <span className="ae-ob-attente">En attente {e.detail}</span> : <span className="ae-ob-nom">{p.code ? nom : `Qté ${p.quantite}`}</span>}
         </>}
       </button>
       {p.statut === 'a_faire'
-        ? <Button className="ae-done" disabled={disabled} title={libelle} aria-label={`${libelle} · ${cible}`} onClick={() => onTerminer(p.id)}><Check aria-hidden="true" /><span>Terminer</span></Button>
+        ? <Button className="ae-done" data-complet={complet || undefined} disabled={disabled} title={libelle} aria-label={`${libelle} · ${cible}`} onClick={() => onTerminer(p.id)}><Check aria-hidden="true" /><span>Terminer</span></Button>
         : <span className="ae-ob-fait" role="img" aria-label={`Terminé ${e.detail}`}><Check aria-hidden="true" /><span>Terminé</span></span>}
     </article>
   );

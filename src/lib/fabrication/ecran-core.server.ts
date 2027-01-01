@@ -3,11 +3,12 @@ import { identitySchema,sessionSchema,screenChantierSchema,screenPieceSchema,scr
 import { screenPlanningSchema } from './ecran-planning';
 import { tailleCartesSchema } from './ecran-objets-grille';
 import { metierSchema } from './contracts';
+import { suiviSchema,gesteSchema,type Suivi } from './ecran-suivi';
 // theme : absent tant que la migration des réglages n'est pas appliquée (l'écran est alors en thème clair).
 // metier_defaut : métier du premier affichage (facultatif). tous_metiers : vrai dès que la base ouvre les six métiers à toute session écran.
 export const reglagesEcranSchema=z.object({taille_cartes:tailleCartesSchema,theme:z.enum(['clair','sombre']).default('clair'),metier_defaut:metierSchema.nullable().default(null),tous_metiers:z.boolean().default(false)}).strict();
 const REGLAGES_DEFAUT={taille_cartes:'automatique' as const,theme:'clair' as const,metier_defaut:null,tous_metiers:false};
-export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning_couleurs'|'fabrication_ecran_session'|'fabrication_ecran_lien_ouvrir'|'fabrication_ecran_reglages'|'fabrication_ecran_chaines';
+export type ScreenRPC = 'fabrication_ecran_identite'|'fabrication_ecran_appairer'|'fabrication_ecran_chantiers'|'fabrication_ecran_pieces'|'fabrication_ecran_piece'|'fabrication_ecran_documents'|'fabrication_ecran_terminer'|'fabrication_ecran_annuler'|'fabrication_ecran_signaler'|'fabrication_ecran_photo'|'fabrication_ecran_direct'|'fabrication_ecran_planning_couleurs'|'fabrication_ecran_session'|'fabrication_ecran_lien_ouvrir'|'fabrication_ecran_reglages'|'fabrication_ecran_chaines'|'fabrication_ecran_suivi'|'fabrication_ecran_commencer'|'fabrication_ecran_pas_commence'|'fabrication_ecran_compter'|'fabrication_ecran_terminer_par';
 // 42501 sur le contrôle d'identité = session révoquée, expirée ou poste désactivé ; toute autre erreur est une panne passagère.
 export class ScreenAccessError extends Error { constructor(message:string,readonly code?:string){super(message);this.name='ScreenAccessError';} }
 /** Code renvoyé par l'API de la base quand une fonction n'existe pas encore. */
@@ -33,6 +34,17 @@ export function createScreenGateway(transport:ScreenTransport) {
   piece:async(hash:string,metier:number,piece:string)=>screenDetailSchema.parse(await call('fabrication_ecran_piece',{_empreinte:hash,_metier:metier,_piece:piece})),
   documents:async(hash:string,metier:number,piece:string,debut=0)=>page(screenDocumentInternal).parse(await call('fabrication_ecran_documents',{_empreinte:hash,_metier:metier,_piece:piece,_debut:debut,_limite:100})),
   done:async(hash:string,metier:number,piece:string)=>doneSchema.parse(await call('fabrication_ecran_terminer',{_empreinte:hash,_metier:metier,_piece:piece})),
+  // Suivi (qui travaille, commencé, faits) : null tant que ses fonctions manquent en base, l'écran reste alors inchangé.
+  suivi:async(hash:string,metier:number,affaire:string):Promise<Suivi[]|null>=>{try{return z.array(suiviSchema).parse(await call('fabrication_ecran_suivi',{_empreinte:hash,_metier:metier,_affaire:affaire}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;return null;}},
+  commencer:async(hash:string,metier:number,piece:string,prenom:string)=>gesteSchema.parse(await call('fabrication_ecran_commencer',{_empreinte:hash,_metier:metier,_piece:piece,_prenom:prenom})),
+  pasCommence:async(hash:string,metier:number,piece:string)=>{await call('fabrication_ecran_pas_commence',{_empreinte:hash,_metier:metier,_piece:piece});},
+  compter:async(hash:string,metier:number,piece:string,faits:number,prenom:string)=>gesteSchema.parse(await call('fabrication_ecran_compter',{_empreinte:hash,_metier:metier,_piece:piece,_faits:faits,_prenom:prenom})),
+  // « Terminer » avec prénom ; sans prénom, ou si la fonction manque, c'est exactement la validation d'aujourd'hui.
+  donePar:async(hash:string,metier:number,piece:string,prenom:string)=>{
+   const args={_empreinte:hash,_metier:metier,_piece:piece};
+   if(prenom){try{return doneSchema.parse(await call('fabrication_ecran_terminer_par',{...args,_prenom:prenom}));}catch(error){if(!(error instanceof ScreenAccessError&&error.code===FONCTION_ABSENTE))throw error;}}
+   return doneSchema.parse(await call('fabrication_ecran_terminer',args));
+  },
   undo:async(hash:string,metier:number,piece:string,validation:string)=>{await call('fabrication_ecran_annuler',{_empreinte:hash,_metier:metier,_piece:piece,_validation:validation});},
   problem:async(hash:string,metier:number,piece:string,motif:string,note:string,operation:string)=>z.string().uuid().parse(await call('fabrication_ecran_signaler',{_empreinte:hash,_metier:metier,_piece:piece,_motif:motif,_note:note,_operation:operation})),
   photo:async(hash:string,metier:number,piece:string,document:string,extension:string,mime:string,size:number)=>z.string().uuid().parse(await call('fabrication_ecran_photo',{_empreinte:hash,_metier:metier,_piece:piece,_document:document,_extension:extension,_mime:mime,_taille:size})),

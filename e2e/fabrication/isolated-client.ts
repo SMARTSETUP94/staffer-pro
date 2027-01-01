@@ -29,3 +29,5 @@ export const listScreenAccounts=()=>call('listScreenAccounts');
 export const editScreenAccount=(input:{data:unknown})=>call('editScreenAccount',input);
 export const readScreenTous=(input:{data:unknown})=>call('readScreenTous',input);
 export const readApercuTous=(input:{data:unknown})=>call('readApercuTous',input);
+export const readScreenSuivi=(input:{data:unknown})=>call('readScreenSuivi',input);
+export const readApercuSuivi=(input:{data:unknown})=>call('readApercuSuivi',input);

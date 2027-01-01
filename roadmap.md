@@ -1,5 +1,13 @@
 # Roadmap
 
+## Lot 2.25 — tablette d'atelier (demandé le 1er janvier 2027)
+- [x] Écran et aperçu : « Qui travaille ? », « Je commence », « 2 sur 4 », prénom à la validation et au signalement. Invisible tant que le SQL n'est pas appliqué. Aucune publication.
+- [x] Plans PDF dessinés page par page (valable dès la publication, avec ou sans le SQL).
+- [x] SQL seulement rangé dans docs/propositions/ecran-suivi-a-approuver.sql, avec droits et retour en arrière.
+- [x] Essais sur base d'essai et navigateur (e2e/fabrication/suivi-isole.py) ; relecture sans défaut critique ou grave.
+- [ ] SQL à appliquer uniquement après approbation de Gabin.
+- [ ] À essayer sur une vraie tablette Android (atelier).
+
 ## Lot 2.24 — trois corrections
 - [x] Code exact : pièces jointes et dessins, fiche MCP avec heures validées, aperçu client/contact connu. Aucune publication.
 - [x] SQL exact rangé seulement dans docs/propositions/client-contact-deja-connus-a-approuver.sql.

@@ -54,3 +54,7 @@ Le relais SSE de production est utilisé, mais ses abonnements Cloud sont rempla
 
 - Proposition `docs/propositions/mcp-fabrication-piece-modifier-a-approuver.sql`, appliquée telle quelle en 0185 le 04/12 après accord de Gabin (même SHA-256). `. e2e/devis/monter-jetable.sh ; nouvelle pm1 ; $P -d pm1 -v ON_ERROR_STOP=1 -f e2e/fabrication/mcp-piece-modifier-jetable.sql` : les trois fonctions redéfinies ne diffèrent de la production que par le nom du nouvel outil, fonctions du bureau inchangées, 17 refus et 4 écritures sur données fictives.
 - Limites : identité et jeton simulés ; droits d'accès par table non exercés ; aucun appel par un vrai client Claude.
+
+## Suivi sur la tablette et plans PDF (lot 2.25)
+
+`python3 e2e/fabrication/suivi-isole.py` (banc redémarré) : l'écran d'abord sans le SQL, puis `docs/propositions/ecran-suivi-a-approuver.sql` exécutée telle quelle — prénom, « Je commence », « 2 sur 4 », deux tablettes, réponse perdue, aperçu, minuit, révocation, et des PDF fictifs (1 page, 30 pages, A0, scanné, abîmé, mot de passe). Aucune vraie tablette Android n'est exercée ; le zoom à deux doigts est simulé par Chromium. Captures dans `/tmp/browser/suivi`.

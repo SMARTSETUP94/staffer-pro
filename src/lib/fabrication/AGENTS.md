@@ -28,3 +28,5 @@
 - The trade check lives only in fabrication_ecran_assert_interne (session, active poste, workshop trade, displayed piece carrying that trade); the live-stream route applies the same rule and listens to all six trade topics for « Tous ». The entrance screen stays planning-only through screenPosteContext, not through the trade check.
 - On phones the Objets view always uses full cards and a native chantier dropdown; the pagination row is rendered only when there are several pages, so its height goes to the cards.
 - Fabrication uses guarded physical-piece RPCs; quote budgets remain isolated.
+- Tablet follow-up (who works, started, count) is read apart by fabrication_ecran_suivi (STABLE twin for the preview) and written only by its service-only functions; existing screen readers keep their shape and a missing function (PGRST202) means « feature off », so un-reloaded tablets and an unapplied proposal keep working. No per-person duration is ever derived.
+- PDF plans are drawn by PlanPdf with the legacy pdf.js build (old Android), its worker and image decoders served as app assets and left out of the server bundle; never an iframe or an outside host.

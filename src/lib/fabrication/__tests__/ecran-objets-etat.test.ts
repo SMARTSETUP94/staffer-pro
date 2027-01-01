@@ -36,10 +36,10 @@ describe('Chaîne des métiers', () => {
     expect(chaineMetiers(chaine, 3).filter(p => p.poste).map(p => p.nom)).toEqual(['Peinture']);
     expect(chaineMetiers(chaine, 9).some(p => p.poste)).toBe(false);
   });
-  it('un seul métier « en cours » : le premier non terminé, même si un suivant est déjà fait', () => {
+  it('un seul métier « à son tour » : le premier non terminé, même si un suivant est déjà fait', () => {
     const desordre = [{ metier_id: 4, statut: 'a_faire' as const }, { metier_id: 1, statut: 'termine' as const }, { metier_id: 3, statut: 'a_faire' as const }];
     expect(chaineMetiers(desordre, 1).map(p => p.symbole)).toEqual(['●', '✓', '○']);
-    expect(chaineLue(chaineMetiers(desordre, 1))).toBe('Numérique en cours, Menuiserie terminé, Peinture à venir');
+    expect(chaineLue(chaineMetiers(desordre, 1))).toBe('Numérique à son tour, Menuiserie terminé, Peinture à venir');
   });
   it('chaîne vide : aucune pastille', () => { expect(chaineMetiers([], 1)).toEqual([]); });
 });
