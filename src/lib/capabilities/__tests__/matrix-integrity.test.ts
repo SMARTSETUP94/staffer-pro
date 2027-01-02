@@ -2,7 +2,7 @@
  * Tests d'intégrité du catalogue capabilities.
  *
  * Vérifie que la définition figée (`catalog.ts`) reste cohérente :
- * - bon nombre total (142 caps, miroir de la table `public.capabilities`)
+ * - bon nombre total (170 caps, miroir de la table `public.capabilities`)
  * - clés uniques
  * - chaque clé est une clé pointée valide
  * - labels non vides
@@ -29,8 +29,8 @@ function dbCapabilityKeys(): string[] | null {
 }
 
 describe("CAPABILITY_CATALOG integrity", () => {
-  it("contient exactement 162 capabilities", () => {
-    expect(ALL_CAPABILITY_KEYS.length).toBe(162);
+  it("contient exactement 170 capabilities", () => {
+    expect(ALL_CAPABILITY_KEYS.length).toBe(170);
   });
 
   it("toutes les clés sont uniques", () => {

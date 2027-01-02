@@ -1,5 +1,10 @@
 # Roadmap
 
+## Application des treize SQL (2 janvier 2027)
+- [x] Migrations 0236 à 0248 appliquées, stockage privé `liens-externes` créé ; détail : docs/propositions/APPLIQUEES.md.
+- [x] Base vérifiée en lecture ; huit droits neufs ajoutés à la liste de l'application ; typage, 4 723 essais et construction OK.
+- [ ] Publication par Gabin (liste des droits à jour, corrections des lots 2.36 à 2.39).
+
 ## Lot 2.39 — Solidité 1
 - [x] Corrections du fil et essais SQL/écrans 360/390/1366, réseau et brouillon.
 - [x] Relevé gardé, verrou PostgreSQL concurrent, proposition autonome et manœuvre de planification sans action.
@@ -21,7 +26,7 @@
 - [x] Ronde, dépannage, relais (réseau ou non), au bureau, « à facturer », lecture par Claude. Rien de visible sans le SQL. Aucune publication.
 - [x] Construction de production réparée (un fichier des « Visuels » l'arrêtait depuis le lot 2.31).
 - [x] Essais base, écrans 360 / 390 / 1366 sur banc inventé (e2e/permanence), avec et sans le SQL.
-- [ ] SQL à approuver par Gabin : docs/propositions/permanence-a-approuver.sql, après hors-ligne-2 (non appliqué).
+- [x] SQL appliqué le 2 janvier 2027 (migration 0247).
 - [ ] Listes de ronde à écrire par les chefs de projet.
 - [ ] À essayer sur un vrai téléphone, avec un lecteur d'écran et avec Claude.
 
@@ -29,33 +34,33 @@
 - [x] Trois corrections de propositions (dossier société, planning qui répond, débit et peinture), essayées.
 - [x] Chauffeur, sur place, stationnement, à rendre, voyage, « À emporter » (réseau ou non), « Il manque », départs des 7 jours, connecteur. Rien de visible sans le SQL. Aucune publication.
 - [x] Essais base (dont deux coches au même instant), écrans 360 / 390 / 1366 sur banc inventé (e2e/etape), avec et sans le SQL.
-- [ ] SQL à approuver par Gabin : docs/propositions/etape-complete-a-approuver.sql (non appliqué).
+- [x] SQL appliqué le 2 janvier 2027 (migration 0246).
 - [ ] Modèles de matériel et manques par type d'étape, à régler par la logistique.
 - [ ] À essayer sur un vrai téléphone, avec un lecteur d'écran et avec Claude.
 
 ## Lot 2.35 — « Sécurité" (demandé le 2 janvier 2027)
 - [x] Bouton « En cas d'accident » (Mon planning, Mon chantier, écrans d'atelier), signalement à la direction et à la RH, contrôles, permis de feu signé, encadré « Sécurité ». Rien de visible sans le SQL. Aucune publication.
 - [x] Essais base et règles, écrans 360 / 390 / 1366 et tablette sur banc inventé (e2e/securite), avec et sans le SQL.
-- [ ] SQL à approuver par Gabin : docs/propositions/securite-a-approuver.sql (non appliqué).
+- [x] SQL appliqué le 2 janvier 2027 (migration 0245).
 - [ ] Textes et numéros à écrire par Gabin et la RH (« Réglages › Sécurité ») ; contrôles et rythmes par les chefs.
 - [ ] À essayer sur un vrai téléphone, une vraie tablette et avec un lecteur d'écran.
 
 ## Lot 2.34 — « Le dossier de la société » (demandé le 2 janvier 2027)
 - [x] Papiers et échéances, « Préparer un envoi » (ZIP et message), garanties, sinistres avec PDF, lecture par Claude. Rien de visible sans le SQL. Aucune publication.
 - [x] Essais base, dépôt, et écrans 390 / 1366 sur banc inventé (e2e/societe), avec et sans le SQL.
-- [ ] SQL à approuver par Gabin : docs/propositions/dossier-societe-a-approuver.sql (non appliqué).
+- [x] SQL appliqué le 2 janvier 2027 (migration 0244).
 - [ ] À essayer sur un vrai téléphone, avec un lecteur d'écran et le vrai stockage.
 
 ## Lot 2.33 — « Mon planning répond » (demandé le 2 janvier 2027)
 - [x] « Ton planning a bougé », « Je viens » / « Signaler un souci », demande de congé, réponses au Planning logistique, demandes dans « Absences », deux outils Claude. Rien de visible sans le SQL. Aucune publication.
 - [x] Essais base (dont deux gestes au même instant), écrans 360 / 390 / 1366 sur banc inventé (e2e/planning-repond).
-- [ ] SQL à approuver par Gabin : docs/propositions/planning-repond-a-approuver.sql (non appliqué).
+- [x] SQL appliqué le 2 janvier 2027 (migration 0243).
 - [ ] À essayer sur un vrai téléphone, avec un lecteur d'écran.
 
 ## Lot 2.26 — hors ligne 1 : mon planning et les heures (demandé le 1er janvier 2027)
 - [x] Interrupteur fermé / à l'essai / ouvert (admins et RH), fermé au départ : rien ne change pour personne. Aucune publication.
 - [x] Lecture sans réseau, saisie gardée et envoyée une seule fois, conflits et refus ; recette au navigateur e2e/hors-ligne (personnes inventées).
-- [ ] SQL à approuver par Gabin : docs/propositions/hors-ligne-1-a-approuver.sql (non appliqué).
+- [x] SQL appliqué le 2 janvier 2027 (migration 0236).
 - [ ] À essayer sur un vrai iPhone et un vrai Android (interrupteur « à l'essai »).
 - [ ] Plus tard : passer l'accès de Safari à l'icône sans s'identifier de nouveau.
 - [x] Quatre corrections après essais : lectures gardées d'avance, prénom au lieu de l'adresse, chevauchement refusé sans réseau, « Abandonner » rend la journée de Staffing. SQL inchangé ; publication par Gabin.
@@ -636,9 +641,9 @@
 - [ ] Publication par Gabin, puis accord pour appliquer B (reprise de Patrick) — dans cet ordre.
 - [ ] D'ici là, ne pas modifier les rôles de Patrick (le rôle provisoire serait retiré).
 - [x] Lot 2.25 — relecture : douze fichiers corrigés à l’identique ; typage OK, 3 971 essais réussis (1 à faire), quatre parcours isolés OK ; ESLint refuse la mise en forme exacte (896 erreurs, 8 avertissements) ; SQL en proposition, aucune migration ni publication.
-- [ ] Lot 2.27 — trois messages posés à l’identique (vingt empreintes conformes) ; Réunir / Monter / Guide branchés, proposition fiches-atelier en attente d’accord, outil fermé sans sonde. Comparaison des lectures (3 essais) et parcours isolé (9 étapes, 6 tailles) réussis ; types OK, relecture sans défaut grave ; suite complète : 340 fichiers, 4 124 réussis et 1 à faire. Seuls l’accord SQL et la publication par Gabin restent ouverts.
-- [ ] Lot 2.28 « Hors ligne 2 » — « Mon chantier », documents visibles, étapes, photos et problèmes, « Reçu du chantier » écrits, interrupteur fermé ; SQL en proposition (docs/propositions/hors-ligne-2-a-approuver.sql, après hors-ligne-1), essais base, téléphone, serveur réussis ; suite complète 344 fichiers, 4 169 réussis et 1 à faire ; parcours isolés des lots 2.28 et 2.26 réussis ; un défaut relevé à la relecture, corrigé. Restent : accord SQL, publication par Gabin, essai sur un vrai iPhone et un vrai Android.
-- [ ] Lot 2.29 « plan de débit et peinture » — les quatre messages sont posés (formats, outil, bureau, écran tablette, corrections) ; un défaut de la relecture corrigé (étape cochée sur la pièce suivante) ; parcours isolé et égalité tablette/aperçu écrits ; restent la réponse de Gabin sur le compte des panneaux perdus (les pertes d’un remplacement passé sont recomptées, et après un retrait rien n’est annoncé), son accord sur docs/propositions/debit-peinture-a-approuver.sql (après fiches-atelier), la publication et un essai sur une vraie tablette
-- [ ] Lot 2.30 « Un lien, une question » — onglet « Demandes et accords », page publique sans compte (commande, accord, livraison), interrupteur `liens_externes` éteint ; restent l’accord de Gabin sur docs/propositions/liens-externes-a-approuver.sql (dont le droit étroit « Noter la date promise »), la création du stockage privé `liens-externes` après application, la validation des deux textes A_VALIDER (src/lib/liens/textes.ts), la publication, puis vérifier sur le site publié que le script de mesure de l’hébergeur est bien refusé sur la page publique
-- [ ] Lot 2.31 « Les visuels attendus » — onglet « Visuels », contrôle des fichiers, lés, file de l’Impression, bon à tirer, outils Claude ; restent l’accord de Gabin sur docs/propositions/visuels-a-approuver.sql, les seuils à régler avec le chef d’atelier et un essai sur vraie tablette. Aucune publication.
-- [ ] Lot 2.32 « Le carnet de teintes » — carnet, tablette Peinture, séchage, échantillons, fiche des teintes, outils Claude ; restent l'accord de Gabin sur docs/propositions/carnet-teintes-a-approuver.sql (après debit-peinture), la publication et un essai sur une vraie tablette.
+- [x] Lot 2.27 — trois messages, Réunir / Monter / Guide ; SQL fiches-atelier appliqué (migration 0238).
+- [ ] Lot 2.28 « Hors ligne 2 » — SQL appliqué (migration 0237), interrupteur fermé ; reste l’essai sur un vrai iPhone et un vrai Android.
+- [ ] Lot 2.29 « plan de débit et peinture » — SQL appliqué (migration 0239) ; restent la réponse de Gabin sur le compte des panneaux perdus et un essai sur une vraie tablette.
+- [ ] Lot 2.30 « Un lien, une question » — SQL appliqué (migration 0241), stockage créé, interrupteur `liens_externes` éteint ; restent la validation des deux textes A_VALIDER (src/lib/liens/textes.ts) et la vérification, sur le site publié, que le script de mesure de l’hébergeur est refusé sur la page publique.
+- [ ] Lot 2.31 « Les visuels attendus » — SQL appliqué (migration 0242) ; restent les seuils à régler avec le chef d’atelier et un essai sur vraie tablette.
+- [ ] Lot 2.32 « Le carnet de teintes » — SQL appliqué (migration 0240) ; reste un essai sur une vraie tablette.

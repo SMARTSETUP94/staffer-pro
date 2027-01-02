@@ -54,6 +54,7 @@ export const CAPABILITY_CATALOG = {
     { key: "affaire.kpi.view", label: "Voir le bandeau KPI 360°" },
     { key: "affaire.team.manage", label: "Gérer le casting d'affaire" },
     { key: "affaire.documents.delete", label: "Supprimer documents affaire" },
+    { key: "permanence.bureau", label: "La permanence" },
   ],
   "candidatures": [
     { key: "candidatures.view", label: "Candidatures : voir" },
@@ -150,6 +151,9 @@ export const CAPABILITY_CATALOG = {
     { key: "logistique.proposition.view", label: "Voir les propositions IA" },
     { key: "logistique.proposition.validate", label: "Valider les propositions IA" },
     { key: "logistique.parametres.edit", label: "Paramétrer la logistique" },
+    { key: "planning.retours.voir", label: "Voir qui a vu et répondu au planning" },
+    { key: "logistique.depart.voir", label: "L'étape complète" },
+    { key: "logistique.depart.regler", label: "Régler les départs" },
   ],
   "mes": [
     { key: "mes_missions.view", label: "Voir les missions" },
@@ -199,6 +203,14 @@ export const CAPABILITY_CATALOG = {
     { key: "contrats.create", label: "Créer un contrat CDDU" },
     { key: "contrats.sign_employeur", label: "Signer côté employeur" },
     { key: "contrats.voir_taux", label: "Voir les taux horaires" },
+    { key: "conges.repondre", label: "Répondre aux demandes de congé" },
+  ],
+  "securite": [
+    { key: "securite.urgence", label: "Bouton « En cas d'accident »" },
+    { key: "securite.regler", label: "Régler la sécurité" },
+  ],
+  "compta": [
+    { key: "societe.dossier", label: "Dossier de la société" },
   ],
   "sections": [
     { key: "section.inbox", label: "Aujourd'hui (inbox)" },
@@ -257,6 +269,8 @@ export const CAPABILITY_CATEGORY_LABELS: Record<Group, string> = {
   "parametres": "Paramètres",
   "planning": "Planning",
   "rh": "RH & contrats",
+  "securite": "Sécurité",
+  "compta": "Comptabilité",
   "sections": "Sections (navigation)",
   "staffing": "Staffing",
 };
