@@ -2799,6 +2799,519 @@ export type Database = {
         }
         Relationships: []
       }
+      carnet_chantiers: {
+        Row: {
+          affaire_id: string
+          cle: string
+          le: string
+          par: string
+          teinte_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          cle?: string
+          le?: string
+          par: string
+          teinte_id: string
+        }
+        Update: {
+          affaire_id?: string
+          cle?: string
+          le?: string
+          par?: string
+          teinte_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "carnet_chantiers_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "carnet_chantiers_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "carnet_chantiers_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "carnet_chantiers_teinte_id_fkey"
+            columns: ["teinte_id"]
+            isOneToOne: false
+            referencedRelation: "carnet_teintes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      carnet_echantillons: {
+        Row: {
+          a_qui: string
+          affaire_id: string
+          cle: string
+          couleur: string | null
+          etat: string
+          id: string
+          jalons: NonNullable<Json>
+          lien_demande: string | null
+          maj_le: string
+          mot: string
+          nom: string
+          version: number
+          voulu_le: string | null
+          carnet_int_echantillon: Json | null
+        }
+        ComputedFields: "carnet_int_echantillon"
+        Insert: {
+          a_qui?: string
+          affaire_id: string
+          cle: string
+          couleur?: string | null
+          etat: string
+          id?: string
+          jalons?: NonNullable<Json>
+          lien_demande?: string | null
+          maj_le?: string
+          mot?: string
+          nom: string
+          version?: number
+          voulu_le?: string | null
+        }
+        Update: {
+          a_qui?: string
+          affaire_id?: string
+          cle?: string
+          couleur?: string | null
+          etat?: string
+          id?: string
+          jalons?: NonNullable<Json>
+          lien_demande?: string | null
+          maj_le?: string
+          mot?: string
+          nom?: string
+          version?: number
+          voulu_le?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "carnet_echantillons_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "carnet_echantillons_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "carnet_echantillons_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      carnet_envois: {
+        Row: {
+          le: string
+          operation: string
+          resultat: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          le?: string
+          operation: string
+          resultat: NonNullable<Json>
+        }
+        Update: {
+          le?: string
+          operation?: string
+          resultat?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      carnet_historique: {
+        Row: {
+          avant: NonNullable<Json>
+          echantillon_id: string
+          geste: string
+          id: number
+          le: string
+          par: string
+        }
+        ComputedFields: never
+        Insert: {
+          avant: NonNullable<Json>
+          echantillon_id: string
+          geste: string
+          id?: never
+          le?: string
+          par: string
+        }
+        Update: {
+          avant?: NonNullable<Json>
+          echantillon_id?: string
+          geste?: string
+          id?: never
+          le?: string
+          par?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "carnet_historique_echantillon_id_fkey"
+            columns: ["echantillon_id"]
+            isOneToOne: false
+            referencedRelation: "carnet_echantillons"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      carnet_photos: {
+        Row: {
+          chemin: string
+          echantillon_id: string | null
+          id: string
+          le: string
+          par: string
+          retiree_le: string | null
+          taille: number
+          teinte_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          chemin: string
+          echantillon_id?: string | null
+          id: string
+          le?: string
+          par: string
+          retiree_le?: string | null
+          taille: number
+          teinte_id?: string | null
+        }
+        Update: {
+          chemin?: string
+          echantillon_id?: string | null
+          id?: string
+          le?: string
+          par?: string
+          retiree_le?: string | null
+          taille?: number
+          teinte_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "carnet_photos_echantillon_id_fkey"
+            columns: ["echantillon_id"]
+            isOneToOne: false
+            referencedRelation: "carnet_echantillons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "carnet_photos_teinte_id_fkey"
+            columns: ["teinte_id"]
+            isOneToOne: false
+            referencedRelation: "carnet_teintes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      carnet_sechages: {
+        Row: {
+          etape_cle: string
+          heures: number
+          maj_le: string
+          maj_par: string
+        }
+        ComputedFields: never
+        Insert: {
+          etape_cle: string
+          heures: number
+          maj_le?: string
+          maj_par: string
+        }
+        Update: {
+          etape_cle?: string
+          heures?: number
+          maj_le?: string
+          maj_par?: string
+        }
+        Relationships: []
+      }
+      carnet_teintes: {
+        Row: {
+          cree_le: string
+          cree_par: string
+          fiche: NonNullable<Json>
+          id: string
+          maj_le: string
+          maj_par: string
+          retiree_le: string | null
+          retiree_par: string | null
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          cree_le?: string
+          cree_par: string
+          fiche: NonNullable<Json>
+          id?: string
+          maj_le?: string
+          maj_par: string
+          retiree_le?: string | null
+          retiree_par?: string | null
+          version?: number
+        }
+        Update: {
+          cree_le?: string
+          cree_par?: string
+          fiche?: NonNullable<Json>
+          id?: string
+          maj_le?: string
+          maj_par?: string
+          retiree_le?: string | null
+          retiree_par?: string | null
+          version?: number
+        }
+        Relationships: []
+      }
+      carnet_versions: {
+        Row: {
+          fiche: NonNullable<Json>
+          le: string
+          par: string
+          teinte_id: string
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          fiche: NonNullable<Json>
+          le: string
+          par: string
+          teinte_id: string
+          version: number
+        }
+        Update: {
+          fiche?: NonNullable<Json>
+          le?: string
+          par?: string
+          teinte_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "carnet_versions_teinte_id_fkey"
+            columns: ["teinte_id"]
+            isOneToOne: false
+            referencedRelation: "carnet_teintes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chantier_documents_visibles: {
+        Row: {
+          allume_le: string
+          allume_par: string
+          document_id: string
+          fichier: string
+          jpeg_chemin: string | null
+          jpeg_taille: number | null
+          sans_prix: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          allume_le?: string
+          allume_par: string
+          document_id: string
+          fichier: string
+          jpeg_chemin?: string | null
+          jpeg_taille?: number | null
+          sans_prix?: boolean
+        }
+        Update: {
+          allume_le?: string
+          allume_par?: string
+          document_id?: string
+          fichier?: string
+          jpeg_chemin?: string | null
+          jpeg_taille?: number | null
+          sans_prix?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chantier_documents_visibles_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "affaire_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chantier_envois: {
+        Row: {
+          affaire_id: string
+          auteur: string
+          cle: string
+          compte: string | null
+          contenu: string
+          employe_id: string | null
+          etape_id: string | null
+          fichier: string | null
+          genre: string
+          id: string
+          moment: string | null
+          motif: string | null
+          pris_le: string
+          range_document_id: string | null
+          recu_le: string
+          repondu_le: string | null
+          repondu_par: string | null
+          reponse: string | null
+          taille: number | null
+          texte: string | null
+          traite_le: string | null
+          traite_par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          auteur: string
+          cle: string
+          compte?: string | null
+          contenu: string
+          employe_id?: string | null
+          etape_id?: string | null
+          fichier?: string | null
+          genre: string
+          id?: string
+          moment?: string | null
+          motif?: string | null
+          pris_le: string
+          range_document_id?: string | null
+          recu_le?: string
+          repondu_le?: string | null
+          repondu_par?: string | null
+          reponse?: string | null
+          taille?: number | null
+          texte?: string | null
+          traite_le?: string | null
+          traite_par?: string | null
+        }
+        Update: {
+          affaire_id?: string
+          auteur?: string
+          cle?: string
+          compte?: string | null
+          contenu?: string
+          employe_id?: string | null
+          etape_id?: string | null
+          fichier?: string | null
+          genre?: string
+          id?: string
+          moment?: string | null
+          motif?: string | null
+          pris_le?: string
+          range_document_id?: string | null
+          recu_le?: string
+          repondu_le?: string | null
+          repondu_par?: string | null
+          reponse?: string | null
+          taille?: number | null
+          texte?: string | null
+          traite_le?: string | null
+          traite_par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chantier_envois_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chantier_envois_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "chantier_envois_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chantier_envois_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chantier_envois_etape_id_fkey"
+            columns: ["etape_id"]
+            isOneToOne: false
+            referencedRelation: "affaire_etapes_logistiques"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chantier_envois_range_document_id_fkey"
+            columns: ["range_document_id"]
+            isOneToOne: false
+            referencedRelation: "affaire_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chantier_etapes_faites: {
+        Row: {
+          cle: string
+          etape_id: string
+          fait_le: string
+          fait_par: string
+          recu_le: string
+        }
+        ComputedFields: never
+        Insert: {
+          cle: string
+          etape_id: string
+          fait_le: string
+          fait_par: string
+          recu_le?: string
+        }
+        Update: {
+          cle?: string
+          etape_id?: string
+          fait_le?: string
+          fait_par?: string
+          recu_le?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chantier_etapes_faites_etape_id_fkey"
+            columns: ["etape_id"]
+            isOneToOne: false
+            referencedRelation: "affaire_etapes_logistiques"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chantier_metier_config: {
         Row: {
           affaire_id: string
@@ -7619,6 +8132,127 @@ export type Database = {
           },
         ]
       }
+      fabrication_fiche_coches: {
+        Row: {
+          cle: string
+          fiche_id: string
+          le: string | null
+          par: string
+        }
+        ComputedFields: never
+        Insert: {
+          cle: string
+          fiche_id: string
+          le?: string | null
+          par: string
+        }
+        Update: {
+          cle?: string
+          fiche_id?: string
+          le?: string | null
+          par?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_fiche_coches_fiche_id_fkey"
+            columns: ["fiche_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_fiches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fabrication_fiches: {
+        Row: {
+          affaire_id: string
+          contenu: NonNullable<Json>
+          cree_le: string
+          cree_par: string
+          empreinte: string
+          genre: string
+          id: string
+          piece_id: string | null
+          retire_le: string | null
+          retire_par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          contenu: NonNullable<Json>
+          cree_le?: string
+          cree_par: string
+          empreinte: string
+          genre: string
+          id?: string
+          piece_id?: string | null
+          retire_le?: string | null
+          retire_par?: string | null
+        }
+        Update: {
+          affaire_id?: string
+          contenu?: NonNullable<Json>
+          cree_le?: string
+          cree_par?: string
+          empreinte?: string
+          genre?: string
+          id?: string
+          piece_id?: string | null
+          retire_le?: string | null
+          retire_par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_fiches_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_fiches_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "fabrication_fiches_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_fiches_piece_id_fkey"
+            columns: ["piece_id"]
+            isOneToOne: false
+            referencedRelation: "fabrication_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fabrication_gammes: {
+        Row: {
+          etapes: NonNullable<Json>
+          maj_le: string
+          maj_par: string
+          metier_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          etapes: NonNullable<Json>
+          maj_le?: string
+          maj_par: string
+          metier_id: number
+        }
+        Update: {
+          etapes?: NonNullable<Json>
+          maj_le?: string
+          maj_par?: string
+          metier_id?: number
+        }
+        Relationships: []
+      }
       fabrication_journal: {
         Row: {
           acteur_id: string | null
@@ -8121,6 +8755,56 @@ export type Database = {
           },
         ]
       }
+      fabrication_panneaux: {
+        Row: {
+          affaire_id: string
+          cle: string
+          faits: number
+          maj_le: string
+          operations: string[]
+          par: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          cle: string
+          faits: number
+          maj_le?: string
+          operations?: string[]
+          par?: string | null
+        }
+        Update: {
+          affaire_id?: string
+          cle?: string
+          faits?: number
+          maj_le?: string
+          operations?: string[]
+          par?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_panneaux_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_panneaux_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "fabrication_panneaux_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fabrication_piece_heures: {
         Row: {
           heures_unite: number
@@ -8455,6 +9139,59 @@ export type Database = {
             columns: ["piece_id"]
             isOneToOne: false
             referencedRelation: "fabrication_pieces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fabrication_teintes: {
+        Row: {
+          affaire_id: string
+          choisi_le: string
+          choisi_par: string
+          cle: string
+          code: string
+          nuancier: string
+          par: string
+        }
+        ComputedFields: never
+        Insert: {
+          affaire_id: string
+          choisi_le?: string
+          choisi_par: string
+          cle: string
+          code: string
+          nuancier: string
+          par: string
+        }
+        Update: {
+          affaire_id?: string
+          choisi_le?: string
+          choisi_par?: string
+          cle?: string
+          code?: string
+          nuancier?: string
+          par?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fabrication_teintes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "affaires"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fabrication_teintes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaire_consommation"
+            referencedColumns: ["affaire_id"]
+          },
+          {
+            foreignKeyName: "fabrication_teintes_affaire_id_fkey"
+            columns: ["affaire_id"]
+            isOneToOne: false
+            referencedRelation: "v_affaires_avec_plan_status"
             referencedColumns: ["id"]
           },
         ]
@@ -8879,6 +9616,34 @@ export type Database = {
           },
         ]
       }
+      heures_envois_recus: {
+        Row: {
+          cle: string
+          employe_id: string
+          empreinte: string
+          fonction: string
+          jour: string
+          recu_le: string
+        }
+        ComputedFields: never
+        Insert: {
+          cle: string
+          employe_id: string
+          empreinte: string
+          fonction: string
+          jour: string
+          recu_le?: string
+        }
+        Update: {
+          cle?: string
+          employe_id?: string
+          empreinte?: string
+          fonction?: string
+          jour?: string
+          recu_le?: string
+        }
+        Relationships: []
+      }
       heures_hors_chantier: {
         Row: {
           code: string
@@ -8946,6 +9711,33 @@ export type Database = {
             foreignKeyName: "heures_hors_chantier_employe_id_fkey"
             columns: ["employe_id"]
             isOneToOne: false
+            referencedRelation: "employes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      heures_hors_ligne_essai: {
+        Row: {
+          ajoute_le: string
+          ajoute_par: string | null
+          employe_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ajoute_le?: string
+          ajoute_par?: string | null
+          employe_id: string
+        }
+        Update: {
+          ajoute_le?: string
+          ajoute_par?: string | null
+          employe_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "heures_hors_ligne_essai_employe_id_fkey"
+            columns: ["employe_id"]
+            isOneToOne: true
             referencedRelation: "employes"
             referencedColumns: ["id"]
           },
@@ -14469,6 +15261,401 @@ export type Database = {
           metier_ordre: number
         }[]
       }
+      carnet_chantier_lire: { Args: { _affaire: string }; Returns: Json }
+      carnet_couleurs: { Args: Record<PropertyKey, never>; Returns: Json }
+      carnet_echantillon_lien: {
+        Args: { _demande: string; _echantillon: string }
+        Returns: boolean
+      }
+      carnet_echantillon_noter: {
+        Args: {
+          _affaire: string
+          _champs: Json
+          _cle: string
+          _etat: string
+          _version: number
+        }
+        Returns: Json
+      }
+      carnet_ecran_ca_seche: {
+        Args: { _empreinte: string; _metier: number }
+        Returns: Json
+      }
+      carnet_ecran_couleurs: {
+        Args: { _empreinte: string; _metier: number }
+        Returns: Json
+      }
+      carnet_ecran_echantillon_fait: {
+        Args: {
+          _echantillon: string
+          _empreinte: string
+          _metier: number
+          _prenom: string
+        }
+        Returns: Json
+      }
+      carnet_ecran_enregistrer: {
+        Args: {
+          _cle: string
+          _empreinte: string
+          _fiche: Json
+          _metier: number
+          _operation: string
+          _piece: string
+          _prenom: string
+          _teinte: string
+          _version: number
+        }
+        Returns: Json
+      }
+      carnet_ecran_lire: {
+        Args: {
+          _debut?: number
+          _empreinte: string
+          _metier: number
+          _q?: string
+        }
+        Returns: Json
+      }
+      carnet_ecran_photo: {
+        Args: {
+          _chemin: string
+          _echantillon: string
+          _empreinte: string
+          _metier: number
+          _photo: string
+          _prenom: string
+          _taille: number
+          _teinte: string
+        }
+        Returns: Json
+      }
+      carnet_ecran_photo_chemin: {
+        Args: { _empreinte: string; _metier: number; _photo: string }
+        Returns: string
+      }
+      carnet_ecran_servir: {
+        Args: {
+          _cle: string
+          _empreinte: string
+          _metier: number
+          _piece: string
+          _prenom: string
+          _teinte: string
+        }
+        Returns: boolean
+      }
+      carnet_ecran_teintes: {
+        Args: { _empreinte: string; _metier: number; _piece?: string }
+        Returns: Json
+      }
+      carnet_enregistrer: {
+        Args: {
+          _affaire?: string
+          _cle?: string
+          _fiche: Json
+          _operation: string
+          _teinte: string
+          _version: number
+        }
+        Returns: Json
+      }
+      carnet_fiche_lire: { Args: { _teinte: string }; Returns: Json }
+      carnet_int_affiche: { Args: { _affaire: string }; Returns: boolean }
+      carnet_int_bureau: { Args: { _ecrire: boolean }; Returns: undefined }
+      carnet_int_chercher: {
+        Args: { _debut: number; _q: string }
+        Returns: Json
+      }
+      carnet_int_correspondances: {
+        Args: { _affaire: string; _cle: string; _reference: string }
+        Returns: string[]
+      }
+      carnet_int_couleurs: { Args: Record<PropertyKey, never>; Returns: Json }
+      carnet_int_droit_ecrire: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      carnet_int_droit_lire: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      carnet_int_echantillon: {
+        Args: {
+          _e: Omit<
+            Database["public"]["Tables"]["carnet_echantillons"]["Row"],
+            Database["public"]["Tables"]["carnet_echantillons"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      carnet_int_ecrire: {
+        Args: {
+          _affaire: string
+          _cle: string
+          _fiche: Json
+          _id: string
+          _operation: string
+          _par: string
+          _version: number
+        }
+        Returns: Json
+      }
+      carnet_int_ligne: { Args: { _id: string }; Returns: Json }
+      carnet_int_noter: {
+        Args: {
+          _affaire: string
+          _champs: Json
+          _cle: string
+          _etat: string
+          _par: string
+          _version: number
+        }
+        Returns: Json
+      }
+      carnet_int_peinture: {
+        Args: { _empreinte: string; _metier: number; _piece?: string }
+        Returns: {
+          cree_le: string
+          derniere_activite: string
+          empreinte: string
+          expire_le: string
+          id: string
+          lien_id: string | null
+          navigateur: string | null
+          poste_id: string
+          revoque_le: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "fabrication_ecran_sessions"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      carnet_int_photo: {
+        Args: {
+          _chemin: string
+          _echantillon: string
+          _id: string
+          _par: string
+          _taille: number
+          _teinte: string
+        }
+        Returns: Json
+      }
+      carnet_int_plat: { Args: { _t: string }; Returns: string }
+      carnet_int_prenom: { Args: { _compte: string }; Returns: string }
+      carnet_int_propre: { Args: { _base: Json; _f: Json }; Returns: Json }
+      carnet_int_reference: {
+        Args: { _code: string; _nuancier: string }
+        Returns: string
+      }
+      carnet_int_sechage: { Args: { _piece: string }; Returns: Json }
+      carnet_int_signature: {
+        Args: {
+          _prenom: string
+          _s: Omit<
+            Database["public"]["Tables"]["fabrication_ecran_sessions"]["Row"],
+            Database["public"]["Tables"]["fabrication_ecran_sessions"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
+      carnet_int_teintes: { Args: { _affaire: string }; Returns: Json }
+      carnet_lire: { Args: { _debut?: number; _q?: string }; Returns: Json }
+      carnet_photo_ajouter: {
+        Args: {
+          _chemin: string
+          _echantillon: string
+          _photo: string
+          _taille: number
+          _teinte: string
+        }
+        Returns: Json
+      }
+      carnet_photo_chemin: { Args: { _photo: string }; Returns: string }
+      carnet_photo_retirer: { Args: { _photo: string }; Returns: boolean }
+      carnet_pret: { Args: Record<PropertyKey, never>; Returns: boolean }
+      carnet_retirer: {
+        Args: { _teinte: string; _version: number }
+        Returns: Json
+      }
+      carnet_sechages_ecrire: { Args: { _sechages: Json }; Returns: Json }
+      carnet_sechages_lire: { Args: Record<PropertyKey, never>; Returns: Json }
+      carnet_servir: {
+        Args: { _affaire: string; _cle: string; _teinte: string }
+        Returns: boolean
+      }
+      chantier_bureau_ouvert: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      chantier_document_allumer: {
+        Args: { _document: string; _sans_prix?: boolean }
+        Returns: Json
+      }
+      chantier_document_eteindre: { Args: { _document: string }; Returns: Json }
+      chantier_documents_lire: { Args: { _affaire: string }; Returns: Json }
+      chantier_envoi_ranger: {
+        Args: { _document: string; _envoi: string }
+        Returns: Json
+      }
+      chantier_envoi_repondre: {
+        Args: { _envoi: string; _texte: string }
+        Returns: Json
+      }
+      chantier_envoi_traiter: {
+        Args: { _envoi: string; _traite?: boolean }
+        Returns: Json
+      }
+      chantier_etape_faire: {
+        Args: { _cle: string; _etape: string; _fait_le: string; _vu: string }
+        Returns: Json
+      }
+      chantier_int_allumer: {
+        Args: {
+          _document: string
+          _jpeg_chemin: string
+          _jpeg_taille: number
+          _sans_prix: boolean
+        }
+        Returns: Json
+      }
+      chantier_int_bureau: { Args: { _affaire: string }; Returns: boolean }
+      chantier_int_comme: { Args: { _compte: string }; Returns: undefined }
+      chantier_int_document_permis: {
+        Args: { _document: string }
+        Returns: boolean
+      }
+      chantier_int_droit: {
+        Args: { _affaire: string; _jeton: string; _quand?: string }
+        Returns: Record<string, unknown>
+      }
+      chantier_int_envoi_bureau: {
+        Args: { _envoi: string }
+        Returns: {
+          affaire_id: string
+          auteur: string
+          cle: string
+          compte: string | null
+          contenu: string
+          employe_id: string | null
+          etape_id: string | null
+          fichier: string | null
+          genre: string
+          id: string
+          moment: string | null
+          motif: string | null
+          pris_le: string
+          range_document_id: string | null
+          recu_le: string
+          repondu_le: string | null
+          repondu_par: string | null
+          reponse: string | null
+          taille: number | null
+          texte: string | null
+          traite_le: string | null
+          traite_par: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "chantier_envois"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      chantier_int_etape_version: { Args: { _etape: string }; Returns: string }
+      chantier_int_fichier: { Args: { _chemin: string }; Returns: string }
+      chantier_int_heic: {
+        Args: { _mime: string; _nom: string }
+        Returns: boolean
+      }
+      chantier_int_ouvert_bureau: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      chantier_int_page: {
+        Args: {
+          _affaire: string
+          _compte: string
+          _employe: string
+          _jusqu_au: string
+        }
+        Returns: Json
+      }
+      chantier_int_peut_allumer: {
+        Args: { _affaire: string }
+        Returns: boolean
+      }
+      chantier_int_peut_valider: {
+        Args: { _affaire: string }
+        Returns: boolean
+      }
+      chantier_int_visibles: {
+        Args: { _affaire: string }
+        Returns: {
+          allume_le: string
+          allume_par: string
+          categorie: string
+          chemin: string
+          depose_le: string
+          id: string
+          jpeg: boolean
+          mime: string
+          nom: string
+          taille: number
+          version: string
+        }[]
+      }
+      chantier_int_voit_affaire: {
+        Args: { _affaire: string }
+        Returns: boolean
+      }
+      chantier_lire: { Args: { _affaire: string }; Returns: Json }
+      chantier_public_lire: {
+        Args: { _affaire: string; _jeton: string }
+        Returns: Json
+      }
+      chantier_recus: { Args: { _affaire: string }; Returns: Json }
+      chantier_srv_document_allumer: {
+        Args: {
+          _compte: string
+          _document: string
+          _jpeg_chemin: string
+          _jpeg_taille: number
+          _sans_prix: boolean
+        }
+        Returns: Json
+      }
+      chantier_srv_envoi: {
+        Args: {
+          _compte: string
+          _controle: boolean
+          _envoi: Json
+          _fichier: string
+          _jeton: string
+          _taille: number
+        }
+        Returns: Json
+      }
+      chantier_srv_fichier: {
+        Args: {
+          _compte: string
+          _document: string
+          _envoi: string
+          _jeton: string
+        }
+        Returns: Json
+      }
+      chantier_srv_orphelins: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      chantier_srv_ranger: {
+        Args: { _compte: string; _envoi: string }
+        Returns: Json
+      }
       chantier_suivi_droit: { Args: { _affaire: string }; Returns: boolean }
       chantier_suivi_enregistrer: {
         Args: {
@@ -15860,6 +17047,11 @@ export type Database = {
         Args: { _debut?: number; _filtre?: string; _limite?: number }
         Returns: Json
       }
+      fabrication_debit_etat_interne: {
+        Args: { _affaire: string }
+        Returns: Json
+      }
+      fabrication_decoupe_interne: { Args: { _piece: string }; Returns: Json }
       fabrication_description_enregistrer: {
         Args: { _description: string; _piece: string }
         Returns: undefined
@@ -15927,12 +17119,30 @@ export type Database = {
         }
         Returns: Json
       }
+      fabrication_ecran_apercu_atelier: {
+        Args: {
+          _fiche?: string
+          _metier: number
+          _piece: string
+          _quoi: string
+        }
+        Returns: Json
+      }
       fabrication_ecran_apercu_chaines: {
         Args: {
           _affaire: string
           _debut?: number
           _limite?: number
           _metier: number
+        }
+        Returns: Json
+      }
+      fabrication_ecran_apercu_fiche: {
+        Args: {
+          _fiche?: string
+          _genre: string
+          _metier: number
+          _piece: string
         }
         Returns: Json
       }
@@ -16007,6 +17217,23 @@ export type Database = {
         }
         Returns: Json
       }
+      fabrication_ecran_debit: {
+        Args: { _empreinte: string; _metier: number; _piece: string }
+        Returns: Json
+      }
+      fabrication_ecran_debit_contenu: {
+        Args: {
+          _empreinte: string
+          _fiche: string
+          _metier: number
+          _piece: string
+        }
+        Returns: Json
+      }
+      fabrication_ecran_decoupe: {
+        Args: { _empreinte: string; _metier: number; _piece: string }
+        Returns: Json
+      }
       fabrication_ecran_direct: {
         Args: {
           _debut?: number
@@ -16025,6 +17252,49 @@ export type Database = {
           _metier: number
           _piece: string
         }
+        Returns: Json
+      }
+      fabrication_ecran_fiche: {
+        Args: {
+          _empreinte: string
+          _genre: string
+          _metier: number
+          _piece: string
+        }
+        Returns: Json
+      }
+      fabrication_ecran_fiche_cocher: {
+        Args: {
+          _cle: string
+          _coche: boolean
+          _empreinte: string
+          _fiche: string
+          _metier: number
+          _piece: string
+          _prenom: string
+        }
+        Returns: Json
+      }
+      fabrication_ecran_fiche_contenu: {
+        Args: {
+          _empreinte: string
+          _fiche: string
+          _metier: number
+          _piece: string
+        }
+        Returns: Json
+      }
+      fabrication_ecran_fiche_tout_decocher: {
+        Args: {
+          _empreinte: string
+          _fiche: string
+          _metier: number
+          _piece: string
+        }
+        Returns: Json
+      }
+      fabrication_ecran_finition: {
+        Args: { _empreinte: string; _metier: number; _piece: string }
         Returns: Json
       }
       fabrication_ecran_identite: {
@@ -16051,6 +17321,20 @@ export type Database = {
       fabrication_ecran_notifier_interne: {
         Args: { _affaires: string[] }
         Returns: undefined
+      }
+      fabrication_ecran_panneau: {
+        Args: {
+          _a: number
+          _cle: string
+          _de: number
+          _empreinte: string
+          _fiche: string
+          _metier: number
+          _operation: string
+          _piece: string
+          _prenom: string
+        }
+        Returns: Json
       }
       fabrication_ecran_pas_commence: {
         Args: { _empreinte: string; _metier: number; _piece: string }
@@ -16180,6 +17464,34 @@ export type Database = {
         Returns: Json
       }
       fabrication_famille_interne: { Args: { _devis: string }; Returns: string }
+      fabrication_fiche_cle_interne: {
+        Args: { _cle: string; _contenu: Json }
+        Returns: boolean
+      }
+      fabrication_fiche_deposer: {
+        Args: {
+          _affaire: string
+          _contenu: Json
+          _genre: string
+          _piece: string
+          _vue: string
+        }
+        Returns: Json
+      }
+      fabrication_fiche_etat_interne: {
+        Args: { _genre: string; _piece: string }
+        Returns: Json
+      }
+      fabrication_fiches_lire: { Args: { _affaire: string }; Returns: Json }
+      fabrication_finition_etat_interne: {
+        Args: { _piece: string }
+        Returns: Json
+      }
+      fabrication_gamme_ecrire: {
+        Args: { _etapes: Json; _metier: number }
+        Returns: Json
+      }
+      fabrication_gamme_lire: { Args: { _metier: number }; Returns: Json }
       fabrication_heures_enregistrer: {
         Args: { _heures_unite: number; _metier: number; _piece: string }
         Returns: undefined
@@ -16233,6 +17545,10 @@ export type Database = {
       }
       fabrication_origines_lire: {
         Args: { _affaire: string; _pieces: string[] }
+        Returns: Json
+      }
+      fabrication_panneaux_decoupes: {
+        Args: { _affaire: string }
         Returns: Json
       }
       fabrication_piece_enregistrer: {
@@ -16311,6 +17627,16 @@ export type Database = {
         Args: { _confirmer_validations?: boolean; _piece: string }
         Returns: Json
       }
+      fabrication_teinte_choisir: {
+        Args: {
+          _affaire: string
+          _cle: string
+          _code: string
+          _nuancier: string
+        }
+        Returns: Json
+      }
+      fabrication_teintes_lire: { Args: { _affaire: string }; Returns: Json }
       fabrication_terminer: {
         Args: { _metier: number; _piece: string }
         Returns: Json
@@ -16431,13 +17757,25 @@ export type Database = {
       heures_equipe_compte: { Args: Record<PropertyKey, never>; Returns: Json }
       heures_equipe_empreinte: { Args: { _actions: Json }; Returns: string }
       heures_equipe_enregistrer: {
-        Args: { _actions: Json; _essai?: boolean }
+        Args: { _actions: Json; _cle?: string; _essai?: boolean; _vu?: string }
         Returns: Json
       }
       heures_equipe_jour: { Args: { _jour: string }; Returns: Json }
       heures_equipe_personnes: { Args: { _jour: string }; Returns: Json }
       heures_equipe_prochaine: { Args: { _lundi?: string }; Returns: Json }
       heures_equipe_semaine: { Args: { _lundi: string }; Returns: Json }
+      heures_hors_ligne_essai_ajouter: {
+        Args: { _employe: string }
+        Returns: Json
+      }
+      heures_hors_ligne_essai_retirer: {
+        Args: { _employe: string }
+        Returns: Json
+      }
+      heures_hors_ligne_reglages: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       heures_int_absences: {
         Args: { _au: string; _du: string; _employe?: string }
         Returns: {
@@ -16469,12 +17807,36 @@ export type Database = {
         Returns: Record<string, unknown>
       }
       heures_int_chantiers: { Args: { _recherche: string }; Returns: Json }
+      heures_int_cle_connue: {
+        Args: {
+          _cle: string
+          _employe: string
+          _empreinte: string
+          _fonction: string
+          _jour: string
+        }
+        Returns: boolean
+      }
+      heures_int_cle_garder: {
+        Args: {
+          _cle: string
+          _employe: string
+          _empreinte: string
+          _fonction: string
+          _jour: string
+        }
+        Returns: undefined
+      }
       heures_int_code: { Args: { _jeton_hash: string }; Returns: string }
       heures_int_code_requis: {
         Args: { _employe: string; _intervenant: string }
         Returns: boolean
       }
       heures_int_compte_actif: { Args: { _uid: string }; Returns: boolean }
+      heures_int_contenu: {
+        Args: { _lignes: Json; _mot: string; _repas: boolean }
+        Returns: string
+      }
       heures_int_contexte: { Args: { _employe: string }; Returns: Json }
       heures_int_controle_droit: {
         Args: Record<PropertyKey, never>
@@ -16528,6 +17890,10 @@ export type Database = {
         Args: { _essai: boolean; _outil: string }
         Returns: undefined
       }
+      heures_int_empreinte_jour: {
+        Args: { _employe: string; _jour: string }
+        Returns: string
+      }
       heures_int_envoyer: {
         Args: {
           _employe: string
@@ -16544,7 +17910,18 @@ export type Database = {
         Args: { _fusionner: string; _garder: string }
         Returns: number
       }
+      heures_int_gestes_cible: {
+        Args: { _actions: Json }
+        Returns: Record<string, unknown>
+      }
+      heures_int_gestes_faits: { Args: { _actions: Json }; Returns: boolean }
+      heures_int_gestes_permis: { Args: { _actions: Json }; Returns: boolean }
       heures_int_heure: { Args: { _t: string }; Returns: string }
+      heures_int_hors_ligne: { Args: { _employe: string }; Returns: boolean }
+      heures_int_leur: {
+        Args: { _employe: string; _jour: string }
+        Returns: Json
+      }
       heures_int_lieu: {
         Args: { _employe: string; _lieu: string }
         Returns: string
@@ -16577,6 +17954,16 @@ export type Database = {
         }[]
       }
       heures_int_ma_fiche: { Args: Record<PropertyKey, never>; Returns: string }
+      heures_int_meme_journee: {
+        Args: {
+          _employe: string
+          _jour: string
+          _lignes: Json
+          _mot: string
+          _repas: boolean
+        }
+        Returns: boolean
+      }
       heures_int_mots: { Args: { _nom: string }; Returns: string[] }
       heures_int_nom: { Args: { _uid: string }; Returns: string }
       heures_int_personne: { Args: { _employe: string }; Returns: Json }
@@ -16654,6 +18041,7 @@ export type Database = {
         Args: { _employe: string; _jour: string; _l: Json }
         Returns: Json
       }
+      heures_int_verrou: { Args: { _employe: string }; Returns: undefined }
       heures_manquants: { Args: { _au: string; _du: string }; Returns: Json }
       heures_module_version: {
         Args: Record<PropertyKey, never>
@@ -16663,11 +18051,13 @@ export type Database = {
       heures_moi_contexte: { Args: Record<PropertyKey, never>; Returns: Json }
       heures_moi_envoyer: {
         Args: {
+          _cle?: string
           _essai?: boolean
           _jour: string
           _lignes: Json
           _mot?: string
           _repas?: boolean
+          _vu?: string
         }
         Returns: Json
       }
@@ -16711,11 +18101,13 @@ export type Database = {
       heures_public_demander: { Args: { _jeton: string }; Returns: Json }
       heures_public_envoyer: {
         Args: {
+          _cle?: string
           _jeton: string
           _jour: string
           _lignes: Json
           _mot?: string
           _repas?: boolean
+          _vu?: string
         }
         Returns: Json
       }
@@ -16754,6 +18146,7 @@ export type Database = {
         }[]
       }
       heures_voit_tout: { Args: Record<PropertyKey, never>; Returns: boolean }
+      hors_ligne_moi: { Args: Record<PropertyKey, never>; Returns: Json }
       ia_appels_purger: { Args: Record<PropertyKey, never>; Returns: number }
       import_clients_bulk: { Args: { payload: Json }; Returns: Json }
       import_devis_atomique:
@@ -17144,6 +18537,19 @@ export type Database = {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
       }
+      mcp_carnet_apercu: {
+        Args: { _arguments_hash: string; _p: Json }
+        Returns: Json
+      }
+      mcp_carnet_assert: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      mcp_carnet_confirmer: {
+        Args: { _arguments_hash: string; _confirmation_id: string; _p: Json }
+        Returns: Json
+      }
+      mcp_carnet_int_appliquer: { Args: { _p: Json }; Returns: Json }
       mcp_chantier_suivi_confirme: {
         Args: { _affaire_id: string; _p: Json }
         Returns: Json
@@ -17236,6 +18642,10 @@ export type Database = {
         Args: { _affaire: string }
         Returns: undefined
       }
+      mcp_fabrication_fiche_rattacher: {
+        Args: { _affaire_id: string; _p: Json }
+        Returns: Json
+      }
       mcp_fabrication_liste_empreinte: {
         Args: { _affaire_id: string }
         Returns: string
@@ -17272,6 +18682,14 @@ export type Database = {
       mcp_facturation_etat: {
         Args: { _affaire_id: string; _verrou?: boolean }
         Returns: Json
+      }
+      mcp_fiches_atelier_genres: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      mcp_fiches_atelier_pretes: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       mcp_heures_analyser: { Args: { _p: Json }; Returns: Json }
       mcp_heures_empreinte: { Args: { _lignes: Json }; Returns: string }
