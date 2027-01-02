@@ -32,7 +32,7 @@ const passerelle = (client: unknown) => createApercuGateway(async args => {
 }, async args => {
  const { data, error } = await (client as { rpc: Rpc }).rpc('fabrication_ecran_apercu_atelier', args);
  if (error?.code === 'PGRST202') return null;
- if (error) throw new Error('Plan de débit indisponible.');
+ if (error) throw new Error(args._quoi === 'finition' ? 'Teintes indisponibles.' : args._quoi === 'decoupe' ? 'Découpe indisponible.' : 'Plan de débit indisponible.');
  return data;
 });
 // Fiche de montage de l'aperçu : tout se voit, rien ne se coche.

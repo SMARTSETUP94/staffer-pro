@@ -192,6 +192,8 @@ async def main():
             await peinture.get_by_role('group', name='Couches').get_by_role('button', name='2', exact=True).click()
             await peinture.get_by_role('group', name='Un litre couvre').get_by_role('button', name='10 m²', exact=True).click()
             await expect(peinture.get_by_role('cell', name='1,5 L', exact=True)).to_be_visible()
+            # Dans le tableau des litres, la référence s'écrit en entier.
+            await expect(peinture.get_by_role('cell', name='RAL 9005', exact=True)).to_be_visible()
             await peinture.screenshot(path=str(OUT / 'teintes-1280.png'))
             print('ok 8 : RAL 9005 choisi au bureau, lu en Peinture, 1,5 L pour deux couches')
 

@@ -65,7 +65,7 @@ Le relais SSE de production est utilisé, mais ses abonnements Cloud sont rempla
 
 ## Teintes et étapes de peinture au bureau (lot 2.29)
 
-`python3 e2e/fabrication/debit-peinture-bureau-isole.py` (banc redémarré) : les composants réels, d'abord sans le SQL (aucun onglet), puis avec les propositions des lots 2.27 (partie A) et 2.29 exécutées telles quelles en mémoire ; la sonde du connecteur est une doublure. La page Écrans atelier elle-même n'est pas montée : son onglet « Étapes de peinture » est affiché seul.
+`python3 e2e/fabrication/debit-peinture-bureau-isole.py` (banc redémarré) : les composants réels, d'abord sans le SQL (aucun onglet), puis avec les propositions des lots 2.27 (partie A) et 2.29 exécutées telles quelles en mémoire ; la sonde du connecteur est une doublure. La page Écrans atelier est montée seule (`/ecrans-demo`), sans menu ni garde d'accès, pour vérifier à 390 points que ses onglets, comme ceux de « Fabrication », tiennent sans élargir la page ; l'onglet « Étapes de peinture » est aussi affiché seul.
 
 ## Plan de débit et peinture sur la tablette (lot 2.29)
 

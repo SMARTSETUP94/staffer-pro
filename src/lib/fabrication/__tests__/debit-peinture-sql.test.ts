@@ -244,9 +244,9 @@ describe("Débit et peinture — la proposition", () => {
           ).toBe(false);
     }
   });
-  it("droits des quatorze fonctions neuves, et rien d'autre ne change que les deux fonctions annoncées", async () => {
+  it("droits des quinze fonctions neuves, et rien d'autre ne change que les deux fonctions annoncées", async () => {
     const neuves = [...SQL.matchAll(/^CREATE FUNCTION public\.(\w+)\(/gm)].map((m) => m[1]!);
-    expect(neuves).toHaveLength(14);
+    expect(neuves).toHaveLength(15);
     const serveur = [
       "fabrication_ecran_debit",
       "fabrication_ecran_debit_contenu",
@@ -260,6 +260,7 @@ describe("Débit et peinture — la proposition", () => {
       "fabrication_teinte_choisir",
       "fabrication_gamme_lire",
       "fabrication_gamme_ecrire",
+      "fabrication_panneaux_decoupes",
       "mcp_fiches_atelier_genres",
     ];
     for (const nom of neuves) {
@@ -361,6 +362,51 @@ describe("Débit — le plan du chantier", () => {
       ecrit: false,
       faits: [{ cle: B, faits: 2, par: "Lila" }],
     });
+  });
+  it("une découpe annulée ne revient pas : le premier envoi qui repart laisse le compte à zéro", async () => {
+    const d = await deposer("debit", plan(), null);
+    await couper(d.fiche_id, B, 0, 1, 1);
+    await couper(d.fiche_id, B, 1, 0, 2, { empreinte: seconde, prenom: "Lila" });
+    expect(await couper(d.fiche_id, B, 0, 1, 1)).toMatchObject({ remplacee: false, faits: [] });
+    expect((await gateway.debit(session, 4, piece))?.faits).toEqual([]);
+  });
+  it("les vingt derniers gestes d'un panneau sont retenus, pas plus", async () => {
+    const d = await deposer("debit", plan(), null);
+    // Impair : découpé. Pair : annulé. Après vingt gestes, le compte est à zéro.
+    for (let i = 1; i <= 20; i++) await couper(d.fiche_id, B, (i + 1) % 2, i % 2, i);
+    // Le plus ancien des vingt ne recommence toujours rien.
+    expect((await couper(d.fiche_id, B, 0, 1, 1)).faits).toEqual([]);
+    await couper(d.fiche_id, B, 0, 1, 21);
+    await couper(d.fiche_id, B, 1, 0, 22);
+    expect(await nombre("SELECT cardinality(operations)::int v FROM fabrication_panneaux")).toBe(
+      20,
+    );
+  });
+  it("les panneaux découpés par clé, pour l'aperçu : ce qu'un nouveau plan ne reprend pas", async () => {
+    const lire = () =>
+      valeur<Record<string, number>>("SELECT fabrication_panneaux_decoupes($1) v", [AFFAIRE]);
+    expect(await lire()).toEqual({});
+    const d = await deposer("debit", plan(), null);
+    await couper(d.fiche_id, B, 0, 2, 1);
+    await couper(d.fiche_id, P1, 0, 1, 2);
+    await couper(d.fiche_id, P2, 0, 1, 3);
+    await couper(d.fiche_id, P2, 1, 0, 4);
+    await connecteur();
+    // Un panneau annulé n'est plus « découpé ».
+    const decoupes = await lire();
+    expect(decoupes).toEqual({ [B]: 2, [P1]: 1 });
+    await bureau();
+    const nouveau = plan();
+    // Le panneau B change : deux exemplaires découpés, un seul panneau perdu.
+    for (const l of nouveau.lots)
+      for (const p of l.pan) if (p.cle === B) p.cle = "aaaaaaaaaaaaaaaa";
+    const repris = new Set(nouveau.lots.flatMap((l) => l.pan.map((p) => p.cle)));
+    const perdus = Object.keys(decoupes).filter((c) => !repris.has(c)).length;
+    // Le même compte que le dépôt annonce ensuite.
+    expect(perdus).toBe(1);
+    expect((await deposer("debit", nouveau, null, d.fiche_id)).coches_perdues).toBe(perdus);
+    await identite("", "{}");
+    await expect(lire()).rejects.toThrow(/connecté requis/);
   });
   it("refuse hors Numérique, un panneau absent et un compte impossible", async () => {
     const d = await deposer("debit", plan(), null);

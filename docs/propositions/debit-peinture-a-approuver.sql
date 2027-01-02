@@ -27,7 +27,7 @@ CREATE TABLE public.fabrication_panneaux (
  faits integer NOT NULL CHECK (faits BETWEEN 0 AND 999),
  par text CHECK (length(par) BETWEEN 1 AND 40),
  maj_le timestamptz NOT NULL DEFAULT clock_timestamp(),
- operation uuid, -- le dernier geste reçu : le même envoi deux fois ne compte qu'une fois
+ operations uuid[] NOT NULL DEFAULT '{}', -- les vingt derniers gestes reçus : le même envoi, même renvoyé plus tard, ne compte qu'une fois
  PRIMARY KEY (affaire_id,cle)
 );
 ALTER TABLE public.fabrication_panneaux ENABLE ROW LEVEL SECURITY;
@@ -94,7 +94,7 @@ GRANT EXECUTE ON FUNCTION public.fabrication_ecran_debit_contenu(text,integer,uu
 -- Le même envoi deux fois ne change rien. Si une autre tablette est passée entre-temps, rien n'est écrit et le vrai compte est rendu.
 CREATE FUNCTION public.fabrication_ecran_panneau(_empreinte text,_metier integer,_piece uuid,_fiche uuid,_cle text,_de integer,_a integer,_operation uuid,_prenom text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $fn$
-DECLARE s public.fabrication_ecran_sessions; f public.fabrication_fiches; a uuid; n integer; c integer; o uuid; nom text; ecrit boolean:=true;
+DECLARE s public.fabrication_ecran_sessions; f public.fabrication_fiches; a uuid; n integer; c integer; o uuid[]; nom text; ecrit boolean:=true;
 BEGIN
  IF _piece IS NULL OR _fiche IS NULL OR _cle IS NULL OR _de IS NULL OR _a IS NULL OR _operation IS NULL THEN RAISE EXCEPTION 'Panneau requis'; END IF;
  IF _metier IS DISTINCT FROM 4 THEN RAISE EXCEPTION 'Réservé au Numérique' USING ERRCODE='42501'; END IF;
@@ -106,15 +106,16 @@ BEGIN
  IF n IS NULL THEN RAISE EXCEPTION 'Panneau absent du plan'; END IF;
  IF _a NOT BETWEEN 0 AND n THEN RAISE EXCEPTION 'Compte impossible : % pour % exemplaires',_a,n; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('panneau:'||a::text||_cle,0));
- SELECT least(x.faits,n),x.operation INTO c,o FROM public.fabrication_panneaux x WHERE x.affaire_id=a AND x.cle=_cle;
+ SELECT least(x.faits,n),x.operations INTO c,o FROM public.fabrication_panneaux x WHERE x.affaire_id=a AND x.cle=_cle;
  c:=coalesce(c,0);
- IF o IS DISTINCT FROM _operation THEN
+ -- un geste déjà reçu, même renvoyé après celui d'une autre tablette, ne recommence rien
+ IF NOT coalesce(_operation=ANY(o),false) THEN
   -- un geste parti d'un compte qui n'est plus le bon n'écrase rien : la tablette relit
   IF c<>_de THEN ecrit:=false;
   ELSIF c<>_a THEN
    nom:=coalesce(public.fabrication_ecran_prenom_interne(_prenom),(SELECT left(btrim(libelle),40) FROM public.fabrication_ecran_postes WHERE id=s.poste_id));
-   INSERT INTO public.fabrication_panneaux(affaire_id,cle,faits,par,operation) VALUES(a,_cle,_a,nom,_operation)
-    ON CONFLICT (affaire_id,cle) DO UPDATE SET faits=EXCLUDED.faits,par=EXCLUDED.par,operation=EXCLUDED.operation,maj_le=clock_timestamp();
+   INSERT INTO public.fabrication_panneaux AS x(affaire_id,cle,faits,par,operations) VALUES(a,_cle,_a,nom,ARRAY[_operation])
+    ON CONFLICT (affaire_id,cle) DO UPDATE SET faits=EXCLUDED.faits,par=EXCLUDED.par,operations=(EXCLUDED.operations||x.operations)[1:20],maj_le=clock_timestamp();
   END IF;
  END IF;
  RETURN jsonb_build_object('remplacee',false,'ecrit',ecrit,'faits',public.fabrication_debit_etat_interne(a)->'faits');
@@ -337,6 +338,17 @@ BEGIN
 END;
 $fn$;
 
+-- 12 bis. Pour l'aperçu du connecteur : les panneaux déjà découpés de ce chantier, par clé. Il dit ceux qu'un nouveau plan ne reprend pas.
+CREATE FUNCTION public.fabrication_panneaux_decoupes(_affaire uuid)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
+BEGIN
+ PERFORM public.fabrication_assert(_affaire,'lire');
+ RETURN coalesce((SELECT jsonb_object_agg(x.cle,x.faits) FROM public.fabrication_panneaux x WHERE x.affaire_id=_affaire AND x.faits>0),'{}'::jsonb);
+END;
+$fn$;
+REVOKE ALL ON FUNCTION public.fabrication_panneaux_decoupes(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.fabrication_panneaux_decoupes(uuid) TO authenticated;
+
 -- 13. Le connecteur n'accepte « debit » et « finition » que lorsque ce fichier est appliqué.
 CREATE FUNCTION public.mcp_fiches_atelier_genres()
 RETURNS text[] LANGUAGE sql IMMUTABLE SET search_path='' AS $fn$ SELECT ARRAY['montage','debit','finition'] $fn$;
@@ -402,6 +414,7 @@ GRANT EXECUTE ON FUNCTION public.mcp_fiches_atelier_genres() TO authenticated;
 --RETOUR DROP FUNCTION public.fabrication_ecran_apercu_atelier(integer,uuid,text,uuid);
 --RETOUR DROP FUNCTION public.fabrication_ecran_finition(text,integer,uuid);
 --RETOUR DROP FUNCTION public.fabrication_finition_etat_interne(uuid);
+--RETOUR DROP FUNCTION public.fabrication_panneaux_decoupes(uuid);
 --RETOUR DROP FUNCTION public.fabrication_ecran_decoupe(text,integer,uuid);
 --RETOUR DROP FUNCTION public.fabrication_decoupe_interne(uuid);
 --RETOUR DROP FUNCTION public.fabrication_ecran_panneau(text,integer,uuid,uuid,text,integer,integer,uuid,text);

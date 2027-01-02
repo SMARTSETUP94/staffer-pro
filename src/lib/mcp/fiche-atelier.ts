@@ -94,6 +94,13 @@ async function controlerPieces(db: any, affaireId: string, f: FicheDebit) {
   const mal = Object.values(f.objets).find(o => o.piece && !bonnes.has(o.piece));
   if (mal) throw new ToolError(`« ${mal.nom} » est relié à une pièce absente de ce chantier, supprimée, ou à un groupe`.slice(0, 250));
 }
+/** Panneaux déjà découpés que le plan proposé ne reprend pas : à dire avant de confirmer. */
+async function panneauxPerdus(db: McpAppContext["db"], affaireId: string, f: FicheDebit): Promise<number> {
+  const { data, error } = await (db.rpc as any)("fabrication_panneaux_decoupes", { _affaire: affaireId });
+  if (error) throw new ToolError("Lecture des panneaux déjà découpés indisponible");
+  const repris = new Set(f.lots.flatMap(l => l.pan.map(p => p.cle)));
+  return Object.keys(z.record(z.string(), z.number()).parse(data)).filter(c => !repris.has(c)).length;
+}
 /** Pour `fabrication_pieces` : par pièce, sa fiche de montage (date, lignes cochées). null tant que la fonction manque : la réponse reste comme avant. */
 export async function fichesParPiece(ctx: McpAppContext, affaireId: string) {
   const fiches = await fichesActives(ctx.db, affaireId);
@@ -151,12 +158,13 @@ export async function runFabricationFiche(context: McpAppContext, args: Record<s
       }
       return compactResult(out);
     }
+    etape = "panneaux déjà découpés"; const perdus = actuelle && fiche?.genre === "debit" ? await panneauxPerdus(context.db, affaireId, fiche) : null;
     etape = "aperçu";
     const { data, error } = await db.rpc("mcp_write_preview", { _tool: NOM, _arguments_hash: hash, _payload: payload, _affaire_id: affaireId, _etape_id: null, _snapshot: aff.updated_at, _diff: diff });
     if (error) throw new ToolError(`Aperçu refusé : ${error.message}`.slice(0, 250));
     return compactResult({ statut: "preview", affaire: { id: aff.id, numero: aff.numero, nom: aff.nom }, piece: piece ? { id: piece.id, code: piece.code, nom: piece.nom } : null, genre,
       ...(fiche ? { fiche: resumeFiche(fiche) } : { retrait: RETRAIT[genre] }),
-      fiche_actuelle: actuelle ? { deposee_le: actuelle.cree_le, lignes_cochees: actuelle.coches, consigne: REMPLACEE[genre] } : null,
+      fiche_actuelle: actuelle ? { deposee_le: actuelle.cree_le, lignes_cochees: actuelle.coches, ...(perdus === null ? {} : { panneaux_decoupes_perdus: perdus }), consigne: REMPLACEE[genre] } : null,
       ...(data as object),
       consigne: "Montrer cet aperçu à l'utilisateur et attendre son accord explicite, puis renvoyer les mêmes arguments avec confirmation_id sous 10 minutes." });
   } catch (error) {

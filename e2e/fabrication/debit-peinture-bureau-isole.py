@@ -16,6 +16,18 @@ async def post(ctx, nom, data=None):
     return await r.json()
 
 
+async def onglets_sur_telephone(page, capture):
+    # À 390 points, chaque onglet reste dans l'écran et la page ne défile pas de côté.
+    await page.set_viewport_size({'width': 390, 'height': 844})
+    onglets = page.get_by_role('tablist').first.get_by_role('tab')
+    for i in range(await onglets.count()):
+        await expect(onglets.nth(i)).to_be_in_viewport(ratio=1)
+    largeur = await page.evaluate('document.documentElement.scrollWidth')
+    assert largeur <= 390, f'{capture} : la page fait {largeur} points de large'
+    await page.screenshot(path=str(OUT / (capture + '.png')))
+    await page.set_viewport_size({'width': 1280, 'height': 1800})
+
+
 async def main():
     async with async_playwright() as p:
         navigateur = await p.chromium.launch(headless=True)
@@ -36,6 +48,11 @@ async def main():
         await page.goto(BASE + '/bureau')
         await expect(historique).to_be_visible()
         await expect(teintes).to_have_count(0)
+        await onglets_sur_telephone(page, 'bureau-sans-sql-390')
+        await page.goto(BASE + '/ecrans-demo')
+        await expect(page.get_by_role('tab', name='Chantiers')).to_be_visible()
+        await expect(page.get_by_role('tab', name='Étapes de peinture')).to_have_count(0)
+        await onglets_sur_telephone(page, 'ecrans-sans-sql-390')
         await page.goto(BASE + '/etapes-demo')
         await expect(page.get_by_text('Onglet absent')).to_be_visible()
         print('1 ok : sans le SQL, aucun onglet nouveau')
@@ -62,15 +79,16 @@ async def main():
         await expect(page.get_by_text(re.compile('^choisie par '))).to_be_visible()
         await expect(page.get_by_role('tab', name='Teintes', exact=True)).to_be_visible()
         await page.screenshot(path=str(OUT / 'teintes.png'))
-        await page.set_viewport_size({'width': 390, 'height': 844})
-        # Constat, sans correction ici (écran fourni tel quel) : la barre d'onglets dépasse sur un téléphone.
-        print('   à 390 points, la page fait', await page.evaluate('document.documentElement.scrollWidth'), 'points de large')
-        await page.screenshot(path=str(OUT / 'teintes-390.png'))
-        await page.set_viewport_size({'width': 1280, 'height': 1800})
+        await onglets_sur_telephone(page, 'teintes-390')
         await page.get_by_role('button', name='Effacer le choix').click()
         await expect(page.get_by_text('Référence à choisir')).to_be_visible()
         print('3 ok : RAL incomplet refusé, RAL 9005 choisi pour le chantier puis effacé')
 
+        await page.goto(BASE + '/ecrans-demo')
+        await page.get_by_role('tab', name='Étapes de peinture').click()
+        await expect(page.get_by_text('Aucune étape réglée.')).to_be_visible()
+        await onglets_sur_telephone(page, 'ecrans-390')
+        print('4 ok : à 390 points, les deux listes d’onglets tiennent sans élargir la page')
         await page.goto(BASE + '/etapes-demo')
         await expect(page.get_by_text('Aucune étape réglée.')).to_be_visible()
         await page.get_by_role('button', name='Ajouter une étape').click()
@@ -81,7 +99,7 @@ async def main():
         await page.reload()
         await expect(page.get_by_role('textbox', name='Étape 1', exact=True)).to_have_value('Étape fictive')
         await page.screenshot(path=str(OUT / 'etapes.png'))
-        print('4 ok : étapes vides au départ, une étape réglée et relue')
+        print('5 ok : étapes vides au départ, une étape réglée et relue')
         assert not erreurs, erreurs
         print('TOUT OK')
         await navigateur.close()

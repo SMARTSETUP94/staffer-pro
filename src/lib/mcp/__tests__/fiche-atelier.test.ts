@@ -30,6 +30,7 @@ type Options = {
   groupe?: boolean;
   refuse?: boolean;
   genres?: string[];
+  decoupes?: Record<string, number> | "refusee";
   pieces?: { id: string; est_groupe: boolean }[];
 };
 function banc(o: Options = {}) {
@@ -67,6 +68,10 @@ function banc(o: Options = {}) {
       return o.genres
         ? { data: o.genres, error: null }
         : { data: null, error: { code: "PGRST202" } };
+    if (nom === "fabrication_panneaux_decoupes")
+      return o.decoupes === "refusee"
+        ? { data: null, error: { code: "42501" } }
+        : { data: o.decoupes ?? {}, error: null };
     if (nom === "mcp_write_preview") return { data: { confirmation_id: C }, error: null };
     if (nom === "mcp_execute_write_locked")
       return { data: o.execute ?? { statut: "executed", fiche_id: F }, error: null };
@@ -280,6 +285,42 @@ describe("Plan de débit et finition (lot 2.29)", () => {
       contenu: plan,
       fiche_vue: F,
     });
+  });
+  it("l'aperçu d'un nouveau plan compte les panneaux découpés qu'il ne reprend pas", async () => {
+    const actuelle = [
+      { fiche_id: F, piece_id: null, genre: "debit", cree_le: "2027-01-02", coches: 0 },
+    ];
+    const repris = (plan as unknown as { lots: { pan: { cle: string }[] }[] }).lots[0]!.pan[0]!.cle;
+    const decoupes = { [repris]: 1, aaaaaaaaaaaaaaaa: 3, bbbbbbbbbbbbbbbb: 1 };
+    const b = banc({ genres: GENRES, pieces: ici, actuelle, decoupes });
+    // Deux panneaux différents ne sont plus dans le plan proposé, quel que soit leur nombre d'exemplaires.
+    expect(lu(await runFabricationFiche(b.context, debit)).fiche_actuelle).toMatchObject({
+      panneaux_decoupes_perdus: 2,
+    });
+    const rien = banc({ genres: GENRES, pieces: ici, actuelle });
+    expect(lu(await runFabricationFiche(rien.context, debit)).fiche_actuelle).toMatchObject({
+      panneaux_decoupes_perdus: 0,
+    });
+  });
+  it("sans lecture des panneaux découpés, aucun aperçu ; hors plan de débit, aucune lecture", async () => {
+    const actuelle = [
+      { fiche_id: F, piece_id: null, genre: "debit", cree_le: "2027-01-02", coches: 0 },
+    ];
+    const b = banc({ genres: GENRES, pieces: ici, actuelle, decoupes: "refusee" });
+    expect(lu(await runFabricationFiche(b.context, debit)).error).toMatch(/déjà découpés/);
+    expect(ecrit(b)).toBe(false);
+    const lus = (x: ReturnType<typeof banc>) =>
+      x.appels.some((a) => a.nom === "fabrication_panneaux_decoupes");
+    const retrait = banc({ genres: GENRES, pieces: ici, actuelle, decoupes: "refusee" });
+    expect(lu(await runFabricationFiche(retrait.context, { ...debit, contenu: null })).statut).toBe(
+      "preview",
+    );
+    const montage = banc({
+      actuelle: [{ fiche_id: F, piece_id: P, genre: "montage", cree_le: "2027-01-02", coches: 2 }],
+    });
+    const r = lu(await runFabricationFiche(montage.context, args));
+    expect(r.fiche_actuelle).not.toHaveProperty("panneaux_decoupes_perdus");
+    expect([lus(retrait), lus(montage)]).toEqual([false, false]);
   });
   it("finition : le résumé ne devine aucune référence ; une fiche de montage n'est pas remplacée", async () => {
     const b = banc({

@@ -16,6 +16,8 @@ import { ObjetsEcran } from '../../src/components/atelier-ecran/ObjetsEcran';
 import { tailleCartesSchema } from '../../src/lib/fabrication/ecran-objets-grille';
 import type { ScreenPiece } from '../../src/lib/fabrication/ecran-contracts';
 import { Button } from '../../src/components/ui/button';
+import { createMemoryHistory,createRootRoute,createRouter,RouterProvider } from '@tanstack/react-router';
+import { Route as RouteEcrans } from '../../src/routes/_app.ecrans-atelier';
 import '../../src/styles.css';
 import '../../src/lib/fabrication/ecran.css';
 const root=document.getElementById('root');if(!root)throw new Error('Racine absente');
@@ -44,4 +46,7 @@ function EcranParLien(){const [data,setData]=useState<{identity:Parameters<typeo
  return <AtelierEcran key={data.identity?.poste_id??data.etat} initialIdentity={data.identity} initialVue={data.vue} message="Lien indisponible : il a été régénéré ou le poste est désactivé."/>;}
 // L'onglet « Étapes de peinture » d'Écrans atelier, sans le routeur : rien tant que la base ne le connaît pas.
 function PageEtapes(){const etapes=useEtapesPeinture();return <main className="mx-auto max-w-4xl p-4 sm:p-8"><h1 className="mb-4 text-2xl font-semibold">Écrans atelier</h1>{etapes===null?<p>Onglet absent</p>:<EtapesPeinture etapes={etapes}/>}</main>;}
-createRoot(root).render(<QueryClientProvider client={queryClient}>{location.pathname==='/etapes-demo'?<PageEtapes/>:location.pathname==='/planning-demo'?<PlanningDemo/>:location.pathname==='/objets-demo'?<ObjetsDemo/>:location.pathname==='/bureau'?<main className="mx-auto max-w-7xl p-8"><header className="mb-6 border-b border-border pb-4"><p className="text-xs text-muted-foreground">SET UP · RECETTE ISOLÉE — DONNÉES FICTIVES</p><h1 className="mt-2 text-2xl font-semibold">REC-6001 · Pavillon des formes</h1></header><FabricationBureau affaireId="00000000-0000-0000-0000-000000000010"/></main>:location.pathname==='/apercu-ecrans'?<PageApercu/>:location.pathname==='/apercu-ecran-cadre'?<CadreApercu/>:location.pathname.startsWith('/atelier-ecran/l/')?<EcranParLien/>:location.pathname==='/comptes-ecran'?<ComptesEcran/>:<AtelierEcran initialIdentity={null}/>}<Toaster/></QueryClientProvider>);
+// La vraie page « Écrans atelier », dans un routeur en mémoire (sans la garde d'accès ni le menu).
+const pageEcrans=RouteEcrans.options.component;
+const routeurEcrans=createRouter({routeTree:createRootRoute({component:pageEcrans}),history:createMemoryHistory()});
+createRoot(root).render(<QueryClientProvider client={queryClient}>{location.pathname==='/ecrans-demo'?<RouterProvider router={routeurEcrans}/>:location.pathname==='/etapes-demo'?<PageEtapes/>:location.pathname==='/planning-demo'?<PlanningDemo/>:location.pathname==='/objets-demo'?<ObjetsDemo/>:location.pathname==='/bureau'?<main className="mx-auto max-w-7xl p-8"><header className="mb-6 border-b border-border pb-4"><p className="text-xs text-muted-foreground">SET UP · RECETTE ISOLÉE — DONNÉES FICTIVES</p><h1 className="mt-2 text-2xl font-semibold">REC-6001 · Pavillon des formes</h1></header><FabricationBureau affaireId="00000000-0000-0000-0000-000000000010"/></main>:location.pathname==='/apercu-ecrans'?<PageApercu/>:location.pathname==='/apercu-ecran-cadre'?<CadreApercu/>:location.pathname.startsWith('/atelier-ecran/l/')?<EcranParLien/>:location.pathname==='/comptes-ecran'?<ComptesEcran/>:<AtelierEcran initialIdentity={null}/>}<Toaster/></QueryClientProvider>);

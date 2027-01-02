@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Check, Loader2 } from 'lucide-react';
 import { francais, pluriel, type FicheMontage } from '@/lib/fabrication/fiche-montage';
-import { cleEtape, COULEUR_FACES, litres, motFaces, nomTeinte, referenceDe, type EtatFinition, type FicheFinition, type OngletFinition, type Teinte } from '@/lib/fabrication/fiche-finition';
+import { cleEtape, COULEUR_FACES, ecrireReference, litres, motFaces, nomTeinte, referenceDe, type EtatFinition, type FicheFinition, type OngletFinition, type Teinte } from '@/lib/fabrication/fiche-finition';
 import type { Coches } from '@/lib/fabrication/fiche-coches';
 import type { SceneMontage } from '@/lib/fabrication/scene-montage';
 
@@ -23,7 +23,7 @@ function Combien({ etat, couches, rendement, onCouches, onRendement }: { etat: E
   return <section className="ae-fm-bloc"><h3>Combien en préparer</h3><p>Lis le rendement sur le pot, le calcul se fait seul.</p>
     <div className="ae-pe-reglage" role="group" aria-label="Couches"><span>Couches</span>{COUCHES.map(n => <button key={n} type="button" aria-pressed={couches === n} onClick={() => onCouches(n)}>{n}</button>)}</div>
     <div className="ae-pe-reglage" role="group" aria-label="Un litre couvre"><span>Un litre couvre</span>{RENDEMENTS.map(n => <button key={n} type="button" aria-pressed={rendement === n && !libre} onClick={() => { setLibre(''); onRendement(n); }}>{n} m²</button>)}<label>Autre<input type="text" inputMode="decimal" maxLength={4} value={libre} placeholder="m²" onChange={e => { const t = e.target.value; setLibre(t); const v = Number(t.replace(',', '.')); onRendement(t && v >= 1 && v <= 40 ? v : null); }} /></label></div>
-    <div className="ae-pe-tableau"><table><thead><tr><th>Teinte du chantier</th><th>Finition</th><th data-n>Surface</th><th data-n>Litres</th><th data-n>Objets</th></tr></thead><tbody>{etat.chantier.map(t => { const r = etat.references.find(x => x.cle === t.cle); const l = litres(t.m2, couches, rendement); return <tr key={t.cle}><td><Pastille couleur={t.ecran} taille={28} />{r ? r.code : nomTeinte(t)}</td><td>{t.finition}</td><td data-n>{nf(t.m2)} m²</td><td data-n>{l === null ? '–' : <b>{nf(l)} L</b>}</td><td data-n>{t.objets}</td></tr>; })}</tbody></table></div>
+    <div className="ae-pe-tableau"><table><thead><tr><th>Teinte du chantier</th><th>Finition</th><th data-n>Surface</th><th data-n>Litres</th><th data-n>Objets</th></tr></thead><tbody>{etat.chantier.map(t => { const r = etat.references.find(x => x.cle === t.cle); const l = litres(t.m2, couches, rendement); return <tr key={t.cle}><td><Pastille couleur={t.ecran} taille={28} />{r ? ecrireReference(r) : nomTeinte(t)}</td><td>{t.finition}</td><td data-n>{nf(t.m2)} m²</td><td data-n>{l === null ? '–' : <b>{nf(l)} L</b>}</td><td data-n>{t.objets}</td></tr>; })}</tbody></table></div>
     {couches && rendement ? <p className="ae-db-note">{pluriel(couches, 'couche', 'couches')}, {nf(rendement)} m² au litre, arrondi au demi-litre. Sans apprêt ni perte.</p> : null}</section>;
 }
 function Teintes({ fiche, etat }: { fiche: FicheFinition; etat: EtatFinition }) {
