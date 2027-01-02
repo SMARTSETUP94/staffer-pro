@@ -48,6 +48,7 @@ beforeEach(() => {
   base.appels.length = 0;
   base.session = { user: { id: "nina" } };
   base.rpc.mockReset();
+  window.confirm = vi.fn(() => true);
   reseau(true);
 });
 afterEach(() => {
