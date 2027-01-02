@@ -95,7 +95,14 @@ const server=await createServer({
           json({signaux});return;
         }
         if(name==='activer-fiches'){await bank.db.exec("CREATE SCHEMA IF NOT EXISTS extensions; CREATE OR REPLACE FUNCTION extensions.digest(text,text) RETURNS bytea LANGUAGE sql IMMUTABLE AS $$SELECT sha256(convert_to($1,'UTF8'))$$;");const sql=readFileSync(resolve(project,'docs/propositions/fiches-atelier-a-approuver.sql'),'utf8');await bank.db.exec(sql.slice(0,sql.indexOf('-- ═══════════ PARTIE B')));json({ok:true});return;}
-        if(name==='deposer-fiche'){const contenu=d.contenu??JSON.parse(readFileSync(resolve(project,'src/lib/fabrication/__tests__/fiches/cloison-essai.json'),'utf8'));const lu=await bank.rpc('fabrication_fiche_deposer',{_affaire:AFFAIRE,_piece:d.piece,_genre:'montage',_contenu:contenu,_vue:d.vue??null},true);bank.listeners.forEach(fn=>fn());json(lu);return;}
+        // Lot 2.29, après « activer-fiches » : le banc n'a pas le connecteur, la sonde du lot 2.27 est donc une doublure.
+        if(name==='activer-debit'){await bank.db.exec("CREATE OR REPLACE FUNCTION public.mcp_fiches_atelier_pretes() RETURNS boolean LANGUAGE sql AS 'SELECT false'");await bank.db.exec(readFileSync(resolve(project,'docs/propositions/debit-peinture-a-approuver.sql'),'utf8'));json({ok:true});return;}
+        // Bureau : mêmes réponses que teintes.functions, null tant que la fonction manque.
+        if(name==='lireTeintes'||name==='choisirTeinte'||name==='lireEtapesPeinture'||name==='enregistrerEtapesPeinture'){
+          const [fonction,valeurs]:[string,Record<string,unknown>]=name==='lireTeintes'?['fabrication_teintes_lire',{_affaire:d.affaireId}]:name==='choisirTeinte'?['fabrication_teinte_choisir',{_affaire:d.affaireId,_cle:d.cle,_nuancier:d.nuancier,_code:d.code}]:name==='lireEtapesPeinture'?['fabrication_gamme_lire',{_metier:3}]:['fabrication_gamme_ecrire',{_metier:3,_etapes:JSON.stringify(d.etapes)}];
+          try{json(await bank.rpc(fonction,valeurs,true));}catch(error){if((name==='lireTeintes'||name==='lireEtapesPeinture')&&/does not exist/.test((error as Error).message)){json(null);return;}throw error;}return;
+        }
+        if(name==='deposer-fiche'){const contenu=d.contenu??JSON.parse(readFileSync(resolve(project,'src/lib/fabrication/__tests__/fiches/cloison-essai.json'),'utf8'));const lu=await bank.rpc('fabrication_fiche_deposer',{_affaire:AFFAIRE,_piece:d.piece,_genre:d.genre??'montage',_contenu:contenu,_vue:d.vue??null},true);bank.listeners.forEach(fn=>fn());json(lu);return;}
         if(name==='activer-suivi'){await bank.db.exec(readFileSync(resolve(project,'drizzle/migrations/0235_ecran_suivi.sql'),'utf8'));bank.listeners.forEach(fn=>fn());json({ok:true});return;}
         if(name==='plan'){planServi=d.base64?Buffer.from(String(d.base64),'base64'):d.type==='a4'?pdfBytes:planEssai(String(d.type));json({taille:planServi.length});return;}
         if(name==='ajouter-piece'){const ids=await bank.rpc('fabrication_liste_ajouter',{_affaire:AFFAIRE,_lignes:JSON.stringify([{nom:d.nom,quantite:d.quantite,metiers:d.metiers}])},true) as string[];bank.listeners.forEach(fn=>fn());json({id:ids[0]});return;}
@@ -211,6 +218,7 @@ const server=await createServer({
     {find:'@/lib/fabrication/ecran.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/lib/fabrication/apercu.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/lib/fabrication/bureau.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
+    {find:'@/lib/fabrication/teintes.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/lib/auth-context',replacement:resolve(project,'e2e/fabrication/isolated-auth.ts')},
     {find:'@',replacement:resolve(project,'src')},
   ]},

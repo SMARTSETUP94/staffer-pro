@@ -3676,8 +3676,8 @@
       },
       {
         "name": "fabrication_fiche_rattacher",
-        "title": "Rattacher une fiche de montage à une pièce",
-        "description": "Rattacher, remplacer ou retirer (contenu null) la fiche de montage d'une pièce de fabrication : ce qu'il faut réunir, les étapes dans l'ordre, ce qui tient. Les tablettes d'atelier montrent alors Réunir, Monter et Guide. La fiche est préparée par le Plateau de la Ville Set Up : ne jamais l'écrire ni la modifier. Premier appel : aperçu sans écriture (pièce visée, nombre de pièces et d'étapes, fixation, fiche actuelle et ses lignes cochées) avec confirmation_id ; après accord explicite de l'utilisateur, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Jamais en autonomie. Une fiche remplacée est retirée, pas effacée ; ses lignes cochées repartent de zéro.",
+        "title": "Rattacher une fiche d'atelier",
+        "description": "Rattacher, remplacer ou retirer (contenu null) une fiche d'atelier. genre montage (une pièce) : ce qu'il faut réunir, les étapes, ce qui tient ; les tablettes montrent Réunir, Monter et Guide. genre finition (une pièce) : teintes, surfaces, faces à peindre ; la Peinture voit Teintes et Où peindre. genre debit (tout le chantier, piece_id null) : les panneaux à découper ; le Numérique voit Plan de débit et Matière. La fiche est préparée par le Plateau de la Ville Set Up : ne jamais l'écrire ni la modifier. Premier appel : aperçu sans écriture (pièce visée, résumé de la fiche, fiche actuelle et ses lignes cochées) avec confirmation_id ; après accord explicite de l'utilisateur, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Jamais en autonomie. Une fiche remplacée est retirée, pas effacée ; ses lignes cochées repartent de zéro ; un panneau identique garde ce qui est découpé.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -3692,16 +3692,25 @@
               "format": "uuid"
             },
             "piece_id": {
-              "type": "string",
-              "format": "uuid",
-              "description": "Pièce visée (id donné par fabrication_pieces)."
+              "anyOf": [
+                {
+                  "$ref": "#/properties/affaire_id"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Pièce visée (id donné par fabrication_pieces) ; null seulement pour genre « debit », qui vaut pour le chantier entier."
             },
             "genre": {
               "type": "string",
               "enum": [
-                "montage"
+                "montage",
+                "debit",
+                "finition"
               ],
-              "default": "montage"
+              "default": "montage",
+              "description": "montage ou finition d'une pièce ; debit : plan de débit du chantier, chaque objet relié à sa pièce."
             },
             "contenu": {
               "anyOf": [
@@ -3713,7 +3722,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Fiche préparée par le Plateau de la Ville Set Up, telle quelle (300 Ko au plus) ; null pour retirer la fiche de la pièce. Ne jamais l'écrire ni la modifier."
+              "description": "Fiche préparée par le Plateau de la Ville Set Up, telle quelle (300 Ko au plus) ; null pour retirer la fiche. Ne jamais l'écrire ni la modifier."
             },
             "confirmation_id": {
               "type": "string",

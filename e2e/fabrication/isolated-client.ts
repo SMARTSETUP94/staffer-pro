@@ -36,3 +36,8 @@ export const readScreenFiche=(input:{data:unknown})=>call('readScreenFiche',inpu
 export const readScreenFicheContenu=(input:{data:unknown})=>call('readScreenFicheContenu',input);
 export const readApercuFiche=(input:{data:unknown})=>call('readApercuFiche',input);
 export const readApercuFicheContenu=(input:{data:unknown})=>call('readApercuFicheContenu',input);
+
+export const lireTeintes=(input:{data:unknown})=>call('lireTeintes',input);
+export const choisirTeinte=(input:{data:unknown})=>call('choisirTeinte',input);
+export const lireEtapesPeinture=()=>call('lireEtapesPeinture');
+export const enregistrerEtapesPeinture=(input:{data:unknown})=>call('enregistrerEtapesPeinture',input);

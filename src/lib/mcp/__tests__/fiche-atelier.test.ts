@@ -29,6 +29,8 @@ type Options = {
   absente?: boolean;
   groupe?: boolean;
   refuse?: boolean;
+  genres?: string[];
+  pieces?: { id: string; est_groupe: boolean }[];
 };
 function banc(o: Options = {}) {
   const appels: { nom: string; args: Record<string, unknown> }[] = [];
@@ -38,6 +40,7 @@ function banc(o: Options = {}) {
       select: () => q,
       eq: () => q,
       is: () => q,
+      in: async () => ({ error: null, data: o.pieces ?? [] }),
       maybeSingle: async () => ({
         error: null,
         data:
@@ -60,6 +63,10 @@ function banc(o: Options = {}) {
       return { data: "section.affaires", error: o.refuse ? { code: "42501" } : null };
     if (nom === "fabrication_fiches_lire")
       return { data: o.actuelle ?? [], error: o.absente ? { code: "PGRST202" } : null };
+    if (nom === "mcp_fiches_atelier_genres")
+      return o.genres
+        ? { data: o.genres, error: null }
+        : { data: null, error: { code: "PGRST202" } };
     if (nom === "mcp_write_preview") return { data: { confirmation_id: C }, error: null };
     if (nom === "mcp_execute_write_locked")
       return { data: o.execute ?? { statut: "executed", fiche_id: F }, error: null };
@@ -210,5 +217,85 @@ describe("Fiche atelier — aperçu et confirmation", () => {
     expect(b.appels.some((a) => /preview|execute_write/.test(a.nom))).toBe(false);
     expect(b.audits).toHaveLength(1);
     expect(JSON.stringify(b.audits)).not.toContain("Cloison d’essai");
+  });
+});
+
+describe("Plan de débit et finition (lot 2.29)", () => {
+  const lire = (nom: string) =>
+    JSON.parse(readFileSync(`src/lib/fabrication/__tests__/fiches/${nom}.json`, "utf8")) as {
+      objets: Record<string, { piece: string | null }>;
+    };
+  const finition = lire("finition-essai") as unknown as Record<string, unknown>;
+  const plan = lire("debit-essai");
+  plan.objets["A"]!.piece = P;
+  const debit = { affaire_id: A, piece_id: null, genre: "debit", contenu: plan };
+  const GENRES = ["montage", "debit", "finition"];
+  const ici = [{ id: P, est_groupe: false }];
+  const ecrit = (b: ReturnType<typeof banc>) =>
+    b.appels.some((a) => /preview|execute_write/.test(a.nom));
+
+  it("debit exige piece_id null ; montage et finition l'exigent", async () => {
+    for (const [demande, message] of [
+      [{ ...debit, piece_id: P }, /piece_id doit être null/],
+      [{ ...args, piece_id: null }, /piece_id est requis/],
+      [{ ...args, piece_id: null, genre: "finition", contenu: finition }, /piece_id est requis/],
+    ] as const) {
+      const b = banc({ genres: GENRES, pieces: ici });
+      expect(lu(await runFabricationFiche(b.context, demande)).error).toMatch(message);
+      expect(ecrit(b)).toBe(false);
+    }
+  });
+  it("les deux nouveaux genres sont refusés tant que la base ne les annonce pas", async () => {
+    for (const demande of [debit, { ...args, genre: "finition", contenu: finition }]) {
+      const b = banc({ pieces: ici });
+      expect(lu(await runFabricationFiche(b.context, demande)).error).toMatch(/pas encore prête/);
+      expect(ecrit(b)).toBe(false);
+    }
+    // Le montage reste ouvert sans cette annonce.
+    expect(lu(await runFabricationFiche(banc().context, args)).statut).toBe("preview");
+  });
+  it("un plan relié à une pièce d'ailleurs ou à un groupe est refusé en nommant l'objet", async () => {
+    for (const pieces of [[], [{ id: P, est_groupe: true }]]) {
+      const b = banc({ genres: GENRES, pieces });
+      expect(lu(await runFabricationFiche(b.context, debit)).error).toMatch(/« Comptoir d’essai »/);
+      expect(ecrit(b)).toBe(false);
+    }
+  });
+  it("plan : aperçu sans pièce, résumé des panneaux, fiche actuelle du même genre", async () => {
+    const b = banc({
+      genres: GENRES,
+      pieces: ici,
+      actuelle: [{ fiche_id: F, piece_id: null, genre: "debit", cree_le: "2027-01-02", coches: 0 }],
+    });
+    const r = lu(await runFabricationFiche(b.context, debit));
+    expect(r).toMatchObject({
+      statut: "preview",
+      piece: null,
+      genre: "debit",
+      fiche: { panneaux: 5, panneaux_differents: 3, objets_relies: 1 },
+    });
+    expect(b.appels.find((a) => a.nom === "mcp_write_preview")!.args._payload).toEqual({
+      piece_id: null,
+      genre: "debit",
+      contenu: plan,
+      fiche_vue: F,
+    });
+  });
+  it("finition : le résumé ne devine aucune référence ; une fiche de montage n'est pas remplacée", async () => {
+    const b = banc({
+      genres: GENRES,
+      actuelle: [{ fiche_id: F, piece_id: P, genre: "montage", cree_le: "2027-01-02", coches: 2 }],
+    });
+    const r = lu(
+      await runFabricationFiche(b.context, { ...args, genre: "finition", contenu: finition }),
+    );
+    expect(r).toMatchObject({
+      genre: "finition",
+      fiche_actuelle: null,
+      fiche: { teintes: [{ m2: 7.2, reference: null }] },
+    });
+  });
+  it("le poids se compte en octets", () => {
+    expect(() => controlerFiche({ texte: "é".repeat(150_001) })).toThrow(/Fiche trop lourde/);
   });
 });

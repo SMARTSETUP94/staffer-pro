@@ -62,3 +62,7 @@ Le relais SSE de production est utilisé, mais ses abonnements Cloud sont rempla
 ## Fiches de montage (lot 2.27)
 
 `python3 e2e/fabrication/fiche-montage-isole.py` (banc neuf) : fonctions absentes, dépôt sur base en mémoire, Réunir et coche, Monter et signalement depuis une étape, huit images du Guide, remplacement, six tailles (1280×800 à 360×740), ouverture Réunir en Menuiserie et aperçu non modifiable, deux modules sur quatre, fixation non choisie et appareil sans 3D ni voix. Le serveur connaît les quatre lectures de fiche et les deux gestes. Seule la partie A de la proposition est exécutée dans ce parcours ; la chaîne MCP et le retour complet sont exercés dans les essais SQL séparés. Aucun compte réel, aucune vraie tablette ni transport Cloud.
+
+## Teintes et étapes de peinture au bureau (lot 2.29)
+
+`python3 e2e/fabrication/debit-peinture-bureau-isole.py` (banc redémarré) : les composants réels, d'abord sans le SQL (aucun onglet), puis avec les propositions des lots 2.27 (partie A) et 2.29 exécutées telles quelles en mémoire ; la sonde du connecteur est une doublure. La page Écrans atelier elle-même n'est pas montée : son onglet « Étapes de peinture » est affiché seul.
