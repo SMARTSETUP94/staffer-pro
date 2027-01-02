@@ -24,7 +24,7 @@ export const visuelSchema = z.object({
   id: z.string().uuid(), affaire_id: z.string().uuid(), piece_id: z.string().uuid().nullable(), piece_code: z.string().nullable(), piece_nom: z.string().nullable(),
   nom: z.string(), largeur_mm: z.number().nullable(), hauteur_mm: z.number().nullable(), exemplaires: z.number(), matiere: z.string(), finition: z.string(),
   attendu_le: z.string().nullable(), imprimeur: z.enum(IMPRIMEURS), imprimeur_nom: z.string(), promis_le: z.string().nullable(), mot: z.string(), a_verifier: z.boolean(),
-  etat: z.enum(ETATS), imprimes: z.number(), jalons: z.object({ recu: jalonSchema, bon: jalonSchema, imprime: jalonSchema, pose: jalonSchema }).partial(),
+  etat: z.enum(ETATS), imprimes: z.number(), jalons: z.object({ attendu: jalonSchema, recu: jalonSchema, bon: jalonSchema, imprime: jalonSchema, pose: jalonSchema }).partial(),
   alerte: z.string().nullable(), fichier: z.object({ id: z.string().uuid(), nom: z.string(), mime: z.string(), taille: z.number() }).nullable(),
   controle: controleSchema.nullable(), vignette: z.string().nullable(), les: lesSchema.nullable().catch(null), lien_demande: z.string().uuid().nullable(),
   version: z.number(), maj_le: z.string(), maj_par: z.string(),

@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.21.0",
+      "version": "2.20.0",
       "title": "Project Shift"
     },
     "tools": [
@@ -8620,7 +8620,7 @@
       {
         "name": "visuels_enregistrer",
         "title": "Ajouter ou modifier des visuels attendus",
-        "description": "Ajouter ou modifier jusqu'à 60 lignes de la liste des visuels d'un chantier : les mêmes gestes qu'au bureau (champs, relier un document comme fichier reçu, compter les imprimés, marquer posé, revenir d'un pas). Premier appel : aperçu sans écriture avec confirmation_id ; après accord explicite de l'utilisateur, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Jamais en autonomie. Ne dit jamais « Bon à imprimer » (une personne le dit au bureau), ne retire et ne supprime rien. Refusé : ligne changée entre-temps, chantier archivé, document d'un autre chantier. Droit Affaires (périmètre global) et droit de modifier la fabrication du chantier requis.",
+        "description": "Ajouter ou modifier jusqu'à 60 lignes de la liste des visuels d'un chantier : les mêmes gestes qu'au bureau (champs, relier un document comme fichier reçu, compter les imprimés, marquer posé, revenir d'un pas, régler les lés). Premier appel : aperçu sans écriture avec confirmation_id ; après accord explicite de l'utilisateur, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Jamais en autonomie. Ne dit jamais « Bon à imprimer » (une personne le dit au bureau), ne retire et ne supprime rien. Refusé : ligne changée entre-temps, chantier archivé, document d'un autre chantier. Droit Affaires (périmètre global) et droit de modifier la fabrication du chantier requis.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -8746,6 +8746,42 @@
                   "mot_retour": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "les": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "bobine": {
+                            "type": "number",
+                            "minimum": 100,
+                            "maximum": 10000
+                          },
+                          "recouvrement": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 500
+                          },
+                          "sens": {
+                            "type": "string",
+                            "enum": [
+                              "vertical",
+                              "horizontal"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "bobine",
+                          "recouvrement",
+                          "sens"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Réglage des lés (bobine et recouvrement en mm, sens vertical ou horizontal) ; null les retire."
                   }
                 },
                 "additionalProperties": false

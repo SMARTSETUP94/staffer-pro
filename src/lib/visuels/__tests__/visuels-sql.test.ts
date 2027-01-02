@@ -82,7 +82,7 @@ describe("la liste", () => {
   it("garde qui a ajouté, modifié et retiré", async () => {
     const id = await ajouter();
     let v = await ligne(id);
-    expect(v).toMatchObject({ etat: "attendu", imprimes: 0, maj_par: "Camille", piece_nom: "Socle central", version: 1 });
+    expect(v).toMatchObject({ etat: "attendu", imprimes: 0, maj_par: "Camille", piece_nom: "Socle central", version: 1, jalons: { attendu: { par: "Camille" } } });
     await banc.rpc("bureau", "visuels_enregistrer", { _affaire: AFFAIRE, _lignes: [{ id, version: 1, nom: "Panneau accueil", finition: "mat" }] });
     v = await ligne(id);
     expect(v).toMatchObject({ nom: "Panneau accueil", finition: "mat", largeur_mm: 2400, version: 2 });

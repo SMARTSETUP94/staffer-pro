@@ -40,7 +40,7 @@ CREATE TABLE public.visuels (
  etat text NOT NULL DEFAULT 'attendu' CHECK (etat IN ('attendu','recu','bon','imprime','pose')),
  imprimes integer NOT NULL DEFAULT 0,
  document_id uuid REFERENCES public.affaire_documents(id) ON DELETE SET NULL,
- jalons jsonb NOT NULL DEFAULT '{}'::jsonb,        -- {"recu":{"par":…,"le":…}, "bon":…, "imprime":…, "pose":…}
+ jalons jsonb NOT NULL DEFAULT '{}'::jsonb,        -- {"attendu":{"par":…,"le":…}, "recu":…, "bon":…, "imprime":…, "pose":…}
  alerte text,                                      -- ce qui a fait revenir la ligne en arrière
  controle jsonb,                                   -- résultat du contrôle du navigateur, avec l'empreinte du fichier
  vignette text CHECK (length(vignette) <= 60000 AND vignette LIKE 'data:image/jpeg;base64,%'),
@@ -129,11 +129,12 @@ BEGIN
   IF l->>'id' IS NULL THEN
    IF btrim(coalesce(l->>'nom','')) = '' THEN RAISE EXCEPTION 'Nom du visuel obligatoire'; END IF;
    INSERT INTO public.visuels (affaire_id, piece_id, nom, largeur_mm, hauteur_mm, exemplaires, matiere, finition, attendu_le,
-     imprimeur, imprimeur_nom, promis_le, mot, a_verifier, cree_par, maj_par)
+     imprimeur, imprimeur_nom, promis_le, mot, a_verifier, cree_par, maj_par, jalons)
    VALUES (_affaire, (l->>'piece_id')::uuid, btrim(l->>'nom'), (l->>'largeur_mm')::integer, (l->>'hauteur_mm')::integer,
      coalesce((l->>'exemplaires')::integer, 1), btrim(coalesce(l->>'matiere','')), btrim(coalesce(l->>'finition','')),
      (l->>'attendu_le')::date, coalesce(l->>'imprimeur','atelier'), btrim(coalesce(l->>'imprimeur_nom','')),
-     (l->>'promis_le')::date, btrim(coalesce(l->>'mot','')), coalesce((l->>'a_verifier')::boolean, false), _par, _par)
+     (l->>'promis_le')::date, btrim(coalesce(l->>'mot','')), coalesce((l->>'a_verifier')::boolean, false), _par, _par,
+     jsonb_build_object('attendu', jsonb_build_object('par', _par, 'le', clock_timestamp())))
    RETURNING * INTO n;
    PERFORM public.visuels_int_noter(n.id, 'ajout', _par);
    ajoutes := ajoutes || to_jsonb(n.id);
@@ -380,22 +381,27 @@ BEGIN
 END;
 $fn$;
 
-CREATE FUNCTION public.visuels_les(_visuel uuid, _version integer, _les jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
-DECLARE v public.visuels; par text;
+CREATE FUNCTION public.visuels_int_les(_visuel uuid, _les jsonb, _par text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
 BEGIN
- v := public.visuels_int_cible(_visuel, _version);
- IF v.id IS NULL THEN RETURN public.visuels_int_retour(_visuel, true); END IF;
  IF _les IS NOT NULL AND (jsonb_typeof(_les) <> 'object'
    OR coalesce((_les->>'bobine')::numeric, 0) NOT BETWEEN 100 AND 10000
    OR coalesce((_les->>'recouvrement')::numeric, -1) NOT BETWEEN 0 AND 500
    OR (_les->>'recouvrement')::numeric >= (_les->>'bobine')::numeric
    OR coalesce(_les->>'sens','') NOT IN ('vertical','horizontal'))
  THEN RAISE EXCEPTION 'Réglage des lés invalide'; END IF;
- par := public.visuels_int_prenom(auth.uid());
  UPDATE public.visuels SET les = CASE WHEN _les IS NOT NULL THEN jsonb_build_object('bobine', (_les->>'bobine')::numeric,
      'recouvrement', (_les->>'recouvrement')::numeric, 'sens', _les->>'sens') END,
-   version = version + 1, maj_le = clock_timestamp(), maj_par = par WHERE id = v.id;
- PERFORM public.visuels_int_noter(v.id, 'les', par, jsonb_build_object('les', _les));
+   version = version + 1, maj_le = clock_timestamp(), maj_par = _par WHERE id = _visuel;
+ PERFORM public.visuels_int_noter(_visuel, 'les', _par, jsonb_build_object('les', _les));
+END;
+$fn$;
+
+CREATE FUNCTION public.visuels_les(_visuel uuid, _version integer, _les jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
+DECLARE v public.visuels;
+BEGIN
+ v := public.visuels_int_cible(_visuel, _version);
+ IF v.id IS NULL THEN RETURN public.visuels_int_retour(_visuel, true); END IF;
+ PERFORM public.visuels_int_les(v.id, _les, public.visuels_int_prenom(auth.uid()));
  RETURN public.visuels_int_retour(_visuel, false);
 END;
 $fn$;
@@ -553,7 +559,7 @@ BEGIN
 END;
 $fn$;
 
--- Les lignes du connecteur : les champs d'une ligne, plus document_id, imprimes, geste (pose, retour) et mot_retour.
+-- Les lignes du connecteur : les champs d'une ligne, plus document_id, imprimes, geste (pose, retour), mot_retour et les.
 -- Il ne dit jamais « Bon à imprimer » et ne retire rien.
 CREATE FUNCTION public.mcp_visuels_int_appliquer(_affaire uuid, _lignes jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $fn$
@@ -565,7 +571,7 @@ BEGIN
  FOR l IN SELECT value FROM jsonb_array_elements(_lignes) LOOP
   IF l->>'geste' IS NOT NULL AND l->>'geste' NOT IN ('pose','retour') THEN
    RAISE EXCEPTION 'Claude ne dit jamais « Bon à imprimer » : geste pose ou retour seulement'; END IF;
-  champs := l - ARRAY['document_id','imprimes','geste','mot_retour'];
+  champs := l - ARRAY['document_id','imprimes','geste','mot_retour','les'];
   cible := (l->>'id')::uuid;
   v := NULL;
   IF cible IS NOT NULL THEN
@@ -580,6 +586,7 @@ BEGIN
   IF l->>'document_id' IS NOT NULL THEN PERFORM public.visuels_int_relier(cible, (l->>'document_id')::uuid, par); END IF;
   IF l->>'imprimes' IS NOT NULL THEN PERFORM public.visuels_int_etat(cible, 'imprime', NULL, (l->>'imprimes')::integer, par); END IF;
   IF l->>'geste' IS NOT NULL THEN PERFORM public.visuels_int_etat(cible, l->>'geste', l->>'mot_retour', NULL, par); END IF;
+  IF l ? 'les' THEN PERFORM public.visuels_int_les(cible, nullif(l->'les', 'null'::jsonb), par); END IF;
   SELECT * INTO n FROM public.visuels WHERE id = cible;
   IF n.etat = 'bon' AND v.etat IS DISTINCT FROM 'bon' THEN RAISE EXCEPTION 'Claude ne dit jamais « Bon à imprimer »'; END IF;
   out := out || jsonb_build_object('nouveau', v.id IS NULL, 'avant', CASE WHEN v.id IS NOT NULL THEN public.visuels_int_ligne(v) - 'vignette' - 'controle' END,
@@ -680,6 +687,6 @@ GRANT EXECUTE ON FUNCTION
 --RETOUR DROP FUNCTION public.mcp_visuels_confirmer(uuid,text,jsonb), public.mcp_visuels_apercu(uuid,text,jsonb), public.mcp_visuels_int_appliquer(uuid,jsonb), public.mcp_visuels_assert();
 --RETOUR DROP FUNCTION public.visuels_int_document(), public.visuels_apercu_ecran(uuid), public.visuels_ecran_imprimer(text,integer,uuid,uuid,integer,integer,uuid,text), public.visuels_ecran_fichier(text,integer,uuid), public.visuels_ecran(text,integer,uuid), public.visuels_int_impression(text,integer,uuid), public.visuels_int_ecran(uuid);
 --RETOUR DROP FUNCTION public.visuels_lien(uuid,uuid), public.visuels_les(uuid,integer,jsonb), public.visuels_controle(uuid,uuid,jsonb,text), public.visuels_retirer(uuid,integer), public.visuels_etat(uuid,integer,text,text,integer), public.visuels_relier(uuid,integer,uuid), public.visuels_enregistrer(uuid,jsonb), public.visuels_manquants(integer), public.visuels_historique_lire(uuid), public.visuels_lire(uuid), public.visuels_pret();
---RETOUR DROP FUNCTION public.visuels_int_retour(uuid,boolean), public.visuels_int_cible(uuid,integer), public.visuels_int_droit(uuid), public.visuels_int_etat(uuid,text,text,integer,text), public.visuels_int_relier(uuid,uuid,text), public.visuels_int_ecrire(uuid,jsonb,text), public.visuels_int_ligne(public.visuels), public.visuels_int_noter(uuid,text,text,jsonb), public.visuels_int_prenom(uuid);
+--RETOUR DROP FUNCTION public.visuels_int_les(uuid,jsonb,text), public.visuels_int_retour(uuid,boolean), public.visuels_int_cible(uuid,integer), public.visuels_int_droit(uuid), public.visuels_int_etat(uuid,text,text,integer,text), public.visuels_int_relier(uuid,uuid,text), public.visuels_int_ecrire(uuid,jsonb,text), public.visuels_int_ligne(public.visuels), public.visuels_int_noter(uuid,text,text,jsonb), public.visuels_int_prenom(uuid);
 --RETOUR DROP TABLE public.visuels_historique;
 --RETOUR DROP TABLE public.visuels;

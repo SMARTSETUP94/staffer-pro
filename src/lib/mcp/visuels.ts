@@ -9,8 +9,7 @@ import { documentsWriteEnabled, snapshotAffaire } from "./ecritures-complementai
 import { confirmationSchema } from "./write-schemas";
 import { argumentsHash } from "./write-policy";
 import { causeJournal } from "./fichiers";
-import { champsVisuel, listeSchema, visuelSchema, type Visuel } from "@/lib/visuels/regles";
-import { phraseManques, aujourdhuiParis } from "@/lib/visuels/regles";
+import { aujourdhuiParis, champsVisuel, lesSchema, listeSchema, phraseManques, visuelSchema, type Visuel } from "@/lib/visuels/regles";
 
 const NOM = "visuels_enregistrer";
 const uuid = z.string().uuid();
@@ -27,7 +26,7 @@ export const visuelsLireSchema = {
 const ligneMcp = (v: Visuel) => ({
   id: v.id, version: v.version, nom: v.nom, largeur_mm: v.largeur_mm, hauteur_mm: v.hauteur_mm, exemplaires: v.exemplaires, matiere: v.matiere, finition: v.finition,
   piece: v.piece_id ? { id: v.piece_id, code: v.piece_code, nom: v.piece_nom } : null, attendu_le: v.attendu_le, imprimeur: v.imprimeur, imprimeur_nom: v.imprimeur_nom,
-  promis_le: v.promis_le, mot: v.mot, format_a_verifier: v.a_verifier, etat: v.etat, imprimes: v.imprimes, fichier: v.fichier?.nom ?? null,
+  promis_le: v.promis_le, mot: v.mot, les: v.les, format_a_verifier: v.a_verifier, etat: v.etat, imprimes: v.imprimes, fichier: v.fichier?.nom ?? null,
   controle: v.controle ? { niveau: v.controle.niveau, phrases: v.controle.phrases } : null, alerte: v.alerte,
   jalons: Object.fromEntries(Object.entries(v.jalons).map(([k, j]) => [k, { par: j!.par, le: j!.le }])),
 });
@@ -62,6 +61,7 @@ const ligneEcriture = z.object({
   imprimes: z.number().int().min(0).max(999).optional().describe("Nombre d'exemplaires imprimés, pour un visuel déjà « Bon à imprimer »."),
   geste: z.enum(["pose", "retour"]).optional().describe("pose : marquer posé. retour : revenir d'un pas."),
   mot_retour: z.string().trim().max(500).optional(),
+  les: lesSchema.nullable().optional().describe("Réglage des lés (bobine et recouvrement en mm, sens vertical ou horizontal) ; null les retire."),
 }).strict().refine((l) => (l.id ? l.version !== undefined : Boolean(l.nom)), "Nouvelle ligne : nom obligatoire. Modification : id et version.");
 
 export const visuelsEnregistrerSchema = {

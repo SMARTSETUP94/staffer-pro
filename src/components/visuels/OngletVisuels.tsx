@@ -118,7 +118,7 @@ export function OngletVisuels({ affaireId, liste, pieces, metiers }: { affaireId
                   </div>
                   {v.alerte && <p role="alert" className="flex items-start gap-1.5 font-semibold text-warning"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{v.alerte}</p>}
                   <ol className="text-xs text-muted-foreground">
-                    {ETATS.flatMap((e) => (e === "attendu" || !v.jalons[e] ? [] : [<li key={e}>{NOM_ETAT[e]} : {v.jalons[e]!.par}, le {jourCourt(v.jalons[e]!.le)}</li>]))}
+                    {ETATS.flatMap((e) => (!v.jalons[e] ? [] : [<li key={e}>{NOM_ETAT[e]} : {v.jalons[e]!.par}, le {jourCourt(v.jalons[e]!.le)}</li>]))}
                   </ol>
                   {modifiable && v.etat === "recu" && <Button size="sm" disabled={occupe || !v.fichier} onClick={() => void geste(v, "bon")}>Bon à imprimer</Button>}
                   {modifiable && (v.etat === "bon" || v.etat === "imprime") && (

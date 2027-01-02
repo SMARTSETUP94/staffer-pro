@@ -31,6 +31,8 @@ export function useAccords(affaireId: string, demandes: boolean) {
   return { permis, demandes: l.data ?? [], recharger: () => l.refetch() };
 }
 
+/** « 12/01 », à l’heure de Paris. */
+const jourMois = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" }).format(new Date(iso));
 const TYPES_MONTRABLES = ["application/pdf", "image/jpeg", "image/png"];
 
 export function AccordVisuel({ affaireId, visuel, demande, permis, modifiable, onCree }: {
@@ -55,7 +57,7 @@ export function AccordVisuel({ affaireId, visuel, demande, permis, modifiable, o
       {reponse && (
         <p className="flex items-start gap-1.5">
           {valide ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" /> : <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-warning" />}
-          <span>{valide ? "Accord" : "Changement demandé"} de {String(reponse.contenu["nom"] ?? "la personne")} le {jourCourt(reponse.cree_le)}
+          <span>{valide ? "Accord" : "Changement demandé"} de {String(reponse.contenu["nom"] ?? "la personne")} le {jourMois(reponse.cree_le)}
             {!valide && reponse.contenu["mot"] ? ` : « ${String(reponse.contenu["mot"])} »` : ""}</span>
         </p>
       )}

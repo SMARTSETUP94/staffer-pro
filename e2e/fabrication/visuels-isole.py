@@ -69,6 +69,23 @@ async def main():
             assert appels.count('visuelsPrets') == 1 and 'lireVisuels' not in appels, appels
             print('ok 1 : sans SQL, pas d\'onglet Visuels, une seule sonde')
 
+            # La tablette Impression, sans le SQL : une seule sonde, ni « La file » ni onglet.
+            await post(bureau_ctx, 'editScreenAccount', {'action': 'enregistrer', 'poste': None, 'libelle': 'Impression 0', 'metiers': [9]})
+            poste0 = next(x['id'] for x in (await post(bureau_ctx, 'listScreenAccounts'))['postes'] if x['libelle'] == 'Impression 0')
+            lien0 = await post(bureau_ctx, 'editScreenAccount', {'action': 'lien', 'poste': poste0})
+            avant_ctx, avant = await contexte(1280, 800)
+            page = avant
+            await avant.goto(BASE + '/atelier-ecran/l/' + lien0['jeton'])
+            await expect(avant.get_by_role('heading', name='Impression UV', exact=True)).to_be_visible()
+            await avant.get_by_role('button', name='Planning', exact=True).click()
+            await avant.get_by_role('button', name='Objets', exact=True).click()
+            await expect(avant.get_by_text('Aucun chantier à faire.').first).to_be_visible()
+            await expect(avant.get_by_role('button', name='La file', exact=True)).to_have_count(0)
+            assert appels.count('readScreenVisuels') == 1, appels.count('readScreenVisuels')
+            await avant_ctx.close()
+            page = bureau
+            print('ok 1 bis : tablette sans SQL inchangée, une seule sonde')
+
             mise = await post(bureau_ctx, 'activer-visuels')
             await bureau.goto(BASE + '/bureau')
             await bureau.get_by_role('tab', name=re.compile('^Visuels')).click()

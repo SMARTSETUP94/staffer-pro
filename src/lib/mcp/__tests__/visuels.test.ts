@@ -76,6 +76,15 @@ describe("outils des visuels", () => {
     expect(lu.corps.rows[0]).toMatchObject({ nom: "Totem", exemplaires: 2, etat: "recu" });
     for (const texte of [JSON.stringify(lu.corps), JSON.stringify(apercu.corps), JSON.stringify(fait.corps)]) expect(texte).not.toMatch(/https?:|essai\/|storage|vignette|data:image/);
   });
+  it("règle et retire les lés par le même circuit", async () => {
+    const poser = async (args: Record<string, unknown>) => { const a = await appeler(enregistrer, args); await appeler(enregistrer, { ...args, confirmation_id: a.corps.confirmation_id }); };
+    await poser({ affaire_id: AFFAIRE, lignes: [{ nom: "Bâche", largeur_mm: 4000, hauteur_mm: 2500, les: { bobine: 1370, recouvrement: 10, sens: "vertical" } }] });
+    let v = (await appeler(lire, { affaire_id: AFFAIRE })).corps.rows[0];
+    expect(v.les).toEqual({ bobine: 1370, recouvrement: 10, sens: "vertical" });
+    await poser({ affaire_id: AFFAIRE, lignes: [{ id: v.id, version: v.version, les: null }] });
+    v = (await appeler(lire, { affaire_id: AFFAIRE })).corps.rows[0];
+    expect(v.les).toBeNull();
+  });
   it("refuse sans droit, avec des arguments changés, et le journalise", async () => {
     expect((await appeler(enregistrer, { affaire_id: AFFAIRE, lignes: [{ nom: "X" }] }, contexte({ canWrite: false }))).erreur).toBe(true);
     const a = await appeler(enregistrer, { affaire_id: AFFAIRE, lignes: [{ nom: "X" }] });
