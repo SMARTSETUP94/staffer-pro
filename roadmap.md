@@ -1,5 +1,13 @@
 # Roadmap
 
+## Lot 2.39 — Solidité 1
+- [x] Corrections du fil et essais SQL/écrans 360/390/1366, réseau et brouillon.
+- [x] Relevé gardé, verrou PostgreSQL concurrent, proposition autonome et manœuvre de planification sans action.
+- [x] Familles de devis et comparaison des sélections sur 305 affaires en lecture seule (calcul interne réel non accessible).
+- [x] Deux documents de ménage sans écriture ; 197 anciennes versions sans source exactement appariée.
+- [x] 4 723 essais réussis, un ancien à faire ; construction complète de production réussie.
+- [ ] SQL et bascule à approuver par Gabin ; rien publié ni appliqué.
+
 ## Lot 2.38 — Le fil photo
 - [x] Cinq corrections du lot 2.36, SQL et essais sans application (décalage exactement au texte demandé).
 - [x] Réglage fermé/essai/ouvert, accords, fil privé, photos interdites, retrait et fiche chantier ; aucune publication.

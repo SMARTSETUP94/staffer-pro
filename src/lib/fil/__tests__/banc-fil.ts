@@ -8,7 +8,7 @@ CREATE TABLE user_roles(user_id uuid,role app_role,status text);
 CREATE TABLE profiles(id uuid PRIMARY KEY,full_name text);
 CREATE TABLE employes(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),profile_id uuid,prenom text,actif boolean DEFAULT true,fusionne_dans uuid);
 CREATE TABLE clients(id uuid PRIMARY KEY);
-CREATE TABLE affaires(id uuid PRIMARY KEY,client_id uuid REFERENCES clients,numero text,nom text,chef_projet_id uuid,archived_at timestamptz);
+CREATE TABLE affaires(id uuid PRIMARY KEY,client_id uuid REFERENCES clients,numero text,nom text,chef_projet_id uuid,archived_at timestamptz,phase text DEFAULT 'signe');
 CREATE TABLE assignations(employe_id uuid,affaire_id uuid,date date);
 CREATE TABLE capabilities(key text PRIMARY KEY,label text,description text,category text,sort_order int);
 CREATE TABLE role_capabilities(role app_role,capability text,granted boolean,scope text,UNIQUE(role,capability));
@@ -17,4 +17,4 @@ CREATE TABLE storage.objects(id uuid DEFAULT gen_random_uuid(),bucket_id text,na
 CREATE FUNCTION user_has_affaire_access(uuid) RETURNS boolean LANGUAGE sql AS $$ SELECT EXISTS(SELECT 1 FROM assignations s JOIN employes e ON s.employe_id=e.id WHERE e.profile_id=auth.uid() AND s.affaire_id=$1) $$;
 INSERT INTO user_roles VALUES('${A}','admin','actif'),('${M}','employe','actif'),('${B}','commercial','actif'),('${C}','employe','desactive');
 INSERT INTO profiles VALUES('${A}','Gabin Fictif'),('${M}','Mila Fictive'),('${B}','Bureau Fictif'),('${C}','Coupé');
-INSERT INTO clients VALUES('${CLIENT}'); INSERT INTO affaires VALUES('${CH}','${CLIENT}','6101','Vitrine fictive',NULL,NULL);`;
+INSERT INTO clients VALUES('${CLIENT}'); INSERT INTO affaires VALUES('${CH}','${CLIENT}','6101','Vitrine fictive',NULL,NULL,'signe');`;

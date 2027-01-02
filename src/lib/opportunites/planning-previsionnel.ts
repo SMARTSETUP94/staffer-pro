@@ -40,6 +40,7 @@ export interface OppPlanning {
   charge_affaires_nom: string | null;
   client_nom: string | null;
   devis_id: string | null;
+  devis_comptes?: { id: string; numero: string; version: number }[];
   montant_ht: number | null;
   heures_fabrication: number;
   materiaux: MateriauDevis[];

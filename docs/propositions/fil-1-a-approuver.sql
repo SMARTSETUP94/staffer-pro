@@ -43,15 +43,25 @@ CREATE FUNCTION public.fil_int_admis(_id uuid,_cap text) RETURNS boolean LANGUAG
 CREATE FUNCTION public.fil_int_session() RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $f$ BEGIN
  IF auth.uid() IS NULL OR auth.jwt()->>'client_id' IS NOT NULL OR NOT fil_int_compte(auth.uid()) THEN RAISE EXCEPTION 'Accès au fil refusé' USING ERRCODE='42501'; END IF; RETURN auth.uid(); END $f$;
 CREATE FUNCTION public.fil_int_texte(_texte text) RETURNS text LANGUAGE plpgsql IMMUTABLE SET search_path=public AS $f$
-DECLARE t text:=btrim(coalesce(_texte,'')); chiffres text:=regexp_replace(t,'[^0-9]','','g'); BEGIN
+DECLARE t text:=btrim(coalesce(_texte,'')); BEGIN
  IF char_length(t)>300 THEN RAISE EXCEPTION '300 signes au maximum' USING ERRCODE='22023'; END IF;
- IF t ~* '€|\m(eur|euros?|prix|marge|tarif|taux|montant)\M|[0-9]+[.,][0-9]{2}\M' THEN RAISE EXCEPTION 'Aucun montant dans le fil' USING ERRCODE='22023'; END IF;
- IF t ~* '[A-Z]{2}[[:space:]]*[0-9]{2}([[:space:]]*[A-Z0-9]){10,}' THEN RAISE EXCEPTION 'Aucun IBAN dans le fil' USING ERRCODE='22023'; END IF;
- IF t ~ '(\+?[0-9][ .()/-]*){10,}' OR char_length(chiffres)>=10 THEN RAISE EXCEPTION 'Aucun numéro de téléphone dans le fil' USING ERRCODE='22023'; END IF;
- IF t ~* '[0-9]+[[:space:]]+(rue|avenue|boulevard|allée|allee|chemin|place)\M|[0-9]{1,2}:[0-9]{2}|@|https?://|\m(absen[a-z]*|malad[a-z]*|bless[a-z]*|arret|arrêt|sécurité|securite|consigne|congé|conge|digicode|code|mot de passe|code d.acces|code d.accès)\M|[0-9]{1,2}[[:space:]]*(h|heures?|minutes?)\M' THEN RAISE EXCEPTION 'Ni coordonnée, ni heure, ni absence, ni consigne dans le fil' USING ERRCODE='22023'; END IF;
+ -- Un montant : une monnaie, un mot de prix, ou « 350,00 » sans unité ni mot de cote. Une cote, une couture, une marge d'impression passent.
+ IF t ~* '€|\m(eur|euros?|k€|prix|tarifs?|taux|devis|factur[a-z]*|TTC)\M|[0-9]\s*HT\M|\mco[uû]t(s|e|é|er|ent|ait|eux|euse)?\M'
+  OR t ~* '\mmarges?\M(?!\s+(de\s+)?[0-9]+([.,][0-9]+)?\s*(mm|cm))'
+  OR t ~* '\mmontants?\M\s*(:|=|de|est de|total)?\s*[0-9]+([ .][0-9]{3})*([.,][0-9]+)?(?![0-9.,])(?!\s*(mm|cm|m|x|×|\*)(?![a-z]))'
+  OR t ~* '(?<![0-9x×.,])(?<!\m(h|ht|haut|hauteur|l|larg|largeur|long|longueur|p|prof|profondeur|ep|ép|epaisseur|épaisseur|diam|diamètre|cotes?)[\s.:=]{1,3})[0-9]+([ .][0-9]{3})*[.,][0-9]{2}(?![0-9.,])(?!\s*((mm|cm|m|m2|m²|m3|m³|ml|l|litres?|kg|g|t|%|°|x|×|\*|sur|par)(?![a-z])|de\s+(large|long|haut|prof|diam|[eé]pais)))(?<!(x|×|\*)\s?[0-9]{1,4}[.,][0-9]{2})'
+  THEN RAISE EXCEPTION 'Aucun montant dans le fil' USING ERRCODE='22023'; END IF;
+ -- Un IBAN : deux lettres et deux chiffres collés, puis au moins trois groupes de quatre.
+ IF t ~* '\m[A-Z]{2}[0-9]{2}(\s?[0-9A-Z]{4}){3,7}(\s?[0-9A-Z]{1,3})?\M' AND t !~* '\mBA1[03]\M' THEN RAISE EXCEPTION 'Aucun IBAN dans le fil' USING ERRCODE='22023'; END IF;
+ -- Un téléphone : français (0 ou +33, puis neuf chiffres) ou étranger (+ et huit chiffres au moins). Des cotes à la suite passent.
+ IF t ~ '(?<![0-9])((\+|00)\s?33\s?\(?0?\)?|0)\s?[1-9]([\s.\-/]?[0-9]{2}){4}(?![0-9])' OR t ~ '\+[1-9]([\s.\-()]*[0-9]){8,14}' THEN RAISE EXCEPTION 'Aucun numéro de téléphone dans le fil' USING ERRCODE='22023'; END IF;
+ IF t ~* '[0-9]+\s*(bis|ter)?,?\s+(rue|avenue|av\.|boulevard|bd|allée|allee|chemin|impasse|quai|place)\M|@|https?://|\mwww\.'
+  OR t ~* '(?<![0-9:])(0[0-9]|1[0-9]|2[0-3]|[2-9]):[0-5][0-9](?![0-9])|(?<![0-9x×])[0-9]{1,2}\s*(h|heures?|minutes?)(?![a-z])'
+  OR t ~* '\m(absen[a-z]*|malad[a-z]*|bless[a-z]*|arr[eê]t maladie|en arr[eê]t|consignes?|congés?|conges?|digicode|mot de passe)\M|\mcode\M(?!\s*(couleur|ral|ncs|pantone|barres?|teinte)\M)|(?<!\m(vis|verre|vitrage|goupille|élingue|chaîne|porte|filet) de )\ms[eé]curit[eé]\M'
+  THEN RAISE EXCEPTION 'Ni coordonnée, ni heure, ni absence, ni consigne dans le fil' USING ERRCODE='22023'; END IF;
  RETURN t; END $f$;
 CREATE FUNCTION public.fil_int_autorise_affaire(_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $f$
- SELECT _id IS NULL OR EXISTS(SELECT 1 FROM affaires a LEFT JOIN clients c ON c.id=a.client_id WHERE a.id=_id AND NOT a.fil_sans_photo AND NOT coalesce(c.fil_sans_photo,false)) $f$;
+ SELECT _id IS NULL OR EXISTS(SELECT 1 FROM affaires a LEFT JOIN clients c ON c.id=a.client_id WHERE a.id=_id AND a.phase::text='signe' AND NOT a.fil_sans_photo AND NOT coalesce(c.fil_sans_photo,false)) $f$;
 CREATE FUNCTION public.fil_int_prenom(_id uuid) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $f$
  SELECT coalesce((SELECT nullif(btrim(e.prenom),'') FROM employes e WHERE e.profile_id=_id AND e.actif AND e.fusionne_dans IS NULL ORDER BY e.id LIMIT 1),(SELECT nullif(split_part(btrim(p.full_name),' ',1),'') FROM profiles p WHERE p.id=_id),'Collègue') $f$;
 CREATE FUNCTION public.fil_etat() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $f$ DECLARE u uuid:=fil_int_session(); BEGIN
@@ -73,6 +83,7 @@ CREATE FUNCTION public.fil_preparer(_affaire uuid,_texte text) RETURNS boolean L
  PERFORM 1 FROM fil_options FOR SHARE; PERFORM 1 FROM fil_accords WHERE personne_id=u FOR SHARE;
  IF NOT fil_int_admis(u,'fil.poster') THEN RAISE EXCEPTION 'Le fil est fermé ou votre accord manque' USING ERRCODE='42501'; END IF;
  IF _affaire IS NOT NULL THEN PERFORM 1 FROM affaires WHERE id=_affaire FOR SHARE; PERFORM 1 FROM clients WHERE id=(SELECT client_id FROM affaires WHERE id=_affaire) FOR SHARE; END IF;
+ IF _affaire IS NOT NULL AND EXISTS(SELECT 1 FROM affaires WHERE id=_affaire AND phase::text<>'signe') THEN RAISE EXCEPTION 'Ce chantier n’est pas encore signé : choisis « Sans chantier »' USING ERRCODE='42501'; END IF;
  IF NOT fil_int_autorise_affaire(_affaire) THEN RAISE EXCEPTION 'Pas de photo sur ce chantier ou pour ce client' USING ERRCODE='42501'; END IF;
  PERFORM fil_int_texte(_texte); RETURN true; END $f$;
 CREATE FUNCTION public.fil_poster(_cle uuid,_affaire uuid,_texte text,_photos jsonb) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $f$
@@ -120,7 +131,7 @@ DECLARE u uuid:=fil_int_session(); p fil_publications; f fil_photos; ancien json
   UPDATE fil_publications SET retire_le=now() WHERE id=p.id; UPDATE fil_photos SET etat='corbeille' WHERE publication_id=p.id;
  ELSE
   IF g<>'retrait' AND NOT fil_int_visible(p.id) THEN RAISE EXCEPTION 'Publication retirée'; END IF;
-  IF g='retrait' THEN UPDATE fil_photos SET etat='retrait' WHERE id=f.id; INSERT INTO fil_retraits(photo_id,personne_id) VALUES(f.id,u) ON CONFLICT DO NOTHING;
+  IF g='retrait' THEN UPDATE fil_photos SET etat='retrait' WHERE id=f.id AND etat='visible'; INSERT INTO fil_retraits(photo_id,personne_id) VALUES(f.id,u) ON CONFLICT DO NOTHING;
   ELSIF g='clou' THEN
    IF coalesce((_geste->>'valeur')::boolean,false) THEN INSERT INTO fil_clous VALUES(p.id,u) ON CONFLICT DO NOTHING; ELSE DELETE FROM fil_clous WHERE publication_id=p.id AND personne_id=u; END IF;
   ELSIF g='repondre' THEN
@@ -133,9 +144,9 @@ DECLARE u uuid:=fil_int_session(); p fil_publications; f fil_photos; ancien json
   ELSE RAISE EXCEPTION 'Geste inconnu'; END IF;
  END IF;
  INSERT INTO fil_gestes VALUES(u,_cle,_geste); RETURN true; END $f$;
-CREATE FUNCTION public.fil_choix(_q text DEFAULT '') RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $f$ DECLARE u uuid:=fil_int_session(); BEGIN
+CREATE FUNCTION public.fil_choix(_q text DEFAULT '',_selection uuid DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public AS $f$ DECLARE u uuid:=fil_int_session(); BEGIN
  IF NOT fil_int_admis(u,'fil.voir') THEN RETURN '[]'; END IF;
- RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id',z.id,'numero',z.numero,'nom',z.nom,'interdit',NOT fil_int_autorise_affaire(z.id),'prevu',EXISTS(SELECT 1 FROM assignations s JOIN employes e ON e.id=s.employe_id WHERE e.profile_id=u AND s.affaire_id=z.id AND s.date=(now() AT TIME ZONE 'Europe/Paris')::date)) ORDER BY z.numero,z.id),'[]') FROM (SELECT a.id,a.numero,a.nom FROM affaires a WHERE a.archived_at IS NULL AND (coalesce(_q,'')='' OR a.numero ILIKE '%'||_q||'%' OR a.nom ILIKE '%'||_q||'%') ORDER BY EXISTS(SELECT 1 FROM assignations s JOIN employes e ON e.id=s.employe_id WHERE e.profile_id=u AND s.affaire_id=a.id AND s.date=(now() AT TIME ZONE 'Europe/Paris')::date) DESC,a.numero,a.id LIMIT 50) z); END $f$;
+ RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id',z.id,'numero',z.numero,'nom',z.nom,'interdit',NOT fil_int_autorise_affaire(z.id),'prevu',EXISTS(SELECT 1 FROM assignations s JOIN employes e ON e.id=s.employe_id WHERE e.profile_id=u AND s.affaire_id=z.id AND s.date=(now() AT TIME ZONE 'Europe/Paris')::date)) ORDER BY z.numero,z.id),'[]') FROM (SELECT a.id,a.numero,a.nom FROM affaires a WHERE a.archived_at IS NULL AND a.phase::text='signe' AND (a.id=_selection OR coalesce(_q,'')='' OR a.numero ILIKE '%'||_q||'%' OR a.nom ILIKE '%'||_q||'%') ORDER BY (a.id=_selection) DESC NULLS LAST,EXISTS(SELECT 1 FROM assignations s JOIN employes e ON e.id=s.employe_id WHERE e.profile_id=u AND s.affaire_id=a.id AND s.date=(now() AT TIME ZONE 'Europe/Paris')::date) DESC,a.numero,a.id LIMIT 50) z); END $f$;
 CREATE FUNCTION public.fil_int_bureau(_u uuid,_affaire uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $f$
  SELECT fil_int_role(_u,ARRAY['admin','commercial','bureau_etude']) OR (_affaire IS NOT NULL AND fil_int_role(_u,ARRAY['chef_chantier']) AND public.user_has_affaire_access(_affaire)) $f$;
 CREATE FUNCTION public.fil_sans_photo(_affaire uuid DEFAULT NULL,_client uuid DEFAULT NULL,_valeur boolean DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $f$ DECLARE u uuid:=fil_int_session(); BEGIN

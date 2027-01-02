@@ -211,7 +211,8 @@ function Fiche({ o, p, couts, aujourdhui }: { o: OppPlanning; p: Parametres; cou
         {ligne("Statut", `${GROUPE_LABEL[o.statut]} (${param(p, `proba_${o.statut}`)} %)`)}
         {ligne("Chargé d'affaires", o.charge_affaires_nom ?? "—")}
         {ligne("Taille", o.taille ? TAILLE[o.taille] ?? o.taille : "Taille à renseigner")}
-        {couts && ligne("Montant du devis HT", o.devis_id ? eur(o.montant_ht) : "Pas de devis")}
+        {o.devis_comptes && <p className="text-sm">Devis comptés : {o.devis_comptes.map(d=>d.numero).join(" · ")}</p>}
+        {couts && ligne(o.devis_comptes ? "Montant des devis HT" : "Montant du devis HT", o.devis_id ? eur(o.montant_ht) : "Pas de devis")}
       </div>
       {sig && <div className={cn("rounded-lg border px-3 py-2 text-sm font-medium", sig.niveau === "hors_delai" ? "border-destructive text-destructive" : sig.niveau === "proche" ? "border-su-orange text-su-orange" : "border-su-vert text-su-vert")}>{sig.libelle}</div>}
       {per ? (

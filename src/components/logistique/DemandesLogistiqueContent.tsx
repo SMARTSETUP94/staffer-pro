@@ -4,6 +4,7 @@ import { fr } from "date-fns/locale";
 import { CalendarPlus, Loader2, MailOpen, RefreshCw, Trash2, Truck, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { assistantEtapes } from "@/lib/server-fns/etapes-assistant.functions";
+import { releverDemandesLogistique } from "@/lib/solidite/releve.functions";
 import { reanalyseSharedInboxes } from "@/lib/server-fns/shared-inbox-reanalyse.functions";
 import { toast } from "sonner";
 import { useCapability } from "@/hooks/use-capability";
@@ -57,6 +58,7 @@ export function DemandesLogistiqueContent() {
   const isAdmin = useCapability("section.admin");
   const [triOuvert, setTriOuvert] = useState(false);
   const reanalyse = useServerFn(reanalyseSharedInboxes);
+  const lancerReleve = useServerFn(releverDemandesLogistique);
   const [reanalysing, setReanalysing] = useState(false);
   const [nouvelle, setNouvelle] = useState(false);
   async function runReanalyse() {
@@ -108,13 +110,8 @@ export function DemandesLogistiqueContent() {
   async function relever() {
     setReleve(true);
     try {
-      const r = await fetch("/api/public/hooks/poll-shared-inboxes", {
-        method: "POST", headers: { "Content-Type": "application/json", apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-      });
-      const j = await r.json().catch(() => null);
-      if (!r.ok || !j?.ok) throw new Error(j?.error ?? `Erreur ${r.status}`);
-      const n = j.report?.["log@setup.paris"]?.inserted ?? 0;
-      toast.success(n ? `${n} nouvel(s) email(s) importé(s)` : "Aucun nouvel email sur log@setup.paris");
+      const j = await lancerReleve();
+      toast.success(j.deja_fait ? "Déjà fait : un relevé est en cours ou vient de finir." : "Relevé terminé.");
       await load();
     } catch (e) { toast.error(`Relève impossible : ${(e as Error).message}`); } finally { setReleve(false); }
   }

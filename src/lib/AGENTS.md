@@ -23,3 +23,5 @@
 - Browser-only modules imported by route components are never named *.client.*; the production build refuses them although the type check and tests pass.
 
 - Team photo feed (src/lib/fil): closed tables and fil_* RPCs enforce account, written consent, module state and photo bans; private files pass through session-checked server routes with current visibility, never public URLs, so copied addresses stop working after withdrawal.
+
+- Shared inbox polling (solidite) uses a managed-cron or active caller gate and a service-only database claim; the legacy gate stays until an explicitly approved transition, so deploying code never interrupts the old schedule. Reader replacements and their exact rollback remain in proposals, never applied by development tasks.
