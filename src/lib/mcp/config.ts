@@ -18,5 +18,6 @@ export const TOOL_CAPS = {
   atelier: "section.affaires",
   compta: "section.affaires",
   visuels_lire: "section.affaires",
+  teintes_lire: "section.affaires",
 } as const;
 export type ToolName = keyof typeof TOOL_CAPS;

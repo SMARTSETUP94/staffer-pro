@@ -8805,6 +8805,298 @@
         },
         "outputSchema": null,
         "conditional": true
+      },
+      {
+        "name": "teintes_lire",
+        "title": "Carnet de teintes",
+        "description": "Lecture seule. Le carnet de teintes de l'atelier : recherche par nom, référence (RAL, NCS, Pantone), produit, effet ou chantier, 30 fiches au plus par réponse (debut pour la suite), avec recette, brillance, couches et séchage du produit. Avec affaire_id ou numero : les teintes à peindre du chantier, leur référence, leurs fiches du carnet et l'état de leur échantillon. Ni lien, ni chemin de photo, ni prix.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "recherche": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Nom, référence (RAL 5015…), produit, effet ou chantier. Vide : les plus récentes."
+            },
+            "debut": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "description": "Pour la suite : 30, 60…"
+            },
+            "affaire_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Chantier : ajoute ses teintes à peindre et leurs échantillons."
+            },
+            "numero": {
+              "type": "string",
+              "pattern": "^\\d{4,5}$",
+              "description": "Numéro du chantier (4 ou 5 chiffres), à la place d'affaire_id."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null,
+        "conditional": true
+      },
+      {
+        "name": "teintes_enregistrer",
+        "title": "Écrire le carnet de teintes",
+        "description": "Ajouter ou corriger des fiches de teinte (10 au plus) et noter l'état des échantillons d'un chantier (demandé, fait, envoyé, accepté, refusé). Premier appel : aperçu sans écriture avec confirmation_id ; après accord explicite de l'utilisateur, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Jamais en autonomie. N'invente aucune recette ni aucune référence : seulement ce que l'utilisateur donne. Ne retire et ne supprime rien. Une correction garde l'ancienne version. Refusé : fiche ou échantillon changé entre-temps, chantier archivé, prix ou lien dans un texte. Droit Affaires (périmètre global) et droit d'écrire le carnet requis.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "affaire_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Obligatoire pour un échantillon, ou pour relier une fiche à une teinte du chantier."
+            },
+            "fiches": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "$ref": "#/properties/affaire_id",
+                    "description": "Fiche à corriger (lue par teintes_lire). Absent : nouvelle fiche."
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Version lue, obligatoire avec id."
+                  },
+                  "cle": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{16}$",
+                    "description": "Teinte du chantier où elle sert (teintes_lire), avec affaire_id."
+                  },
+                  "nom": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "nuancier": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "RAL",
+                          "NCS",
+                          "Pantone",
+                          "libre"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "RAL, NCS, Pantone ou libre. Sans code : « Sans référence ». Ne jamais deviner une référence."
+                  },
+                  "code": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "produit": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "brillance": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "support": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "application": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "couches": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sechage_couches_h": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 720
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "sechage_manip_h": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 720
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "recette": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "nom": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "quantite": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "unite": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      },
+                      "required": [
+                        "nom",
+                        "quantite",
+                        "unite"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 30,
+                    "description": "Seulement la recette donnée par l'utilisateur, composant par composant. Ne rien inventer."
+                  },
+                  "effet": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "patine",
+                          "faux_bois",
+                          "faux_marbre",
+                          "beton"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "mot": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "couleur": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^#[0-9a-fA-F]{6}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "maxItems": 10
+            },
+            "echantillons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "cle": {
+                    "$ref": "#/properties/fiches/items/properties/cle"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "version_echantillon lue (0 si aucun)."
+                  },
+                  "etat": {
+                    "type": "string",
+                    "enum": [
+                      "demande",
+                      "fait",
+                      "envoye",
+                      "accepte",
+                      "refuse"
+                    ],
+                    "description": "Demandé, puis fait, envoyé, et accepté ou refusé."
+                  },
+                  "voulu_le": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "a_qui": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "mot": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "cle",
+                  "version"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 20
+            },
+            "confirmation_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Omettre pour obtenir l’aperçu ; renvoyer les mêmes arguments avec cet identifiant après accord humain, sous 10 minutes."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null,
+        "conditional": true
       }
     ]
   }
