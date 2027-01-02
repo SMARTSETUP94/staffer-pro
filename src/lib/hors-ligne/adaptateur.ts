@@ -29,6 +29,8 @@ export function adaptateurHorsLigne(
   base: AdaptateurHeures,
   proprio: Proprio,
   ouvert: () => Promise<boolean>,
+  /** « Mon chantier » : une fois le planning gardé, préparer les chantiers proches. */
+  apresPlanning?: () => Promise<void>,
 ): AdaptateurHeures {
   const qui = proprio.qui;
   /** Le réseau d'abord, quelques secondes ; sans réponse, la copie. Un refus de la base efface les copies. */
@@ -94,6 +96,7 @@ export function adaptateurHorsLigne(
     garderDAvance: async () => {
       if (davance || sansReseau() || !(await ouvert())) return;
       await (davance ??= lireDAvance().catch(() => undefined));
+      void apresPlanning?.();
     },
     charger: (jour) => suivre((async () => {
       if (!(await ouvert())) return base.charger(jour);
@@ -135,6 +138,7 @@ export function adaptateurHorsLigne(
       if (r) {
         signalerLecture(null);
         await garderLecture(qui, "planning", nettoyerPlanning(r));
+        void apresPlanning?.();
         return r;
       }
       const copie = await lireLecture<MonPlanning>(qui, "planning");

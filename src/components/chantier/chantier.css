@@ -1,0 +1,10 @@
+/* Le lecteur de plans (PlanPdf) hors de l'écran d'atelier : les mêmes règles que src/lib/fabrication/ecran.css. */
+.mc-lecteur{position:relative;flex:1;min-height:0}
+.mc-lecteur .ae-pdf{position:absolute;inset:0;display:flex;flex-direction:column}
+.mc-lecteur .ae-pdf-boite{flex:1;min-height:0;overflow:auto;padding:8px;touch-action:pan-x pan-y;overscroll-behavior:contain}
+.mc-lecteur .ae-pdf-page{position:relative;margin:0 auto 12px;background:#fff;box-shadow:0 1px 6px rgb(0 0 0 / .18)}
+.mc-lecteur .ae-pdf-fond,.mc-lecteur .ae-pdf-detail{position:absolute;inset:0;pointer-events:none}.mc-lecteur .ae-pdf-fond canvas{width:100%;height:100%;display:block}.mc-lecteur .ae-pdf-detail canvas{position:absolute;display:block}
+.mc-lecteur .ae-pdf-numero{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:4px 14px;border-radius:999px;background:rgb(0 0 0 / .72);color:#fff;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;pointer-events:none}
+.mc-lecteur .ae-pdf-erreur{display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px;text-align:center}
+.mc-lecteur .ae-pdf-erreur>div{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.mc-lecteur .ae-empty{padding:32px 16px;text-align:center}

@@ -1,5 +1,5 @@
 /**
- * Sur les quatre pages : où on en est. Bandeau « Hors ligne », compteur des saisies à envoyer et leur liste.
+ * Sur les pages gardées : où on en est. Bandeau « Hors ligne », compteur des saisies à envoyer et leur liste.
  * Interrupteur fermé et rien en attente : n'affiche rien, n'inscrit rien.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -24,6 +24,8 @@ import { lireJeton } from "@/lib/hors-ligne/jeton";
 import { cleCompte, cleTelephone } from "@/components/heures/adaptateurs-heures";
 import { duree, heureTexte, horaires, jourLong, nomCode, calculHeures } from "@/lib/heures-equipe";
 import { useSansReseau } from "./useSansReseau";
+import { estChantier, ramasser, type DonneesChantier } from "@/lib/chantier/envois";
+import { nomMoment, nomMotif } from "@/lib/chantier/types";
 
 export const heureDe = (iso: string | number) =>
   heureTexte(
@@ -163,17 +165,18 @@ export function HorsLigne({
               x={x}
               onChoisir={async (mienne) => {
                 await fileDe(proprio).choisir(x.cle, mienne);
-                if (!mienne) signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
+                if (!mienne && !estChantier(x.donnees)) signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
                 signaler();
                 void synchroniser({ maintenant: true });
               }}
               onAbandonner={async () => {
                 await fileDe(proprio).abandonner(x.cle);
-                signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
+                if (!estChantier(x.donnees)) signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
+                else await ramasser(proprio.qui, 0);
                 signaler();
                 void synchroniser({ maintenant: true });
               }}
-              {...(onCorriger
+              {...(onCorriger && !estChantier(x.donnees)
                 ? {
                     onCorriger: () => {
                       setListe(false);
@@ -194,9 +197,21 @@ export function HorsLigne({
 
 const BOUTON = "min-h-[48px] flex-1 rounded-[10px] border px-3 text-[15px] font-semibold";
 
+function contenuChantier(d: DonneesChantier): string[] {
+  if (d.genre === "etape") return [`${d.libelle} : fait à ${heureDe(d.fait_le)}`];
+  const tete = d.genre === "photo" ? ["Photo", nomMoment(d.moment)].filter(Boolean).join(", ") : `Problème : ${nomMotif(d.motif)}`;
+  return [tete, d.libelle ?? "", d.texte, d.genre === "probleme" && d.fichier ? "Avec une photo" : ""].filter(Boolean);
+}
+const STATUTS: Record<string, string> = { propose: "à confirmer", valide: "à faire", fait: "faite", annule: "annulée" };
+const etapeLeur = (e: { statut?: string; debut?: string; fin?: string; du?: string }) =>
+  [STATUTS[e.statut ?? ""] ? `Étape ${STATUTS[e.statut ?? ""]}` : "Étape changée", e.du ? jourLong(e.du) : "", e.debut ? `${heureTexte(e.debut)}${e.fin ? ` à ${heureTexte(e.fin)}` : ""}` : ""]
+    .filter(Boolean)
+    .join(", ");
+
 /** « 6101 Plateau, 8 h à 17 h » : ce que la saisie contient. */
 function contenu(x: ElementEnvoi): string[] {
   const d = x.donnees;
+  if (estChantier(d)) return contenuChantier(d);
   if (d.genre === "moi")
     return d.brouillon.lignes
       .filter((l) => l.code !== "absent")
@@ -222,7 +237,11 @@ function Saisie({
 }) {
   const d = x.donnees;
   const vieux = Date.now() - x.le > TRENTE_JOURS;
-  const titre = d.genre === "equipe" ? `${d.personne}, ${jourLong(d.jour)}` : jourLong(d.jour);
+  const titre = estChantier(d)
+    ? `${d.affaire.numero} ${d.affaire.nom}`
+    : d.genre === "equipe"
+      ? `${d.personne}, ${jourLong(d.jour)}`
+      : jourLong(d.jour);
   const leur = x.leur;
   return (
     <article aria-label={titre} className={`space-y-1.5 rounded-lg border p-3 ${vieux ? "border-su-orange" : "border-su-filet"}`}>
@@ -258,7 +277,7 @@ function Saisie({
       {x.etat === "conflit" && leur && (
         <>
           <p role="alert" className="text-[15px] font-medium text-su-orange">
-            Quelqu'un a changé cette journée.
+            {d.genre === "etape" ? "Quelqu'un a changé cette étape." : "Quelqu'un a changé cette journée."}
           </p>
           <div className="rounded-lg bg-su-fond px-3 py-2 text-[15px]">
             <strong className="block">La tienne, notée à {heureDe(x.le)}</strong>
@@ -273,7 +292,9 @@ function Saisie({
               Celle de {leur.par ?? "Staffing"}
               {leur.le ? `, à ${heureDe(leur.le)}` : ""}
             </strong>
-            {leur.lignes.length ? (
+            {leur.etape ? (
+              <span className="block">{etapeLeur(leur.etape)}</span>
+            ) : leur.lignes.length ? (
               leur.lignes.map((l, i) => (
                 <span key={i} className="block break-words">
                   {[l.affaire ? `${l.affaire.numero} ${l.affaire.nom}` : nomCode(l.code), horaires(l.debut, l.fin, l.pause)]

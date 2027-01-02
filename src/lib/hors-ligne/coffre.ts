@@ -1,12 +1,25 @@
 /**
- * Ce que le téléphone garde : la base IndexedDB « staffing-hors-ligne », deux tiroirs (les lectures et les envois),
- * chacun au nom de la personne. Les lectures s'effacent après sept jours ; les envois restent tant qu'ils ne sont
- * pas partis.
+ * Ce que le téléphone garde : la base IndexedDB « staffing-hors-ligne », trois tiroirs (les lectures, les envois et les
+ * fichiers), chacun au nom de la personne. Les lectures s'effacent après sept jours, les plans avec elles ; les envois
+ * et leurs photos restent tant qu'ils ne sont pas partis.
+ * Version 2 depuis « Mon chantier » : le tiroir des fichiers s'ajoute, les deux autres ne sont pas touchés. Revenir à
+ * un code qui n'ouvre que la version 1 rendrait les envois illisibles : garder cette ouverture.
  */
-export type Tiroir = "lectures" | "envois";
+export type Tiroir = "lectures" | "envois" | "fichiers";
 export type Rangement = { id: string; qui: string };
 export type Lecture = Rangement & { quoi: string; valeur: unknown; le: number };
 export type Envois = Rangement & { nom: string; texte: string };
+/** Un plan du chantier (« document ») ou la photo d'un envoi pas encore parti (« envoi »). */
+export type Fichier = Rangement & {
+  genre: "document" | "envoi";
+  affaire: string;
+  doc?: string;
+  version?: string;
+  mime: string;
+  taille: number;
+  le: number;
+  blob: Blob;
+};
 
 export type Coffre = {
   lire: <T extends Rangement>(tiroir: Tiroir, id: string) => Promise<T | null>;
@@ -21,15 +34,30 @@ function coffreIndexedDB(): Coffre {
   let base: Promise<IDBDatabase> | null = null;
   const ouvrir = () =>
     (base ??= new Promise<IDBDatabase>((ok, non) => {
-      const r = indexedDB.open("staffing-hors-ligne", 1);
-      r.onupgradeneeded = () => {
-        r.result.createObjectStore("lectures", { keyPath: "id" });
-        r.result.createObjectStore("envois", { keyPath: "id" });
-      };
-      r.onsuccess = () => ok(r.result);
-      r.onerror = () => {
+      const r = indexedDB.open("staffing-hors-ligne", 2);
+      let attente: ReturnType<typeof setTimeout> | undefined;
+      const echec = (e: unknown) => {
+        clearTimeout(attente);
         base = null;
-        non(r.error);
+        non(e);
+      };
+      r.onupgradeneeded = () => {
+        for (const t of ["lectures", "envois", "fichiers"])
+          if (!r.result.objectStoreNames.contains(t)) r.result.createObjectStore(t, { keyPath: "id" });
+      };
+      r.onsuccess = () => {
+        clearTimeout(attente);
+        // Une page plus récente veut changer la base : celle-ci la lâche et la rouvrira.
+        r.result.onversionchange = () => {
+          r.result.close();
+          base = null;
+        };
+        ok(r.result);
+      };
+      r.onerror = () => echec(r.error);
+      // Un ancien onglet tient encore la version 1 : on n'attend pas sans fin.
+      r.onblocked = () => {
+        attente = setTimeout(() => echec(new Error("Fermez les autres onglets de Staffing")), 4000);
       };
     }));
   const geste = async <T>(tiroir: Tiroir, mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest): Promise<T> => {
@@ -56,21 +84,24 @@ function coffreIndexedDB(): Coffre {
 
 /** Pour les essais. */
 export function coffreMemoire(): Coffre & { plein: boolean } {
-  const t: Record<Tiroir, Map<string, string>> = { lectures: new Map(), envois: new Map() };
+  const t: Record<Tiroir, Map<string, unknown>> = { lectures: new Map(), envois: new Map(), fichiers: new Map() };
+  // Les fichiers gardent leur contenu tel quel ; le reste passe par du texte, comme dans la vraie base.
+  const ranger = (tiroir: Tiroir, v: unknown) => (tiroir === "fichiers" ? { ...(v as object) } : JSON.stringify(v));
+  const sortir = <T>(tiroir: Tiroir, v: unknown) => (tiroir === "fichiers" ? ({ ...(v as object) } as T) : (JSON.parse(v as string) as T));
   const c = {
     plein: false,
     lire: async <T extends Rangement>(tiroir: Tiroir, id: string) => {
       const v = t[tiroir].get(id);
-      return v ? (JSON.parse(v) as T) : null;
+      return v ? sortir<T>(tiroir, v) : null;
     },
     ecrire: async (tiroir: Tiroir, valeur: Rangement) => {
       if (c.plein) throw new Error("Stockage plein");
-      t[tiroir].set(valeur.id, JSON.stringify(valeur));
+      t[tiroir].set(valeur.id, ranger(tiroir, valeur));
     },
     effacer: async (tiroir: Tiroir, id: string) => {
       t[tiroir].delete(id);
     },
-    tous: async <T extends Rangement>(tiroir: Tiroir) => [...t[tiroir].values()].map((v) => JSON.parse(v) as T),
+    tous: async <T extends Rangement>(tiroir: Tiroir) => [...t[tiroir].values()].map((v) => sortir<T>(tiroir, v)),
   };
   return c;
 }
@@ -122,6 +153,17 @@ export async function effacerLectures(options: { qui?: string; sauf?: string; av
       if (options.avant && l.le >= options.avant) continue;
       await coffre().effacer("lectures", l.id);
     }
+  } catch {
+    /* rien à effacer */
+  }
+  await balayerPlans();
+}
+/** Un plan ne reste pas sans la lecture de son chantier (déconnexion, autre compte, accès fermé, sept jours). */
+export async function balayerPlans() {
+  try {
+    const lus = new Set((await coffre().tous<Lecture>("lectures")).map((l) => l.id));
+    for (const f of await coffre().tous<Fichier>("fichiers"))
+      if (f.genre === "document" && !lus.has(`${f.qui}|chantier:${f.affaire}`)) await coffre().effacer("fichiers", f.id);
   } catch {
     /* rien à effacer */
   }

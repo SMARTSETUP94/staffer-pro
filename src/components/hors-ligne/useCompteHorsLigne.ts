@@ -5,6 +5,8 @@ import { adaptateurCompte } from "@/components/heures/adaptateurs-heures";
 import { adaptateurHorsLigne } from "@/lib/hors-ligne/adaptateur";
 import { compteGarde, lireOuverture, majCompte } from "@/lib/hors-ligne/etat";
 import type { Proprio } from "@/lib/hors-ligne/envois";
+import { accesCompte } from "@/lib/chantier/acces";
+import { preparerProches } from "@/lib/chantier/proches";
 
 const lus = new Map<string, Promise<boolean>>();
 /** Une seule lecture par compte et par ouverture de page ; relue au retour du réseau. */
@@ -68,9 +70,14 @@ export function useAdaptateurCompte() {
   const { user } = useAuth();
   const { ouvert, proprio } = useCompteHorsLigne();
   const uid = user?.id ?? "";
+  // « Mon chantier » : seulement quand la base l'annonce avec l'interrupteur ouvert.
+  const chantier = ouvert === true && compteGarde(uid)?.chantier === true;
+  const acces = useMemo(() => (chantier ? accesCompte(uid) : null), [chantier, uid]);
   const adaptateur = useMemo(() => {
     const base = adaptateurCompte(uid);
-    return proprio ? adaptateurHorsLigne(base, proprio, () => ouverturePour(uid)) : base;
-  }, [uid, proprio]);
-  return { adaptateur, ouvert, proprio };
+    return proprio
+      ? adaptateurHorsLigne(base, proprio, () => ouverturePour(uid), acces ? () => preparerProches(acces) : undefined)
+      : base;
+  }, [uid, proprio, acces]);
+  return { adaptateur, ouvert, proprio, acces };
 }

@@ -1,6 +1,6 @@
 /**
- * À la construction : la liste fermée des fichiers que les quatre pages hors ligne chargent (public/hors-ligne.js les
- * garde ensemble avec les pages). Écrite dans hors-ligne-liste.json, avec une version tirée de leurs noms.
+ * À la construction : la liste fermée des fichiers que les pages hors ligne chargent (public/hors-ligne.js les
+ * garde ensemble avec les pages), le lecteur de plans de « Mon chantier » compris (chargé à la demande). Écrite dans hors-ligne-liste.json, avec une version tirée de leurs noms.
  */
 import { createHash } from "node:crypto";
 import type { Plugin } from "vite";
@@ -12,6 +12,7 @@ const ROUTES = [
   "/src/routes/_app.mon-planning.tsx",
   "/src/routes/_app.mes-heures.tsx",
   "/src/routes/_app.heures-equipe.tsx",
+  "/src/routes/_app.mon-chantier.tsx",
 ];
 
 export function listeHorsLigne(): Plugin {

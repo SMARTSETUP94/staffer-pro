@@ -30,6 +30,7 @@ import {
 } from "@/lib/mon-planning";
 import type { AdaptateurHeures } from "./adaptateurs-heures";
 import { lectureCourante } from "@/lib/hors-ligne/bulletin";
+import { EtatChantier, type LienChantier } from "@/components/chantier/EtatChantier";
 
 const CARTE = "rounded-xl border border-su-filet bg-su-carte px-4 py-3.5";
 const FORME =
@@ -54,8 +55,11 @@ export function MonPlanning({
   adaptateur,
   rappelDispos,
   large = false,
+  chantier,
 }: {
   adaptateur: AdaptateurHeures;
+  /** « Mon chantier » ouvert pour la personne : « Plans et consignes » sous chaque journée à venir. */
+  chantier?: LienChantier;
   /** Sur /dispos seulement : les dispos de la semaine prochaine ne sont pas données. */
   rappelDispos?: { limite: string; aller: () => void } | null;
   /** Sur un compte, à l'ordinateur : les deux semaines côte à côte. */
@@ -212,6 +216,7 @@ export function MonPlanning({
               semaine={n}
               passes={passes}
               onPasses={() => setPasses(true)}
+              {...(chantier ? { chantier } : {})}
             />
             {n === 1 && rappelDispos && planning.intermittent && (
               <section className={`${CARTE} space-y-3`}>
@@ -267,11 +272,13 @@ function Semaine({
   semaine,
   passes,
   onPasses,
+  chantier,
 }: {
   planning: Planning;
   semaine: 0 | 1;
   passes: boolean;
   onPasses: () => void;
+  chantier?: LienChantier;
 }) {
   const jours = joursAMontrer(planning, semaine);
   const finis = jours.filter((j) => j.jour < planning.aujourdhui && j.missions.length > 0);
@@ -307,7 +314,9 @@ function Semaine({
           </span>
         </p>
       ) : (
-        montres.map((j) => <Jour key={j.jour} jour={j} planning={planning} dites={dites} />)
+        montres.map((j) => (
+          <Jour key={j.jour} jour={j} planning={planning} dites={dites} {...(chantier ? { chantier } : {})} />
+        ))
       )}
     </>
   );
@@ -317,10 +326,12 @@ function Jour({
   jour: j,
   planning,
   dites,
+  chantier,
 }: {
   jour: JourPlanning;
   planning: Planning;
   dites: ReadonlyMap<string, string>;
+  chantier?: LienChantier;
 }) {
   const auj = j.jour === planning.aujourdhui,
     demain = j.jour === ajouterJours(planning.aujourdhui, 1);
@@ -352,6 +363,7 @@ function Jour({
           mission={m}
           atelier={planning.atelier}
           comme={dites.get(m.id) === j.jour ? null : (dites.get(m.id) ?? null)}
+          {...(chantier && j.jour >= planning.aujourdhui ? { chantier } : {})}
         />
       ))}
       {plans.map((e) => (
@@ -391,11 +403,13 @@ function UneMission({
   mission: m,
   atelier,
   comme,
+  chantier,
 }: {
   mission: Mission;
   atelier?: string | null;
   /** Le jour où les consignes de cette étape sont déjà écrites, plus haut. */
   comme: string | null;
+  chantier?: LienChantier;
 }) {
   const [tout, setTout] = useState(false);
   const h = horaireMission(m);
@@ -484,6 +498,14 @@ function UneMission({
         <button type="button" className={LIEN} onClick={() => setTout(true)}>
           Mêmes consignes que {jourCourt(comme)}
         </button>
+      )}
+      {chantier && (
+        <>
+          <button type="button" className={`${BOUTON_BLEU} w-full`} onClick={() => chantier.ouvrir(m.affaire.id)}>
+            Plans et consignes
+          </button>
+          <EtatChantier lien={chantier} affaire={m.affaire.id} />
+        </>
       )}
     </article>
   );

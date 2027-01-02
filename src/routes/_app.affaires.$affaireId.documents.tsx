@@ -22,7 +22,7 @@ function AffaireDocumentsPage() {
   const { document } = Route.useSearch();
   return (
     <div className="py-4">
-      <AffaireDocumentsGallery affaireId={affaireId} variant="desktop" initialDocumentId={document} />
+      <AffaireDocumentsGallery affaireId={affaireId} variant="desktop" initialDocumentId={document} chantier />
     </div>
   );
 }

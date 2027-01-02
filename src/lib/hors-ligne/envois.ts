@@ -20,6 +20,7 @@ import { analyser, fileEnvoi, type Element, type Reponse, type Version } from ".
 import { coffre, effacerLectures, type Envois } from "./coffre";
 import { avecDelai, compteGarde, estPanne, jamaisOuvert, lireMemoire, sansReseau, telephoneGarde } from "./etat";
 import { lireJeton } from "./jeton";
+import { envoyerChantier, estChantier, ramasser, type DonneesChantier, type LeurEtape } from "@/lib/chantier/envois";
 
 export type Proprio = { qui: string; nom: string };
 export type DonneesMoi = {
@@ -49,8 +50,9 @@ export type DonneesEquipe = {
   base: Version;
   voulu: Voeu[];
 };
-export type Donnees = DonneesMoi | DonneesEquipe;
-export type Leur = { par?: string; le?: string; lignes: (LignePerso | LigneJourEquipe)[] };
+/** Les heures (lot 2.26) et le chantier : étape faite, photo, problème. */
+export type Donnees = DonneesMoi | DonneesEquipe | DonneesChantier;
+export type Leur = { par?: string; le?: string; lignes: (LignePerso | LigneJourEquipe)[]; etape?: LeurEtape };
 export type ElementEnvoi = Element<Donnees, Leur>;
 
 export const ACCES_FERME = "Cet accès a été fermé. Montre cette saisie à ton chef.";
@@ -146,7 +148,7 @@ type ReponseBase = {
 };
 
 async function appeler(qui: string, x: ElementEnvoi): Promise<Retour> {
-  const d = x.donnees;
+  const d = x.donnees as DonneesMoi | DonneesEquipe; // le chantier part ailleurs (envoyerElement)
   const cles = { _cle: x.cle, _vu: typeof x.version === "string" ? x.version : null };
   let nom: string, args: Record<string, unknown>;
   if (d.genre === "equipe") {
@@ -166,6 +168,11 @@ async function appeler(qui: string, x: ElementEnvoi): Promise<Retour> {
 
 export async function envoyerElement(qui: string, x: ElementEnvoi): Promise<Reponse<Leur>> {
   if (!(await peutEnvoyer(qui))) throw panne();
+  if (estChantier(x.donnees)) {
+    const r = await envoyerChantier<Leur>(qui, x.donnees, x);
+    if ("ok" in r) confirmations.forEach((f) => f({ qui, donnees: x.donnees, reponse: {} }));
+    return r;
+  }
   const { data, error, status } = await appeler(qui, x);
   // La base est revenue en arrière : sans clé ni version vue, cette saisie pourrait écraser plus récent qu'elle.
   // Elle ne part pas toute seule ; la personne la voit et décide.
@@ -231,6 +238,7 @@ async function vider(): Promise<"fini" | "reseau" | "occupe"> {
   for (const e of await tousLesEnvois()) {
     if (!(await peutEnvoyer(e.qui))) continue;
     const r = await fileDe(e).envoyer((x) => envoyerElement(e.qui, x), signaler, preparer);
+    await ramasser(e.qui);
     if (r !== "fini") return r;
   }
   return "fini";
@@ -287,7 +295,7 @@ export async function noter(p: Proprio, cible: string, donnees: Donnees, version
   signaler();
   let reponse: Record<string, unknown> | null = null;
   const stop = quandConfirme((c) => {
-    if (c.qui === p.qui && c.donnees.jour === donnees.jour) reponse = c.reponse;
+    if (c.qui === p.qui && c.donnees.genre === donnees.genre && c.donnees.jour === donnees.jour) reponse = c.reponse;
   });
   try {
     await synchroniser({ maintenant: true });

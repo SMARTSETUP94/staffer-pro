@@ -5,6 +5,7 @@ import { Clock, Loader2 } from "lucide-react";
 import { WeekPicker } from "@/components/planning/WeekPicker";
 import { MesHeuresGrid } from "@/components/heures/MesHeuresGrid";
 import { MesHeures } from "@/components/heures/MesHeures";
+import { useChantier } from "@/components/chantier/useChantier";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { HorsLigne } from "@/components/hors-ligne/HorsLigne";
 import { useAdaptateurCompte } from "@/components/hors-ligne/useCompteHorsLigne";
@@ -48,9 +49,10 @@ function MesHeuresPage() {
 function MesHeuresDuModule() {
   const { user } = useAuth();
   const { isEmployePreview } = usePreview();
-  const { adaptateur, ouvert, proprio } = useAdaptateurCompte();
+  const { adaptateur, ouvert, proprio, acces } = useAdaptateurCompte();
   const mobile = useIsMobile();
   const navigate = useNavigate();
+  const chantier = useChantier(acces, (affaire) => void navigate({ to: "/mon-chantier", search: { affaire } }));
   return (
     <div className="mx-auto max-w-[560px] p-4 max-md:pb-28 sm:p-6">
       {isEmployePreview ? (
@@ -74,6 +76,7 @@ function MesHeuresDuModule() {
               adaptateur={adaptateur}
               avecPiedFixe={mobile}
               allerPlanning={() => void navigate({ to: "/mon-planning" })}
+              {...(chantier ? { ouvrirChantier: chantier.ouvrir } : {})}
             />
           </>
         )

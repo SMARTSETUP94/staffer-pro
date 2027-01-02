@@ -1,6 +1,6 @@
 /*
  * Staffing sans réseau (lot 2.26), écrit à la main, sans bibliothèque.
- * Une liste fermée : quatre pages, l'adresse /heures, et les fichiers /assets/ qu'elles chargent.
+ * Une liste fermée : les quatre pages, « Mon chantier » (lot 2.28), l'adresse /heures, et les fichiers /assets/ qu'elles chargent.
  * Il ne touche à rien d'autre : ni la base, ni les autres pages, ni les documents.
  * Le réseau d'abord (trois secondes au plus), puis la copie gardée. Une version se garde entière, pages et fichiers
  * ensemble ; l'ancienne sert jusque-là. Retour en arrière : docs/hors-ligne-retrait.js à la place de ce fichier.
@@ -15,8 +15,10 @@ const PAGES = [
   "/mon-planning",
   "/mes-heures",
   "/heures-equipe",
+  "/dispos?vue=chantier",
+  "/mon-chantier",
 ];
-const CHEMINS = new Set(["/dispos", "/mon-planning", "/mes-heures", "/heures-equipe", "/heures"]);
+const CHEMINS = new Set(["/dispos", "/mon-planning", "/mes-heures", "/heures-equipe", "/heures", "/mon-chantier"]);
 const COMPLET = "/__complet";
 const DELAI = 3000;
 const versHeures = () => Response.redirect(new URL("/dispos?vue=heures", self.location.origin).href, 302);

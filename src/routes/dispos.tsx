@@ -17,14 +17,19 @@ import { HorsLigne, DemandeReseau } from "@/components/hors-ligne/HorsLigne";
 import { Installation } from "@/components/hors-ligne/Installation";
 import { useSansReseau } from "@/components/hors-ligne/useSansReseau";
 import { adaptateurHorsLigne } from "@/lib/hors-ligne/adaptateur";
+import { MonChantier } from "@/components/chantier/MonChantier";
+import { useChantier } from "@/components/chantier/useChantier";
+import { accesTelephone } from "@/lib/chantier/acces";
+import { preparerProches } from "@/lib/chantier/proches";
 import { demanderJour } from "@/lib/hors-ligne/bulletin";
 import { effacerLectures } from "@/lib/hors-ligne/coffre";
 import { fileDe, phraseRestantes } from "@/lib/hors-ligne/envois";
 import { avecDelai, debutJeton, estPanne, lireOuverture, majTelephone, sansReseau, telephoneGarde, type MemoireTelephone } from "@/lib/hors-ligne/etat";
 import { ecrireJeton, lireJeton } from "@/lib/hors-ligne/jeton";
 
-type Vue = "heures" | "planning" | "dispos";
-const VUES: readonly unknown[] = ["heures", "planning", "dispos"];
+/** « chantier » : ouvert depuis une journée du planning, sans onglet à elle (il ne tiendrait pas à 360 points). */
+type Vue = "heures" | "planning" | "dispos" | "chantier";
+const VUES: readonly unknown[] = ["heures", "planning", "dispos", "chantier"];
 /** Le lien envoyé par message s'annonce pour ce qu'il ouvre : les heures, le planning ou les dispos. */
 const metas = (titre: string, description: string, court: string) => [
   { title: titre },
@@ -43,7 +48,7 @@ export const Route = createFileRoute("/dispos")({
       meta:
         vue === "heures"
           ? metas("Mes heures — SET UP", "Envoyez vos heures de la journée à SET UP.", "Vos heures de la journée, en 20 secondes.")
-          : vue === "planning"
+          : vue === "planning" || vue === "chantier"
             ? metas(
                 "Mon planning — SET UP",
                 "Où aller, à quelle heure et avec qui, cette semaine et la suivante.",
@@ -56,8 +61,11 @@ export const Route = createFileRoute("/dispos")({
               ),
     };
   },
-  validateSearch: (s: Record<string, unknown>): { vue?: Vue } =>
-    VUES.includes(s.vue) ? { vue: s.vue as Vue } : {},
+  validateSearch: (s: Record<string, unknown>): { vue?: Vue; affaire?: string } => {
+    const affaire = typeof s["affaire"] === "string" && /^[0-9a-f-]{36}$/i.test(s["affaire"]) ? s["affaire"] : undefined;
+    if (!VUES.includes(s.vue)) return {};
+    return s.vue === "chantier" && affaire ? { vue: "chantier", affaire } : { vue: s.vue as Vue };
+  },
   component: DisposPage,
 });
 
@@ -97,28 +105,45 @@ function DisposPage() {
 
   // Heures : rien tant que le module n'est pas ouvert en base ; ensuite la base dit ce que ce téléphone peut voir.
   const { ouvert: moduleOuvert, chargement: moduleCharge, relire: relireModule } = useModuleHeures();
-  const { vue: vueDemandee } = Route.useSearch();
+  const { vue: vueDemandee, affaire } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [acces, setAcces] = useState<AccesHeures | null>(null);
   const [code, setCode] = useState<string | null>(null);
   const recevoir = (r: Porte) => { setAcces(r.acces); setCode(r.code ?? null); };
   const [planning, setPlanning] = useState<SemainePerso | null>(null);
   const onglets = moduleOuvert && !!moi && !!jeton && !!acces && acces !== "ferme" && acces !== "session";
-  const vue = onglets ? (vueDemandee ?? (acces === "ouvert" ? "heures" : "dispos")) : "dispos";
+  const vueSouhaitee = onglets ? (vueDemandee ?? (acces === "ouvert" ? "heures" : "dispos")) : "dispos";
   const allerVue = (v: Vue) => { setErreur(null); void navigate({ search: { vue: v }, replace: true }); };
   // Hors ligne : l'interrupteur lu pour ce téléphone (null : pas encore), et sa fiche quand il est ouvert.
   const [horsLigne, setHorsLigne] = useState<boolean | null>(null);
   const [fiche, setFiche] = useState<string | null>(null);
+  /** « Mon chantier » annoncé par la base pour ce téléphone. */
+  const [chantierOuvert, setChantierOuvert] = useState(false);
   const [sansLecture, setSansLecture] = useState(false);
   const sansReseauActuel = useSansReseau();
   const prenom = moi?.prenom ?? "";
+  const accesChantier = useMemo(
+    () => (chantierOuvert && jeton && fiche ? accesTelephone(`t:${fiche}`, jeton) : null),
+    [chantierOuvert, jeton, fiche],
+  );
   const adaptateur = useMemo(() => {
     if (!jeton) return null;
     const base = adaptateurJeton(jeton);
     return fiche
-      ? adaptateurHorsLigne(base, { qui: `t:${fiche}`, nom: prenom }, async () => telephoneGarde(jeton)?.ouvert === true)
+      ? adaptateurHorsLigne(
+          base,
+          { qui: `t:${fiche}`, nom: prenom },
+          async () => telephoneGarde(jeton)?.ouvert === true,
+          accesChantier ? () => preparerProches(accesChantier) : undefined,
+        )
       : base;
-  }, [jeton, fiche, prenom]);
+  }, [jeton, fiche, prenom, accesChantier]);
+  // « Mon chantier » sans droit (ou pas encore lu) : le planning.
+  const vue = vueSouhaitee === "chantier" && !(accesChantier && affaire) ? "planning" : vueSouhaitee;
+  const chantier = useChantier(accesChantier, (a) => {
+    void navigate({ search: { vue: "chantier", affaire: a } });
+    window.scrollTo(0, 0);
+  });
   // Sur l'onglet des dispos aussi, le téléphone garde les heures et le planning (les deux autres onglets le font eux-mêmes).
   useEffect(() => {
     if (vue === "dispos" && acces === "ouvert") void adaptateur?.garderDAvance?.();
@@ -128,18 +153,20 @@ function DisposPage() {
   const [essai, setEssai] = useState(0);
 
   /** Ce que la base dit de ce téléphone : gardé pour rouvrir sans réseau, effacé quand l'accès est fermé. */
-  const noterInterrupteur = (j: string, r: Porte & { hors_ligne?: boolean; fiche?: string }, qui: string) => {
+  const noterInterrupteur = (j: string, r: Porte & { hors_ligne?: boolean; fiche?: string; chantier?: boolean }, qui: string) => {
     const garde = telephoneGarde(j);
     const sienne = r.fiche ?? garde?.fiche ?? null;
     const ouvert = r.acces === "ouvert" && r.hors_ligne === true;
-    if (sienne && (ouvert || garde)) majTelephone({ jeton: debutJeton(j), fiche: sienne, prenom: qui, ouvert });
+    const avecChantier = ouvert && r.chantier === true;
+    if (sienne && (ouvert || garde)) majTelephone({ jeton: debutJeton(j), fiche: sienne, prenom: qui, ouvert, chantier: avecChantier });
     if (r.acces !== "ouvert" && sienne) void effacerLectures({ qui: `t:${sienne}` });
+    setChantierOuvert(avecChantier);
     setHorsLigne(ouvert);
     setFiche(sienne);
   };
   const ouvrirSansReseau = (j: string, t: MemoireTelephone) => {
     setJeton(j); setMoi(moiGarde(t.prenom)); setAcces("ouvert"); setFiche(t.fiche);
-    setHorsLigne(true); setSansLecture(true); setEtat("envoye");
+    setHorsLigne(true); setChantierOuvert(t.chantier === true); setSansLecture(true); setEtat("envoye");
   };
 
   useEffect(() => {
@@ -155,7 +182,7 @@ function DisposPage() {
         else setPanneHeures(true);
         return;
       }
-      const r = data as unknown as Porte & { semaine?: SemainePerso; hors_ligne?: boolean; fiche?: string };
+      const r = data as unknown as Porte & { semaine?: SemainePerso; hors_ligne?: boolean; fiche?: string; chantier?: boolean };
       recevoir(r);
       noterInterrupteur(jeton, r, prenom);
       // La semaine des dispos : les jours déjà prévus s'affichent à la place des boutons.
@@ -192,7 +219,7 @@ function DisposPage() {
     return () => document.removeEventListener("visibilitychange", f);
   });
   // Ses heures ou son planning : la même porte, un téléphone confirmé par un chef ou la RH.
-  const venuPour = vueDemandee === "heures" || vueDemandee === "planning" ? vueDemandee : null;
+  const venuPour = vueDemandee === "heures" ? "heures" : vueDemandee === "planning" || vueDemandee === "chantier" ? "planning" : null;
   const pour = moduleOuvert ? venuPour : null;
 
   const chargerMoi = async (j: string) => {
@@ -204,7 +231,7 @@ function DisposPage() {
       : await lecture;
     if (error) {
       if (sessionInconnue(error)) {
-        if (garde) { majTelephone({ ...garde, ouvert: false }); void effacerLectures({ qui: `t:${garde.fiche}` }); setHorsLigne(false); }
+        if (garde) { majTelephone({ ...garde, ouvert: false, chantier: false }); void effacerLectures({ qui: `t:${garde.fiche}` }); setHorsLigne(false); setChantierOuvert(false); }
         ecrireJeton(null); setJeton(null); setEtat("identite");
       } else if (garde?.ouvert && estPanne(error)) ouvrirSansReseau(j, garde);
       else setEtat("panne");
@@ -260,7 +287,7 @@ function DisposPage() {
           </span>
           <span className="font-sora text-base font-semibold tracking-wide">{onglets || venuPour ? "SET UP" : "SET UP · Dispos"}</span>
         </header>
-        {onglets && (
+        {onglets && vue !== "chantier" && (
           <div role="group" aria-label="Rubriques" className="mb-4 flex gap-1.5 rounded-xl bg-su-filet/60 p-1">
             {([["heures", "Mes heures"], ["planning", "Mon planning"], ["dispos", "Mes dispos"]] as const).map(([v, libelle]) => (
               <button key={v} type="button" aria-pressed={vue === v} onClick={() => allerVue(v)}
@@ -305,10 +332,20 @@ function DisposPage() {
             adaptateur={adaptateur}
             rappelDispos={rappelDispos}
             allerPlanning={() => { allerVue("planning"); window.scrollTo(0, 0); }}
+            {...(chantier ? { ouvrirChantier: chantier.ouvrir } : {})}
           />
         )}
         {vue === "planning" && acces === "ouvert" && adaptateur && (
-          <MonPlanning adaptateur={adaptateur} rappelDispos={rappelDispos} />
+          <MonPlanning adaptateur={adaptateur} rappelDispos={rappelDispos} {...(chantier ? { chantier } : {})} />
+        )}
+        {vue === "chantier" && acces === "ouvert" && accesChantier && adaptateur?.proprio && affaire && (
+          <MonChantier
+            key={affaire}
+            acces={accesChantier}
+            affaireId={affaire}
+            proprio={adaptateur.proprio}
+            retour={() => { allerVue("planning"); window.scrollTo(0, 0); }}
+          />
         )}
         {vue !== "dispos" && acces === "a_demander" && (
           <Carte className="space-y-3">
@@ -360,7 +397,7 @@ function DisposPage() {
             onRetour={(m) => { setErreur(null); if (m) setMoi(m); setEtat(moi.envoye_le || moi.semaine.close ? "envoye" : "dispos"); }}
           />
         )}
-        <p className="mt-8 text-center text-xs text-su-second">Vos informations restent chez Set Up et ne servent qu'au planning{venuPour || onglets ? " et aux heures" : ""}.</p>
+        <p className={`mt-8 text-center text-xs text-su-second ${vue === "chantier" ? "hidden" : ""}`}>Vos informations restent chez Set Up et ne servent qu'au planning{venuPour || onglets ? " et aux heures" : ""}.</p>
       </div>
     </div>
   );

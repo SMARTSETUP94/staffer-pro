@@ -15,6 +15,8 @@ export type MemoireCompte = {
   roles?: RoleGarde[];
   profil?: ProfilGarde;
   module?: boolean;
+  /** « Mon chantier » existe en base et le hors ligne est ouvert pour la personne. */
+  chantier?: boolean;
 };
 export type MemoireTelephone = {
   /** Les seize premiers caractères du jeton : assez pour le reconnaître, pas pour s'en servir. */
@@ -22,6 +24,7 @@ export type MemoireTelephone = {
   fiche: string;
   prenom: string;
   ouvert: boolean;
+  chantier?: boolean;
 };
 export type Memoire = {
   /** Au moins une personne de cet appareil a le hors ligne ouvert. */
@@ -57,6 +60,7 @@ export function majCompte(uid: string, patch: Partial<MemoireCompte>) {
     delete c.roles;
     delete c.profil;
     delete c.module;
+    delete c.chantier;
   }
   m.comptes[uid] = c;
   ecrireMemoire(m);
@@ -83,8 +87,8 @@ export function telephoneGarde(jeton: string | null): MemoireTelephone | null {
   return t && jeton && t.jeton === debutJeton(jeton) ? t : null;
 }
 
-/** Les quatre pages, et l'adresse courte. */
-export const PAGES_HORS_LIGNE = ["/dispos", "/mon-planning", "/mes-heures", "/heures-equipe", "/heures"];
+/** Les pages gardées : les quatre du lot 2.26, l'adresse courte et « Mon chantier ». */
+export const PAGES_HORS_LIGNE = ["/dispos", "/mon-planning", "/mes-heures", "/heures-equipe", "/heures", "/mon-chantier"];
 export const surPageHorsLigne = () =>
   typeof window !== "undefined" && PAGES_HORS_LIGNE.includes(window.location.pathname.replace(/\/$/, "") || "/");
 
@@ -127,13 +131,14 @@ export async function lireOuverture(uid?: string): Promise<boolean> {
   try {
     const { data, error, status } = await avecDelai(rpc("hors_ligne_moi"), 6000);
     if (error) return estPanne(error, status) ? dernier : memoriser(uid, false);
-    return memoriser(uid, (data as { ouvert?: boolean } | null)?.ouvert === true);
+    const r = data as { ouvert?: boolean; chantier?: boolean } | null;
+    return memoriser(uid, r?.ouvert === true, r?.chantier === true);
   } catch (e) {
     return estPanne(e) ? dernier : memoriser(uid, false);
   }
 }
-function memoriser(uid: string | undefined, ouvert: boolean) {
+function memoriser(uid: string | undefined, ouvert: boolean, chantier = false) {
   // Fermé et jamais ouvert : rien à écrire sur l'appareil.
-  if (uid && (ouvert || compteGarde(uid))) majCompte(uid, { ouvert });
+  if (uid && (ouvert || compteGarde(uid))) majCompte(uid, { ouvert, chantier });
   return ouvert;
 }

@@ -6,6 +6,8 @@ import { useCapability } from "@/hooks/use-capability";
 import { DocumentThumbnail } from "./DocumentThumbnail";
 import { PhotoLightbox } from "./PhotoLightbox";
 import { AffaireDocumentUploader } from "./AffaireDocumentUploader";
+import { VisibleChantier } from "@/components/chantier/VisibleChantier";
+import { useDocumentsChantier } from "@/lib/chantier/bureau";
 import { Image as ImageIcon, Loader2 } from "lucide-react";
 import { FileText, List, Grid2X2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,9 +24,12 @@ interface Props {
   /** Si false, l'utilisateur ne peut que consulter (ex: chef non assigné, employé) */
   canUpload?: boolean;
   initialDocumentId?: string;
+  /** Onglet Documents de l'affaire : « Visible sur le chantier », quand le hors ligne n'est plus fermé. */
+  chantier?: boolean;
 }
 
-export function AffaireDocumentsGallery({ affaireId, variant = "desktop", canUpload = true, initialDocumentId }: Props) {
+export function AffaireDocumentsGallery({ affaireId, variant = "desktop", canUpload = true, initialDocumentId, chantier = false }: Props) {
+  const surChantier = useDocumentsChantier(affaireId, chantier);
   const { user } = useAuth();
   const isAdmin = useCapability("affaire.documents.delete");
   const {
@@ -71,7 +76,7 @@ export function AffaireDocumentsGallery({ affaireId, variant = "desktop", canUpl
   const nbDerives = documents.filter((d) => d.document_parent_id).length;
   const changerCategorie = async (id: string, c: string) => {
     const { error: e } = await supabase.rpc("affaire_document_categoriser", { _id: id, _categorie: c || null as never, _nom_lisible: null as never, _source: "humain" });
-    if (e) toast.error("Catégorie non enregistrée", { description: e.message }); else void reloadDocs();
+    if (e) toast.error("Catégorie non enregistrée", { description: e.message }); else { void reloadDocs(); surChantier.relire(); }
   };
   const preparer = async () => {
     setPrep("Préparation…");
@@ -173,6 +178,7 @@ export function AffaireDocumentsGallery({ affaireId, variant = "desktop", canUpl
               </select>
               {d.categorie_source === "ia" && <span className="text-muted-foreground">proposée par l'IA</span>}
             </div>}
+            {surChantier.etat && <div className="px-2 pb-2"><VisibleChantier doc={d} chantier={surChantier} getSignedUrl={getSignedUrl} /></div>}
           </li>)}
         </ul>
       ) : (
@@ -195,7 +201,7 @@ export function AffaireDocumentsGallery({ affaireId, variant = "desktop", canUpl
           getSignedUrl={getSignedUrl}
           onClose={() => setLightboxIdx(null)}
           onUpdate={updateDocument}
-          onDelete={deleteDocument}
+          onDelete={async (doc) => { const r = await deleteDocument(doc); surChantier.relire(); return r; }}
           canEdit={(() => {
             const d = documents[lightboxIdx];
             return !!user && (isAdmin || d.uploaded_by === user.id);

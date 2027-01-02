@@ -62,6 +62,7 @@ import { Route as AppMesNotesDeFraisRouteImport } from './routes/_app.mes-notes-
 import { Route as AppMesPropositionsRouteImport } from './routes/_app.mes-propositions'
 import { Route as AppMesSwapsRouteImport } from './routes/_app.mes-swaps'
 import { Route as AppMonAtelierRouteImport } from './routes/_app.mon-atelier'
+import { Route as AppMonChantierRouteImport } from './routes/_app.mon-chantier'
 import { Route as AppMonEquipeTypeRouteImport } from './routes/_app.mon-equipe-type'
 import { Route as AppMonPlanningRouteImport } from './routes/_app.mon-planning'
 import { Route as AppNotificationsRouteImport } from './routes/_app.notifications'
@@ -168,6 +169,10 @@ import { Route as AppParametresDevisModelesIndexRouteImport } from './routes/_ap
 import { Route as AppParametresDevisModelesDevisIdRouteImport } from './routes/_app.parametres.devis-modeles.$devisId'
 import { Route as ApiPublicAtelierDirectRouteImport } from './routes/api/public/atelier/direct'
 import { Route as ApiPublicAtelierDocumentRouteImport } from './routes/api/public/atelier/document'
+import { Route as ApiPublicChantierEnvoiRouteImport } from './routes/api/public/chantier/envoi'
+import { Route as ApiPublicChantierFichierRouteImport } from './routes/api/public/chantier/fichier'
+import { Route as ApiPublicChantierRangerRouteImport } from './routes/api/public/chantier/ranger'
+import { Route as ApiPublicChantierVisibleRouteImport } from './routes/api/public/chantier/visible'
 import { Route as ApiPublicHooksPollSharedInboxesRouteImport } from './routes/api/public/hooks/poll-shared-inboxes'
 import { Route as ApiPublicHooksPollSmartInboxRouteImport } from './routes/api/public/hooks/poll-smart-inbox'
 import { Route as ApiPublicHooksPurgeMcpTmpRouteImport } from './routes/api/public/hooks/purge-mcp-tmp'
@@ -439,6 +444,11 @@ const AppMesSwapsRoute = AppMesSwapsRouteImport.update({
 const AppMonAtelierRoute = AppMonAtelierRouteImport.update({
   id: '/mon-atelier',
   path: '/mon-atelier',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMonChantierRoute = AppMonChantierRouteImport.update({
+  id: '/mon-chantier',
+  path: '/mon-chantier',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMonEquipeTypeRoute = AppMonEquipeTypeRouteImport.update({
@@ -1013,6 +1023,28 @@ const ApiPublicAtelierDocumentRoute =
     path: '/api/public/atelier/document',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicChantierEnvoiRoute = ApiPublicChantierEnvoiRouteImport.update({
+  id: '/api/public/chantier/envoi',
+  path: '/api/public/chantier/envoi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicChantierFichierRoute =
+  ApiPublicChantierFichierRouteImport.update({
+    id: '/api/public/chantier/fichier',
+    path: '/api/public/chantier/fichier',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicChantierRangerRoute = ApiPublicChantierRangerRouteImport.update({
+  id: '/api/public/chantier/ranger',
+  path: '/api/public/chantier/ranger',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicChantierVisibleRoute =
+  ApiPublicChantierVisibleRouteImport.update({
+    id: '/api/public/chantier/visible',
+    path: '/api/public/chantier/visible',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPollSharedInboxesRoute =
   ApiPublicHooksPollSharedInboxesRouteImport.update({
     id: '/api/public/hooks/poll-shared-inboxes',
@@ -1103,6 +1135,7 @@ export interface FileRoutesByFullPath {
   '/mes-propositions': typeof AppMesPropositionsRoute
   '/mes-swaps': typeof AppMesSwapsRoute
   '/mon-atelier': typeof AppMonAtelierRoute
+  '/mon-chantier': typeof AppMonChantierRoute
   '/mon-equipe-type': typeof AppMonEquipeTypeRoute
   '/mon-planning': typeof AppMonPlanningRoute
   '/notifications': typeof AppNotificationsRoute
@@ -1207,6 +1240,10 @@ export interface FileRoutesByFullPath {
   '/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
   '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
   '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
+  '/api/public/chantier/envoi': typeof ApiPublicChantierEnvoiRoute
+  '/api/public/chantier/fichier': typeof ApiPublicChantierFichierRoute
+  '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
+  '/api/public/chantier/visible': typeof ApiPublicChantierVisibleRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1267,6 +1304,7 @@ export interface FileRoutesByTo {
   '/mes-propositions': typeof AppMesPropositionsRoute
   '/mes-swaps': typeof AppMesSwapsRoute
   '/mon-atelier': typeof AppMonAtelierRoute
+  '/mon-chantier': typeof AppMonChantierRoute
   '/mon-equipe-type': typeof AppMonEquipeTypeRoute
   '/mon-planning': typeof AppMonPlanningRoute
   '/notifications': typeof AppNotificationsRoute
@@ -1370,6 +1408,10 @@ export interface FileRoutesByTo {
   '/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
   '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
   '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
+  '/api/public/chantier/envoi': typeof ApiPublicChantierEnvoiRoute
+  '/api/public/chantier/fichier': typeof ApiPublicChantierFichierRoute
+  '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
+  '/api/public/chantier/visible': typeof ApiPublicChantierVisibleRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1433,6 +1475,7 @@ export interface FileRoutesById {
   '/_app/mes-propositions': typeof AppMesPropositionsRoute
   '/_app/mes-swaps': typeof AppMesSwapsRoute
   '/_app/mon-atelier': typeof AppMonAtelierRoute
+  '/_app/mon-chantier': typeof AppMonChantierRoute
   '/_app/mon-equipe-type': typeof AppMonEquipeTypeRoute
   '/_app/mon-planning': typeof AppMonPlanningRoute
   '/_app/notifications': typeof AppNotificationsRoute
@@ -1538,6 +1581,10 @@ export interface FileRoutesById {
   '/_app/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
   '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
   '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
+  '/api/public/chantier/envoi': typeof ApiPublicChantierEnvoiRoute
+  '/api/public/chantier/fichier': typeof ApiPublicChantierFichierRoute
+  '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
+  '/api/public/chantier/visible': typeof ApiPublicChantierVisibleRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1602,6 +1649,7 @@ export interface FileRouteTypes {
     | '/mes-propositions'
     | '/mes-swaps'
     | '/mon-atelier'
+    | '/mon-chantier'
     | '/mon-equipe-type'
     | '/mon-planning'
     | '/notifications'
@@ -1706,6 +1754,10 @@ export interface FileRouteTypes {
     | '/parametres/devis-modeles/$devisId'
     | '/api/public/atelier/direct'
     | '/api/public/atelier/document'
+    | '/api/public/chantier/envoi'
+    | '/api/public/chantier/fichier'
+    | '/api/public/chantier/ranger'
+    | '/api/public/chantier/visible'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -1766,6 +1818,7 @@ export interface FileRouteTypes {
     | '/mes-propositions'
     | '/mes-swaps'
     | '/mon-atelier'
+    | '/mon-chantier'
     | '/mon-equipe-type'
     | '/mon-planning'
     | '/notifications'
@@ -1869,6 +1922,10 @@ export interface FileRouteTypes {
     | '/parametres/devis-modeles/$devisId'
     | '/api/public/atelier/direct'
     | '/api/public/atelier/document'
+    | '/api/public/chantier/envoi'
+    | '/api/public/chantier/fichier'
+    | '/api/public/chantier/ranger'
+    | '/api/public/chantier/visible'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -1931,6 +1988,7 @@ export interface FileRouteTypes {
     | '/_app/mes-propositions'
     | '/_app/mes-swaps'
     | '/_app/mon-atelier'
+    | '/_app/mon-chantier'
     | '/_app/mon-equipe-type'
     | '/_app/mon-planning'
     | '/_app/notifications'
@@ -2036,6 +2094,10 @@ export interface FileRouteTypes {
     | '/_app/parametres/devis-modeles/$devisId'
     | '/api/public/atelier/direct'
     | '/api/public/atelier/document'
+    | '/api/public/chantier/envoi'
+    | '/api/public/chantier/fichier'
+    | '/api/public/chantier/ranger'
+    | '/api/public/chantier/visible'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -2067,6 +2129,10 @@ export interface RootRouteChildren {
   AtelierEcranLJetonRoute: typeof AtelierEcranLJetonRoute
   ApiPublicAtelierDirectRoute: typeof ApiPublicAtelierDirectRoute
   ApiPublicAtelierDocumentRoute: typeof ApiPublicAtelierDocumentRoute
+  ApiPublicChantierEnvoiRoute: typeof ApiPublicChantierEnvoiRoute
+  ApiPublicChantierFichierRoute: typeof ApiPublicChantierFichierRoute
+  ApiPublicChantierRangerRoute: typeof ApiPublicChantierRangerRoute
+  ApiPublicChantierVisibleRoute: typeof ApiPublicChantierVisibleRoute
   ApiPublicHooksPollSharedInboxesRoute: typeof ApiPublicHooksPollSharedInboxesRoute
   ApiPublicHooksPollSmartInboxRoute: typeof ApiPublicHooksPollSmartInboxRoute
   ApiPublicHooksPurgeMcpTmpRoute: typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -2443,6 +2509,13 @@ declare module '@tanstack/react-router' {
       path: '/mon-atelier'
       fullPath: '/mon-atelier'
       preLoaderRoute: typeof AppMonAtelierRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/mon-chantier': {
+      id: '/_app/mon-chantier'
+      path: '/mon-chantier'
+      fullPath: '/mon-chantier'
+      preLoaderRoute: typeof AppMonChantierRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/mon-equipe-type': {
@@ -3187,6 +3260,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAtelierDocumentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/chantier/envoi': {
+      id: '/api/public/chantier/envoi'
+      path: '/api/public/chantier/envoi'
+      fullPath: '/api/public/chantier/envoi'
+      preLoaderRoute: typeof ApiPublicChantierEnvoiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/chantier/fichier': {
+      id: '/api/public/chantier/fichier'
+      path: '/api/public/chantier/fichier'
+      fullPath: '/api/public/chantier/fichier'
+      preLoaderRoute: typeof ApiPublicChantierFichierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/chantier/ranger': {
+      id: '/api/public/chantier/ranger'
+      path: '/api/public/chantier/ranger'
+      fullPath: '/api/public/chantier/ranger'
+      preLoaderRoute: typeof ApiPublicChantierRangerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/chantier/visible': {
+      id: '/api/public/chantier/visible'
+      path: '/api/public/chantier/visible'
+      fullPath: '/api/public/chantier/visible'
+      preLoaderRoute: typeof ApiPublicChantierVisibleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/poll-shared-inboxes': {
       id: '/api/public/hooks/poll-shared-inboxes'
       path: '/api/public/hooks/poll-shared-inboxes'
@@ -3396,6 +3497,7 @@ interface AppRouteChildren {
   AppMesPropositionsRoute: typeof AppMesPropositionsRoute
   AppMesSwapsRoute: typeof AppMesSwapsRoute
   AppMonAtelierRoute: typeof AppMonAtelierRoute
+  AppMonChantierRoute: typeof AppMonChantierRoute
   AppMonEquipeTypeRoute: typeof AppMonEquipeTypeRoute
   AppMonPlanningRoute: typeof AppMonPlanningRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
@@ -3511,6 +3613,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMesPropositionsRoute: AppMesPropositionsRoute,
   AppMesSwapsRoute: AppMesSwapsRoute,
   AppMonAtelierRoute: AppMonAtelierRoute,
+  AppMonChantierRoute: AppMonChantierRoute,
   AppMonEquipeTypeRoute: AppMonEquipeTypeRoute,
   AppMonPlanningRoute: AppMonPlanningRoute,
   AppNotificationsRoute: AppNotificationsRoute,
@@ -3612,6 +3715,10 @@ const rootRouteChildren: RootRouteChildren = {
   AtelierEcranLJetonRoute: AtelierEcranLJetonRoute,
   ApiPublicAtelierDirectRoute: ApiPublicAtelierDirectRoute,
   ApiPublicAtelierDocumentRoute: ApiPublicAtelierDocumentRoute,
+  ApiPublicChantierEnvoiRoute: ApiPublicChantierEnvoiRoute,
+  ApiPublicChantierFichierRoute: ApiPublicChantierFichierRoute,
+  ApiPublicChantierRangerRoute: ApiPublicChantierRangerRoute,
+  ApiPublicChantierVisibleRoute: ApiPublicChantierVisibleRoute,
   ApiPublicHooksPollSharedInboxesRoute: ApiPublicHooksPollSharedInboxesRoute,
   ApiPublicHooksPollSmartInboxRoute: ApiPublicHooksPollSmartInboxRoute,
   ApiPublicHooksPurgeMcpTmpRoute: ApiPublicHooksPurgeMcpTmpRoute,

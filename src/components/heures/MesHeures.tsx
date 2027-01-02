@@ -103,6 +103,7 @@ export function MesHeures({
   rappelDispos,
   allerPlanning,
   avecPiedFixe = true,
+  ouvrirChantier,
 }: {
   adaptateur: AdaptateurHeures;
   /** Sur /dispos seulement : les dispos de la semaine prochaine ne sont pas données. */
@@ -110,6 +111,8 @@ export function MesHeures({
   /** Ouvre « Mon planning », à côté. */
   allerPlanning?: () => void;
   avecPiedFixe?: boolean;
+  /** « Mon chantier » ouvert : sur l'étape du jour. */
+  ouvrirChantier?: (affaire: string) => void;
 }) {
   const [prenom, setPrenom] = useState("");
   const [semaine, setSemaine] = useState<SemainePerso | null>(null);
@@ -761,6 +764,15 @@ export function MesHeures({
                       </button>
                     </div>
                   </div>
+                )}
+                {ouvrirChantier && l.affaire && courant.jour === semaine.aujourdhui && (
+                  <button
+                    type="button"
+                    className={`${BOUTON} w-full border-su-bleu text-su-profond`}
+                    onClick={() => ouvrirChantier(l.affaire!.id)}
+                  >
+                    Plans et consignes
+                  </button>
                 )}
                 {c.nuit > 0 && (
                   <span className="block text-sm font-medium text-su-profond">

@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { MonPlanning } from "@/components/heures/MonPlanning";
+import { useChantier } from "@/components/chantier/useChantier";
 import { HorsLigne } from "@/components/hors-ligne/HorsLigne";
 import { useAdaptateurCompte } from "@/components/hors-ligne/useCompteHorsLigne";
 import { usePreview } from "@/lib/preview-context";
@@ -16,8 +17,9 @@ export const Route = createFileRoute("/_app/mon-planning")({
 function MonPlanningPage() {
   const { user } = useAuth();
   const { isEmployePreview } = usePreview();
-  const { adaptateur, ouvert, proprio } = useAdaptateurCompte();
+  const { adaptateur, ouvert, proprio, acces } = useAdaptateurCompte();
   const navigate = useNavigate();
+  const chantier = useChantier(acces, (affaire) => void navigate({ to: "/mon-chantier", search: { affaire } }));
   return (
     <div className="mx-auto max-w-[560px] p-4 sm:p-6 lg:max-w-5xl">
       {isEmployePreview ? (
@@ -34,7 +36,7 @@ function MonPlanningPage() {
               page="compte"
               onCorriger={() => void navigate({ to: "/mes-heures" })}
             />
-            <MonPlanning adaptateur={adaptateur} large />
+            <MonPlanning adaptateur={adaptateur} large {...(chantier ? { chantier } : {})} />
           </>
         )
       )}
