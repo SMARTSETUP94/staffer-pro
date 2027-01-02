@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { adresseFichierVisuel, controlerVisuel, documentsPourVisuel, relierVisuel } from "@/lib/visuels/visuels.functions";
-import { ACCEPTES, controlerFichier, deposerVisuel } from "@/lib/visuels/fichier.client";
+import { ACCEPTES, controlerFichier, deposerVisuel } from "@/lib/visuels/fichier-navigateur";
 import { formatControle } from "@/lib/visuels/controle";
 import { NOM_NIVEAU, type Niveau } from "@/lib/visuels/controle-contrat";
 import type { Visuel } from "@/lib/visuels/regles";

@@ -56,6 +56,7 @@ import { heureDe } from "@/components/hors-ligne/HorsLigne";
 import { useSansReseau } from "@/components/hors-ligne/useSansReseau";
 import { FeuillePhoto, FeuilleProbleme, type Etape } from "./FeuillesEnvoi";
 import { Visionneuse } from "./Visionneuse";
+import { Permanence, RelaisEnTete } from "@/components/permanence/Permanence";
 
 const CARTE = "rounded-xl border border-su-filet bg-su-carte px-4 py-3.5";
 const FORME =
@@ -157,7 +158,7 @@ export function MonChantier({
     const l = await fileDe(proprio)
       .liste()
       .catch(() => []);
-    setAttente(l.filter((x) => (estChantier(x.donnees) || x.donnees.genre === "coche") && x.donnees.affaire.id === affaireId));
+    setAttente(l.filter((x) => (estChantier(x.donnees) || x.donnees.genre === "coche" || x.donnees.genre === "permanence") && x.donnees.affaire.id === affaireId));
   }, [proprio, affaireId]);
 
   useEffect(() => {
@@ -206,7 +207,7 @@ export function MonChantier({
   useEffect(
     () =>
       quandConfirme((c) => {
-        if (c.qui === proprio.qui && (estChantier(c.donnees) || c.donnees.genre === "coche") && c.donnees.affaire.id === affaireId)
+        if (c.qui === proprio.qui && (estChantier(c.donnees) || c.donnees.genre === "coche" || c.donnees.genre === "permanence") && c.donnees.affaire.id === affaireId)
           void lire().then(lireAttente);
       }),
     [proprio.qui, affaireId, lire, lireAttente],
@@ -371,6 +372,7 @@ export function MonChantier({
           {erreur}
         </p>
       )}
+      {page.permanence && <RelaisEnTete page={page.permanence} affaire={page.affaire} proprio={proprio} attente={attente} />}
 
       <section aria-label="Y aller" className={`${CARTE} space-y-2`}>
         {page.adresse ? (
@@ -393,6 +395,10 @@ export function MonChantier({
         {page.tenue && <Ligne titre="Tenue">{page.tenue}</Ligne>}
         {page.contact && <Appel titre="Contact sur place" contact={page.contact} />}
       </section>
+
+      {page.permanence && (
+        <Permanence page={page.permanence} affaire={page.affaire} proprio={proprio} attente={attente} etapes={etapes} etapeDuJour={duJour} contact={page.contact} />
+      )}
 
       <section aria-label="Étapes" className="space-y-2">
         <h2 className="font-sora text-lg font-semibold">Mes étapes</h2>

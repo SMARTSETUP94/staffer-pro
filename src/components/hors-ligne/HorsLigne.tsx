@@ -23,6 +23,7 @@ import { compteGarde, jamaisOuvert } from "@/lib/hors-ligne/etat";
 import { lireJeton } from "@/lib/hors-ligne/jeton";
 import { cleCompte, cleTelephone } from "@/components/heures/adaptateurs-heures";
 import { duree, heureTexte, horaires, jourLong, nomCode, calculHeures } from "@/lib/heures-equipe";
+import { contenuPermanence } from "@/lib/permanence/envoi";
 import { useSansReseau } from "./useSansReseau";
 import { estChantier, ramasser, type DonneesChantier } from "@/lib/chantier/envois";
 import { phraseCoche } from "@/lib/etape/envoi";
@@ -173,11 +174,11 @@ export function HorsLigne({
               onAbandonner={async () => {
                 await fileDe(proprio).abandonner(x.cle);
                 if (x.donnees.genre === "moi" || x.donnees.genre === "equipe") signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
-                else if (estChantier(x.donnees)) await ramasser(proprio.qui, 0);
+                else if (estChantier(x.donnees) || x.donnees.genre === "permanence") await ramasser(proprio.qui, 0);
                 signaler();
                 void synchroniser({ maintenant: true });
               }}
-              {...(onCorriger && !estChantier(x.donnees) && x.donnees.genre !== "vu" && x.donnees.genre !== "coche"
+              {...(onCorriger && !estChantier(x.donnees) && x.donnees.genre !== "vu" && x.donnees.genre !== "coche" && x.donnees.genre !== "permanence"
                 ? {
                     onCorriger: () => {
                       setListe(false);
@@ -215,6 +216,7 @@ function contenu(x: ElementEnvoi): string[] {
   if (estChantier(d)) return contenuChantier(d);
   if (d.genre === "vu") return ["« J'ai vu » sur mon planning"];
   if (d.genre === "coche") return [`À emporter, ${d.libelle}`, d.nom, phraseCoche(d)];
+  if (d.genre === "permanence") return contenuPermanence(d);
   if (d.genre === "moi")
     return d.brouillon.lignes
       .filter((l) => l.code !== "absent")
@@ -240,7 +242,7 @@ function Saisie({
 }) {
   const d = x.donnees;
   const vieux = Date.now() - x.le > TRENTE_JOURS;
-  const titre = estChantier(d) || d.genre === "coche"
+  const titre = estChantier(d) || d.genre === "coche" || d.genre === "permanence"
     ? `${d.affaire.numero} ${d.affaire.nom}`
     : d.genre === "equipe"
       ? `${d.personne}, ${jourLong(d.jour)}`

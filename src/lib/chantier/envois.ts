@@ -152,7 +152,7 @@ export async function ramasser(
       null;
     const attendues = new Set(
       analyser<Record<string, unknown>, unknown>(texte)
-        .map((x) => x.donnees["fichier"])
+        .flatMap((x) => [x.donnees["fichier"], ...((x.donnees["fichiers"] as unknown[] | undefined) ?? [])])
         .filter(Boolean),
     );
     for (const f of await coffre().tous<Fichier>("fichiers"))

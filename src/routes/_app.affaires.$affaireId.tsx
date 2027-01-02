@@ -1,5 +1,6 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { RecuChantier } from "@/components/chantier/RecuChantier";
+import { PermanenceChantier } from "@/components/permanence/PermanenceChantier";
 import { SecuriteChantier } from "@/components/securite/SecuriteChantier";
 import { requireCapability } from "@/lib/capability-guard";
 import { useEffect, useState } from "react";
@@ -369,6 +370,7 @@ function AffaireDetailLayout() {
 
       {(path.endsWith("/opportunite") || path.endsWith(affaireId) || path.endsWith(affaireId + "/")) && <div className="mt-1.5"><EquipeProjetBloc affaireId={affaire.id} canEdit={canEditRoles} /></div>}
       {(path.endsWith("/opportunite") || path.endsWith(affaireId) || path.endsWith(affaireId + "/")) && <div className="mt-1.5"><RecuChantier affaireId={affaire.id} /></div>}
+      {(path.endsWith("/opportunite") || path.endsWith("/logistique") || path.endsWith(affaireId) || path.endsWith(affaireId + "/")) && <div className="mt-1.5 empty:hidden"><PermanenceChantier affaireId={affaire.id} /></div>}
       {(path.endsWith("/opportunite") || path.endsWith("/logistique") || path.endsWith(affaireId) || path.endsWith(affaireId + "/")) && <div className="mt-1.5 empty:hidden"><SecuriteChantier affaireId={affaire.id} /></div>}
 
       {/* Onglets */}

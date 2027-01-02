@@ -13,6 +13,7 @@ import {
   type Moment,
   type Motif,
 } from "@/lib/chantier/types";
+import { texteProbleme } from "@/lib/permanence/regles";
 
 export type Etape = { id: string; libelle: string };
 const FORME =
@@ -23,7 +24,7 @@ const choix = (oui: boolean) => (oui ? `${FORME} border-su-bleu bg-su-bleu text-
 const PRINCIPAL =
   "flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-su-bleu px-5 text-base font-semibold text-su-carte disabled:opacity-60";
 
-const direNote = (n: Note) =>
+export const direNote = (n: Note) =>
   n.etat === "envoye"
     ? "Envoyé."
     : n.etat === "garde"
@@ -34,7 +35,7 @@ const direNote = (n: Note) =>
           ? "Ce téléphone n'a pas pu le garder. Libère de la place puis réessaie."
           : "À vérifier dans la liste « à envoyer ».";
 
-function Feuille({
+export function Feuille({
   titre,
   onFermer,
   children,
@@ -69,7 +70,7 @@ function Feuille({
 }
 
 /** La place et le nombre en attente sont vérifiés avant d'ouvrir l'appareil photo. */
-function usePhoto(proprio: Proprio, tour: number) {
+export function usePhoto(proprio: Proprio, tour: number) {
   const [bloque, setBloque] = useState<string | null>(null);
   const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
   const [travail, setTravail] = useState(false);
@@ -98,7 +99,7 @@ function usePhoto(proprio: Proprio, tour: number) {
   return { bloque, photo, setPhoto, travail, erreur, prendre };
 }
 
-function ChoisirPhoto({ p, libelle }: { p: ReturnType<typeof usePhoto>; libelle: string }) {
+export function ChoisirPhoto({ p, libelle }: { p: ReturnType<typeof usePhoto>; libelle: string }) {
   const champ = useRef<HTMLInputElement>(null);
   if (p.bloque)
     return (
@@ -176,10 +177,10 @@ function ChoixEtape({
     </label>
   );
 }
-function Mot({ valeur, onChange }: { valeur: string; onChange: (v: string) => void }) {
+function Mot({ valeur, onChange, obligatoire = false }: { valeur: string; onChange: (v: string) => void; obligatoire?: boolean }) {
   return (
     <label className="block text-[15px] font-semibold">
-      Un mot (facultatif)
+      {obligatoire ? "Un mot" : "Un mot (facultatif)"}
       <textarea
         value={valeur}
         maxLength={500}
@@ -284,13 +285,19 @@ export function FeuilleProbleme({
   etapeDuJour,
   contact,
   motifDepart,
+  ronde,
   onFermer,
-}: Commun & { contact: Contact | null; motifDepart?: Motif }) {
+}: Commun & {
+  contact: Contact | null;
+  motifDepart?: Motif;
+  /** Un point de la ronde (lot 2.37) : le mot est demandé, et le point garde la clé du signalement. */
+  ronde?: { point: string; motDepart?: string; surEnvoi: (cle: string, mot: string) => void };
+}) {
   const p = usePhoto(proprio, 0);
   const [motif, setMotif] = useState<Motif | null>(motifDepart ?? null);
   const [appele, setAppele] = useState(false);
   const [etape, setEtape] = useState(etapeDuJour);
-  const [mot, setMot] = useState("");
+  const [mot, setMot] = useState(ronde?.motDepart ?? "");
   const [envoi, setEnvoi] = useState(false);
   const [dit, setDit] = useState<string | null>(null);
   const [fini, setFini] = useState(false);
@@ -298,6 +305,7 @@ export function FeuilleProbleme({
     if (!motif) return;
     setEnvoi(true);
     const libelle = etapes.find((e) => e.id === etape)?.libelle;
+    let cle = "";
     const n = await noterEnvoi(
       proprio,
       {
@@ -305,14 +313,16 @@ export function FeuilleProbleme({
         jour: aujourdhuiParisIso(),
         affaire,
         motif,
-        texte: mot.trim(),
+        texte: ronde ? texteProbleme(ronde.point, mot.trim()) : mot.trim(),
         pris_le: new Date().toISOString(),
         ...(etape ? { etape_id: etape } : {}),
         ...(libelle ? { libelle } : {}),
       },
       p.photo?.blob ?? null,
+      (c) => (cle = c),
     );
     setEnvoi(false);
+    if (cle && (n.etat === "envoye" || n.etat === "garde")) ronde?.surEnvoi(cle, mot.trim());
     setDit(direNote(n));
     setFini(n.etat === "envoye" || n.etat === "garde");
   };
@@ -337,7 +347,7 @@ export function FeuilleProbleme({
       </Feuille>
     );
   return (
-    <Feuille titre="Signaler un problème" onFermer={onFermer}>
+    <Feuille titre={ronde ? `Problème : ${ronde.point}` : "Signaler un problème"} onFermer={onFermer}>
       {dit && (
         <p
           role="status"
@@ -348,7 +358,7 @@ export function FeuilleProbleme({
       )}
       {fini ? (
         <button type="button" className={PRINCIPAL} onClick={onFermer}>
-          Revenir au chantier
+          Revenir {ronde ? "à la ronde" : "au chantier"}
         </button>
       ) : (
         <>
@@ -366,12 +376,12 @@ export function FeuilleProbleme({
             ))}
           </div>
           <ChoixEtape etapes={etapes} valeur={etape} onChange={setEtape} />
-          <Mot valeur={mot} onChange={setMot} />
+          <Mot valeur={mot} onChange={setMot} obligatoire={!!ronde} />
           <ChoisirPhoto p={p} libelle="Ajouter une photo (facultatif)" />
           <button
             type="button"
             className={PRINCIPAL}
-            disabled={!motif || envoi}
+            disabled={!motif || envoi || (!!ronde && !mot.trim())}
             onClick={() => void envoyer()}
           >
             {envoi && <Loader2 className="h-4 w-4 animate-spin" />}

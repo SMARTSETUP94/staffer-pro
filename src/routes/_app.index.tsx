@@ -36,6 +36,7 @@ import { format, startOfWeek } from "date-fns";
 import { fr } from "date-fns/locale";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
+import { DepannagesARegarder } from "@/components/permanence/DepannagesARegarder";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -312,6 +313,7 @@ function AdminChefHomeView() {
 
       {/* Tuile « Mes heures » retirée de l’accueil (ancienne page mobile). */}
       <SanteDonneesWidget />
+      <DepannagesARegarder />
       <RelancesAccueilEncart />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

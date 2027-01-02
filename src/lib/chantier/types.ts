@@ -1,5 +1,6 @@
 /** « Mon chantier » : ce que la base rend (chantier_lire, chantier_public_lire) et les mots de l'écran. */
 import type { Liste } from "@/lib/etape/regles";
+import type { PagePermanence } from "@/lib/permanence/regles";
 export type Contact = { nom?: string | null; tel?: string | null };
 export type EtapeChantier = {
   id: string;
@@ -65,6 +66,8 @@ export type PageChantier = {
   envoyes: Envoye[];
   /** « À emporter » (lot 2.36), gardé avec la page : absent tant que la base ne le sait pas. */
   listes?: Liste[];
+  /** « La permanence » (lot 2.37) : absent tant que la base ne la connaît pas. */
+  permanence?: PagePermanence;
 };
 export type Reponse = PageChantier | { acces: "non" };
 

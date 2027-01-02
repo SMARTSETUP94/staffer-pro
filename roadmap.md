@@ -1,6 +1,15 @@
 # Roadmap
 
-## Lot 2.36 — « L'étape complète » (demandé le 2 janvier 2027)
+## Lot 2.37 — « La permanence » (demandé le 2 janvier 2027)
+- [x] Deux corrections « En cas d'accident » (adresse du moment, téléphone plus accepté), essayées.
+- [x] Ronde, dépannage, relais (réseau ou non), au bureau, « à facturer », lecture par Claude. Rien de visible sans le SQL. Aucune publication.
+- [x] Construction de production réparée (un fichier des « Visuels » l'arrêtait depuis le lot 2.31).
+- [x] Essais base, écrans 360 / 390 / 1366 sur banc inventé (e2e/permanence), avec et sans le SQL.
+- [ ] SQL à approuver par Gabin : docs/propositions/permanence-a-approuver.sql, après hors-ligne-2 (non appliqué).
+- [ ] Listes de ronde à écrire par les chefs de projet.
+- [ ] À essayer sur un vrai téléphone, avec un lecteur d'écran et avec Claude.
+
+## Lot 2.36 — « L'étape complète" (demandé le 2 janvier 2027)
 - [x] Trois corrections de propositions (dossier société, planning qui répond, débit et peinture), essayées.
 - [x] Chauffeur, sur place, stationnement, à rendre, voyage, « À emporter » (réseau ou non), « Il manque », départs des 7 jours, connecteur. Rien de visible sans le SQL. Aucune publication.
 - [x] Essais base (dont deux coches au même instant), écrans 360 / 390 / 1366 sur banc inventé (e2e/etape), avec et sans le SQL.

@@ -186,6 +186,8 @@ import { Route as ApiPublicHooksPollSmartInboxRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksPurgeMcpTmpRouteImport } from './routes/api/public/hooks/purge-mcp-tmp'
 import { Route as ApiPublicLiensFichierRouteImport } from './routes/api/public/liens/fichier'
 import { Route as ApiPublicLiensRepondreRouteImport } from './routes/api/public/liens/repondre'
+import { Route as ApiPublicPermanenceEnvoiRouteImport } from './routes/api/public/permanence/envoi'
+import { Route as ApiPublicPermanencePhotoRouteImport } from './routes/api/public/permanence/photo'
 import { Route as ApiPublicSocieteFichierRouteImport } from './routes/api/public/societe/fichier'
 import { Route as AppAffairesAffaireIdDevisStaffingIndexRouteImport } from './routes/_app.affaires.$affaireId.devis-staffing.index'
 import { Route as AppAffairesAffaireIdDevisStaffingDevisIdRouteImport } from './routes/_app.affaires.$affaireId.devis-staffing.$devisId'
@@ -1127,6 +1129,18 @@ const ApiPublicLiensRepondreRoute = ApiPublicLiensRepondreRouteImport.update({
   path: '/api/public/liens/repondre',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPermanenceEnvoiRoute =
+  ApiPublicPermanenceEnvoiRouteImport.update({
+    id: '/api/public/permanence/envoi',
+    path: '/api/public/permanence/envoi',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicPermanencePhotoRoute =
+  ApiPublicPermanencePhotoRouteImport.update({
+    id: '/api/public/permanence/photo',
+    path: '/api/public/permanence/photo',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicSocieteFichierRoute = ApiPublicSocieteFichierRouteImport.update({
   id: '/api/public/societe/fichier',
   path: '/api/public/societe/fichier',
@@ -1332,6 +1346,8 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
   '/api/public/liens/fichier': typeof ApiPublicLiensFichierRoute
   '/api/public/liens/repondre': typeof ApiPublicLiensRepondreRoute
+  '/api/public/permanence/envoi': typeof ApiPublicPermanenceEnvoiRoute
+  '/api/public/permanence/photo': typeof ApiPublicPermanencePhotoRoute
   '/api/public/societe/fichier': typeof ApiPublicSocieteFichierRoute
   '/affaires/$affaireId/': typeof AppAffairesAffaireIdIndexRoute
   '/parametres/devis-modeles/': typeof AppParametresDevisModelesIndexRoute
@@ -1512,6 +1528,8 @@ export interface FileRoutesByTo {
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
   '/api/public/liens/fichier': typeof ApiPublicLiensFichierRoute
   '/api/public/liens/repondre': typeof ApiPublicLiensRepondreRoute
+  '/api/public/permanence/envoi': typeof ApiPublicPermanenceEnvoiRoute
+  '/api/public/permanence/photo': typeof ApiPublicPermanencePhotoRoute
   '/api/public/societe/fichier': typeof ApiPublicSocieteFichierRoute
   '/affaires/$affaireId': typeof AppAffairesAffaireIdIndexRoute
   '/parametres/devis-modeles': typeof AppParametresDevisModelesIndexRoute
@@ -1697,6 +1715,8 @@ export interface FileRoutesById {
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
   '/api/public/liens/fichier': typeof ApiPublicLiensFichierRoute
   '/api/public/liens/repondre': typeof ApiPublicLiensRepondreRoute
+  '/api/public/permanence/envoi': typeof ApiPublicPermanenceEnvoiRoute
+  '/api/public/permanence/photo': typeof ApiPublicPermanencePhotoRoute
   '/api/public/societe/fichier': typeof ApiPublicSocieteFichierRoute
   '/_app/affaires/$affaireId/': typeof AppAffairesAffaireIdIndexRoute
   '/_app/parametres/devis-modeles/': typeof AppParametresDevisModelesIndexRoute
@@ -1882,6 +1902,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/purge-mcp-tmp'
     | '/api/public/liens/fichier'
     | '/api/public/liens/repondre'
+    | '/api/public/permanence/envoi'
+    | '/api/public/permanence/photo'
     | '/api/public/societe/fichier'
     | '/affaires/$affaireId/'
     | '/parametres/devis-modeles/'
@@ -2062,6 +2084,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/purge-mcp-tmp'
     | '/api/public/liens/fichier'
     | '/api/public/liens/repondre'
+    | '/api/public/permanence/envoi'
+    | '/api/public/permanence/photo'
     | '/api/public/societe/fichier'
     | '/affaires/$affaireId'
     | '/parametres/devis-modeles'
@@ -2246,6 +2270,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/purge-mcp-tmp'
     | '/api/public/liens/fichier'
     | '/api/public/liens/repondre'
+    | '/api/public/permanence/envoi'
+    | '/api/public/permanence/photo'
     | '/api/public/societe/fichier'
     | '/_app/affaires/$affaireId/'
     | '/_app/parametres/devis-modeles/'
@@ -2291,6 +2317,8 @@ export interface RootRouteChildren {
   ApiPublicHooksPurgeMcpTmpRoute: typeof ApiPublicHooksPurgeMcpTmpRoute
   ApiPublicLiensFichierRoute: typeof ApiPublicLiensFichierRoute
   ApiPublicLiensRepondreRoute: typeof ApiPublicLiensRepondreRoute
+  ApiPublicPermanenceEnvoiRoute: typeof ApiPublicPermanenceEnvoiRoute
+  ApiPublicPermanencePhotoRoute: typeof ApiPublicPermanencePhotoRoute
   ApiPublicSocieteFichierRoute: typeof ApiPublicSocieteFichierRoute
   ApiPublicLiensPieceJetonFichierRoute: typeof ApiPublicLiensPieceJetonFichierRoute
 }
@@ -3536,6 +3564,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLiensRepondreRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/permanence/envoi': {
+      id: '/api/public/permanence/envoi'
+      path: '/api/public/permanence/envoi'
+      fullPath: '/api/public/permanence/envoi'
+      preLoaderRoute: typeof ApiPublicPermanenceEnvoiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/permanence/photo': {
+      id: '/api/public/permanence/photo'
+      path: '/api/public/permanence/photo'
+      fullPath: '/api/public/permanence/photo'
+      preLoaderRoute: typeof ApiPublicPermanencePhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/societe/fichier': {
       id: '/api/public/societe/fichier'
       path: '/api/public/societe/fichier'
@@ -3975,6 +4017,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksPurgeMcpTmpRoute: ApiPublicHooksPurgeMcpTmpRoute,
   ApiPublicLiensFichierRoute: ApiPublicLiensFichierRoute,
   ApiPublicLiensRepondreRoute: ApiPublicLiensRepondreRoute,
+  ApiPublicPermanenceEnvoiRoute: ApiPublicPermanenceEnvoiRoute,
+  ApiPublicPermanencePhotoRoute: ApiPublicPermanencePhotoRoute,
   ApiPublicSocieteFichierRoute: ApiPublicSocieteFichierRoute,
   ApiPublicLiensPieceJetonFichierRoute: ApiPublicLiensPieceJetonFichierRoute,
 }

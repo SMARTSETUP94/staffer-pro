@@ -4,7 +4,7 @@
  * Ni écran, ni réseau, ni stockage propre : le stockage et l'envoi sont fournis. Chaque geste relit la file, la change
  * et la réécrit sous un verrou, pour que deux onglets ne s'écrasent pas.
  */
-export type TypeEnvoi = "heures" | "etape" | "signalement" | "photo" | "vu" | "coche";
+export type TypeEnvoi = "heures" | "etape" | "signalement" | "photo" | "vu" | "coche" | "permanence";
 export type Version = string | number;
 export type EtatEnvoi = "attente" | "envoi" | "refuse" | "conflit";
 export type Element<D = unknown, L = unknown> = {
@@ -33,7 +33,7 @@ export type Stockage = {
   verrou: <T>(fn: () => Promise<T>) => Promise<T>;
 };
 
-const ORDRE: Record<TypeEnvoi, number> = { heures: 0, etape: 1, signalement: 2, photo: 3, vu: 4, coche: 5 };
+const ORDRE: Record<TypeEnvoi, number> = { heures: 0, etape: 1, signalement: 2, photo: 3, vu: 4, coche: 5, permanence: 6 };
 const SEULS = new Set<TypeEnvoi>(["photo", "signalement", "vu"]);
 const copie = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 

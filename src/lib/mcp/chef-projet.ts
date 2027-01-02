@@ -161,13 +161,23 @@ async function lireSuivis(db: any, args: Record<string, any>) {
     encore = affaires.length > limit; affaires = affaires.slice(0, limit);
   }
   const suivis = affaires.length ? await suivisDe(affaires.map((a) => a["id"])) : [];
+  // La permanence (lot 2.37) : absente tant que la base ne la connaît pas ou que le module est fermé. Sans photo ni lien.
+  let permanence: Record<string, unknown> = {};
+  if (affaires.length) {
+    const r = await db.rpc("permanence_connecteur_lire", { _affaires: affaires.map((a) => a["id"]) });
+    if (r.error && !fonctionAbsente(r.error)) throw new ToolError("Lecture de la permanence indisponible");
+    permanence = (r.data ?? {}) as Record<string, unknown>;
+  }
   const rows: unknown[] = []; let reste = BUDGET_REPONSE - (delais ? octets(delais) : 0);
   for (const a of affaires) {
     const siens = suivis.filter((s) => s.affaire_id === a["id"]);
-    const entier = { affaire: a, suivis: siens.map(sujetVue) };
+    const perm = permanence[a["id"]] as { rondes?: unknown[]; depannages?: unknown[]; relais?: unknown[] } | undefined;
+    const avec = perm && (perm.rondes?.length || perm.depannages?.length || perm.relais?.length) ? { permanence: perm } : {};
+    const entier = { affaire: a, suivis: siens.map(sujetVue), ...avec };
     if (octets(entier) <= reste) { rows.push(entier); reste -= octets(entier); continue; }
     if (rows.length) break;
-    const coupe = { affaire: a, suivis: sujetsDansBudget(siens, reste - 2_000) };
+    // Trop long avec la permanence : elle passe avant les sujets, qui se relisent un par un.
+    const coupe = { affaire: a, suivis: sujetsDansBudget(siens, reste - 2_000 - octets(avec)), ...avec };
     rows.push(coupe); reste -= octets(coupe);
   }
   return { rows, delais, next_cursor: !affaireId && (encore || rows.length < affaires.length) ? String(offset + rows.length) : null,

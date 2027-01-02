@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCapability } from "@/hooks/use-capability";
 import { ChantiersVueSwitch } from "@/components/affaire/ChantiersVueSwitch";
 import { PageHeader } from "@/components/PageHeader";
+import { DepannagesARegarder } from "@/components/permanence/DepannagesARegarder";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -362,6 +363,7 @@ function AffairesPage() {
           </>
         }
       />
+      <DepannagesARegarder />
 
       {mesAffairesIds.size > 0 && (
         <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2">
