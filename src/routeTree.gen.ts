@@ -146,6 +146,7 @@ import { Route as AppParametresUtilisateursRouteImport } from './routes/_app.par
 import { Route as AppRhIndexRouteImport } from './routes/_app.rh.index'
 import { Route as AppRhContratsRouteImport } from './routes/_app.rh.contrats'
 import { Route as AppStaffingPlanIdRouteImport } from './routes/_app.staffing.$planId'
+import { Route as ApiCarnetPhotoRouteImport } from './routes/api/carnet/photo'
 import { Route as ApiLiensFichierRouteImport } from './routes/api/liens/fichier'
 import { Route as AtelierEcranLJetonRouteImport } from './routes/atelier-ecran_.l.$jeton'
 import { Route as AppAffairesAffaireIdIndexRouteImport } from './routes/_app.affaires.$affaireId.index'
@@ -170,6 +171,7 @@ import { Route as AppClientsAdminOrphelinsRouteImport } from './routes/_app.clie
 import { Route as AppMissionsAffaireIdPhaseRouteImport } from './routes/_app.missions.$affaireId.$phase'
 import { Route as AppParametresDevisModelesIndexRouteImport } from './routes/_app.parametres.devis-modeles.index'
 import { Route as AppParametresDevisModelesDevisIdRouteImport } from './routes/_app.parametres.devis-modeles.$devisId'
+import { Route as ApiPublicAtelierCarnetPhotoRouteImport } from './routes/api/public/atelier/carnet-photo'
 import { Route as ApiPublicAtelierDirectRouteImport } from './routes/api/public/atelier/direct'
 import { Route as ApiPublicAtelierDocumentRouteImport } from './routes/api/public/atelier/document'
 import { Route as ApiPublicAtelierVisuelRouteImport } from './routes/api/public/atelier/visuel'
@@ -894,6 +896,11 @@ const AppStaffingPlanIdRoute = AppStaffingPlanIdRouteImport.update({
   path: '/staffing/$planId',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiCarnetPhotoRoute = ApiCarnetPhotoRouteImport.update({
+  id: '/api/carnet/photo',
+  path: '/api/carnet/photo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLiensFichierRoute = ApiLiensFichierRouteImport.update({
   id: '/api/liens/fichier',
   path: '/api/liens/fichier',
@@ -1034,6 +1041,12 @@ const AppParametresDevisModelesDevisIdRoute =
     id: '/parametres/devis-modeles/$devisId',
     path: '/parametres/devis-modeles/$devisId',
     getParentRoute: () => AppRoute,
+  } as any)
+const ApiPublicAtelierCarnetPhotoRoute =
+  ApiPublicAtelierCarnetPhotoRouteImport.update({
+    id: '/api/public/atelier/carnet-photo',
+    path: '/api/public/atelier/carnet-photo',
+    getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicAtelierDirectRoute = ApiPublicAtelierDirectRouteImport.update({
   id: '/api/public/atelier/direct',
@@ -1255,6 +1268,7 @@ export interface FileRoutesByFullPath {
   '/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/rh/contrats': typeof AppRhContratsRoute
   '/staffing/$planId': typeof AppStaffingPlanIdRoute
+  '/api/carnet/photo': typeof ApiCarnetPhotoRoute
   '/api/liens/fichier': typeof ApiLiensFichierRoute
   '/atelier-ecran/l/$jeton': typeof AtelierEcranLJetonRoute
   '/affaires/': typeof AppAffairesIndexRoute
@@ -1285,6 +1299,7 @@ export interface FileRoutesByFullPath {
   '/clients/admin/orphelins': typeof AppClientsAdminOrphelinsRoute
   '/missions/$affaireId/$phase': typeof AppMissionsAffaireIdPhaseRoute
   '/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
+  '/api/public/atelier/carnet-photo': typeof ApiPublicAtelierCarnetPhotoRoute
   '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
   '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
   '/api/public/atelier/visuel': typeof ApiPublicAtelierVisuelRoute
@@ -1430,6 +1445,7 @@ export interface FileRoutesByTo {
   '/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/rh/contrats': typeof AppRhContratsRoute
   '/staffing/$planId': typeof AppStaffingPlanIdRoute
+  '/api/carnet/photo': typeof ApiCarnetPhotoRoute
   '/api/liens/fichier': typeof ApiLiensFichierRoute
   '/atelier-ecran/l/$jeton': typeof AtelierEcranLJetonRoute
   '/affaires': typeof AppAffairesIndexRoute
@@ -1460,6 +1476,7 @@ export interface FileRoutesByTo {
   '/clients/admin/orphelins': typeof AppClientsAdminOrphelinsRoute
   '/missions/$affaireId/$phase': typeof AppMissionsAffaireIdPhaseRoute
   '/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
+  '/api/public/atelier/carnet-photo': typeof ApiPublicAtelierCarnetPhotoRoute
   '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
   '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
   '/api/public/atelier/visuel': typeof ApiPublicAtelierVisuelRoute
@@ -1610,6 +1627,7 @@ export interface FileRoutesById {
   '/_app/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/_app/rh/contrats': typeof AppRhContratsRoute
   '/_app/staffing/$planId': typeof AppStaffingPlanIdRoute
+  '/api/carnet/photo': typeof ApiCarnetPhotoRoute
   '/api/liens/fichier': typeof ApiLiensFichierRoute
   '/atelier-ecran_/l/$jeton': typeof AtelierEcranLJetonRoute
   '/_app/affaires/': typeof AppAffairesIndexRoute
@@ -1640,6 +1658,7 @@ export interface FileRoutesById {
   '/_app/clients/admin/orphelins': typeof AppClientsAdminOrphelinsRoute
   '/_app/missions/$affaireId/$phase': typeof AppMissionsAffaireIdPhaseRoute
   '/_app/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
+  '/api/public/atelier/carnet-photo': typeof ApiPublicAtelierCarnetPhotoRoute
   '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
   '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
   '/api/public/atelier/visuel': typeof ApiPublicAtelierVisuelRoute
@@ -1790,6 +1809,7 @@ export interface FileRouteTypes {
     | '/parametres/utilisateurs'
     | '/rh/contrats'
     | '/staffing/$planId'
+    | '/api/carnet/photo'
     | '/api/liens/fichier'
     | '/atelier-ecran/l/$jeton'
     | '/affaires/'
@@ -1820,6 +1840,7 @@ export interface FileRouteTypes {
     | '/clients/admin/orphelins'
     | '/missions/$affaireId/$phase'
     | '/parametres/devis-modeles/$devisId'
+    | '/api/public/atelier/carnet-photo'
     | '/api/public/atelier/direct'
     | '/api/public/atelier/document'
     | '/api/public/atelier/visuel'
@@ -1965,6 +1986,7 @@ export interface FileRouteTypes {
     | '/parametres/utilisateurs'
     | '/rh/contrats'
     | '/staffing/$planId'
+    | '/api/carnet/photo'
     | '/api/liens/fichier'
     | '/atelier-ecran/l/$jeton'
     | '/affaires'
@@ -1995,6 +2017,7 @@ export interface FileRouteTypes {
     | '/clients/admin/orphelins'
     | '/missions/$affaireId/$phase'
     | '/parametres/devis-modeles/$devisId'
+    | '/api/public/atelier/carnet-photo'
     | '/api/public/atelier/direct'
     | '/api/public/atelier/document'
     | '/api/public/atelier/visuel'
@@ -2144,6 +2167,7 @@ export interface FileRouteTypes {
     | '/_app/parametres/utilisateurs'
     | '/_app/rh/contrats'
     | '/_app/staffing/$planId'
+    | '/api/carnet/photo'
     | '/api/liens/fichier'
     | '/atelier-ecran_/l/$jeton'
     | '/_app/affaires/'
@@ -2174,6 +2198,7 @@ export interface FileRouteTypes {
     | '/_app/clients/admin/orphelins'
     | '/_app/missions/$affaireId/$phase'
     | '/_app/parametres/devis-modeles/$devisId'
+    | '/api/public/atelier/carnet-photo'
     | '/api/public/atelier/direct'
     | '/api/public/atelier/document'
     | '/api/public/atelier/visuel'
@@ -2213,8 +2238,10 @@ export interface RootRouteChildren {
   AuthSetPasswordRoute: typeof AuthSetPasswordRoute
   DemandeJetonRoute: typeof DemandeJetonRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiCarnetPhotoRoute: typeof ApiCarnetPhotoRoute
   ApiLiensFichierRoute: typeof ApiLiensFichierRoute
   AtelierEcranLJetonRoute: typeof AtelierEcranLJetonRoute
+  ApiPublicAtelierCarnetPhotoRoute: typeof ApiPublicAtelierCarnetPhotoRoute
   ApiPublicAtelierDirectRoute: typeof ApiPublicAtelierDirectRoute
   ApiPublicAtelierDocumentRoute: typeof ApiPublicAtelierDocumentRoute
   ApiPublicAtelierVisuelRoute: typeof ApiPublicAtelierVisuelRoute
@@ -3191,6 +3218,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStaffingPlanIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/carnet/photo': {
+      id: '/api/carnet/photo'
+      path: '/api/carnet/photo'
+      fullPath: '/api/carnet/photo'
+      preLoaderRoute: typeof ApiCarnetPhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/liens/fichier': {
       id: '/api/liens/fichier'
       path: '/api/liens/fichier'
@@ -3358,6 +3392,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/parametres/devis-modeles/$devisId'
       preLoaderRoute: typeof AppParametresDevisModelesDevisIdRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/api/public/atelier/carnet-photo': {
+      id: '/api/public/atelier/carnet-photo'
+      path: '/api/public/atelier/carnet-photo'
+      fullPath: '/api/public/atelier/carnet-photo'
+      preLoaderRoute: typeof ApiPublicAtelierCarnetPhotoRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/atelier/direct': {
       id: '/api/public/atelier/direct'
@@ -3856,8 +3897,10 @@ const rootRouteChildren: RootRouteChildren = {
   AuthSetPasswordRoute: AuthSetPasswordRoute,
   DemandeJetonRoute: DemandeJetonRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiCarnetPhotoRoute: ApiCarnetPhotoRoute,
   ApiLiensFichierRoute: ApiLiensFichierRoute,
   AtelierEcranLJetonRoute: AtelierEcranLJetonRoute,
+  ApiPublicAtelierCarnetPhotoRoute: ApiPublicAtelierCarnetPhotoRoute,
   ApiPublicAtelierDirectRoute: ApiPublicAtelierDirectRoute,
   ApiPublicAtelierDocumentRoute: ApiPublicAtelierDocumentRoute,
   ApiPublicAtelierVisuelRoute: ApiPublicAtelierVisuelRoute,
