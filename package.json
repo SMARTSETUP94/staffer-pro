@@ -72,7 +72,7 @@
     "@tiptap/extension-underline": "^3.23.1",
     "@tiptap/react": "^3.23.1",
     "@tiptap/starter-kit": "^3.23.1",
-    "@vitest/ui": "^2.1.9",
+    "@vitest/ui": "4.1.0",
     "ai": "^6",
     "buffer": "^6.0.3",
     "class-variance-authority": "^0.7.1",
@@ -110,7 +110,7 @@
     "unpdf": "^2.1.0",
     "vaul": "^1.1.2",
     "vite-tsconfig-paths": "^6.0.2",
-    "vitest": "^2.1.9",
+    "vitest": "4.1.0",
     "xlsx-js-style": "1.2.0",
     "zod": "^3.25.76",
     "zustand": "^5.0.12"
@@ -142,10 +142,10 @@
     "pg": "^8.23.1",
     "postgres": "^3.4.9",
     "prettier": "^3.7.3",
-    "seroval": "^1.6.0",
+    "seroval": "^1.9.14",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",
-    "vite": "^7.3.1"
+    "vite": "^7.3.8"
   },
   "overrides": {
     "seroval": "^1.6.0",
