@@ -13,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { ETAPE_LABELS, ETAPE_TYPES, type EtapeType } from "@/lib/logistique/etapes";
 import { LieuAutocomplete } from "./LieuAutocomplete";
+import { RetoursEtape } from "./RetoursPlanning";
 import {
   useAffairesPourLogistique, useInvalidateEtapes, useVehiculesActifs, type EtapeLogistique,
 } from "@/hooks/use-etapes-logistiques";
@@ -174,6 +175,7 @@ export function EtapeDialog({ open, onOpenChange, etape, defaultDate, defaultAff
               </PopoverContent>
             </Popover>
           </div>
+          {etape && <div className="sm:col-span-2"><RetoursEtape id={etape.id} mots className="text-sm" /></div>}
           <div className="sm:col-span-2 space-y-2">
             <Label htmlFor="etape-responsable">Chef de projet / responsable de l’étape (facultatif)</Label>
             <ResponsableAutocomplete id="etape-responsable" value={f.responsable} onChange={(v) => set("responsable", v)} />

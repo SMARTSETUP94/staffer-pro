@@ -3370,4 +3370,351 @@ describe("Mon planning : les mêmes lignes que les plannings", () => {
     expect(vue.r.jours).toEqual(connecteur.jours);
     expect(JSON.stringify(vue.r)).not.toMatch(/maladie|Grippe|arret/);
   });
+
+  // ─── Lot 2.33 « Mon planning répond » : la proposition exacte, appliquée puis annulée à chaque essai. Données inventées. ───
+  describe("Mon planning répond (proposition 2.33)", () => {
+    const SQL = lire("docs/propositions/planning-repond-a-approuver.sql");
+    const RETOUR = SQL.split("\n").filter((l) => l.startsWith("--RETOUR ")).map((l) => l.slice(9)).join("\n");
+    const CLE = (n: number) => u(900 + n);
+    const PHOTO = `SELECT jsonb_build_object(
+      'fonctions', (SELECT jsonb_agg(p.oid::regprocedure::text || ' ' || md5(p.prosrc) || ' ' || coalesce(p.proacl::text,'') ORDER BY p.oid::regprocedure::text) FROM pg_proc p WHERE p.pronamespace='public'::regnamespace),
+      'tables', (SELECT jsonb_agg(c.relname ORDER BY c.relname) FROM pg_class c WHERE c.relnamespace='public'::regnamespace),
+      'declencheurs', (SELECT jsonb_agg(t.tgname ORDER BY t.tgname) FROM pg_trigger t WHERE NOT t.tgisinternal),
+      'droits', (SELECT jsonb_agg(c.role::text || c.capability ORDER BY c.role::text, c.capability) FROM role_capabilities c)) result`;
+
+    beforeAll(async () => {
+      for (const v of ["mission_probleme", "absence_demandee", "absence_validee", "system"])
+        await db.exec(`ALTER TYPE public.notification_type ADD VALUE IF NOT EXISTS '${v}'`);
+      // Les colonnes réelles de la matrice des droits, que le banc n'avait qu'en partie.
+      await db.exec(`CREATE TABLE IF NOT EXISTS public.capabilities(key text);
+        ALTER TABLE public.capabilities ADD COLUMN IF NOT EXISTS label text, ADD COLUMN IF NOT EXISTS description text, ADD COLUMN IF NOT EXISTS category text, ADD COLUMN IF NOT EXISTS sort_order integer NOT NULL DEFAULT 0;
+        CREATE UNIQUE INDEX IF NOT EXISTS banc_capabilities_cle ON public.capabilities(key);
+        CREATE UNIQUE INDEX IF NOT EXISTS banc_role_capabilities_cle ON public.role_capabilities(role, capability);
+        ALTER TABLE public.assignations ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+        ALTER TABLE public.absences ADD COLUMN IF NOT EXISTS created_by uuid`);
+    });
+    let avant: unknown;
+    beforeEach(async () => {
+      await serveur();
+      await db.exec(`INSERT INTO role_capabilities(role,capability,granted,scope) VALUES ('admin','logistique.etape.edit',true,'all'),('admin','api.mcp',true,'all'),('admin','api.mcp.write',true,'all'),('employe','api.mcp',true,'all'),('employe','api.mcp.write',true,'all') ON CONFLICT DO NOTHING`);
+      avant = await value(PHOTO);
+      await db.exec(SQL);
+      // « L'étape a commencé » se lit à l'horloge du banc, comme le reste.
+      const def = await value<string>("SELECT pg_get_functiondef('public.repond_int_commence(date,time)'::regprocedure) result");
+      expect(def).toContain("now()");
+      await db.exec(def.replaceAll("now()", "public.banc_maintenant()"));
+    });
+
+    type Page = {
+      acces: string; erreur?: string; mode: string; conge: boolean;
+      changements: { genre: string; numero: string; avant: any; apres: any }[];
+      etapes: Record<string, { etat?: string; mot?: string; commence?: boolean }>;
+      demandes: { id: string; statut: string; reponse_mot?: string; du: string; au: string }[];
+    };
+    const page = async (employe: string) => ok<Page>(DE[employe]!, "SELECT repond_moi_lire() result");
+    const vu = async (employe: string, changements: unknown, cle: string | null = null) =>
+      ok<Page>(DE[employe]!, "SELECT repond_moi_vu($1::jsonb,$2) result", [JSON.stringify(changements), cle]);
+    const repondreA = (employe: string, etapeId: string, reponse: string, mot: string | null = null) =>
+      ok<Page>(DE[employe]!, "SELECT repond_moi_repondre($1,$2,$3) result", [etapeId, reponse, mot]);
+    const conge = (employe: string, du: string | null, au: string | null, demi: string | null = null, type = "conges", cle: string | null = null, mot: string | null = null) =>
+      ok<Page>(DE[employe]!, "SELECT repond_moi_conge($1,$2,$3,$4,$5,$6) result", [du, au, demi, type, mot, cle]);
+    const aTraiter = (qui: string) => ok<any[]>(qui, "SELECT repond_conges_a_traiter() result");
+    const decider = (qui: string, id: string, oui: boolean, mot: string | null = null) =>
+      appel<any[]>(qui, "SELECT repond_conge_decider($1,$2,$3) result", [id, oui, mot]);
+    const bureau = (qui: string, ids: string[]) => ok<Record<string, any>>(qui, "SELECT repond_etapes($1::uuid[]) result", [`{${ids.join(",")}}`]);
+    const resume = (p: Page) =>
+      p.changements.map((c) => `${c.genre} ${c.numero} ${c.avant ? `${c.avant.jour} ${c.avant.debut}` : "-"} > ${c.apres ? `${c.apres.jour} ${c.apres.debut}` : "-"}`);
+    const changerEtape = async (id: string, sets: string) => {
+      await serveur();
+      await db.exec(`UPDATE affaire_etapes_logistiques SET ${sets} WHERE id='${id}'`);
+    };
+    const notifs = async () =>
+      (await db.query<{ user_id: string; titre: string; message: string; lien: string }>("SELECT user_id,titre,message,lien FROM notifications WHERE titre IN ('Ne peut pas venir','Souci signalé','Demande de congé','Congé accepté','Congé refusé') ORDER BY created_at")).rows;
+    const absences = async () => Number(await value("SELECT count(*) result FROM absences"));
+
+    it("les tables sont fermées, les droits donnés fonction par fonction", async () => {
+      await serveur();
+      const ouvertes = await db.query<{ t: string }>(
+        `SELECT t FROM unnest(ARRAY['repond_personnes','repond_vu','repond_reponses','repond_etapes_bougees','repond_conges']) t, unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_table_privilege(r, 'public.'||t, 'SELECT,INSERT,UPDATE,DELETE')`,
+      );
+      expect(ouvertes.rows).toEqual([]);
+      const d = (await db.query<{ nom: string; anon: boolean; connecte: boolean }>(
+        `SELECT proname nom, has_function_privilege('anon', oid, 'EXECUTE') anon, has_function_privilege('authenticated', oid, 'EXECUTE') connecte FROM pg_proc WHERE pronamespace='public'::regnamespace AND (proname LIKE 'repond\\_%' OR proname LIKE 'mcp\\_repond%' OR proname LIKE 'planning_int_moi%') ORDER BY proname`,
+      )).rows;
+      expect(d.filter((r) => r.anon).map((r) => r.nom)).toEqual(["repond_tel_conge", "repond_tel_lire", "repond_tel_repondre", "repond_tel_retirer", "repond_tel_vu"]);
+      expect(d.filter((r) => r.connecte && !r.anon).map((r) => r.nom)).toEqual([
+        "mcp_repond_apercu", "mcp_repond_confirmer", "mcp_repond_lire", "repond_conge_decider", "repond_conges_a_traiter", "repond_etapes",
+        "repond_moi_conge", "repond_moi_lire", "repond_moi_repondre", "repond_moi_retirer", "repond_moi_vu", "repond_pret",
+      ]);
+    });
+
+    it("retour en arrière : la base redevient à l'identique, « repond » disparaît de « Mon planning »", async () => {
+      expect((await moi(E.nina) as P & { repond?: boolean }).repond).toBe(true);
+      await serveur();
+      await db.exec(RETOUR);
+      expect((await moi(E.nina) as P & { repond?: boolean }).repond).toBeUndefined();
+      await serveur();
+      expect(await value(PHOTO)).toEqual(avant);
+    });
+
+    it("la première ouverture n'annonce rien ; un changement puis le retour à l'état d'origine non plus", async () => {
+      expect((await page(E.nina)).changements).toEqual([]);
+      await changerEtape(T.demontage, "heure_debut='10:30'");
+      expect(resume(await page(E.nina))).toEqual([
+        "change 7015 2027-01-13 08:00 > 2027-01-13 10:30",
+        "change 7015 2027-01-14 08:00 > 2027-01-14 10:30",
+        "change 7015 2027-01-15 08:00 > 2027-01-15 10:30",
+      ]);
+      await changerEtape(T.demontage, "heure_debut='08:00'");
+      expect((await page(E.nina)).changements).toEqual([]);
+      // Un détail qui ne se voit pas dans la liste (consigne, contact) ne s'annonce pas.
+      await changerEtape(T.montage, "commentaire_equipe='Autre badge'");
+      expect((await page(E.nina)).changements).toEqual([]);
+    });
+
+    it("« J'ai vu » note ce qui était affiché ; un envoi répété ne recommence rien", async () => {
+      await page(E.nina);
+      await changerEtape(T.change, "id=id");
+      await changerEtape(T.nuit, "heure_debut='21:00'");
+      const affiche = (await page(E.nina)).changements;
+      expect(affiche).toHaveLength(1);
+      // Entre l'affichage et l'envoi (hors ligne), l'heure bouge encore : le nouveau changement reste annoncé.
+      await changerEtape(T.nuit, "heure_debut='22:00'");
+      expect(resume(await vu(E.nina, affiche, CLE(1)))).toEqual(["change 7014 2027-01-18 21:00 > 2027-01-18 22:00"]);
+      const suite = (await page(E.nina)).changements;
+      expect((await vu(E.nina, suite, CLE(2))).changements).toEqual([]);
+      await changerEtape(T.nuit, "heure_debut='23:00'");
+      await vu(E.nina, (await page(E.nina)).changements, CLE(3));
+      // Le premier envoi, rejoué, ne remet rien en arrière.
+      expect((await vu(E.nina, affiche, CLE(1))).changements).toEqual([]);
+    });
+
+    it("placé, retiré, un jour sur deux qui bouge, changement de chantier le même jour, étape annulée", async () => {
+      await page(E.nina);
+      await affecter({ employe: E.nina }, "2027-01-20", T.change);
+      expect(resume(await page(E.nina))).toEqual(["nouveau 7014 - > 2027-01-20 06:00"]);
+      await vu(E.nina, (await page(E.nina)).changements);
+      // Le 14 passe au 16 : la même étape, un autre jour.
+      await serveur();
+      await db.query("UPDATE assignations SET date='2027-01-16' WHERE employe_id=$1 AND etape_logistique_id=$2 AND date='2027-01-14'", [E.nina, T.demontage]);
+      expect(resume(await page(E.nina))).toEqual(["change 7015 2027-01-14 08:00 > 2027-01-16 08:00"]);
+      await vu(E.nina, (await page(E.nina)).changements);
+      // Déplacée d'un chantier à un autre le même jour.
+      await serveur();
+      await db.query("UPDATE assignations SET etape_logistique_id=$3, affaire_id=$4 WHERE employe_id=$1 AND date=$2", [E.nina, "2027-01-20", T.demontage, AUTRE_CHANTIER]);
+      expect(resume(await page(E.nina))).toEqual(["retire 7014 2027-01-20 06:00 > -", "nouveau 7015 - > 2027-01-20 08:00"]);
+      await vu(E.nina, (await page(E.nina)).changements);
+      await changerEtape(T.nuit, "statut='annule'");
+      expect(resume(await page(E.nina))).toEqual(["retire 7014 2027-01-18 20:00 > -"]);
+    });
+
+    it("au-delà de quatorze jours : rien n'est annoncé en entrant dans la fenêtre, sauf ce qui a été ajouté depuis", async () => {
+      await serveur();
+      await etape(u(420), "montage", "2027-02-01", "2027-02-01", "08:00", "17:00");
+      await etape(u(421), "montage", "2027-02-02", "2027-02-02", "08:00", "17:00");
+      await affecter({ employe: E.nina }, "2027-02-01", u(420));
+      await page(E.nina);
+      await affecter({ employe: E.nina }, "2027-02-02", u(421));
+      expect((await page(E.nina)).changements).toEqual([]);
+      await heureDeParis("2027-01-21 09:00:00");
+      expect(resume(await page(E.nina))).toEqual(["nouveau 7014 - > 2027-02-02 08:00"]);
+    });
+
+    it("une nuit qui passe minuit ne s'annonce pas retirée le lendemain", async () => {
+      await page(E.nina);
+      await heureDeParis("2027-01-19 01:00:00");
+      expect((await page(E.nina)).changements).toEqual([]);
+    });
+
+    it("« Je viens » : intermittent seulement, avant le début ; l'étape qui change redemande la réponse", async () => {
+      const p = await page(E.ines);
+      expect(p.mode).toBe("reponse");
+      expect((await repondreA(E.ines, T.change, "oui")).etapes[T.change]).toEqual({ etat: "oui", commence: false });
+      await changerEtape(T.change, "commentaire_equipe='Autre'");
+      expect((await page(E.ines)).etapes[T.change]!.etat).toBe("oui");
+      await changerEtape(T.change, "lieu_libre='Quai B'");
+      expect((await page(E.ines)).etapes[T.change]!.etat).toBe("a_redemander");
+      await repondreA(E.ines, T.change, "oui");
+      await changerEtape(T.change, "heure_debut='07:00'");
+      expect((await page(E.ines)).etapes[T.change]!.etat).toBe("a_redemander");
+      await changerEtape(T.change, "date_debut='2027-01-25', date_fin='2027-01-25'");
+      expect((await page(E.ines)).etapes[T.change]!.etat).toBe("a_redemander");
+      expect((await repondreA(E.ines, T.montage, "non")).erreur).toBe("L'étape a commencé : appelle ton chef.");
+      expect((await repondreA(E.ines, T.nuit, "oui")).erreur).toBe("Tu n'es pas (ou plus) placé sur cette étape.");
+      expect((await repondreA(E.ines, T.change, "souci", "Panne")).erreur).toContain("Je viens");
+    });
+
+    it("« Je ne peux pas » et « Signaler un souci » préviennent ceux qui modifient l'étape, une fois, sans le mot", async () => {
+      await serveur();
+      await db.query("INSERT INTO user_roles(user_id,role) VALUES ($1,'chef_chantier')", [C_BOIS]);
+      await db.exec("INSERT INTO role_capabilities(role,capability,granted,scope) VALUES ('chef_chantier','logistique.etape.edit',true,'all') ON CONFLICT DO NOTHING");
+      expect((await repondreA(E.yann, T.change, "non", "Déjà pris")).etapes[T.change]).toEqual({ etat: "non", mot: "Déjà pris", commence: false });
+      await repondreA(E.yann, T.change, "non", "Déjà pris");
+      const n = await notifs();
+      expect(n.map((x) => x.user_id).sort()).toEqual([ADMIN, C_BOIS].sort());
+      expect(n[0]).toMatchObject({ titre: "Ne peut pas venir", message: "Yann Fictif ne peut pas venir : permanence 7014, mercredi 20.", lien: "/logistique" });
+      expect(JSON.stringify(n)).not.toContain("Déjà pris");
+      // Rien ne se retire du planning.
+      expect(await missions(E.yann, "2027-01-20")).toHaveLength(1);
+      expect((await repondreA(E.nina, T.demontage, "oui")).erreur).toContain("salarié");
+      expect((await repondreA(E.nina, T.demontage, "souci")).erreur).toBe("Écris un mot sur le souci.");
+      expect((await repondreA(E.nina, T.demontage, "souci", "Pas de voiture")).etapes[T.demontage]!.etat).toBe("souci");
+      expect((await notifs()).filter((x) => x.titre === "Souci signalé")).toHaveLength(2);
+    });
+
+    it("au bureau : « Pas encore vu » sur une étape qui a bougé, les réponses, et seulement pour qui peut la modifier", async () => {
+      await serveur();
+      await db.query("UPDATE assignations SET created_at = now() - interval '30 days'");
+      await page(E.nina);
+      await page(E.ines);
+      await page(E.yann);
+      // Rien n'a bougé : pas de « Pas encore vu », mais les réponses.
+      let b = await bureau(ADMIN, [T.change, T.nuit, T.demontage]);
+      expect(b[T.nuit]).toMatchObject({ pas_vu: [], attente: [{ prenom: "Sami", nom: "Dehors" }] });
+      expect(b[T.change]).toMatchObject({ attente: [{ prenom: "Inès", nom: "Inventée" }, { prenom: "Yann", nom: "Fictif" }], oui: [] });
+      expect(b[T.demontage].pas_vu).toEqual([]);
+      await changerEtape(T.change, "heure_debut='07:00'");
+      await changerEtape(T.nuit, "heure_debut='19:00'");
+      b = await bureau(ADMIN, [T.change, T.nuit]);
+      expect(b[T.change].pas_vu).toEqual([{ prenom: "Inès", nom: "Inventée" }, { prenom: "Yann", nom: "Fictif" }]);
+      expect(b[T.nuit].pas_vu).toEqual([{ prenom: "Nina", nom: "Peintre" }, { prenom: "Sami", nom: "Dehors" }]);
+      await vu(E.nina, (await page(E.nina)).changements);
+      await vu(E.ines, (await page(E.ines)).changements);
+      await repondreA(E.ines, T.change, "oui");
+      await repondreA(E.yann, T.change, "non", "Déjà pris");
+      b = await bureau(ADMIN, [T.change, T.nuit]);
+      expect(b[T.nuit].pas_vu).toEqual([{ prenom: "Sami", nom: "Dehors" }]);
+      expect(b[T.change]).toMatchObject({ pas_vu: [{ prenom: "Yann", nom: "Fictif" }], oui: [{ prenom: "Inès" }], non: [{ prenom: "Yann", mot: "Déjà pris" }], attente: [] });
+      // Huit jours après, une étape déjà affichée ne se signale plus.
+      await serveur();
+      await db.query("UPDATE repond_etapes_bougees SET le = le - 8");
+      expect((await bureau(ADMIN, [T.nuit]))[T.nuit].pas_vu).toEqual([]);
+      expect(await bureau(COMPTE.nina, [T.change])).toEqual({});
+      expect(await refus("", "SELECT repond_etapes('{}') result")).toContain("permission denied");
+      expect(await refus(ADMIN, "SELECT repond_etapes('{}') result", [], "claude")).toContain("Accès refusé");
+    });
+
+    it("téléphone : pas encore accepté, rien ; accepté, pour lui seul ; fiche inactive, fermé", async () => {
+      await intervenant(u(510), "Nina", "Peintre", "0611111111", jetonDe("c"));
+      const tel = () => ok<any>("", "SELECT repond_tel_lire($1) result", [jetonDe("c")]);
+      expect((await tel()).acces).not.toBe("ouvert");
+      expect((await accepter(RH, u(510), E.nina)).ok).toBe(true);
+      expect(await tel()).toMatchObject({ acces: "ouvert", mode: "souci", conge: true });
+      const r = await ok<any>("", "SELECT repond_tel_conge($1,'2027-03-01','2027-03-02',NULL,'rtt',NULL,$2) result", [jetonDe("c"), CLE(4)]);
+      expect(r.demandes).toMatchObject([{ statut: "demandee", du: "2027-03-01" }]);
+      expect(await value("SELECT employe_id::text result FROM repond_conges")).toBe(E.nina);
+      const retrait = await ok<any>("", "SELECT repond_tel_retirer($1,$2) result", [jetonDe("c"), r.demandes[0].id]);
+      expect(retrait.demandes[0].statut).toBe("retiree");
+      expect((await ok<any>("", "SELECT repond_tel_repondre($1,$2,'souci','Panne') result", [jetonDe("c"), T.demontage])).etapes[T.demontage].etat).toBe("souci");
+      await serveur();
+      await db.query("UPDATE employes SET actif=false WHERE id=$1", [E.nina]);
+      expect((await tel()).acces).toBe("en_attente");
+    });
+
+    it("congé : refus clairs, demi-journées, week-end et jour férié, une clé envoyée deux fois", async () => {
+      const e = async (p: Promise<Page>) => (await p).erreur;
+      expect(await e(conge(E.nina, "2027-01-11", "2027-01-12"))).toBe("Cette date est passée.");
+      expect(await e(conge(E.nina, "2027-03-02", "2027-03-01"))).toBe("La date de fin est avant la date de début.");
+      expect(await e(conge(E.nina, "2027-03-01", "2027-04-30"))).toBe("Une demande couvre 60 jours au plus.");
+      expect(await e(conge(E.nina, "2027-03-01", "2027-03-02", "AM"))).toBe("La demi-journée se demande pour un seul jour.");
+      expect(await e(conge(E.nina, "2027-03-01", "2027-03-01", null, "arret_maladie"))).toContain("préviens ton chef et la RH");
+      expect(await e(conge(E.ines, "2027-03-01", "2027-03-01"))).toContain("CDI ou CDD");
+      expect((await page(E.ines)).conge).toBe(false);
+      expect((await conge(E.nina, "2027-03-01", "2027-04-29", null, "conges", CLE(5))).demandes).toHaveLength(1);
+      expect((await conge(E.nina, "2027-03-01", "2027-04-29", null, "conges", CLE(5))).demandes).toHaveLength(1);
+      expect(await e(conge(E.nina, "2027-04-29", "2027-05-02"))).toBe("Tu as déjà une demande sur ces jours-là.");
+      expect((await conge(E.nina, "2027-05-04", "2027-05-04", "AM")).erreur).toBeUndefined();
+      expect((await conge(E.nina, "2027-05-04", "2027-05-04", "PM")).erreur).toBeUndefined();
+      // Samedi, dimanche, lundi de Pâques déjà couvert : un week-end ou un férié se demandent comme un autre jour.
+      expect((await conge(E.nina, "2027-05-08", "2027-05-09")).erreur).toBeUndefined();
+      await serveur();
+      await db.query("INSERT INTO absences(employe_id,date_debut,date_fin,type,valide) VALUES ($1,'2027-06-01','2027-06-01','conges',true)", [E.nina]);
+      expect(await e(conge(E.nina, "2027-06-01", "2027-06-02"))).toBe("Une absence est déjà notée sur ces jours-là.");
+    });
+
+    it("rien dans « Absences » avant l'accord ; accepter crée l'absence, une seule fois ; la personne est prévenue", async () => {
+      await serveur();
+      await etape(u(422), "montage", "2027-03-02", "2027-03-02", "08:00", "17:00");
+      await affecter({ employe: E.nina }, "2027-03-02", u(422));
+      await db.query("INSERT INTO absences(employe_id,date_debut,date_fin,type,motif,valide) VALUES ($1,'2027-03-03','2027-03-03','arret_maladie','Grippe',true)", [E.cPeint]);
+      await conge(E.nina, "2027-03-01", "2027-03-05", null, "conges", null, "Mariage");
+      expect(await absences()).toBe(1);
+      expect((await notifs()).filter((x) => x.titre === "Demande de congé").map((x) => x.user_id).sort()).toEqual([ADMIN, RH].sort());
+      const [d] = await aTraiter(RH);
+      expect(d).toMatchObject({ personne: "Nina Peintre", metier: "Peinture", du: "2027-03-01", au: "2027-03-05", mot: "Mariage", peut_repondre: true, deja: false,
+        places: [{ jour: "2027-03-02", numero: "7014", titre: "montage" }], absents: [{ nom: "Oscar Couleur", du: "2027-03-03", au: "2027-03-03" }] });
+      expect(JSON.stringify(d)).not.toMatch(/maladie|Grippe/);
+      expect(await refus(C_PEINT, "SELECT repond_conges_a_traiter() result")).toContain("Accès refusé");
+      expect((await decider(C_PEINT, d.id, true)).ok).toBe(false);
+      expect(await refus(RH, "SELECT repond_conge_decider($1,true) result", [d.id], "claude")).toContain("Accès refusé");
+      expect(await decider(RH, d.id, true)).toMatchObject({ ok: true });
+      const a = (await db.query("SELECT date_debut::text,date_fin::text,type::text,valide,created_by FROM absences WHERE employe_id=$1", [E.nina])).rows;
+      expect(a).toEqual([{ date_debut: "2027-03-01", date_fin: "2027-03-05", type: "conges", valide: true, created_by: RH }]);
+      expect((await notifs()).filter((x) => x.titre === "Congé accepté")).toMatchObject([{ user_id: COMPTE.nina, lien: "/mon-planning" }]);
+      expect(await decider(ADMIN, d.id, true)).toMatchObject({ ok: false, message: "Cette demande est déjà acceptée." });
+      expect(await absences()).toBe(2);
+      expect((await page(E.nina)).demandes[0]!.statut).toBe("acceptee");
+      // La personne ne peut plus la retirer.
+      expect((await ok<Page>(COMPTE.nina, "SELECT repond_moi_retirer($1) result", [d.id])).erreur).toContain("Trop tard");
+    });
+
+    it("refuser demande un mot ; retirée avant la réponse ; la RH ne répond pas à la sienne", async () => {
+      await conge(E.nina, "2027-03-01", "2027-03-01");
+      let [d] = await aTraiter(ADMIN);
+      expect(await decider(ADMIN, d.id, false, "  ")).toMatchObject({ ok: false, message: "Un refus demande un mot." });
+      expect((await decider(ADMIN, d.id, false, "Semaine chargée")).ok).toBe(true);
+      expect((await page(E.nina)).demandes[0]).toMatchObject({ statut: "refusee", reponse_mot: "Semaine chargée" });
+      await conge(E.nina, "2027-03-08", "2027-03-08");
+      [d] = await aTraiter(ADMIN);
+      await ok(COMPTE.nina, "SELECT repond_moi_retirer($1) result", [d.id]);
+      expect(await decider(ADMIN, d.id, true)).toMatchObject({ ok: false, message: "La personne a retiré sa demande." });
+      expect(await absences()).toBe(0);
+      await serveur();
+      await db.query("UPDATE employes SET profile_id=$1 WHERE id=$2", [RH, E.rh]);
+      await ok(RH, "SELECT repond_moi_conge('2027-04-01','2027-04-01',NULL,'rtt',NULL,NULL) result");
+      [d] = await aTraiter(RH);
+      expect(d.peut_repondre).toBe(false);
+      expect(await decider(RH, d.id, true)).toMatchObject({ ok: false, message: "La direction répond à cette demande." });
+      expect(await decider(ADMIN, d.id, true)).toMatchObject({ ok: true });
+    });
+
+    it("deux fiches réunies : la demande et la réponse suivent la fiche gardée", async () => {
+      await repondreA(E.ines, T.change, "oui");
+      await conge(E.nina, "2027-03-01", "2027-03-01");
+      await serveur();
+      await db.query("UPDATE employes SET fusionne_dans=$2, actif=false WHERE id=$1", [E.nina, E.cBois]);
+      await db.query("UPDATE employes SET fusionne_dans=$2, actif=false WHERE id=$1", [E.ines, E.yann]);
+      expect(await value("SELECT employe_id::text result FROM repond_conges")).toBe(E.cBois);
+      expect(await value("SELECT employe_id::text result FROM repond_reponses")).toBe(E.yann);
+    });
+
+    it("connecteur : lecture sans rien noter ; la demande passe par un aperçu puis une confirmation", async () => {
+      await serveur();
+      await db.query("INSERT INTO mcp_connections VALUES ($1,'claude',NULL)", [COMPTE.nina]);
+      await db.exec("INSERT INTO feature_flags(flag_key,enabled_globally) VALUES ('mcp_v1',true),('mcp_v2_write',true) ON CONFLICT (flag_key) DO UPDATE SET enabled_globally=true");
+      const claude = async <R = any>(sql: string, args: unknown[] = []) => {
+        const r = await appel<R>(COMPTE.nina, sql, args, "claude");
+        if (!r.ok) throw new Error(r.message);
+        return r.r;
+      };
+      expect(await claude("SELECT mcp_repond_lire() result")).toEqual({ acces: "ouvert", deja_ouvert: false, changements: [], demandes: [] });
+      await serveur();
+      expect(Number(await value("SELECT count(*) result FROM repond_personnes"))).toBe(0);
+      const p = JSON.stringify({ du: "2027-03-01", au: "2027-03-02", type: "conges" });
+      const a = await claude("SELECT mcp_repond_apercu('h1',$1::jsonb) result", [p]);
+      await serveur();
+      expect(Number(await value("SELECT count(*) result FROM repond_conges"))).toBe(0);
+      expect((await notifs())).toEqual([]);
+      const autre = JSON.stringify({ du: "2027-03-01", au: "2027-03-03", type: "conges" });
+      expect((await claude("SELECT mcp_repond_confirmer($1,'h1',$2::jsonb) result", [a.confirmation_id, autre])).statut).toBe("refused");
+      const ok1 = await claude("SELECT mcp_repond_confirmer($1,'h1',$2::jsonb) result", [a.confirmation_id, p]);
+      expect(ok1).toMatchObject({ statut: "executed", demandes: [{ statut: "demandee" }] });
+      expect((await claude("SELECT mcp_repond_confirmer($1,'h1',$2::jsonb) result", [a.confirmation_id, p])).idempotent).toBe(true);
+      await serveur();
+      expect(Number(await value("SELECT count(*) result FROM repond_conges"))).toBe(1);
+      await expect(claude("SELECT mcp_repond_apercu('h2',$1::jsonb) result", [JSON.stringify({ du: "2027-01-01", au: "2027-01-01", type: "conges" })])).rejects.toThrow("passée");
+      expect(await refus(COMPTE.nina, "SELECT mcp_repond_lire() result")).toContain("Accès MCP refusé");
+      expect(await refus(COMPTE.nina, "SELECT repond_moi_lire() result", [], "claude")).toContain("Accès refusé");
+    });
+  });
 });

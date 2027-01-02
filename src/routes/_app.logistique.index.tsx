@@ -17,6 +17,7 @@ import { conflitsVehicules, decalerEtape, joursIso, ETAPE_LABELS, ETAPE_TYPES } 
 import { useEtapesLogistiques, useInvalidateEtapes, type EtapeLogistique } from "@/hooks/use-etapes-logistiques";
 import { LegendeEtapes, PlanningLogistiqueGrid } from "@/components/logistique/PlanningLogistiqueGrid";
 import { EtapeDialog } from "@/components/logistique/EtapeDialog";
+import { RetoursPlanning } from "@/components/logistique/RetoursPlanning";
 import { RegrouperToggle, useRegrouperParChantier } from "@/components/logistique/EtapeGroupeCard";
 import { NavigationSemaine } from "@/components/logistique/NavigationSemaine";
 import { PlanningEquipes, lundiCourant, usePlanningTerrain, useDroitsTerrain } from "@/components/logistique/PlanningEquipes";
@@ -142,7 +143,11 @@ function PlanningLogistiquePage() {
   const ouvrirAlerte = (a: Alerte) => { if (!a.etape_id) return; setVue("equipes"); setFocus({ etape_id: a.etape_id, jour: a.jour }); };
   const rouges = alertes.filter((a) => a.gravite === "rouge").length;
 
+  // « Pas encore vu » et les réponses : sur toutes les étapes affichées, quelle que soit la vue.
+  const suivies = [...(terrain.data?.etapes ?? []).map((e) => ({ id: e.id, date_debut: e.date, date_fin: e.fin })), ...etapesBrutes];
+
   return (
+    <RetoursPlanning etapes={suivies}>
     <div className="space-y-4 p-4 sm:p-6">
       <div className="space-y-2">
         <h1 className="text-2xl font-bold">Planning logistique · semaine {numeroSemaine(debut)}</h1>
@@ -222,5 +227,6 @@ function PlanningLogistiquePage() {
       <EtapeDialog open={dlg.open} onOpenChange={(o) => setDlg((p) => ({ ...p, open: o }))} etape={dlg.etape} defaultDate={dlg.date ?? debut} />
       {calendrierOpen && <CalendrierChantierDialog open={calendrierOpen} onOpenChange={setCalendrierOpen} etapes={etapes} />}
     </div>
+    </RetoursPlanning>
   );
 }

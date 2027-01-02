@@ -39,6 +39,7 @@ import { useAuth } from "@/lib/auth-context";
 import { ABSENCE_ICON, ABSENCE_LABEL } from "@/lib/absence-helpers";
 import { fuzzyMatch } from "@/lib/string-normalize";
 import type { AbsenceType } from "@/hooks/use-planning-data";
+import { DemandesConge } from "@/components/absences/DemandesConge";
 
 interface AbsenceRow {
   id: string;
@@ -437,6 +438,8 @@ function AbsencesPage() {
           <Plus className="mr-1.5 h-4 w-4" /> Nouvelle absence
         </Button>
       </div>
+
+      <DemandesConge onDecision={() => void load()} />
 
       {rhSeule && (
         <p className="mb-4 text-sm text-muted-foreground">

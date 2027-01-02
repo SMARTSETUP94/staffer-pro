@@ -1,5 +1,11 @@
 # Roadmap
 
+## Lot 2.33 — « Mon planning répond » (demandé le 2 janvier 2027)
+- [x] « Ton planning a bougé », « Je viens » / « Signaler un souci », demande de congé, réponses au Planning logistique, demandes dans « Absences », deux outils Claude. Rien de visible sans le SQL. Aucune publication.
+- [x] Essais base (dont deux gestes au même instant), écrans 360 / 390 / 1366 sur banc inventé (e2e/planning-repond).
+- [ ] SQL à approuver par Gabin : docs/propositions/planning-repond-a-approuver.sql (non appliqué).
+- [ ] À essayer sur un vrai téléphone, avec un lecteur d'écran.
+
 ## Lot 2.26 — hors ligne 1 : mon planning et les heures (demandé le 1er janvier 2027)
 - [x] Interrupteur fermé / à l'essai / ouvert (admins et RH), fermé au départ : rien ne change pour personne. Aucune publication.
 - [x] Lecture sans réseau, saisie gardée et envoyée une seule fois, conflits et refus ; recette au navigateur e2e/hors-ligne (personnes inventées).

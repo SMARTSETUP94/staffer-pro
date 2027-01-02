@@ -6,6 +6,7 @@ import { ETAPE_CLASSES, ETAPE_LABELS, etapeCouvreJour, heureCourte, nbPersonnesC
 import type { EtapeLogistique } from "@/hooks/use-etapes-logistiques";
 import { regrouperEtapesJour } from "@/lib/logistique/regroupement";
 import { EtapeGroupeCard } from "./EtapeGroupeCard";
+import { RetoursEtape } from "./RetoursPlanning";
 
 interface Props {
   jours: string[];
@@ -24,6 +25,7 @@ export function EtapeCard({ e, conflit, big, onClick, draggable }: {
   const h = [heureCourte(e.heure_debut), heureCourte(e.heure_fin)].filter(Boolean).join("–");
   const veh = e.vehicule?.immatriculation ?? e.vehicule?.nom ?? e.immatriculation_libre;
   return (
+    <>
     <button
       type="button"
       draggable={draggable}
@@ -53,6 +55,8 @@ export function EtapeCard({ e, conflit, big, onClick, draggable }: {
         </div>
       )}
     </button>
+    <RetoursEtape id={e.id} className="px-2 text-[11px]" />
+    </>
   );
 }
 

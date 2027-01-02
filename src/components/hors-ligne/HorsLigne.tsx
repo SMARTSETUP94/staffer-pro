@@ -165,18 +165,18 @@ export function HorsLigne({
               x={x}
               onChoisir={async (mienne) => {
                 await fileDe(proprio).choisir(x.cle, mienne);
-                if (!mienne && !estChantier(x.donnees)) signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
+                if (!mienne && (x.donnees.genre === "moi" || x.donnees.genre === "equipe")) signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
                 signaler();
                 void synchroniser({ maintenant: true });
               }}
               onAbandonner={async () => {
                 await fileDe(proprio).abandonner(x.cle);
-                if (!estChantier(x.donnees)) signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
-                else await ramasser(proprio.qui, 0);
+                if (x.donnees.genre === "moi" || x.donnees.genre === "equipe") signalerRetrait(x.donnees.genre, x.donnees.jour, brouillonsDe(proprio.qui));
+                else if (estChantier(x.donnees)) await ramasser(proprio.qui, 0);
                 signaler();
                 void synchroniser({ maintenant: true });
               }}
-              {...(onCorriger && !estChantier(x.donnees)
+              {...(onCorriger && !estChantier(x.donnees) && x.donnees.genre !== "vu"
                 ? {
                     onCorriger: () => {
                       setListe(false);
@@ -212,6 +212,7 @@ const etapeLeur = (e: { statut?: string; debut?: string; fin?: string; du?: stri
 function contenu(x: ElementEnvoi): string[] {
   const d = x.donnees;
   if (estChantier(d)) return contenuChantier(d);
+  if (d.genre === "vu") return ["« J'ai vu » sur mon planning"];
   if (d.genre === "moi")
     return d.brouillon.lignes
       .filter((l) => l.code !== "absent")
@@ -241,6 +242,8 @@ function Saisie({
     ? `${d.affaire.numero} ${d.affaire.nom}`
     : d.genre === "equipe"
       ? `${d.personne}, ${jourLong(d.jour)}`
+      : d.genre === "vu"
+        ? "Mon planning"
       : jourLong(d.jour);
   const leur = x.leur;
   return (

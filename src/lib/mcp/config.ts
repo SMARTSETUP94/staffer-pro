@@ -19,5 +19,6 @@ export const TOOL_CAPS = {
   compta: "section.affaires",
   visuels_lire: "section.affaires",
   teintes_lire: "section.affaires",
+  mon_planning: "heures.personnelles.saisir",
 } as const;
 export type ToolName = keyof typeof TOOL_CAPS;

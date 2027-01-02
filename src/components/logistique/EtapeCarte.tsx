@@ -7,6 +7,7 @@ import { ETAPE_CLASSES, ETAPE_LABELS, type EtapeType } from '@/lib/logistique/et
 import { horaire, statutDispo, alerteDispo, type DispoPlanning } from '@/lib/imports/planning-equipes';
 import { besoinsEtape, type AffectationSemaine, type EtapeSemaine, type PersonneSemaine } from '@/lib/logistique/planning-semaine';
 import { PastilleDispo } from '@/components/logistique/PastilleDispo';
+import { RetoursEtape } from '@/components/logistique/RetoursPlanning';
 
 export type MembreEquipe = { a: AffectationSemaine; p?: PersonneSemaine };
 export const DND_TYPE = 'application/x-planning-logistique';
@@ -57,6 +58,7 @@ export function EtapeCarte({ e, jour, equipe, dispos, droits, focus, cibles, onC
         {e.responsable && <span className="text-muted-foreground">Resp. {e.responsable}</span>}
         {e.note && <span className="text-muted-foreground">· {e.note}</span>}
       </div>
+      <RetoursEtape id={e.id} className="text-sm" />
       <ul className="flex flex-wrap gap-1.5">{equipe.map(({ a, p }) => {
         const s = p ? statutDispo(p, jour, dispos) : 'vide'; const al = p ? alerteDispo(s) : 'orange'; const conf = CONFIRMATION[a.confirmation ?? ''];
         const ref = estReferent?.(a) ?? false;

@@ -21,6 +21,7 @@ import { coffre, effacerLectures, type Envois } from "./coffre";
 import { avecDelai, compteGarde, estPanne, jamaisOuvert, lireMemoire, sansReseau, telephoneGarde } from "./etat";
 import { lireJeton } from "./jeton";
 import { envoyerChantier, estChantier, ramasser, type DonneesChantier, type LeurEtape } from "@/lib/chantier/envois";
+import type { Bouge } from "@/lib/planning-repond";
 
 export type Proprio = { qui: string; nom: string };
 export type DonneesMoi = {
@@ -50,8 +51,10 @@ export type DonneesEquipe = {
   base: Version;
   voulu: Voeu[];
 };
-/** Les heures (lot 2.26) et le chantier : étape faite, photo, problème. */
-export type Donnees = DonneesMoi | DonneesEquipe | DonneesChantier;
+/** « J'ai vu » (lot 2.33) : les changements de planning tels que la personne les avait sous les yeux. */
+export type DonneesVu = { genre: "vu"; jour: string; changements: Bouge[] };
+/** Les heures (lot 2.26), le chantier (étape faite, photo, problème) et « J'ai vu » sur le planning. */
+export type Donnees = DonneesMoi | DonneesEquipe | DonneesChantier | DonneesVu;
 export type Leur = { par?: string; le?: string; lignes: (LignePerso | LigneJourEquipe)[]; etape?: LeurEtape };
 export type ElementEnvoi = Element<Donnees, Leur>;
 
@@ -148,7 +151,7 @@ type ReponseBase = {
 };
 
 async function appeler(qui: string, x: ElementEnvoi): Promise<Retour> {
-  const d = x.donnees as DonneesMoi | DonneesEquipe; // le chantier part ailleurs (envoyerElement)
+  const d = x.donnees as DonneesMoi | DonneesEquipe; // le chantier et « J'ai vu » partent ailleurs (envoyerElement)
   const cles = { _cle: x.cle, _vu: typeof x.version === "string" ? x.version : null };
   let nom: string, args: Record<string, unknown>;
   if (d.genre === "equipe") {
@@ -173,6 +176,7 @@ export async function envoyerElement(qui: string, x: ElementEnvoi): Promise<Repo
     if ("ok" in r) confirmations.forEach((f) => f({ qui, donnees: x.donnees, reponse: {} }));
     return r;
   }
+  if (x.donnees.genre === "vu") return envoyerVu(qui, x, x.donnees);
   const { data, error, status } = await appeler(qui, x);
   // La base est revenue en arrière : sans clé ni version vue, cette saisie pourrait écraser plus récent qu'elle.
   // Elle ne part pas toute seule ; la personne la voit et décide.
@@ -200,6 +204,27 @@ export async function envoyerElement(qui: string, x: ElementEnvoi): Promise<Repo
   }
   confirmations.forEach((f) => f({ qui, donnees: x.donnees, reponse: r as Record<string, unknown> }));
   return { ok: 1, v: r.vu ?? jour?.vu ?? 0 };
+}
+
+/** « J'ai vu » : sa clé d'envoi le fait compter une seule fois. La fonction retirée, il n'y a plus rien à noter. */
+async function envoyerVu(qui: string, x: ElementEnvoi, d: DonneesVu): Promise<Reponse<Leur>> {
+  const jeton = qui.startsWith("c:") ? null : lireJeton();
+  if (!qui.startsWith("c:") && !jeton) throw panne();
+  const args = { _changements: d.changements, _cle: x.cle };
+  const { data, error, status } = await avecDelai(
+    jeton ? rpc("repond_tel_vu", { _jeton: jeton, ...args }) : rpc("repond_moi_vu", args),
+    30_000,
+  );
+  if (error?.code === "PGRST202") return { ok: 1, v: 0 };
+  if (error) {
+    if (estPanne(error, status) || status === 401 || /JWT|Trop de tentatives/i.test(error.message)) throw panne();
+    return { refus: error.message };
+  }
+  const r = (data ?? {}) as ReponseBase;
+  if (r.erreur) return { refus: r.erreur };
+  if (r.acces && r.acces !== "ouvert") return { refus: ACCES_FERME };
+  confirmations.forEach((f) => f({ qui, donnees: d, reponse: r as Record<string, unknown> }));
+  return { ok: 1, v: 0 };
 }
 
 /** Les gestes recalculés sur la feuille d'aujourd'hui, quand la correction a attendu ou que la personne a choisi la sienne. */

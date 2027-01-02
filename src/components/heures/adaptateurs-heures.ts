@@ -2,6 +2,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { AffaireRef, ContextePerso, Envoi, SemainePerso } from "@/lib/heures-equipe";
 import type { MonPlanning } from "@/lib/mon-planning";
+import type { Bouge, NouvelleDemande, PageRepond } from "@/lib/planning-repond";
 import type { Note, Proprio } from "@/lib/hors-ligne/envois";
 import type { Brouillon } from "@/lib/heures-equipe";
 
@@ -35,7 +36,47 @@ export type AdaptateurHeures = {
   planning: () => Promise<MonPlanning>;
   /** Hors ligne seulement : une fois l'écran affiché, garde aussi ce que les autres onglets liront. */
   garderDAvance?: () => Promise<void>;
+  /** « Mon planning répond » : appelé seulement quand le planning lu porte « repond ». */
+  repond?: ApiRepond;
 };
+
+/** Les gestes de « Mon planning ». Un refus de la base revient dans « erreur ». */
+export type ApiRepond = {
+  lire: () => Promise<PageRepond>;
+  /** null : gardé sur le téléphone, il partira tout seul. */
+  vu: (changements: Bouge[]) => Promise<PageRepond | null>;
+  repondre: (etape: string, reponse: "oui" | "non" | "souci", mot: string) => Promise<ReponseGeste>;
+  demander: (d: NouvelleDemande) => Promise<ReponseGeste>;
+  retirer: (id: string) => Promise<ReponseGeste>;
+};
+export type ReponseGeste = PageRepond | { erreur: string };
+
+function apiRepond(jeton: string | null): ApiRepond {
+  const appeler = async (nom: string, args: Record<string, unknown>): Promise<ReponseGeste> => {
+    const { data, error } = await appelLibre(
+      `repond_${jeton ? "tel" : "moi"}_${nom}`,
+      jeton ? { _jeton: jeton, ...args } : args,
+    );
+    verifier(error, "Pas de réseau : rien n'est parti.", "Impossible pour le moment, réessaie.");
+    const r = data as { acces?: string; erreur?: string } | null;
+    if (r?.erreur) return { erreur: r.erreur };
+    if (r?.acces !== "ouvert") throw erreur(ACCES_PERDU, { ferme: true });
+    return r as unknown as PageRepond;
+  };
+  const page = async (p: Promise<ReponseGeste>) => {
+    const r = await p;
+    if ("erreur" in r) throw new ErreurHeures(r.erreur);
+    return r;
+  };
+  return {
+    lire: () => page(appeler("lire", {})),
+    vu: (changements) => page(appeler("vu", { _changements: changements, _cle: crypto.randomUUID() })),
+    repondre: (etape, reponse, mot) => appeler("repondre", { _etape: etape, _reponse: reponse, _mot: mot }),
+    demander: (d) =>
+      appeler("conge", { _du: d.du, _au: d.au, _demi: d.demi, _type: d.type, _mot: d.mot, _cle: d.cle }),
+    retirer: (id) => appeler("retirer", { _id: id }),
+  };
+}
 type AppelLibre = (
   n: string,
   a?: Record<string, unknown>,
@@ -129,6 +170,7 @@ export function adaptateurJeton(jeton: string): AdaptateurHeures {
     },
     contexte: () => lireContexte("heures_public_contexte", { _jeton: jeton }),
     planning: () => lirePlanning("planning_public_moi", { _jeton: jeton }),
+    repond: apiRepond(jeton),
   };
 }
 
@@ -162,5 +204,6 @@ export function adaptateurCompte(userId: string): AdaptateurHeures {
     },
     contexte: () => lireContexte("heures_moi_contexte"),
     planning: () => lirePlanning("planning_moi"),
+    repond: apiRepond(null),
   };
 }

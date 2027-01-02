@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronRight, CircleDashed, Ban, Truck, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
@@ -10,6 +10,7 @@ import {
   LOGISTIQUE_REGROUPER_LABEL, logistiqueNbEtapesLabel,
 } from "@/lib/labels";
 import type { EtapeLogistique } from "@/hooks/use-etapes-logistiques";
+import { RetoursEtape } from "./RetoursPlanning";
 
 const PREF_KEY = "logistique.regrouper-par-chantier";
 const SESSION_KEY = "logistique.groupes-deplies";
@@ -91,7 +92,8 @@ export function EtapeGroupeCard({ groupKey, etapes, plage, responsables, conflit
             const c = conflits.has(e.id);
             const libre = [e.horaire_libre, e.sens].filter(Boolean).join(" · ");
             return (
-              <button key={e.id} type="button" draggable={draggable}
+              <Fragment key={e.id}>
+              <button type="button" draggable={draggable}
                 onDragStart={(ev) => ev.dataTransfer.setData("text/etape", JSON.stringify({ id: e.id }))}
                 onClick={(ev) => { ev.stopPropagation(); onEtapeClick?.(e); }}
                 className={cn("flex w-full flex-col rounded px-1 py-0.5 text-left hover:bg-muted",
@@ -111,6 +113,8 @@ export function EtapeGroupeCard({ groupKey, etapes, plage, responsables, conflit
                   </div>
                 )}
               </button>
+              <RetoursEtape id={e.id} className={cn("px-1 pl-10", sm)} />
+              </Fragment>
             );
           })}
         </div>

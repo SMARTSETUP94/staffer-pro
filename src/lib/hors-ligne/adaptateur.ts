@@ -1,7 +1,7 @@
 /**
  * « Mes heures » et « Mon planning » avec une copie sur le téléphone. Interrupteur fermé : les appels passent tels quels.
  */
-import type { AdaptateurHeures, Noter } from "@/components/heures/adaptateurs-heures";
+import type { AdaptateurHeures, ApiRepond, Noter } from "@/components/heures/adaptateurs-heures";
 import { ErreurHeures } from "@/components/heures/adaptateurs-heures";
 import { ajouterJours, lundiDe } from "@/lib/dispos";
 import {
@@ -14,7 +14,8 @@ import {
 import type { MonPlanning } from "@/lib/mon-planning";
 import { effacerLectures, garderLecture, lireLecture } from "./coffre";
 import { avecDelai, estPanne, sansReseau } from "./etat";
-import { ecarterRefusee, noter, type Proprio } from "./envois";
+import { ecarterRefusee, fileDe, noter, signaler, synchroniser, type Proprio } from "./envois";
+import { signatureBouge, type PageRepond } from "@/lib/planning-repond";
 import { signalerLecture } from "./bulletin";
 import { nettoyerPlanning, nettoyerSemaine, planningAujourdhui, semaineAujourdhui } from "./nettoyer";
 
@@ -90,8 +91,44 @@ export function adaptateurHorsLigne(
   /** Une fois par ouverture de page. */
   let davance: Promise<void> | null = null;
 
+  /** Ce qui attend d'être envoyé n'est plus annoncé. */
+  async function sansLesVus(p: PageRepond): Promise<PageRepond> {
+    const attente = new Set(
+      (await fileDe(proprio).liste()).flatMap((x) => (x.donnees.genre === "vu" ? x.donnees.changements.map(signatureBouge) : [])),
+    );
+    return attente.size ? { ...p, changements: p.changements.filter((c) => !attente.has(signatureBouge(c))) } : p;
+  }
+  const repond = base.repond;
+  /** « Ton planning a bougé » se lit comme le planning ; « J'ai vu » passe par la file d'envoi. Le reste demande du réseau. */
+  const repondGarde: ApiRepond | undefined = repond && {
+    ...repond,
+    lire: () => suivre((async () => {
+      if (!(await ouvert())) return repond.lire();
+      const r = await reseau(() => repond.lire());
+      if (r) {
+        await garderLecture(qui, "repond", r);
+        return sansLesVus(r);
+      }
+      const copie = await lireLecture<PageRepond>(qui, "repond");
+      if (!copie) throw horsLigne();
+      return sansLesVus(copie.valeur);
+    })()),
+    vu: async (changements) => {
+      if (!(await ouvert())) return repond.vu(changements);
+      try {
+        await fileDe(proprio).ajouter({ type: "vu", cible: "planning", donnees: { genre: "vu", jour: aujourdhuiParisIso(), changements } });
+      } catch {
+        return repond.vu(changements);
+      }
+      signaler();
+      await synchroniser({ maintenant: true }).catch(() => undefined);
+      return null;
+    },
+  };
+
   return {
     ...base,
+    ...(repondGarde ? { repond: repondGarde } : {}),
     proprio,
     garderDAvance: async () => {
       if (davance || sansReseau() || !(await ouvert())) return;

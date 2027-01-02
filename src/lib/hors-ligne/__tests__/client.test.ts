@@ -257,3 +257,35 @@ describe("Où le service worker s'inscrit", () => {
     expect(sessionGardee()?.id).toBe("nina");
   });
 });
+
+describe("« J'ai vu » sans réseau (lot 2.33)", () => {
+  const bouge = { genre: "nouveau" as const, avant: null, apres: { jour: "2027-01-07", cle: "e1", affaire_id: "c1" }, numero: "6101", nom: "Plateau" };
+  const pageLue = { acces: "ouvert", mode: "reponse", changements: [bouge], etapes: {}, conge: false, aujourdhui: "2027-01-05", demandes: [] };
+  const api = { lire: vi.fn(async () => pageLue), vu: vi.fn(), repondre: vi.fn(), demander: vi.fn(), retirer: vi.fn() };
+
+  it("attend dans la file, se tait à l'écran, puis part une seule fois avec sa clé", async () => {
+    const ad = adaptateurHorsLigne({ repond: api } as never, NINA, async () => true);
+    reseau(false);
+    expect(await ad.repond!.vu([bouge])).toBeNull();
+    expect(api.vu).not.toHaveBeenCalled();
+    const [x] = await fileDe(NINA).liste();
+    expect(x).toMatchObject({ type: "vu", etat: "attente" });
+    // Tant qu'il attend, la lecture ne le réannonce pas.
+    reseau(true);
+    base.rpc.mockReturnValue(panne);
+    expect((await ad.repond!.lire()).changements).toEqual([]);
+    base.rpc.mockReturnValue({ data: { acces: "ouvert" }, error: null });
+    base.appels.length = 0;
+    await synchroniser({ maintenant: true });
+    await synchroniser({ maintenant: true });
+    expect(base.appels).toEqual([["repond_moi_vu", { _changements: [bouge], _cle: x!.cle }]]);
+    expect(await fileDe(NINA).liste()).toEqual([]);
+  });
+  it("interrupteur hors ligne fermé : il part directement, sans rien garder", async () => {
+    const vu = vi.fn(async () => pageLue);
+    const ad = adaptateurHorsLigne({ repond: { ...api, vu } } as never, NINA, async () => false);
+    await ad.repond!.vu([bouge]);
+    expect(vu).toHaveBeenCalledWith([bouge]);
+    expect(await fileDe(NINA).liste()).toEqual([]);
+  });
+});

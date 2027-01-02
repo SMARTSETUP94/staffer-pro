@@ -31,6 +31,12 @@ import {
 import type { AdaptateurHeures } from "./adaptateurs-heures";
 import { lectureCourante } from "@/lib/hors-ligne/bulletin";
 import { EtatChantier, type LienChantier } from "@/components/chantier/EtatChantier";
+import type { PageRepond } from "@/lib/planning-repond";
+import type { ApiRepond } from "./adaptateurs-heures";
+import { Conges, PlanningBouge, ReponseEtape } from "./PlanningRepond";
+
+/** « Mon planning répond » sous les étapes à venir ; absent tant que la base ne le sait pas. */
+type Reponses = { page: PageRepond; api: ApiRepond; surPage: (p: PageRepond) => void };
 
 const CARTE = "rounded-xl border border-su-filet bg-su-carte px-4 py-3.5";
 const FORME =
@@ -71,6 +77,7 @@ export function MonPlanning({
   const [semaine, setSemaine] = useState<0 | 1>(0);
   const [passes, setPasses] = useState(false);
   const [vu, setVu] = useState<Vu | null>(null);
+  const [repond, setRepond] = useState<PageRepond | null>(null);
   const adRef = useRef(adaptateur);
   adRef.current = adaptateur;
   const cleVu = `planning-vu:${adaptateur.cle}`;
@@ -81,6 +88,10 @@ export function MonPlanning({
       const p = await adRef.current.planning();
       setErreur(null);
       setPlanning(p);
+      // Un seul appel de plus, et seulement si la base sait répondre. Une panne ne cache rien du planning.
+      const api = adRef.current.repond;
+      if (p.repond && api) await api.lire().then(setRepond, () => undefined);
+      else setRepond(null);
     } catch (e) {
       setErreur((e as Error).message);
     } finally {
@@ -117,7 +128,8 @@ export function MonPlanning({
     if (affiche) void adaptateur.garderDAvance?.();
   }, [affiche, adaptateur]);
 
-  const change = planning ? changements(vu, planning) : [];
+  // Avec « Mon planning répond », c'est la base qui dit ce qui a bougé ; sinon, cet appareil, comme avant.
+  const change = planning && !planning.repond ? changements(vu, planning) : [];
   const retenir = useCallback(
     (p: Planning) => {
       const v = aRetenirPlanning(p);
@@ -158,6 +170,8 @@ export function MonPlanning({
     );
 
   const debut = planning.du;
+  const api = adaptateur.repond;
+  const reponses: Reponses | null = planning.repond && repond && api ? { page: repond, api, surPage: setRepond } : null;
   return (
     <div className="space-y-3.5 text-su-texte">
       {erreur && (
@@ -196,6 +210,15 @@ export function MonPlanning({
         ))}
       </div>
       {!aucun && <Changements liste={change} onNote={() => retenir(planning)} />}
+      {reponses && (
+        <PlanningBouge
+          liste={reponses.page.changements}
+          onVu={async () => {
+            const r = await reponses.api.vu(reponses.page.changements);
+            setRepond(r ?? { ...reponses.page, changements: [] });
+          }}
+        />
+      )}
       <div className={large ? "grid grid-cols-1 items-start gap-6 lg:grid-cols-2" : ""}>
         {([0, 1] as const).map((n) => (
           <section
@@ -217,6 +240,7 @@ export function MonPlanning({
               passes={passes}
               onPasses={() => setPasses(true)}
               {...(chantier ? { chantier } : {})}
+              {...(reponses ? { reponses } : {})}
             />
             {n === 1 && rappelDispos && planning.intermittent && (
               <section className={`${CARTE} space-y-3`}>
@@ -235,6 +259,15 @@ export function MonPlanning({
           </section>
         ))}
       </div>
+      {reponses && (
+        <Conges
+          peut={reponses.page.conge}
+          demandes={reponses.page.demandes}
+          aujourdhui={reponses.page.aujourdhui}
+          api={reponses.api}
+          surPage={reponses.surPage}
+        />
+      )}
       <p className="text-[15px] text-su-second">
         Un souci avec une date ou un horaire ? Prévenez la logistique ou votre chef : le planning se
         corrige dans Staffing et change ici aussitôt.
@@ -273,12 +306,14 @@ function Semaine({
   passes,
   onPasses,
   chantier,
+  reponses,
 }: {
   planning: Planning;
   semaine: 0 | 1;
   passes: boolean;
   onPasses: () => void;
   chantier?: LienChantier;
+  reponses?: Reponses;
 }) {
   const jours = joursAMontrer(planning, semaine);
   const finis = jours.filter((j) => j.jour < planning.aujourdhui && j.missions.length > 0);
@@ -292,6 +327,11 @@ function Semaine({
   const dites = new Map<string, string>();
   for (const j of montres)
     for (const m of j.missions) if (!dites.has(m.id)) dites.set(m.id, j.jour);
+  // La réponse porte sur l'étape : une seule fois, au premier jour à venir affiché.
+  const aRepondre = new Map<string, string>();
+  for (const j of montres)
+    if (j.jour >= planning.aujourdhui)
+      for (const m of j.missions) if (!aRepondre.has(m.id)) aRepondre.set(m.id, j.jour);
   return (
     <>
       {finis.length > 0 && !passes && (
@@ -315,7 +355,8 @@ function Semaine({
         </p>
       ) : (
         montres.map((j) => (
-          <Jour key={j.jour} jour={j} planning={planning} dites={dites} {...(chantier ? { chantier } : {})} />
+          <Jour key={j.jour} jour={j} planning={planning} dites={dites} {...(chantier ? { chantier } : {})}
+            {...(reponses ? { reponses, aRepondre } : {})} />
         ))
       )}
     </>
@@ -327,11 +368,15 @@ function Jour({
   planning,
   dites,
   chantier,
+  reponses,
+  aRepondre,
 }: {
   jour: JourPlanning;
   planning: Planning;
   dites: ReadonlyMap<string, string>;
   chantier?: LienChantier;
+  reponses?: Reponses;
+  aRepondre?: ReadonlyMap<string, string>;
 }) {
   const auj = j.jour === planning.aujourdhui,
     demain = j.jour === ajouterJours(planning.aujourdhui, 1);
@@ -364,6 +409,7 @@ function Jour({
           atelier={planning.atelier}
           comme={dites.get(m.id) === j.jour ? null : (dites.get(m.id) ?? null)}
           {...(chantier && j.jour >= planning.aujourdhui ? { chantier } : {})}
+          {...(reponses && aRepondre?.get(m.id) === j.jour ? { reponses } : {})}
         />
       ))}
       {plans.map((e) => (
@@ -404,12 +450,14 @@ function UneMission({
   atelier,
   comme,
   chantier,
+  reponses,
 }: {
   mission: Mission;
   atelier?: string | null;
   /** Le jour où les consignes de cette étape sont déjà écrites, plus haut. */
   comme: string | null;
   chantier?: LienChantier;
+  reponses?: Reponses;
 }) {
   const [tout, setTout] = useState(false);
   const h = horaireMission(m);
@@ -506,6 +554,16 @@ function UneMission({
           </button>
           <EtatChantier lien={chantier} affaire={m.affaire.id} />
         </>
+      )}
+      {reponses && !m.atelier && reponses.page.etapes[m.id] && (
+        <ReponseEtape
+          etape={m.id}
+          nom={`${titreMission(m)}, ${nomChantier(m.affaire)}`}
+          sur={reponses.page.etapes[m.id]!}
+          mode={reponses.page.mode}
+          api={reponses.api}
+          surPage={reponses.surPage}
+        />
       )}
     </article>
   );

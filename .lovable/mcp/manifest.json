@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.20.0",
+      "version": "2.21.0",
       "title": "Project Shift"
     },
     "tools": [
@@ -9092,6 +9092,86 @@
               "description": "Omettre pour obtenir l’aperçu ; renvoyer les mêmes arguments avec cet identifiant après accord humain, sous 10 minutes."
             }
           },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null,
+        "conditional": true
+      },
+      {
+        "name": "mon_planning",
+        "title": "Ce qui a bougé et mes congés",
+        "description": "Lecture seule, pour la personne connectée uniquement : ce qui a bougé dans son planning des quatorze prochains jours depuis son dernier « J'ai vu », et ses demandes de congé avec leur réponse. Ne note rien comme vu. Pour le planning complet, utiliser heures_equipe avec la vue mon_planning.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "outputSchema": null,
+        "conditional": true
+      },
+      {
+        "name": "conge_demander",
+        "title": "Demander un congé",
+        "description": "Préparer la demande de congé ou de RTT de la personne connectée (jamais pour quelqu'un d'autre), comme dans « Mon planning ». Premier appel : aperçu sans écriture avec confirmation_id ; après accord explicite de la personne, renvoyer exactement les mêmes arguments avec confirmation_id sous 10 minutes. Jamais en autonomie. La demande attend la réponse de la RH : rien n'entre dans les absences avant. Ni accepter ni refuser par ici. Jamais pour un arrêt maladie, et rien sur la santé. Réservé aux salariés en CDI ou CDD. Refusé : date passée, plus de 60 jours, demande ou absence déjà notée ces jours-là.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "du": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "Premier jour demandé (AAAA-MM-JJ)."
+            },
+            "au": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "description": "Dernier jour demandé, égal à « du » pour un seul jour. 60 jours au plus."
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "conges",
+                "rtt"
+              ],
+              "description": "Congé ou RTT. Jamais un arrêt maladie : il se dit au chef et à la RH."
+            },
+            "demi": {
+              "type": "string",
+              "enum": [
+                "AM",
+                "PM"
+              ],
+              "description": "Matin ou après-midi, seulement pour un seul jour."
+            },
+            "mot": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Mot facultatif. Rien sur la santé."
+            },
+            "confirmation_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Omettre pour obtenir l’aperçu ; renvoyer les mêmes arguments avec cet identifiant après accord humain, sous 10 minutes."
+            }
+          },
+          "required": [
+            "du",
+            "au",
+            "type"
+          ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },

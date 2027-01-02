@@ -24,6 +24,8 @@ vi.mock("@tanstack/react-router", () => ({
   }),
 }));
 vi.mock("@/lib/capability-guard", () => ({ requireCapability: () => {} }));
+// Les demandes de congé (lot 2.33) ont leurs propres essais.
+vi.mock("@/components/absences/DemandesConge", () => ({ DemandesConge: () => null }));
 vi.mock("@/lib/auth-context", () => ({
   useAuth: () => ({ user: { id: "moi" }, roles: banc.roles }),
 }));

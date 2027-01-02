@@ -54,6 +54,8 @@ export type MonPlanning = {
   atelier?: string | null;
   jours: JourPlanning[];
   etudes: { affaire: AffaireRef; du: string; au: string }[];
+  /** La base sait répondre (lot 2.33). Absent : aucun appel de plus, la page reste comme avant. */
+  repond?: boolean;
 };
 
 /** « Montage », comme au planning ; à l'atelier, le métier. */
