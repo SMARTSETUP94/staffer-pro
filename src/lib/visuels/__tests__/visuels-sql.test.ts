@@ -188,6 +188,22 @@ describe("la tablette", () => {
     const fichier = await banc.rpc("service", "visuels_ecran_fichier", { _empreinte: tablette, _metier: 9, _visuel: pret });
     expect(fichier.storage_path).toBe("essai/v1.pdf");
   });
+  it("garde un visuel fini du jour pour annuler, puis le retire de la file le lendemain", async () => {
+    const id = await bon({ exemplaires: 1 });
+    await imprimer(id, 0, 1);
+    const file = () => banc.rpc("service", "visuels_ecran", { _empreinte: tablette, _metier: 9 });
+    expect((await file()).map((v: any) => [v.etat, v.imprimes])).toEqual([["imprime", 1]]);
+    await banc.db.query("UPDATE visuels SET jalons=jsonb_set(jalons,'{imprime,le}',to_jsonb(now()-interval '2 days')) WHERE id=$1", [id]);
+    expect(await file()).toEqual([]);
+  });
+  it("donne à l'aperçu du bureau la même lecture qu'à la tablette, sans rien écrire", async () => {
+    await bon(); await ajouter({ nom: "Panneau B" });
+    for (const _piece of [null, piece])
+      expect(await banc.rpc("bureau", "visuels_apercu_ecran", { _piece })).toEqual(await banc.rpc("service", "visuels_ecran", { _empreinte: tablette, _metier: 9, _piece }));
+    await refus(() => banc.rpc("claude", "visuels_apercu_ecran", { _piece: null }), /Aperçu réservé/);
+    const commercial = await banc.role("commercial");
+    await refus(() => banc.rpc(commercial, "visuels_apercu_ecran", { _piece: null }), /Aperçu réservé/);
+  });
   it("refuse un autre métier, une session inconnue et le bureau", async () => {
     await bon();
     await refus(() => banc.rpc("service", "visuels_ecran", { _empreinte: tablette, _metier: 3 }), /Impression UV/);

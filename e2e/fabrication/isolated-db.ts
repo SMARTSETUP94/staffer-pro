@@ -25,7 +25,7 @@ export async function createIsolatedDatabase(root: string) {
   await db.exec(readFileSync(resolve(root, 'drizzle/migrations/0168_fabrication_ecran_planning_temps_reel.sql'), 'utf8'));
   const listeners = new Set<() => void>();
   async function rpc(name: string, args: Record<string, unknown> = {}, admin = false) {
-    if (!/^fabrication_[a-z_]+$/.test(name)) throw new Error('RPC interdite');
+    if (!/^(fabrication|visuels)_[a-z_]+$/.test(name)) throw new Error('RPC interdite');
     const entries = Object.entries(args);
     if (entries.some(([key]) => !/^_[a-z_]+$/.test(key))) throw new Error('Argument interdit');
     const result = await db.transaction(async tx => {

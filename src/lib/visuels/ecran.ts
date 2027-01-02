@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ETATS, IMPRIMEURS, lesSchema } from "./regles";
 
 export const METIER_IMPRESSION = 9;
+export const VISUEL_CHANGE = "Ce visuel vient de changer. Voici le vrai compte.";
 export const visuelEcranSchema = z.object({
   id: z.string().uuid(), affaire_id: z.string().uuid(), numero: z.string().nullable(), chantier: z.string().nullable(), date_montage: z.string().nullable(),
   piece_code: z.string().nullable(), piece_nom: z.string().nullable(), nom: z.string(), largeur_mm: z.number().nullable(), hauteur_mm: z.number().nullable(),

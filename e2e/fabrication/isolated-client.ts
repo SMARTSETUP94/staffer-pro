@@ -45,3 +45,25 @@ export const readScreenAtelier=(input:{data:unknown})=>call('readScreenAtelier',
 export const readScreenAtelierContenu=(input:{data:unknown})=>call('readScreenAtelierContenu',input);
 export const readApercuAtelier=(input:{data:unknown})=>call('readApercuAtelier',input);
 export const readApercuAtelierContenu=(input:{data:unknown})=>call('readApercuAtelierContenu',input);
+// Lot 2.31 : visuels (et les demandes du lot 2.30, éteintes dans ce banc).
+export const readScreenVisuels=(input?:{data:unknown})=>call('readScreenVisuels',input);
+export const imprimerVisuel=(input?:{data:unknown})=>call('imprimerVisuel',input);
+export const readApercuVisuels=(input?:{data:unknown})=>call('readApercuVisuels',input);
+export const visuelsPrets=(input?:{data:unknown})=>call('visuelsPrets',input);
+export const lireVisuels=(input?:{data:unknown})=>call('lireVisuels',input);
+export const historiqueVisuels=(input?:{data:unknown})=>call('historiqueVisuels',input);
+export const enregistrerVisuels=(input?:{data:unknown})=>call('enregistrerVisuels',input);
+export const relierVisuel=(input?:{data:unknown})=>call('relierVisuel',input);
+export const etatVisuel=(input?:{data:unknown})=>call('etatVisuel',input);
+export const retirerVisuel=(input?:{data:unknown})=>call('retirerVisuel',input);
+export const controlerVisuel=(input?:{data:unknown})=>call('controlerVisuel',input);
+export const reglerLes=(input?:{data:unknown})=>call('reglerLes',input);
+export const noterDemandeBat=(input?:{data:unknown})=>call('noterDemandeBat',input);
+export const documentsPourVisuel=(input?:{data:unknown})=>call('documentsPourVisuel',input);
+export const adresseFichierVisuel=(input?:{data:unknown})=>call('adresseFichierVisuel',input);
+export const droitsLiens=(input?:{data:unknown})=>call('droitsLiens',input);
+export const listeLiens=(input?:{data:unknown})=>call('listeLiens',input);
+export const verifierFichiersLien=(input?:{data:unknown})=>call('verifierFichiersLien',input);
+export const apercuLien=(input?:{data:unknown})=>call('apercuLien',input);
+export const creerLien=(input?:{data:unknown})=>call('creerLien',input);
+export const formulaireLien=(input?:{data:unknown})=>call('formulaireLien',input);

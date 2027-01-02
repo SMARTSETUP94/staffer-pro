@@ -414,7 +414,8 @@ END;
 $fn$;
 
 -- 4. Sur la tablette, au métier Impression UV (9). Une pièce : tous ses visuels. Sans pièce : « La file » de l'atelier
--- (imprimés ici, des chantiers affichés aux écrans, pas encore finis). Jamais d'heure ni de chemin de fichier.
+-- (imprimés ici, des chantiers affichés aux écrans, pas encore finis ; un visuel fini du jour reste, pour pouvoir annuler
+-- le dernier). Jamais d'heure ni de chemin de fichier.
 CREATE FUNCTION public.visuels_int_ecran(_piece uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $fn$
  WITH cible AS (SELECT p.id, p.groupe_id FROM public.fabrication_pieces p WHERE p.id = _piece),
  lignes AS (
@@ -425,7 +426,8 @@ CREATE FUNCTION public.visuels_int_ecran(_piece uuid) RETURNS jsonb LANGUAGE sql
   LEFT JOIN public.fabrication_pieces p ON p.id = v.piece_id AND p.supprime_le IS NULL
   LEFT JOIN public.affaire_documents d ON d.id = v.document_id AND d.deleted_at IS NULL
   WHERE v.retire_le IS NULL AND CASE WHEN _piece IS NULL
-    THEN v.imprimeur = 'atelier' AND v.etat <> 'pose' AND NOT (v.etat = 'imprime' AND v.imprimes >= v.exemplaires)
+    THEN v.imprimeur = 'atelier' AND v.etat <> 'pose' AND NOT (v.etat = 'imprime' AND v.imprimes >= v.exemplaires
+      AND ((v.jalons->'imprime'->>'le')::timestamptz AT TIME ZONE 'Europe/Paris')::date < (current_timestamp AT TIME ZONE 'Europe/Paris')::date)
     ELSE v.piece_id IN (SELECT x FROM cible c, unnest(ARRAY[c.id, c.groupe_id]) x WHERE x IS NOT NULL) END
   ORDER BY a.date_montage NULLS LAST, a.numero, v.cree_le, v.id LIMIT 500)
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',l.id,'affaire_id',l.affaire_id,'numero',l.numero,'chantier',l.chantier,

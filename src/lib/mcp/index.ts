@@ -51,6 +51,8 @@ import fabricationPlanRattacher from "./tools/fabrication_plan_rattacher";
 import fabricationFicheRattacher from "./tools/fabrication_fiche_rattacher";
 import fabricationPieceModifier from "./tools/fabrication_piece_modifier";
 import fabricationPiecesAjouter from "./tools/fabrication_pieces_ajouter";
+import visuelsLire from "./tools/visuels_lire";
+import visuelsEnregistrer from "./tools/visuels_enregistrer";
 import ficheClient from "./tools/fiche_client";
 import devisControles from "./tools/devis_controles";
 import devisObjetsRechercher from "./tools/devis_objets_rechercher";
@@ -109,5 +111,5 @@ export default defineMcp({
     devisLister, devisLire, devisProposerPhotos, devisNoteVersion, devisReferentiel, materiauxRechercher, devisChargeBe, devisExporterPdf, devisCreerBrouillon, devisRemplir, devisModifierEntete, devisAjouterPhoto, devisNouvelleVersion, devisSoumettre, devisExporterProgbat, devisEnregistrerTransfert, devisAjouterPhotos, documentsAffaireTeleverser, materiauxProposer, fabricationPieces, fabricationPlanRattacher, fabricationFicheRattacher, fabricationPieceModifier, fabricationPiecesAjouter, personnesDisponibles, affecterPersonneEtape, retirerPersonneEtape,
     ficheClient, devisControles, devisObjetsRechercher, clientEnregistrer, documentsAffaireClasser, devisFinaliser, devisMarquerEnvoye, opportuniteSigner, bonDeCommandeEnregistrer,
     clientsSuivi, rappelsCommerciaux, opportunitesPerdues, facturationSuivi, stockagesSuivi, entrepriseRechercher, mesNotesDeFrais, budgetClientEnregistrer, opportuniteRaisonPerte, rappelCommercialEnregistrer, facturationDemander, stockagePeriodeEnregistrer, noteDeFraisCreer,
-    fabricationAvancement, sousTraitantsRechercher, chantierSuiviLire, fabricationMetiersTerminer, fabricationMetierRouvrir, fabricationSignalementTraiter, sousTraitantEnregistrer, chantierSuiviEnregistrer, agentsIaLister, travauxIaLister, travailIaDeposer, travailIaDecider, mesHeures, heuresEquipe, heuresEquipeEnregistrer, heuresMoiEnvoyer, atelier, atelierEnregistrer, compta, comptaEnregistrer],
+    fabricationAvancement, sousTraitantsRechercher, chantierSuiviLire, fabricationMetiersTerminer, fabricationMetierRouvrir, fabricationSignalementTraiter, sousTraitantEnregistrer, chantierSuiviEnregistrer, agentsIaLister, travauxIaLister, travailIaDeposer, travailIaDecider, mesHeures, heuresEquipe, heuresEquipeEnregistrer, heuresMoiEnvoyer, atelier, atelierEnregistrer, compta, comptaEnregistrer, visuelsLire, visuelsEnregistrer],
 });

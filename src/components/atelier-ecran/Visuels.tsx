@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { imprimerVisuel, readScreenVisuels } from '@/lib/fabrication/ecran.functions';
 import { readApercuVisuels } from '@/lib/fabrication/apercu.functions';
 import { ZOOM_PLAN_MAX, ZOOM_PLAN_MIN, ZOOM_PLAN_PAS, borneZoom } from '@/lib/fabrication/ecran-plan';
-import { peutAnnuler, peutImprimer, type VisuelEcran } from '@/lib/visuels/ecran';
+import { peutAnnuler, peutImprimer, VISUEL_CHANGE, type VisuelEcran } from '@/lib/visuels/ecran';
 import { calculerLes, deborde } from '@/lib/visuels/les';
 import { ceQuiManque, etatAffiche, format, jourCourt, matiereFinition, nomImprimeur } from '@/lib/visuels/regles';
 import { DessinLes, ListeLes } from '@/components/visuels/DessinLes';
@@ -41,7 +41,7 @@ export function useVisuelsEcran({ poste, piece, apercu, actif, onMessage }: { po
     try {
       const r = await envoi().catch(() => new Promise(res => setTimeout(res, 1200)).then(envoi));
       qc.setQueriesData<VisuelEcran[] | null>({ queryKey: ['atelier-visuels', poste] }, l => l?.map(x => (x.id === v.id ? { ...x, etat: r.etat, imprimes: r.imprimes, par: r.par } : x)) ?? l);
-      if (!r.ecrit) onMessage('Ce visuel vient de changer. Voici le vrai compte.');
+      if (!r.ecrit) onMessage(VISUEL_CHANGE);
     } catch { onMessage('Impression non enregistrée. Touchez à nouveau.'); }
     finally { setOccupe(null); void qc.invalidateQueries({ queryKey: ['atelier-visuels', poste] }); }
   }

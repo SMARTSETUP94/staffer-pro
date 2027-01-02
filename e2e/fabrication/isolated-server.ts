@@ -15,6 +15,7 @@ import { lireSuiviMetiers,notePrefixee } from '../../src/lib/fabrication/ecran-s
 import { ScreenAccessError } from '../../src/lib/fabrication/ecran-core.server';
 import { fabricationSchema,heuresSchema,historiqueSchema,documentSchema,signalementSchema } from '../../src/lib/fabrication/contracts';
 import { z } from 'zod';
+import { traiterVisuels,fichiers } from './visuels-recette';
 
 const project=process.cwd();
 const temp='/tmp/browser/fabrication-isolee/runtime';
@@ -73,6 +74,13 @@ const server=await createServer({
           res.setHeader('Content-Type','text/event-stream');res.setHeader('Cache-Control','no-store');res.flushHeaders();
           const reader=stream.getReader();while(true){const chunk=await reader.read();if(chunk.done)break;res.write(chunk.value);}res.end();return;
         }
+        // Lot 2.31 : fichiers des visuels, comme /api/public/atelier/visuel (tablette) et le lien temporaire du bureau.
+        if(url.pathname==='/api/public/atelier/visuel'){
+          const {h}=await poste();const f=await suiviGateway.visuelFichier(h,9,url.searchParams.get('visuel')??'');if(!f){res.statusCode=404;res.end();return;}
+          if(url.searchParams.get('vignette')){const b=f.vignette?.split(',')[1];if(!b){res.statusCode=404;res.end();return;}res.setHeader('Content-Type','image/jpeg');res.end(Buffer.from(b,'base64'));return;}
+          const lu=fichiers.get(f.storage_path.replace('essai/',''));res.setHeader('Content-Type',f.mime_type);res.end(lu?.octets??planServi);return;
+        }
+        if(url.pathname.startsWith('/__recette/fichier/')){const lu=fichiers.get(url.pathname.split('/').pop()!);res.setHeader('Content-Type',lu?.mime??'application/pdf');res.end(lu?.octets??planServi);return;}
         if(url.pathname==='/api/public/atelier/document'){
           const {h}=await poste();const piece=url.searchParams.get('piece')??'';const docs=await bank.gateway.documents(h,Number(url.searchParams.get('metier')),piece);
           if(!docs.lignes.some(d=>d.id===url.searchParams.get('document')))throw new Error('Document refusé');
@@ -103,6 +111,7 @@ const server=await createServer({
           try{const avant=await sonneries();const rendu=await bank.rpc(fonction,valeurs,true);if(await sonneries()>avant)bank.listeners.forEach(fn=>fn());json(rendu);}catch(error){if((name==='lireTeintes'||name==='lireEtapesPeinture')&&/does not exist/.test((error as Error).message)){json(null);return;}throw error;}return;
         }
         if(name==='deposer-fiche'){const contenu=d.contenu??JSON.parse(readFileSync(resolve(project,'src/lib/fabrication/__tests__/fiches/cloison-essai.json'),'utf8'));const lu=await bank.rpc('fabrication_fiche_deposer',{_affaire:AFFAIRE,_piece:d.piece,_genre:d.genre??'montage',_contenu:contenu,_vue:d.vue??null},true);bank.listeners.forEach(fn=>fn());json(lu);return;}
+        const visuel=await traiterVisuels(bank,project,name??'',d);if(visuel!==undefined){json(visuel);return;}
         if(name==='activer-suivi'){await bank.db.exec(readFileSync(resolve(project,'drizzle/migrations/0235_ecran_suivi.sql'),'utf8'));bank.listeners.forEach(fn=>fn());json({ok:true});return;}
         if(name==='plan'){planServi=d.base64?Buffer.from(String(d.base64),'base64'):d.type==='a4'?pdfBytes:planEssai(String(d.type));json({taille:planServi.length});return;}
         if(name==='ajouter-piece'){const ids=await bank.rpc('fabrication_liste_ajouter',{_affaire:AFFAIRE,_lignes:JSON.stringify([{nom:d.nom,quantite:d.quantite,metiers:d.metiers}])},true) as string[];bank.listeners.forEach(fn=>fn());json({id:ids[0]});return;}
@@ -185,6 +194,8 @@ const server=await createServer({
           json({kind:'chantiers',...await apercu.chantiers(data.metier,data.debut)});return;
         }
         const {h}=name==='readScreenPlanning'?await context():await poste();
+        if(name==='readScreenVisuels'){json(await suiviGateway.visuels(h,9,d.piece??null));return;}
+        if(name==='imprimerVisuel'){json(await suiviGateway.visuelImprimer(h,9,d.visuel,d.fichier,d.de,d.a,d.operation,d.prenom??''));return;}
         if(name==='readScreen'){
           const data=screenRequestSchema.parse(d);
           if(data.piece){const detail=await bank.gateway.piece(h,data.metier,data.piece);const docs=await bank.gateway.documents(h,data.metier,data.piece);json({kind:'piece',detail,documents:docs.lignes.map(({storage_path:_,...doc})=>({...doc,url:`/api/public/atelier/document?piece=${data.piece}&metier=${data.metier}&document=${doc.id}`}))});return;}
@@ -229,6 +240,10 @@ const server=await createServer({
     {find:'@/lib/fabrication/apercu.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/lib/fabrication/bureau.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/lib/fabrication/teintes.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
+    {find:'@/lib/visuels/visuels.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
+    {find:'@/lib/liens/liens.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
+    {find:'@/hooks/use-feature-flag',replacement:resolve(project,'e2e/fabrication/isolated-flag.ts')},
+    {find:'@/integrations/supabase/client',replacement:resolve(project,'e2e/fabrication/isolated-supabase.ts')},
     {find:'@/lib/auth-context',replacement:resolve(project,'e2e/fabrication/isolated-auth.ts')},
     {find:'@',replacement:resolve(project,'src')},
   ]},

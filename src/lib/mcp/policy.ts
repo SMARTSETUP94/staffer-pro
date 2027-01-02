@@ -3,7 +3,8 @@ import { supabaseForUser } from "./supabase";
 import { MAX_RESPONSE_BYTES, TOOL_CAPS, type ToolName } from "./config";
 import { lireCapsAccesPersonne } from "@/lib/mcp-acces";
 
-export type McpAppContext = { db: ReturnType<typeof supabaseForUser>; userId: string; clientId: string; caps: Set<string>; canWrite?: boolean; writeScopes?: Set<string>; roles?: Set<string>; heuresPretes?: boolean; atelierPret?: boolean; comptaPret?: boolean; fichesPretes?: boolean };
+import { visuelsEnPlace } from "./sonde-visuels";
+export type McpAppContext = { db: ReturnType<typeof supabaseForUser>; userId: string; clientId: string; caps: Set<string>; canWrite?: boolean; writeScopes?: Set<string>; roles?: Set<string>; heuresPretes?: boolean; atelierPret?: boolean; comptaPret?: boolean; fichesPretes?: boolean; visuelsPrets?: boolean };
 export async function createAppContext({ auth }: CreateAppContextInput): Promise<McpAppContext> {
   const userId = auth.getUserId(), clientId = auth.getClientId();
   if (!userId || !clientId || !auth.getToken()) throw new ToolError("Connexion OAuth requise");
@@ -37,7 +38,9 @@ export async function createAppContext({ auth }: CreateAppContextInput): Promise
     const fiches = await db.rpc("mcp_fiches_atelier_pretes");
     fichesPretes = !fiches?.error && fiches?.data === true;
   }
-  return { db, userId, clientId, caps: effectiveCaps, writeScopes, heuresPretes, atelierPret, comptaPret, fichesPretes, roles: new Set((roles.data ?? []).map(r => String(r.role))), canWrite: !writeFlag.error && writeFlag.data === true && effectiveCaps.has("api.mcp.write") && writeCaps.some(c => writeScopes.has(c)) };
+  // Visuels : les deux outils n'apparaissent que si leur proposition est appliquée (« non » est gardé dix minutes).
+  const visuelsPrets = effectiveCaps.has("section.affaires") ? await visuelsEnPlace(db) : false;
+  return { db, userId, clientId, caps: effectiveCaps, writeScopes, heuresPretes, atelierPret, comptaPret, fichesPretes, visuelsPrets, roles: new Set((roles.data ?? []).map(r => String(r.role))), canWrite: !writeFlag.error && writeFlag.data === true && effectiveCaps.has("api.mcp.write") && writeCaps.some(c => writeScopes.has(c)) };
 }
 export function safeAuditArguments(args: Record<string, unknown>) {
   const result: Record<string, string | number> = {};
