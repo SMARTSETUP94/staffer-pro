@@ -8,6 +8,11 @@
  */
 
 export const CAPABILITY_CATALOG = {
+  "fil": [
+    { key: "fil.voir", label: "Voir le fil" },
+    { key: "fil.poster", label: "Poster dans le fil" },
+    { key: "fil.gerer", label: "Gérer le fil" },
+  ],
   "actions": [
     { key: "action.create_devis", label: "Créer un devis" },
     { key: "action.sign_opportunite", label: "Signer une opportunité" },
@@ -228,6 +233,7 @@ export const ALL_CAPABILITY_KEYS: readonly CapabilityKey[] = (
 ).map((c) => c.key);
 
 export const CAPABILITY_CATEGORY_LABELS: Record<Group, string> = {
+  "fil": "Le fil photo",
   "actions": "Actions",
   "admin": "Administration",
   "affaires": "Affaires & objets",

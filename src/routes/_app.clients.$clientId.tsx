@@ -1,3 +1,4 @@
+import { SansPhoto } from "@/components/fil/Fil";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { requireCapability } from "@/lib/capability-guard";
 import { useEffect, useMemo, useState } from "react";
@@ -379,6 +380,7 @@ function ClientDetailPage() {
           )}
         </Card>
 
+        <SansPhoto client={clientId} />
         {/* Colonne 3 : Chantiers & opportunités */}
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between">

@@ -21,3 +21,5 @@
 - Complete logistics step (src/lib/etape): new tables are closed and rights, masked phone numbers, missing items and load ticks live in etape_* database functions; step fields go through app_modifier_etape_logistique's « complet » key so app and Claude share one preview. The UI appears only once the SQL exists (`logistique.depart.*` capabilities; phones probe once).
 - On-set stand-by (src/lib/permanence): tables are closed and who, which day and billing-note append live in permanence_* database functions; field data travels inside the « Mon chantier » page (key « permanence »), so it is cached offline with it and nothing new is called until the SQL exists (office screens: `permanence.bureau` capability).
 - Browser-only modules imported by route components are never named *.client.*; the production build refuses them although the type check and tests pass.
+
+- Team photo feed (src/lib/fil): closed tables and fil_* RPCs enforce account, written consent, module state and photo bans; private files pass through session-checked server routes with current visibility, never public URLs, so copied addresses stop working after withdrawal.

@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 
-import { LogOut, Wallet } from "lucide-react";
+import { LogOut, Wallet, Camera, Settings } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarHeader, SidebarFooter,
@@ -17,6 +17,7 @@ import { useModuleHeures } from "@/hooks/use-module-heures";
 import { useCompteHeures } from "@/hooks/use-compte-heures";
 import { useCompteRh } from "@/hooks/use-compte-rh";
 import { useCompteAtelier } from "@/hooks/use-compte-atelier";
+import { useFilAcces } from "@/lib/fil/client";
 import { useCompteCompta } from "@/hooks/use-compte-compta";
 
 
@@ -49,11 +50,15 @@ export function AppSidebar() {
   const compteRh = useCompteRh(!!caps?.has("section.contrats_rh"));
   const compteAtelier = useCompteAtelier();
   const compteCompta = useCompteCompta();
+  const fil = useFilAcces();
   const dossierSociete = useSocieteMoi().data?.papiers === true;
   const pastilles: Record<string, number> = { "/heures-equipe": attente, "/rh": compteRh.data ?? 0, "/mon-atelier": compteAtelier.data ?? 0, "/compta": compteCompta.data ?? 0 };
   // « À facturer » n'apparaît qu'une fois sa base en place.
   const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing, roles, moduleHeures, dossierSociete)
     .map((s) => ({ ...s, items: s.items.filter((i) => i.url !== "/facturation" || suiviDisponible) }));
+
+  if (fil.data?.voir) sections[0]?.items.push({ title: "Le fil", url: "/fil", icon: Camera });
+  if (caps.has("fil.gerer") && roles.includes("admin")) sections.push({ label: "Réglages", items: [{ title: "Réglages du fil", url: "/parametres/fil", icon: Settings }] });
 
   // Un item n'est actif que s'il est la correspondance la plus précise
   // (ex. /logistique/dispos ne surligne pas aussi /logistique).

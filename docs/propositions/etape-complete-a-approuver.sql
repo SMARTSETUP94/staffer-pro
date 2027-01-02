@@ -117,7 +117,8 @@ ALTER POLICY contacts_log_select ON public.contacts_logistiques USING (public.us
 
 -- Lire : ceux qui lisent déjà les étapes (planning logistique).
 CREATE FUNCTION public.etape_int_lit() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
-  SELECT auth.uid() IS NOT NULL AND public.heures_int_compte_actif(auth.uid()) AND public.user_has_cap('logistique.planning.view') $f$;
+  SELECT auth.uid() IS NOT NULL AND public.heures_int_compte_actif(auth.uid()) AND public.user_has_cap('logistique.planning.view')
+    AND NOT EXISTS (SELECT 1 FROM public.user_roles r WHERE r.user_id = auth.uid() AND r.role::text = 'ecran_atelier') $f$;
 -- Modifier : ceux qui modifient déjà l'étape (le droit, sa portée et la règle de la table).
 CREATE FUNCTION public.etape_int_modifie(_affaire uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
   SELECT auth.uid() IS NOT NULL AND public.heures_int_compte_actif(auth.uid()) AND public.user_can_write_affaire(_affaire, 'logistique.etape.edit')
@@ -167,12 +168,14 @@ EXCEPTION WHEN datetime_field_overflow OR invalid_datetime_format THEN RAISE EXC
 END $f$;
 CREATE FUNCTION public.etape_int_document(_affaire uuid, _document uuid) RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
 BEGIN
-  IF _document IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.affaire_documents d WHERE d.id = _document AND d.affaire_id = _affaire AND d.deleted_at IS NULL) THEN
+  IF _document IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.affaire_documents d WHERE d.id = _document AND d.affaire_id = _affaire AND d.deleted_at IS NULL AND coalesce(d.categorie, '') NOT IN ('devis_setup', 'offre_fournisseur')
+      AND NOT EXISTS (SELECT 1 FROM public.affaire_documents p WHERE p.id = d.document_parent_id AND coalesce(p.categorie, '') IN ('devis_setup', 'offre_fournisseur'))) THEN
     RAISE EXCEPTION 'Ce document n''est pas dans les documents du chantier' USING ERRCODE = '22023'; END IF;
   RETURN _document;
 END $f$;
 CREATE FUNCTION public.etape_int_nom_document(_document uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
-  SELECT jsonb_build_object('id', d.id, 'nom', coalesce(nullif(btrim(d.nom_lisible), ''), d.filename)) FROM public.affaire_documents d WHERE d.id = _document AND d.deleted_at IS NULL $f$;
+  SELECT jsonb_build_object('id', d.id, 'nom', coalesce(nullif(btrim(d.nom_lisible), ''), d.filename)) FROM public.affaire_documents d WHERE d.id = _document AND d.deleted_at IS NULL AND coalesce(d.categorie, '') NOT IN ('devis_setup', 'offre_fournisseur')
+      AND NOT EXISTS (SELECT 1 FROM public.affaire_documents p WHERE p.id = d.document_parent_id AND coalesce(p.categorie, '') IN ('devis_setup', 'offre_fournisseur')) $f$;
 
 -- Ce qui manque, selon le réglage du type d'étape, et ce qui a été signalé. Ne bloque jamais rien.
 CREATE FUNCTION public.etape_int_manque(_etape uuid) RETURNS text[] LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
@@ -365,7 +368,7 @@ BEGIN
         'complet', nullif(public.etape_int_complet(e.id, m.modifie), '{}'::jsonb),
         'manque', (SELECT to_jsonb(q.t) FROM (SELECT public.etape_int_manque(e.id) t) q WHERE cardinality(q.t) > 0),
         'regle', CASE WHEN e.statut::text NOT IN ('annule','fait') AND EXISTS (SELECT 1 FROM public.etape_modeles r WHERE r.type = e.type AND cardinality(r.criteres) > 0) THEN true END,
-        'liste', (SELECT jsonb_build_object('total', count(*), 'charges', count(l.charge_par), 'decharges', count(l.decharge_par), 'manques', count(l.manque))
+        'liste', (SELECT jsonb_build_object('total', count(l.id), 'charges', count(l.charge_par), 'decharges', count(l.decharge_par), 'manques', count(l.manque))
           FROM public.etape_listes s LEFT JOIN public.etape_lignes l ON l.etape_id = s.etape_id WHERE s.etape_id = e.id GROUP BY s.etape_id))) j
     FROM public.affaire_etapes_logistiques e CROSS JOIN LATERAL (SELECT public.etape_int_modifie(e.affaire_id) modifie) m
     WHERE e.id = ANY (_etapes)) z WHERE z.j <> '{}'::jsonb);
@@ -380,7 +383,8 @@ BEGIN
   RETURN jsonb_build_object(
     'personnes', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nom', x.prenom || ' ' || x.nom) ORDER BY x.nom, x.prenom), '[]'::jsonb) FROM public.employes x WHERE x.actif AND x.fusionne_dans IS NULL),
     'contacts', (SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', o.id, 'nom', o.nom, 'role', o.fonction, 'societe', o.societe, 'portable', o.telephone)) ORDER BY o.nom), '[]'::jsonb) FROM public.contacts_logistiques o WHERE o.actif),
-    'documents', (SELECT coalesce(jsonb_agg(public.etape_int_nom_document(d.id) ORDER BY d.uploaded_at DESC), '[]'::jsonb) FROM public.affaire_documents d WHERE d.affaire_id = v_affaire AND d.deleted_at IS NULL));
+    'documents', (SELECT coalesce(jsonb_agg(public.etape_int_nom_document(d.id) ORDER BY d.uploaded_at DESC), '[]'::jsonb) FROM public.affaire_documents d WHERE d.affaire_id = v_affaire AND d.deleted_at IS NULL AND coalesce(d.categorie, '') NOT IN ('devis_setup', 'offre_fournisseur')
+      AND NOT EXISTS (SELECT 1 FROM public.affaire_documents p WHERE p.id = d.document_parent_id AND coalesce(p.categorie, '') IN ('devis_setup', 'offre_fournisseur'))));
 END $f$;
 
 -- « Les départs des sept jours », le plus proche d'abord, et les choses à rendre dans les deux jours.
@@ -562,7 +566,8 @@ BEGIN
     set_config('request.jwt.claims', CASE WHEN _compte IS NULL THEN '{}' ELSE jsonb_build_object('sub', _compte, 'role', 'authenticated')::text END, true);
   SELECT * INTO q FROM public.etape_int_qui(_jeton);
   IF q.acces <> 'ouvert' THEN RETURN NULL; END IF;
-  SELECT * INTO d FROM public.affaire_documents x WHERE x.id = _document AND x.deleted_at IS NULL;
+  SELECT * INTO d FROM public.affaire_documents x WHERE x.id = _document AND x.deleted_at IS NULL AND coalesce(x.categorie, '') NOT IN ('devis_setup', 'offre_fournisseur')
+    AND NOT EXISTS (SELECT 1 FROM public.affaire_documents p WHERE p.id = x.document_parent_id AND coalesce(p.categorie, '') IN ('devis_setup', 'offre_fournisseur'));
   IF d.id IS NULL OR NOT EXISTS (SELECT 1 FROM public.affaire_etapes_logistiques e WHERE e.affaire_id = d.affaire_id AND e.statut::text <> 'annule'
       AND (EXISTS (SELECT 1 FROM public.etape_voyages v WHERE v.etape_id = e.id AND v.document_id = d.id)
         OR EXISTS (SELECT 1 FROM public.etape_complements c WHERE c.etape_id = e.id AND c.stationnement_document_id = d.id))

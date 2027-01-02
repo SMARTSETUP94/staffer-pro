@@ -45,6 +45,7 @@ import { Route as AppEcransAtelierRouteImport } from './routes/_app.ecrans-ateli
 import { Route as AppEmployesRouteImport } from './routes/_app.employes'
 import { Route as AppExportRouteImport } from './routes/_app.export'
 import { Route as AppFacturationRouteImport } from './routes/_app.facturation'
+import { Route as AppFilRouteImport } from './routes/_app.fil'
 import { Route as AppFlotteRouteImport } from './routes/_app.flotte'
 import { Route as AppHeuresAnalyseRouteImport } from './routes/_app.heures-analyse'
 import { Route as AppHeuresEquipeRouteImport } from './routes/_app.heures-equipe'
@@ -133,6 +134,7 @@ import { Route as AppParametresCompetencesEquipeRouteImport } from './routes/_ap
 import { Route as AppParametresComptesEcranRouteImport } from './routes/_app.parametres.comptes-ecran'
 import { Route as AppParametresDevisMateriauxRouteImport } from './routes/_app.parametres.devis-materiaux'
 import { Route as AppParametresDevisTauxRouteImport } from './routes/_app.parametres.devis-taux'
+import { Route as AppParametresFilRouteImport } from './routes/_app.parametres.fil'
 import { Route as AppParametresFormulaireLogistiqueRouteImport } from './routes/_app.parametres.formulaire-logistique'
 import { Route as AppParametresImportPersonnelRouteImport } from './routes/_app.parametres.import-personnel'
 import { Route as AppParametresLieuxRouteImport } from './routes/_app.parametres.lieux'
@@ -163,6 +165,7 @@ import { Route as AppAffairesAffaireIdHeuresRouteImport } from './routes/_app.af
 import { Route as AppAffairesAffaireIdJournalRouteImport } from './routes/_app.affaires.$affaireId.journal'
 import { Route as AppAffairesAffaireIdLogistiqueRouteImport } from './routes/_app.affaires.$affaireId.logistique'
 import { Route as AppAffairesAffaireIdOpportuniteRouteImport } from './routes/_app.affaires.$affaireId.opportunite'
+import { Route as AppAffairesAffaireIdPhotosEquipeRouteImport } from './routes/_app.affaires.$affaireId.photos-equipe'
 import { Route as AppAffairesAffaireIdPlanningRouteImport } from './routes/_app.affaires.$affaireId.planning'
 import { Route as AppAffairesAffaireIdPlanningAtelierRouteImport } from './routes/_app.affaires.$affaireId.planning-atelier'
 import { Route as AppAffairesAffaireIdPlanningChantierRouteImport } from './routes/_app.affaires.$affaireId.planning-chantier'
@@ -181,6 +184,9 @@ import { Route as ApiPublicChantierFichierRouteImport } from './routes/api/publi
 import { Route as ApiPublicChantierRangerRouteImport } from './routes/api/public/chantier/ranger'
 import { Route as ApiPublicChantierVisibleRouteImport } from './routes/api/public/chantier/visible'
 import { Route as ApiPublicEtapeDocumentRouteImport } from './routes/api/public/etape/document'
+import { Route as ApiPublicFilCorbeilleRouteImport } from './routes/api/public/fil/corbeille'
+import { Route as ApiPublicFilEnvoiRouteImport } from './routes/api/public/fil/envoi'
+import { Route as ApiPublicFilPhotoRouteImport } from './routes/api/public/fil/photo'
 import { Route as ApiPublicHooksPollSharedInboxesRouteImport } from './routes/api/public/hooks/poll-shared-inboxes'
 import { Route as ApiPublicHooksPollSmartInboxRouteImport } from './routes/api/public/hooks/poll-smart-inbox'
 import { Route as ApiPublicHooksPurgeMcpTmpRouteImport } from './routes/api/public/hooks/purge-mcp-tmp'
@@ -373,6 +379,11 @@ const AppExportRoute = AppExportRouteImport.update({
 const AppFacturationRoute = AppFacturationRouteImport.update({
   id: '/facturation',
   path: '/facturation',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFilRoute = AppFilRouteImport.update({
+  id: '/fil',
+  path: '/fil',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFlotteRoute = AppFlotteRouteImport.update({
@@ -830,6 +841,11 @@ const AppParametresDevisTauxRoute = AppParametresDevisTauxRouteImport.update({
   path: '/parametres/devis-taux',
   getParentRoute: () => AppRoute,
 } as any)
+const AppParametresFilRoute = AppParametresFilRouteImport.update({
+  id: '/parametres/fil',
+  path: '/parametres/fil',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppParametresFormulaireLogistiqueRoute =
   AppParametresFormulaireLogistiqueRouteImport.update({
     id: '/parametres/formulaire-logistique',
@@ -999,6 +1015,12 @@ const AppAffairesAffaireIdOpportuniteRoute =
     path: '/opportunite',
     getParentRoute: () => AppAffairesAffaireIdRoute,
   } as any)
+const AppAffairesAffaireIdPhotosEquipeRoute =
+  AppAffairesAffaireIdPhotosEquipeRouteImport.update({
+    id: '/photos-equipe',
+    path: '/photos-equipe',
+    getParentRoute: () => AppAffairesAffaireIdRoute,
+  } as any)
 const AppAffairesAffaireIdPlanningRoute =
   AppAffairesAffaireIdPlanningRouteImport.update({
     id: '/planning',
@@ -1099,6 +1121,21 @@ const ApiPublicChantierVisibleRoute =
 const ApiPublicEtapeDocumentRoute = ApiPublicEtapeDocumentRouteImport.update({
   id: '/api/public/etape/document',
   path: '/api/public/etape/document',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicFilCorbeilleRoute = ApiPublicFilCorbeilleRouteImport.update({
+  id: '/api/public/fil/corbeille',
+  path: '/api/public/fil/corbeille',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicFilEnvoiRoute = ApiPublicFilEnvoiRouteImport.update({
+  id: '/api/public/fil/envoi',
+  path: '/api/public/fil/envoi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicFilPhotoRoute = ApiPublicFilPhotoRouteImport.update({
+  id: '/api/public/fil/photo',
+  path: '/api/public/fil/photo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicHooksPollSharedInboxesRoute =
@@ -1207,6 +1244,7 @@ export interface FileRoutesByFullPath {
   '/employes': typeof AppEmployesRouteWithChildren
   '/export': typeof AppExportRouteWithChildren
   '/facturation': typeof AppFacturationRoute
+  '/fil': typeof AppFilRoute
   '/flotte': typeof AppFlotteRoute
   '/heures-analyse': typeof AppHeuresAnalyseRoute
   '/heures-equipe': typeof AppHeuresEquipeRoute
@@ -1288,6 +1326,7 @@ export interface FileRoutesByFullPath {
   '/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
   '/parametres/devis-taux': typeof AppParametresDevisTauxRoute
+  '/parametres/fil': typeof AppParametresFilRoute
   '/parametres/formulaire-logistique': typeof AppParametresFormulaireLogistiqueRoute
   '/parametres/import-personnel': typeof AppParametresImportPersonnelRoute
   '/parametres/lieux': typeof AppParametresLieuxRoute
@@ -1324,6 +1363,7 @@ export interface FileRoutesByFullPath {
   '/affaires/$affaireId/journal': typeof AppAffairesAffaireIdJournalRoute
   '/affaires/$affaireId/logistique': typeof AppAffairesAffaireIdLogistiqueRoute
   '/affaires/$affaireId/opportunite': typeof AppAffairesAffaireIdOpportuniteRoute
+  '/affaires/$affaireId/photos-equipe': typeof AppAffairesAffaireIdPhotosEquipeRoute
   '/affaires/$affaireId/planning': typeof AppAffairesAffaireIdPlanningRoute
   '/affaires/$affaireId/planning-atelier': typeof AppAffairesAffaireIdPlanningAtelierRoute
   '/affaires/$affaireId/planning-chantier': typeof AppAffairesAffaireIdPlanningChantierRoute
@@ -1341,6 +1381,9 @@ export interface FileRoutesByFullPath {
   '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
   '/api/public/chantier/visible': typeof ApiPublicChantierVisibleRoute
   '/api/public/etape/document': typeof ApiPublicEtapeDocumentRoute
+  '/api/public/fil/corbeille': typeof ApiPublicFilCorbeilleRoute
+  '/api/public/fil/envoi': typeof ApiPublicFilEnvoiRoute
+  '/api/public/fil/photo': typeof ApiPublicFilPhotoRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1390,6 +1433,7 @@ export interface FileRoutesByTo {
   '/ecrans-atelier': typeof AppEcransAtelierRoute
   '/employes': typeof AppEmployesRouteWithChildren
   '/facturation': typeof AppFacturationRoute
+  '/fil': typeof AppFilRoute
   '/flotte': typeof AppFlotteRoute
   '/heures-analyse': typeof AppHeuresAnalyseRoute
   '/heures-equipe': typeof AppHeuresEquipeRoute
@@ -1470,6 +1514,7 @@ export interface FileRoutesByTo {
   '/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
   '/parametres/devis-taux': typeof AppParametresDevisTauxRoute
+  '/parametres/fil': typeof AppParametresFilRoute
   '/parametres/formulaire-logistique': typeof AppParametresFormulaireLogistiqueRoute
   '/parametres/import-personnel': typeof AppParametresImportPersonnelRoute
   '/parametres/lieux': typeof AppParametresLieuxRoute
@@ -1506,6 +1551,7 @@ export interface FileRoutesByTo {
   '/affaires/$affaireId/journal': typeof AppAffairesAffaireIdJournalRoute
   '/affaires/$affaireId/logistique': typeof AppAffairesAffaireIdLogistiqueRoute
   '/affaires/$affaireId/opportunite': typeof AppAffairesAffaireIdOpportuniteRoute
+  '/affaires/$affaireId/photos-equipe': typeof AppAffairesAffaireIdPhotosEquipeRoute
   '/affaires/$affaireId/planning': typeof AppAffairesAffaireIdPlanningRoute
   '/affaires/$affaireId/planning-atelier': typeof AppAffairesAffaireIdPlanningAtelierRoute
   '/affaires/$affaireId/planning-chantier': typeof AppAffairesAffaireIdPlanningChantierRoute
@@ -1523,6 +1569,9 @@ export interface FileRoutesByTo {
   '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
   '/api/public/chantier/visible': typeof ApiPublicChantierVisibleRoute
   '/api/public/etape/document': typeof ApiPublicEtapeDocumentRoute
+  '/api/public/fil/corbeille': typeof ApiPublicFilCorbeilleRoute
+  '/api/public/fil/envoi': typeof ApiPublicFilEnvoiRoute
+  '/api/public/fil/photo': typeof ApiPublicFilPhotoRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1575,6 +1624,7 @@ export interface FileRoutesById {
   '/_app/employes': typeof AppEmployesRouteWithChildren
   '/_app/export': typeof AppExportRouteWithChildren
   '/_app/facturation': typeof AppFacturationRoute
+  '/_app/fil': typeof AppFilRoute
   '/_app/flotte': typeof AppFlotteRoute
   '/_app/heures-analyse': typeof AppHeuresAnalyseRoute
   '/_app/heures-equipe': typeof AppHeuresEquipeRoute
@@ -1657,6 +1707,7 @@ export interface FileRoutesById {
   '/_app/parametres/comptes-ecran': typeof AppParametresComptesEcranRoute
   '/_app/parametres/devis-materiaux': typeof AppParametresDevisMateriauxRoute
   '/_app/parametres/devis-taux': typeof AppParametresDevisTauxRoute
+  '/_app/parametres/fil': typeof AppParametresFilRoute
   '/_app/parametres/formulaire-logistique': typeof AppParametresFormulaireLogistiqueRoute
   '/_app/parametres/import-personnel': typeof AppParametresImportPersonnelRoute
   '/_app/parametres/lieux': typeof AppParametresLieuxRoute
@@ -1693,6 +1744,7 @@ export interface FileRoutesById {
   '/_app/affaires/$affaireId/journal': typeof AppAffairesAffaireIdJournalRoute
   '/_app/affaires/$affaireId/logistique': typeof AppAffairesAffaireIdLogistiqueRoute
   '/_app/affaires/$affaireId/opportunite': typeof AppAffairesAffaireIdOpportuniteRoute
+  '/_app/affaires/$affaireId/photos-equipe': typeof AppAffairesAffaireIdPhotosEquipeRoute
   '/_app/affaires/$affaireId/planning': typeof AppAffairesAffaireIdPlanningRoute
   '/_app/affaires/$affaireId/planning-atelier': typeof AppAffairesAffaireIdPlanningAtelierRoute
   '/_app/affaires/$affaireId/planning-chantier': typeof AppAffairesAffaireIdPlanningChantierRoute
@@ -1710,6 +1762,9 @@ export interface FileRoutesById {
   '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
   '/api/public/chantier/visible': typeof ApiPublicChantierVisibleRoute
   '/api/public/etape/document': typeof ApiPublicEtapeDocumentRoute
+  '/api/public/fil/corbeille': typeof ApiPublicFilCorbeilleRoute
+  '/api/public/fil/envoi': typeof ApiPublicFilEnvoiRoute
+  '/api/public/fil/photo': typeof ApiPublicFilPhotoRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1763,6 +1818,7 @@ export interface FileRouteTypes {
     | '/employes'
     | '/export'
     | '/facturation'
+    | '/fil'
     | '/flotte'
     | '/heures-analyse'
     | '/heures-equipe'
@@ -1844,6 +1900,7 @@ export interface FileRouteTypes {
     | '/parametres/comptes-ecran'
     | '/parametres/devis-materiaux'
     | '/parametres/devis-taux'
+    | '/parametres/fil'
     | '/parametres/formulaire-logistique'
     | '/parametres/import-personnel'
     | '/parametres/lieux'
@@ -1880,6 +1937,7 @@ export interface FileRouteTypes {
     | '/affaires/$affaireId/journal'
     | '/affaires/$affaireId/logistique'
     | '/affaires/$affaireId/opportunite'
+    | '/affaires/$affaireId/photos-equipe'
     | '/affaires/$affaireId/planning'
     | '/affaires/$affaireId/planning-atelier'
     | '/affaires/$affaireId/planning-chantier'
@@ -1897,6 +1955,9 @@ export interface FileRouteTypes {
     | '/api/public/chantier/ranger'
     | '/api/public/chantier/visible'
     | '/api/public/etape/document'
+    | '/api/public/fil/corbeille'
+    | '/api/public/fil/envoi'
+    | '/api/public/fil/photo'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -1946,6 +2007,7 @@ export interface FileRouteTypes {
     | '/ecrans-atelier'
     | '/employes'
     | '/facturation'
+    | '/fil'
     | '/flotte'
     | '/heures-analyse'
     | '/heures-equipe'
@@ -2026,6 +2088,7 @@ export interface FileRouteTypes {
     | '/parametres/comptes-ecran'
     | '/parametres/devis-materiaux'
     | '/parametres/devis-taux'
+    | '/parametres/fil'
     | '/parametres/formulaire-logistique'
     | '/parametres/import-personnel'
     | '/parametres/lieux'
@@ -2062,6 +2125,7 @@ export interface FileRouteTypes {
     | '/affaires/$affaireId/journal'
     | '/affaires/$affaireId/logistique'
     | '/affaires/$affaireId/opportunite'
+    | '/affaires/$affaireId/photos-equipe'
     | '/affaires/$affaireId/planning'
     | '/affaires/$affaireId/planning-atelier'
     | '/affaires/$affaireId/planning-chantier'
@@ -2079,6 +2143,9 @@ export interface FileRouteTypes {
     | '/api/public/chantier/ranger'
     | '/api/public/chantier/visible'
     | '/api/public/etape/document'
+    | '/api/public/fil/corbeille'
+    | '/api/public/fil/envoi'
+    | '/api/public/fil/photo'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -2130,6 +2197,7 @@ export interface FileRouteTypes {
     | '/_app/employes'
     | '/_app/export'
     | '/_app/facturation'
+    | '/_app/fil'
     | '/_app/flotte'
     | '/_app/heures-analyse'
     | '/_app/heures-equipe'
@@ -2212,6 +2280,7 @@ export interface FileRouteTypes {
     | '/_app/parametres/comptes-ecran'
     | '/_app/parametres/devis-materiaux'
     | '/_app/parametres/devis-taux'
+    | '/_app/parametres/fil'
     | '/_app/parametres/formulaire-logistique'
     | '/_app/parametres/import-personnel'
     | '/_app/parametres/lieux'
@@ -2248,6 +2317,7 @@ export interface FileRouteTypes {
     | '/_app/affaires/$affaireId/journal'
     | '/_app/affaires/$affaireId/logistique'
     | '/_app/affaires/$affaireId/opportunite'
+    | '/_app/affaires/$affaireId/photos-equipe'
     | '/_app/affaires/$affaireId/planning'
     | '/_app/affaires/$affaireId/planning-atelier'
     | '/_app/affaires/$affaireId/planning-chantier'
@@ -2265,6 +2335,9 @@ export interface FileRouteTypes {
     | '/api/public/chantier/ranger'
     | '/api/public/chantier/visible'
     | '/api/public/etape/document'
+    | '/api/public/fil/corbeille'
+    | '/api/public/fil/envoi'
+    | '/api/public/fil/photo'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -2312,6 +2385,9 @@ export interface RootRouteChildren {
   ApiPublicChantierRangerRoute: typeof ApiPublicChantierRangerRoute
   ApiPublicChantierVisibleRoute: typeof ApiPublicChantierVisibleRoute
   ApiPublicEtapeDocumentRoute: typeof ApiPublicEtapeDocumentRoute
+  ApiPublicFilCorbeilleRoute: typeof ApiPublicFilCorbeilleRoute
+  ApiPublicFilEnvoiRoute: typeof ApiPublicFilEnvoiRoute
+  ApiPublicFilPhotoRoute: typeof ApiPublicFilPhotoRoute
   ApiPublicHooksPollSharedInboxesRoute: typeof ApiPublicHooksPollSharedInboxesRoute
   ApiPublicHooksPollSmartInboxRoute: typeof ApiPublicHooksPollSmartInboxRoute
   ApiPublicHooksPurgeMcpTmpRoute: typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -2575,6 +2651,13 @@ declare module '@tanstack/react-router' {
       path: '/facturation'
       fullPath: '/facturation'
       preLoaderRoute: typeof AppFacturationRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/fil': {
+      id: '/_app/fil'
+      path: '/fil'
+      fullPath: '/fil'
+      preLoaderRoute: typeof AppFilRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/flotte': {
@@ -3193,6 +3276,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppParametresDevisTauxRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/parametres/fil': {
+      id: '/_app/parametres/fil'
+      path: '/parametres/fil'
+      fullPath: '/parametres/fil'
+      preLoaderRoute: typeof AppParametresFilRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/parametres/formulaire-logistique': {
       id: '/_app/parametres/formulaire-logistique'
       path: '/parametres/formulaire-logistique'
@@ -3403,6 +3493,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAffairesAffaireIdOpportuniteRouteImport
       parentRoute: typeof AppAffairesAffaireIdRoute
     }
+    '/_app/affaires/$affaireId/photos-equipe': {
+      id: '/_app/affaires/$affaireId/photos-equipe'
+      path: '/photos-equipe'
+      fullPath: '/affaires/$affaireId/photos-equipe'
+      preLoaderRoute: typeof AppAffairesAffaireIdPhotosEquipeRouteImport
+      parentRoute: typeof AppAffairesAffaireIdRoute
+    }
     '/_app/affaires/$affaireId/planning': {
       id: '/_app/affaires/$affaireId/planning'
       path: '/planning'
@@ -3527,6 +3624,27 @@ declare module '@tanstack/react-router' {
       path: '/api/public/etape/document'
       fullPath: '/api/public/etape/document'
       preLoaderRoute: typeof ApiPublicEtapeDocumentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/fil/corbeille': {
+      id: '/api/public/fil/corbeille'
+      path: '/api/public/fil/corbeille'
+      fullPath: '/api/public/fil/corbeille'
+      preLoaderRoute: typeof ApiPublicFilCorbeilleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/fil/envoi': {
+      id: '/api/public/fil/envoi'
+      path: '/api/public/fil/envoi'
+      fullPath: '/api/public/fil/envoi'
+      preLoaderRoute: typeof ApiPublicFilEnvoiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/fil/photo': {
+      id: '/api/public/fil/photo'
+      path: '/api/public/fil/photo'
+      fullPath: '/api/public/fil/photo'
+      preLoaderRoute: typeof ApiPublicFilPhotoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/poll-shared-inboxes': {
@@ -3701,6 +3819,7 @@ interface AppAffairesAffaireIdRouteChildren {
   AppAffairesAffaireIdJournalRoute: typeof AppAffairesAffaireIdJournalRoute
   AppAffairesAffaireIdLogistiqueRoute: typeof AppAffairesAffaireIdLogistiqueRoute
   AppAffairesAffaireIdOpportuniteRoute: typeof AppAffairesAffaireIdOpportuniteRoute
+  AppAffairesAffaireIdPhotosEquipeRoute: typeof AppAffairesAffaireIdPhotosEquipeRoute
   AppAffairesAffaireIdPlanningRoute: typeof AppAffairesAffaireIdPlanningRoute
   AppAffairesAffaireIdPlanningAtelierRoute: typeof AppAffairesAffaireIdPlanningAtelierRoute
   AppAffairesAffaireIdPlanningChantierRoute: typeof AppAffairesAffaireIdPlanningChantierRoute
@@ -3724,6 +3843,7 @@ const AppAffairesAffaireIdRouteChildren: AppAffairesAffaireIdRouteChildren = {
   AppAffairesAffaireIdJournalRoute: AppAffairesAffaireIdJournalRoute,
   AppAffairesAffaireIdLogistiqueRoute: AppAffairesAffaireIdLogistiqueRoute,
   AppAffairesAffaireIdOpportuniteRoute: AppAffairesAffaireIdOpportuniteRoute,
+  AppAffairesAffaireIdPhotosEquipeRoute: AppAffairesAffaireIdPhotosEquipeRoute,
   AppAffairesAffaireIdPlanningRoute: AppAffairesAffaireIdPlanningRoute,
   AppAffairesAffaireIdPlanningAtelierRoute:
     AppAffairesAffaireIdPlanningAtelierRoute,
@@ -3765,6 +3885,7 @@ interface AppRouteChildren {
   AppEmployesRoute: typeof AppEmployesRouteWithChildren
   AppExportRoute: typeof AppExportRouteWithChildren
   AppFacturationRoute: typeof AppFacturationRoute
+  AppFilRoute: typeof AppFilRoute
   AppFlotteRoute: typeof AppFlotteRoute
   AppHeuresAnalyseRoute: typeof AppHeuresAnalyseRoute
   AppHeuresEquipeRoute: typeof AppHeuresEquipeRoute
@@ -3835,6 +3956,7 @@ interface AppRouteChildren {
   AppParametresComptesEcranRoute: typeof AppParametresComptesEcranRoute
   AppParametresDevisMateriauxRoute: typeof AppParametresDevisMateriauxRoute
   AppParametresDevisTauxRoute: typeof AppParametresDevisTauxRoute
+  AppParametresFilRoute: typeof AppParametresFilRoute
   AppParametresFormulaireLogistiqueRoute: typeof AppParametresFormulaireLogistiqueRoute
   AppParametresImportPersonnelRoute: typeof AppParametresImportPersonnelRoute
   AppParametresLieuxRoute: typeof AppParametresLieuxRoute
@@ -3882,6 +4004,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEmployesRoute: AppEmployesRouteWithChildren,
   AppExportRoute: AppExportRouteWithChildren,
   AppFacturationRoute: AppFacturationRoute,
+  AppFilRoute: AppFilRoute,
   AppFlotteRoute: AppFlotteRoute,
   AppHeuresAnalyseRoute: AppHeuresAnalyseRoute,
   AppHeuresEquipeRoute: AppHeuresEquipeRoute,
@@ -3953,6 +4076,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppParametresComptesEcranRoute: AppParametresComptesEcranRoute,
   AppParametresDevisMateriauxRoute: AppParametresDevisMateriauxRoute,
   AppParametresDevisTauxRoute: AppParametresDevisTauxRoute,
+  AppParametresFilRoute: AppParametresFilRoute,
   AppParametresFormulaireLogistiqueRoute:
     AppParametresFormulaireLogistiqueRoute,
   AppParametresImportPersonnelRoute: AppParametresImportPersonnelRoute,
@@ -4012,6 +4136,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicChantierRangerRoute: ApiPublicChantierRangerRoute,
   ApiPublicChantierVisibleRoute: ApiPublicChantierVisibleRoute,
   ApiPublicEtapeDocumentRoute: ApiPublicEtapeDocumentRoute,
+  ApiPublicFilCorbeilleRoute: ApiPublicFilCorbeilleRoute,
+  ApiPublicFilEnvoiRoute: ApiPublicFilEnvoiRoute,
+  ApiPublicFilPhotoRoute: ApiPublicFilPhotoRoute,
   ApiPublicHooksPollSharedInboxesRoute: ApiPublicHooksPollSharedInboxesRoute,
   ApiPublicHooksPollSmartInboxRoute: ApiPublicHooksPollSmartInboxRoute,
   ApiPublicHooksPurgeMcpTmpRoute: ApiPublicHooksPurgeMcpTmpRoute,

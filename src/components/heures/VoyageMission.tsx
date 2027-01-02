@@ -58,6 +58,7 @@ function Fichier({ document: d, jeton }: { document: Document; jeton: string | n
     );
   return (
     <>
+      <span className="block text-sm text-su-second">Le document joint demande du réseau ; il n’est pas gardé sur cet appareil.</span>
       <button
         type="button"
         className="block min-h-[44px] font-semibold text-su-profond underline"

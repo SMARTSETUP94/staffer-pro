@@ -35,7 +35,7 @@ import type { PageRepond } from "@/lib/planning-repond";
 import type { ApiRepond } from "./adaptateurs-heures";
 import { Conges, PlanningBouge, ReponseEtape } from "./PlanningRepond";
 import { VoyageMission, type InfosEtape } from "./VoyageMission";
-import { sondeEtape } from "@/lib/etape/client";
+import { lireVoyage } from "@/lib/etape/voyage-garde";
 
 export type OuvrirPermis = (affaireId: string, depart: { jour: string; etapeId: string | null }) => void;
 
@@ -142,14 +142,14 @@ export function MonPlanning({
   useEffect(() => {
     if (!avecDepart || !planning) return;
     let vivant = true;
-    void sondeEtape<{ etapes: Record<string, InfosEtape> }>("etape_moi", { _jeton: jetonDepart }).then(
+    void lireVoyage(jetonDepart, adaptateur.proprio?.qui).then(
       (r) => vivant && setInfos(r?.etapes ?? {}),
       () => undefined,
     );
     return () => {
       vivant = false;
     };
-  }, [avecDepart, jetonDepart, planning]);
+  }, [avecDepart, jetonDepart, planning, adaptateur.proprio?.qui]);
   useEffect(() => {
     if (affiche) void adaptateur.garderDAvance?.();
   }, [affiche, adaptateur]);

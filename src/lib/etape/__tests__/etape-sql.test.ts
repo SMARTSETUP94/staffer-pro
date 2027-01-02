@@ -324,6 +324,27 @@ describe("« À emporter »", () => {
 });
 
 describe("« Mon planning » et les documents", () => {
+  it("ni devis, ni offre fournisseur, ni page dérivée : refusés, non proposés et non servis après reclassement", async () => {
+    for (const categorie of ["devis_setup", "offre_fournisseur"]) {
+      await db.exec(`RESET ROLE; UPDATE affaire_documents SET categorie='${categorie}' WHERE id='${DOC_ARRETE}'`);
+      expect((await ecrire(LOGIS, MONTAGE, { stationnement_document_id: DOC_ARRETE })).ok).toBe(false);
+      const choix = await ok(LOGIS, "SELECT etape_choix($1) v", [MONTAGE]);
+      expect(choix.documents.map((d: any) => d.id)).not.toContain(DOC_ARRETE);
+      await db.exec(`RESET ROLE; UPDATE affaire_documents SET document_parent_id='${DOC_ARRETE}' WHERE id='${DOC_BILLET}'`);
+      expect((await ecrire(LOGIS, MONTAGE, { voyage_ajouter: [{ genre: "train", document_id: DOC_BILLET }] })).ok).toBe(false);
+      expect((await ok(LOGIS, "SELECT etape_choix($1) v", [MONTAGE])).documents.map((d: any) => d.id)).not.toContain(DOC_BILLET);
+      await db.exec(`RESET ROLE; UPDATE affaire_documents SET categorie=NULL WHERE id='${DOC_ARRETE}'`);
+      expect((await ecrire(LOGIS, MONTAGE, { voyage_ajouter: [{ genre: "train", document_id: DOC_BILLET }] })).ok).toBe(true);
+      await db.exec(`RESET ROLE; UPDATE affaire_documents SET categorie='${categorie}' WHERE id='${DOC_ARRETE}'`);
+      expect(await ok("service", "SELECT etape_srv_document($1,NULL,$2) v", [JETON_YANN, DOC_BILLET])).toBeNull();
+    }
+  });
+  it("une liste sans ligne compte zéro, et un écran atelier même doté du droit planning reste exclu", async () => {
+    await db.exec(`RESET ROLE; INSERT INTO etape_listes(etape_id) VALUES ('${MONTAGE}'); INSERT INTO role_capabilities(role,capability,granted,scope) VALUES ('ecran_atelier','logistique.planning.view',true,'all')`);
+    expect((await lire(LOGIS, MONTAGE)).liste.total).toBe(0);
+    expect(await refus(TABLETTE, "SELECT etape_depart_lire($1::uuid[]) v", [`{${MONTAGE}}`])).toContain("Accès refusé");
+    expect(await refus(TABLETTE, "SELECT etape_departs_lire() v")).toContain("Accès refusé");
+  });
   it("le voyage se voit la veille et le jour même, par la personne placée seulement", async () => {
     await ecrire(LOGIS, MONTAGE, { voyage_ajouter: [{ genre: "train", reserve: true, numero: "TGV 123", document_id: DOC_BILLET }] });
     await ecrire(LOGIS, LIVRAISON, { voyage_ajouter: [{ genre: "hotel", reserve: true, lieu: "Hôtel Démo" }] });

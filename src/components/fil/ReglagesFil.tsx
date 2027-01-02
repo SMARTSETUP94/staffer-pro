@@ -1,0 +1,24 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { useCapability } from '@/hooks/use-capability';
+import { useAuth } from '@/lib/auth-context';
+import { rpcFil, useFilAcces, useRelireFil, viderPhotoFil } from '@/lib/fil/client';
+import { TEXTES_FIL } from '@/lib/fil/textes';
+type Reglages={options:{etat:string;comptes:string[];accord_texte:string};personnes:{id:string;nom:string}[];accords:{personne_id:string;donne_le:string;note_par:string}[]};
+export function ReglagesFil(){
+ const cap=useCapability('fil.gerer'),{roles,user}=useAuth(),relire=useRelireFil();const [erreur,setErreur]=useState(''),[recherche,setRecherche]=useState(''),[texte,setTexte]=useState(''),[date,setDate]=useState('');
+ const q=useQuery({queryKey:['fil','reglages',user?.id],enabled:cap&&roles.includes('admin'),queryFn:()=>rpcFil<Reglages>('fil_reglages'),retry:false});
+ if(!cap||!roles.includes('admin')||!q.data)return null;const d=q.data;
+ const noter=(patch:Record<string,unknown>)=>void rpcFil('fil_reglages',{_patch:patch}).then(()=>relire(),e=>setErreur((e as Error).message));
+ return <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6"><h1 className="text-2xl font-semibold">Réglages du fil</h1><p>Fermé au départ, y compris pour les administrateurs. Chaque personne doit avoir donné son accord écrit.</p><div className="flex flex-wrap gap-2" role="group" aria-label="Ouverture du fil">{['ferme','essai','ouvert'].map((v,i)=><Button key={v} variant={d.options.etat===v?'default':'outline'} onClick={()=>noter({etat:v})}>{['Fermé','À l’essai','Ouvert'][i]}</Button>)}</div>
+ <section className="space-y-3 rounded-xl border p-4"><h2 className="font-semibold">Texte de l’accord — {d.options.accord_texte?'renseigné':TEXTES_FIL.accord.statut}</h2><p>Aucun texte n’est proposé. Gabin et la RH doivent fournir le texte réel.</p><label className="block">Texte de l’accord écrit<Textarea value={texte} onChange={e=>setTexte(e.target.value)} placeholder={d.options.accord_texte||'A_VALIDER — texte à fournir'} maxLength={5000}/></label><Button onClick={()=>noter({accord_texte:texte})}>Enregistrer le texte</Button></section>
+ <label className="block">Chercher un compte<Input value={recherche} onChange={e=>setRecherche(e.target.value)}/></label><label className="block">Date de l’accord écrit<Input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
+ <ul className="space-y-3">{d.personnes.filter(p=>p.nom.toLocaleLowerCase().includes(recherche.toLocaleLowerCase())).map(p=>{const accord=d.accords.find(a=>a.personne_id===p.id);return <li key={p.id} className="space-y-2 rounded-xl border p-3"><strong>{p.nom}</strong><p className="text-sm">{accord?`Accord noté le ${accord.donne_le}`:'Aucun accord noté'}</p><label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={d.options.comptes.includes(p.id)} onChange={e=>noter({comptes:e.target.checked?[...d.options.comptes,p.id]:d.options.comptes.filter(id=>id!==p.id)})}/>Compte à l’essai</label><div className="flex flex-wrap gap-2"><Button disabled={!date} onClick={()=>noter({accord_personne:p.id,accord_date:date})}>Noter l’accord écrit de {p.nom}</Button>{accord&&<Button variant="outline" onClick={()=>noter({retirer_accord:p.id})}>Retirer l’accord de {p.nom}</Button>}</div></li>;})}</ul>{(erreur||q.error)&&<p role="alert">{erreur||q.error?.message}</p>}</div>;
+}
+export function ModerationFil(){const {user}=useAuth();const acces=useFilAcces(),relire=useRelireFil();const [erreur,setErreur]=useState('');const q=useQuery({queryKey:['fil','moderation',user?.id],enabled:acces.data?.gerer===true,queryFn:()=>rpcFil<{id:string;etat:string;prenom:string;numero:string|null}[]>('fil_moderation'),retry:false});if(!acces.data?.gerer)return null;
+ const geste=(id:string,genre:string)=>void rpcFil('fil_geste',{_cle:crypto.randomUUID(),_geste:{id,genre}}).then(()=>relire(),e=>setErreur((e as Error).message));
+ return <section className="space-y-3 border-t pt-4"><h2 className="text-lg font-semibold">Retraits et corbeille</h2>{q.data?.map(p=><div key={p.id} className="space-y-2 rounded-xl border p-3"><p>{p.prenom} · {p.numero??'Sans chantier'} · {p.etat==='retrait'?'Retrait demandé':'Corbeille'}</p><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>geste(p.id,'remettre')}>Remettre</Button>{p.etat!=='corbeille'&&<Button variant="outline" onClick={()=>geste(p.id,'corbeille')}>Mettre à la corbeille</Button>}{p.etat==='corbeille'&&acces.data.admin&&<Button variant="destructive" onClick={()=>{if(window.confirm('Effacer définitivement ce fichier de la corbeille ?'))void viderPhotoFil(p.id).then(()=>relire(),e=>setErreur((e as Error).message));}}>Vider ce fichier</Button>}</div></div>)}{erreur&&<p role="alert">{erreur}</p>}</section>;
+}

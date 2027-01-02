@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { useFilAcces } from "@/lib/fil/client";
 import { RecuChantier } from "@/components/chantier/RecuChantier";
 import { PermanenceChantier } from "@/components/permanence/PermanenceChantier";
 import { SecuriteChantier } from "@/components/securite/SecuriteChantier";
@@ -64,6 +65,7 @@ export const Route = createFileRoute("/_app/affaires/$affaireId")({
 
 function AffaireDetailLayout() {
   const { affaireId } = Route.useParams();
+  const fil = useFilAcces();
   const routerState = useRouterState();
   const navigate = useNavigate();
   const path = routerState.location.pathname;
@@ -230,6 +232,7 @@ function AffaireDetailLayout() {
       ? [{ to: `/affaires/${affaire.id}/casting`, label: "Casting", match: path.endsWith("/casting") }]
       : []),
     { to: `/affaires/${affaire.id}/documents`, label: "Documents", match: path.endsWith("/documents") },
+    ...(fil.data?.voir ? [{ to: `/affaires/${affaire.id}/photos-equipe`, label: "Photos de l’équipe", match: path.endsWith("/photos-equipe") }] : []),
     ...(ongletLiens
       ? [{ to: `/affaires/${affaire.id}/demandes`, label: "Demandes et accords", match: path.endsWith("/demandes") }]
       : []),

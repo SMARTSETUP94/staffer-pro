@@ -1,5 +1,13 @@
 # Roadmap
 
+## Lot 2.38 — Le fil photo
+- [x] Cinq corrections du lot 2.36, SQL et essais sans application (décalage exactement au texte demandé).
+- [x] Réglage fermé/essai/ouvert, accords, fil privé, photos interdites, retrait et fiche chantier ; aucune publication.
+- [x] Essais SQL, écrans 360/390/1366, image 20 Mo, adresses révoquées, concurrence PostgreSQL locale, suite complète et construction de production.
+- [ ] Vrai téléphone, lecteur d’écran et audit de contraste : non vérifiables ici.
+- [ ] SQL à approuver et texte d’accord à remplir par Gabin.
+
+
 ## Lot 2.37 — « La permanence » (demandé le 2 janvier 2027)
 - [x] Deux corrections « En cas d'accident » (adresse du moment, téléphone plus accepté), essayées.
 - [x] Ronde, dépannage, relais (réseau ou non), au bureau, « à facturer », lecture par Claude. Rien de visible sans le SQL. Aucune publication.
