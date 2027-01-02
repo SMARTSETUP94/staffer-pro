@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { effacerFeuilles } from "@/lib/securite/garde";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { avantDeconnexion } from "@/lib/hors-ligne/envois";
@@ -183,6 +184,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, 8_000);
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, newSession) => {
+      // Déconnexion : ce que l'appareil gardait pour « En cas d'accident » s'efface.
+      if (event === "SIGNED_OUT") effacerFeuilles("c:");
       if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
         try {
           window.sessionStorage.removeItem("setup_paris_preview_role");

@@ -141,6 +141,7 @@ import { Route as AppParametresPennylaneRouteImport } from './routes/_app.parame
 import { Route as AppParametresPostesRouteImport } from './routes/_app.parametres.postes'
 import { Route as AppParametresReferentsRolesRouteImport } from './routes/_app.parametres.referents-roles'
 import { Route as AppParametresRolesFabricationRouteImport } from './routes/_app.parametres.roles-fabrication'
+import { Route as AppParametresSecuriteRouteImport } from './routes/_app.parametres.securite'
 import { Route as AppParametresSousTraitantsRouteImport } from './routes/_app.parametres.sous-traitants'
 import { Route as AppParametresUtilisateursRouteImport } from './routes/_app.parametres.utilisateurs'
 import { Route as AppRhIndexRouteImport } from './routes/_app.rh.index'
@@ -870,6 +871,11 @@ const AppParametresRolesFabricationRoute =
     path: '/parametres/roles-fabrication',
     getParentRoute: () => AppRoute,
   } as any)
+const AppParametresSecuriteRoute = AppParametresSecuriteRouteImport.update({
+  id: '/parametres/securite',
+  path: '/parametres/securite',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppParametresSousTraitantsRoute =
   AppParametresSousTraitantsRouteImport.update({
     id: '/parametres/sous-traitants',
@@ -1270,6 +1276,7 @@ export interface FileRoutesByFullPath {
   '/parametres/postes': typeof AppParametresPostesRoute
   '/parametres/referents-roles': typeof AppParametresReferentsRolesRoute
   '/parametres/roles-fabrication': typeof AppParametresRolesFabricationRoute
+  '/parametres/securite': typeof AppParametresSecuriteRoute
   '/parametres/sous-traitants': typeof AppParametresSousTraitantsRoute
   '/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/rh/contrats': typeof AppRhContratsRoute
@@ -1448,6 +1455,7 @@ export interface FileRoutesByTo {
   '/parametres/postes': typeof AppParametresPostesRoute
   '/parametres/referents-roles': typeof AppParametresReferentsRolesRoute
   '/parametres/roles-fabrication': typeof AppParametresRolesFabricationRoute
+  '/parametres/securite': typeof AppParametresSecuriteRoute
   '/parametres/sous-traitants': typeof AppParametresSousTraitantsRoute
   '/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/rh/contrats': typeof AppRhContratsRoute
@@ -1631,6 +1639,7 @@ export interface FileRoutesById {
   '/_app/parametres/postes': typeof AppParametresPostesRoute
   '/_app/parametres/referents-roles': typeof AppParametresReferentsRolesRoute
   '/_app/parametres/roles-fabrication': typeof AppParametresRolesFabricationRoute
+  '/_app/parametres/securite': typeof AppParametresSecuriteRoute
   '/_app/parametres/sous-traitants': typeof AppParametresSousTraitantsRoute
   '/_app/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/_app/rh/contrats': typeof AppRhContratsRoute
@@ -1814,6 +1823,7 @@ export interface FileRouteTypes {
     | '/parametres/postes'
     | '/parametres/referents-roles'
     | '/parametres/roles-fabrication'
+    | '/parametres/securite'
     | '/parametres/sous-traitants'
     | '/parametres/utilisateurs'
     | '/rh/contrats'
@@ -1992,6 +2002,7 @@ export interface FileRouteTypes {
     | '/parametres/postes'
     | '/parametres/referents-roles'
     | '/parametres/roles-fabrication'
+    | '/parametres/securite'
     | '/parametres/sous-traitants'
     | '/parametres/utilisateurs'
     | '/rh/contrats'
@@ -2174,6 +2185,7 @@ export interface FileRouteTypes {
     | '/_app/parametres/postes'
     | '/_app/parametres/referents-roles'
     | '/_app/parametres/roles-fabrication'
+    | '/_app/parametres/securite'
     | '/_app/parametres/sous-traitants'
     | '/_app/parametres/utilisateurs'
     | '/_app/rh/contrats'
@@ -3196,6 +3208,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppParametresRolesFabricationRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/parametres/securite': {
+      id: '/_app/parametres/securite'
+      path: '/parametres/securite'
+      fullPath: '/parametres/securite'
+      preLoaderRoute: typeof AppParametresSecuriteRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/parametres/sous-traitants': {
       id: '/_app/parametres/sous-traitants'
       path: '/parametres/sous-traitants'
@@ -3762,6 +3781,7 @@ interface AppRouteChildren {
   AppParametresPostesRoute: typeof AppParametresPostesRoute
   AppParametresReferentsRolesRoute: typeof AppParametresReferentsRolesRoute
   AppParametresRolesFabricationRoute: typeof AppParametresRolesFabricationRoute
+  AppParametresSecuriteRoute: typeof AppParametresSecuriteRoute
   AppParametresSousTraitantsRoute: typeof AppParametresSousTraitantsRoute
   AppParametresUtilisateursRoute: typeof AppParametresUtilisateursRoute
   AppRhContratsRoute: typeof AppRhContratsRoute
@@ -3880,6 +3900,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppParametresPostesRoute: AppParametresPostesRoute,
   AppParametresReferentsRolesRoute: AppParametresReferentsRolesRoute,
   AppParametresRolesFabricationRoute: AppParametresRolesFabricationRoute,
+  AppParametresSecuriteRoute: AppParametresSecuriteRoute,
   AppParametresSousTraitantsRoute: AppParametresSousTraitantsRoute,
   AppParametresUtilisateursRoute: AppParametresUtilisateursRoute,
   AppRhContratsRoute: AppRhContratsRoute,

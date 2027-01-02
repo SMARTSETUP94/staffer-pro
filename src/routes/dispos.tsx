@@ -26,6 +26,11 @@ import { effacerLectures } from "@/lib/hors-ligne/coffre";
 import { fileDe, phraseRestantes } from "@/lib/hors-ligne/envois";
 import { avecDelai, debutJeton, estPanne, lireOuverture, majTelephone, sansReseau, telephoneGarde, type MemoireTelephone } from "@/lib/hors-ligne/etat";
 import { ecrireJeton, lireJeton } from "@/lib/hors-ligne/jeton";
+import { BoutonAccident } from "@/components/securite/BoutonAccident";
+import { PermisFeuDialogue, type Depart } from "@/components/securite/PermisFeu";
+import { useFeuilleUrgence, type Source } from "@/lib/securite/client";
+import { chantierDe } from "@/lib/securite/affiche";
+import type { PageChantier } from "@/lib/chantier/types";
 
 /** « chantier » : ouvert depuis une journée du planning, sans onglet à elle (il ne tiendrait pas à 360 points). */
 type Vue = "heures" | "planning" | "dispos" | "chantier";
@@ -140,6 +145,12 @@ function DisposPage() {
   }, [jeton, fiche, prenom, accesChantier]);
   // « Mon chantier » sans droit (ou pas encore lu) : le planning.
   const vue = vueSouhaitee === "chantier" && !(accesChantier && affaire) ? "planning" : vueSouhaitee;
+  // « En cas d'accident » : sur le planning et le chantier d'un téléphone accepté.
+  const terrain = acces === "ouvert" && (vue === "planning" || vue === "chantier");
+  const urgence: Source | null = useMemo(() => (terrain && jeton ? { genre: "telephone", qui: `t:${debutJeton(jeton)}`, jeton } : null), [terrain, jeton]);
+  const { feuille, enPlace: securiteEnPlace } = useFeuilleUrgence(urgence);
+  const [pageChantier, setPageChantier] = useState<PageChantier | null>(null);
+  const [permis, setPermis] = useState<{ affaire: string; depart: Depart } | null>(null);
   const chantier = useChantier(accesChantier, (a) => {
     void navigate({ search: { vue: "chantier", affaire: a } });
     window.scrollTo(0, 0);
@@ -279,13 +290,16 @@ function DisposPage() {
   return (
     <div className="min-h-screen bg-su-fond font-sans text-su-texte">
       <div className="mx-auto max-w-[560px] px-4 pb-40 pt-5">
-        <header className="mb-5 flex items-center gap-2">
+        <header className={`mb-5 flex items-center gap-2 ${terrain && feuille?.pret ? "sticky top-0 z-20 -mx-4 bg-su-fond px-4 py-2" : ""}`}>
           <span className="flex gap-1" aria-hidden>
             {["bg-su-orange", "bg-su-jaune", "bg-su-vert", "bg-su-ciel"].map((c) => (
               <span key={c} className={`h-2.5 w-2.5 rounded-full ${c}`} />
             ))}
           </span>
           <span className="font-sora text-base font-semibold tracking-wide">{onglets || venuPour ? "SET UP" : "SET UP · Dispos"}</span>
+          <span className="ml-auto">
+            <BoutonAccident source={urgence} feuille={feuille} affiche={vue === "chantier" ? chantierDe(pageChantier) : null} />
+          </span>
         </header>
         {onglets && vue !== "chantier" && (
           <div role="group" aria-label="Rubriques" className="mb-4 flex gap-1.5 rounded-xl bg-su-filet/60 p-1">
@@ -336,7 +350,11 @@ function DisposPage() {
           />
         )}
         {vue === "planning" && acces === "ouvert" && adaptateur && (
-          <MonPlanning adaptateur={adaptateur} rappelDispos={rappelDispos} {...(chantier ? { chantier } : {})} />
+          <MonPlanning adaptateur={adaptateur} rappelDispos={rappelDispos} {...(chantier ? { chantier } : {})}
+            {...(securiteEnPlace ? { permis: (affaire: string, depart: Depart) => setPermis({ affaire, depart }) } : {})} />
+        )}
+        {permis && jeton && vue === "planning" && acces === "ouvert" && (
+          <PermisFeuDialogue jeton={jeton} affaireId={permis.affaire} depart={permis.depart} onFermer={() => setPermis(null)} />
         )}
         {vue === "chantier" && acces === "ouvert" && accesChantier && adaptateur?.proprio && affaire && (
           <MonChantier
@@ -345,6 +363,7 @@ function DisposPage() {
             affaireId={affaire}
             proprio={adaptateur.proprio}
             retour={() => { allerVue("planning"); window.scrollTo(0, 0); }}
+            surPage={setPageChantier}
           />
         )}
         {vue !== "dispos" && acces === "a_demander" && (

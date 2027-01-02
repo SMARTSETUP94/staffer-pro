@@ -262,3 +262,6 @@
 .ae-visuel-actions{display:flex;flex-wrap:wrap;gap:8px}.ae-visuel-actions>button{min-height:48px;font-size:16px}.ae-visuel-actions>.ae-visuel-imprime{flex:1 1 100%;min-height:60px;font-size:20px;font-weight:650}
 .ae-visuel-les svg{max-height:260px}
 @media(max-width:700px){.ae-file{padding:12px}.ae-visuel-haut img,.ae-visuel-vide{width:72px;height:72px}}
+/* « En cas d’accident » : toujours à la même place, dans l’en-tête. Vide tant que la RH n’a rien écrit. */
+.ae-header .ae-urgence{flex-shrink:0;order:0}.ae-header .ae-urgence:empty{display:none}.ae-header .ae-urgence button{min-height:52px;font-size:17px}
+@media(max-width:700px){.ae-header .ae-urgence button{min-height:44px;font-size:14px}}

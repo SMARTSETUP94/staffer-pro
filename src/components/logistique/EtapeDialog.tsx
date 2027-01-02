@@ -13,6 +13,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { ETAPE_LABELS, ETAPE_TYPES, type EtapeType } from "@/lib/logistique/etapes";
 import { LieuAutocomplete } from "./LieuAutocomplete";
+import { PermisFeuDialogue } from "@/components/securite/PermisFeu";
+import { useSecuriteEnPlace } from "@/lib/securite/client";
 import { RetoursEtape } from "./RetoursPlanning";
 import {
   useAffairesPourLogistique, useInvalidateEtapes, useVehiculesActifs, type EtapeLogistique,
@@ -37,6 +39,8 @@ export function EtapeDialog({ open, onOpenChange, etape, defaultDate, defaultAff
   const { data: vehicules = [] } = useVehiculesActifs();
   const invalidate = useInvalidateEtapes();
   const [saving, setSaving] = useState(false);
+  const securite = useSecuriteEnPlace();
+  const [permis, setPermis] = useState(false);
   const [affaireOpen, setAffaireOpen] = useState(false);
   const [f, setF] = useState(() => init());
   const [chefProjet, setChefProjet] = useState<string | null>(null);
@@ -235,6 +239,8 @@ export function EtapeDialog({ open, onOpenChange, etape, defaultDate, defaultAff
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
           {etape ? <Button variant="outline" className="text-destructive" onClick={remove}><Trash2 className="mr-1 h-4 w-4" />Supprimer l'étape</Button> : <span />}
+          {etape && securite && <Button type="button" variant="outline" onClick={() => setPermis(true)}>Permis de feu</Button>}
+          {etape && permis && <PermisFeuDialogue jeton={null} affaireId={etape.affaire_id} depart={{ etapeId: etape.id, jour: etape.date_debut }} onFermer={() => setPermis(false)} />}
           <Button onClick={save} disabled={saving}>{saving ? "Enregistrement…" : "Enregistrer"}</Button>
         </DialogFooter>
       </DialogContent>

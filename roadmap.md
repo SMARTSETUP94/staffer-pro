@@ -1,5 +1,12 @@
 # Roadmap
 
+## Lot 2.35 — « Sécurité » (demandé le 2 janvier 2027)
+- [x] Bouton « En cas d'accident » (Mon planning, Mon chantier, écrans d'atelier), signalement à la direction et à la RH, contrôles, permis de feu signé, encadré « Sécurité ». Rien de visible sans le SQL. Aucune publication.
+- [x] Essais base et règles, écrans 360 / 390 / 1366 et tablette sur banc inventé (e2e/securite), avec et sans le SQL.
+- [ ] SQL à approuver par Gabin : docs/propositions/securite-a-approuver.sql (non appliqué).
+- [ ] Textes et numéros à écrire par Gabin et la RH (« Réglages › Sécurité ») ; contrôles et rythmes par les chefs.
+- [ ] À essayer sur un vrai téléphone, une vraie tablette et avec un lecteur d'écran.
+
 ## Lot 2.34 — « Le dossier de la société » (demandé le 2 janvier 2027)
 - [x] Papiers et échéances, « Préparer un envoi » (ZIP et message), garanties, sinistres avec PDF, lecture par Claude. Rien de visible sans le SQL. Aucune publication.
 - [x] Essais base, dépôt, et écrans 390 / 1366 sur banc inventé (e2e/societe), avec et sans le SQL.

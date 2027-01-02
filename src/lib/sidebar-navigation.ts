@@ -1,4 +1,4 @@
-import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, Hammer, Landmark, CalendarOff, CalendarDays, type LucideIcon } from "lucide-react";
+import { Bot, Receipt, Monitor, MonitorPlay, PhoneCall, Clock, Inbox, Trophy, FileText, UsersRound, Building2, GanttChart, Calendar, CalendarRange, Send, CalendarCheck, Users, Wallet, BadgeCheck, UserCircle, Settings, Warehouse, ClipboardCheck, Timer, BriefcaseBusiness, FileSignature, Hammer, Landmark, CalendarOff, CalendarDays, Siren, type LucideIcon } from "lucide-react";
 
 import { voitCompta } from "@/lib/compta-acces";
 import { apercuAutorise } from "@/lib/fabrication/apercu";
@@ -44,6 +44,8 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
     { title: "Absences", url: "/absences", icon: CalendarOff, cap: "section.equipes" },
     { title: "Employés", url: "/employes", icon: Users, cap: "section.equipes" },
     { title: "RH", url: "/rh", icon: BriefcaseBusiness, cap: "section.contrats_rh" },
+    // Le droit n'existe qu'une fois la sécurité en place.
+    { title: "Sécurité", url: "/parametres/securite", icon: Siren, cap: "securite.regler" },
     { title: "Demander un contrat", url: "/contrats-demandes", icon: FileSignature, cap: "action.validate_hours" },
     { title: "Valider les notes de frais", url: "/validation-notes-de-frais", icon: Wallet, cap: "section.admin" },
   ] },

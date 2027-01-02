@@ -35,6 +35,8 @@ import type { PageRepond } from "@/lib/planning-repond";
 import type { ApiRepond } from "./adaptateurs-heures";
 import { Conges, PlanningBouge, ReponseEtape } from "./PlanningRepond";
 
+export type OuvrirPermis = (affaireId: string, depart: { jour: string; etapeId: string | null }) => void;
+
 /** « Mon planning répond » sous les étapes à venir ; absent tant que la base ne le sait pas. */
 type Reponses = { page: PageRepond; api: ApiRepond; surPage: (p: PageRepond) => void };
 
@@ -62,6 +64,7 @@ export function MonPlanning({
   rappelDispos,
   large = false,
   chantier,
+  permis,
 }: {
   adaptateur: AdaptateurHeures;
   /** « Mon chantier » ouvert pour la personne : « Plans et consignes » sous chaque journée à venir. */
@@ -70,6 +73,8 @@ export function MonPlanning({
   rappelDispos?: { limite: string; aller: () => void } | null;
   /** Sur un compte, à l'ordinateur : les deux semaines côte à côte. */
   large?: boolean;
+  /** « Permis de feu » sous les journées où la personne est chef d'équipe ou référent. */
+  permis?: OuvrirPermis;
 }) {
   const [planning, setPlanning] = useState<Planning | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -240,6 +245,7 @@ export function MonPlanning({
               passes={passes}
               onPasses={() => setPasses(true)}
               {...(chantier ? { chantier } : {})}
+              {...(permis ? { permis } : {})}
               {...(reponses ? { reponses } : {})}
             />
             {n === 1 && rappelDispos && planning.intermittent && (
@@ -306,6 +312,7 @@ function Semaine({
   passes,
   onPasses,
   chantier,
+  permis,
   reponses,
 }: {
   planning: Planning;
@@ -313,6 +320,7 @@ function Semaine({
   passes: boolean;
   onPasses: () => void;
   chantier?: LienChantier;
+  permis?: OuvrirPermis;
   reponses?: Reponses;
 }) {
   const jours = joursAMontrer(planning, semaine);
@@ -355,7 +363,7 @@ function Semaine({
         </p>
       ) : (
         montres.map((j) => (
-          <Jour key={j.jour} jour={j} planning={planning} dites={dites} {...(chantier ? { chantier } : {})}
+          <Jour key={j.jour} jour={j} planning={planning} dites={dites} {...(chantier ? { chantier } : {})} {...(permis ? { permis } : {})}
             {...(reponses ? { reponses, aRepondre } : {})} />
         ))
       )}
@@ -368,6 +376,7 @@ function Jour({
   planning,
   dites,
   chantier,
+  permis,
   reponses,
   aRepondre,
 }: {
@@ -375,6 +384,7 @@ function Jour({
   planning: Planning;
   dites: ReadonlyMap<string, string>;
   chantier?: LienChantier;
+  permis?: OuvrirPermis;
   reponses?: Reponses;
   aRepondre?: ReadonlyMap<string, string>;
 }) {
@@ -409,6 +419,9 @@ function Jour({
           atelier={planning.atelier}
           comme={dites.get(m.id) === j.jour ? null : (dites.get(m.id) ?? null)}
           {...(chantier && j.jour >= planning.aujourdhui ? { chantier } : {})}
+          {...(permis && j.jour >= planning.aujourdhui && (m.chef || m.referent?.moi)
+            ? { permis: () => permis(m.affaire.id, { jour: j.jour, etapeId: /^[0-9a-f-]{36}$/.test(m.id) ? m.id : null }) }
+            : {})}
           {...(reponses && aRepondre?.get(m.id) === j.jour ? { reponses } : {})}
         />
       ))}
@@ -450,6 +463,7 @@ function UneMission({
   atelier,
   comme,
   chantier,
+  permis,
   reponses,
 }: {
   mission: Mission;
@@ -457,6 +471,7 @@ function UneMission({
   /** Le jour où les consignes de cette étape sont déjà écrites, plus haut. */
   comme: string | null;
   chantier?: LienChantier;
+  permis?: () => void;
   reponses?: Reponses;
 }) {
   const [tout, setTout] = useState(false);
@@ -554,6 +569,11 @@ function UneMission({
           </button>
           <EtatChantier lien={chantier} affaire={m.affaire.id} />
         </>
+      )}
+      {permis && (
+        <button type="button" className={`${BOUTON_BLEU} w-full`} onClick={permis}>
+          Permis de feu
+        </button>
       )}
       {reponses && !m.atelier && reponses.page.etapes[m.id] && (
         <ReponseEtape

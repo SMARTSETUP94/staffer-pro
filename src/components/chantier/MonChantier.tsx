@@ -75,6 +75,7 @@ export function MonChantier({
   proprio,
   retour,
   piedFixe = true,
+  surPage,
 }: {
   acces: AccesChantier;
   affaireId: string;
@@ -82,6 +83,8 @@ export function MonChantier({
   retour: () => void;
   /** Sur un compte à l'ordinateur, les deux boutons restent dans la page (le menu est à gauche). */
   piedFixe?: boolean;
+  /** Le chantier affiché, pour « En cas d'accident ». */
+  surPage?: (page: PageChantier | null) => void;
 }) {
   const sansReseau = useSansReseau();
   const [page, setPage] = useState<PageChantier | null>(null);
@@ -97,6 +100,10 @@ export function MonChantier({
   const [erreur, setErreur] = useState<string | null>(null);
   const acc = useRef(acces);
   acc.current = acces;
+  useEffect(() => {
+    surPage?.(page);
+    return () => surPage?.(null);
+  }, [page, surPage]);
 
   const lireCopieDAbord = useCallback(async () => {
     const c = await lireCopie(acc.current.qui, affaireId);

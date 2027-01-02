@@ -7,6 +7,10 @@ import { useAdaptateurCompte } from "@/components/hors-ligne/useCompteHorsLigne"
 import { usePreview } from "@/lib/preview-context";
 import { requireUneCapability } from "@/lib/capability-guard";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { chantierDe, poserChantierAffiche } from "@/lib/securite/affiche";
+import type { PageChantier } from "@/lib/chantier/types";
+
+const montrer = (p: PageChantier | null) => poserChantierAffiche(chantierDe(p));
 
 /** « Mon chantier » d'un compte, ouvert depuis « Mon planning » ; la base vérifie les droits sur l'affaire. */
 export const Route = createFileRoute("/_app/mon-chantier")({
@@ -45,6 +49,7 @@ function MonChantierPage() {
             proprio={proprio}
             retour={retour}
             piedFixe={mobile}
+            surPage={montrer}
           />
         </>
       )}
