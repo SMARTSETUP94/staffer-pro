@@ -219,14 +219,23 @@ CREATE FUNCTION public.repond_int_page(_employe uuid) RETURNS jsonb LANGUAGE sql
     'aujourdhui', (SELECT j FROM x),
     'demandes', public.repond_int_demandes(_employe)) $f$;
 
--- Ceux qui peuvent modifier l'étape, et le chef de projet du chantier.
-CREATE FUNCTION public.repond_int_responsables(_affaire uuid) RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
-  SELECT q.uid FROM (
-    SELECT ur.user_id AS uid FROM public.user_roles ur JOIN public.role_capabilities rc ON rc.role = ur.role AND rc.capability = 'logistique.etape.edit' AND rc.granted
-      WHERE rc.scope = 'all' OR EXISTS (SELECT 1 FROM public.assignations s JOIN public.employes e ON e.id = s.employe_id WHERE s.affaire_id = _affaire AND e.profile_id = ur.user_id)
-    UNION SELECT a.chef_projet_id FROM public.affaires a WHERE a.id = _affaire
-    UNION SELECT e.profile_id FROM public.affaire_roles r JOIN public.employes e ON e.id = r.employe_id WHERE r.affaire_id = _affaire AND r.role::text = 'responsable_projet'
-  ) q WHERE q.uid IS NOT NULL AND public.heures_int_compte_actif(q.uid) $f$;
+-- Qui prévenir d'un refus ou d'un souci : le chef de projet et le chargé d'affaires du chantier, la logistique, et ceux qui
+-- modifient l'étape en étant eux-mêmes placés sur ce chantier. « _sauf » : la personne qui répond. Personne : les administrateurs.
+CREATE FUNCTION public.repond_int_responsables(_affaire uuid, _sauf uuid DEFAULT NULL) RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
+  WITH d AS (
+    SELECT q.uid FROM (
+      SELECT a.chef_projet_id AS uid FROM public.affaires a WHERE a.id = _affaire
+      UNION SELECT a.charge_affaires_id FROM public.affaires a WHERE a.id = _affaire
+      UNION SELECT e.profile_id FROM public.affaire_roles r JOIN public.employes e ON e.id = r.employe_id WHERE r.affaire_id = _affaire AND r.role::text IN ('responsable_projet','charge_affaires')
+      UNION SELECT ur.user_id FROM public.user_roles ur WHERE ur.role::text = 'logistique' AND ur.status::text <> 'desactive'
+      UNION SELECT ur.user_id FROM public.user_roles ur JOIN public.role_capabilities rc ON rc.role = ur.role AND rc.capability = 'logistique.etape.edit' AND rc.granted
+        WHERE ur.status::text <> 'desactive' AND EXISTS (SELECT 1 FROM public.assignations s JOIN public.employes e ON e.id = s.employe_id WHERE s.affaire_id = _affaire AND e.profile_id = ur.user_id)
+    ) q WHERE q.uid IS NOT NULL AND q.uid IS DISTINCT FROM _sauf AND public.heures_int_compte_actif(q.uid)
+  )
+  SELECT d.uid FROM d
+  UNION ALL
+  SELECT DISTINCT ur.user_id FROM public.user_roles ur WHERE NOT EXISTS (SELECT 1 FROM d) AND ur.role::text = 'admin' AND ur.status::text <> 'desactive'
+    AND ur.user_id IS DISTINCT FROM _sauf $f$;
 
 -- ─── 3. Les gestes, une seule fois écrits pour le téléphone et le compte ─────
 
@@ -249,14 +258,12 @@ BEGIN
   IF _reponse <> 'oui' AND (avant.reponse IS DISTINCT FROM _reponse OR avant.mot IS DISTINCT FROM v_mot OR avant.empreinte IS DISTINCT FROM e.empreinte) THEN
     SELECT x.affaire_id, x.type::text AS type, a.numero INTO g FROM public.affaire_etapes_logistiques x JOIN public.affaires a ON a.id = x.affaire_id WHERE x.id = _etape;
     SELECT x.prenom || ' ' || x.nom AS nom, x.profile_id INTO p FROM public.employes x WHERE x.id = _employe;
-    FOR u IN SELECT public.repond_int_responsables(g.affaire_id) LOOP
-      IF u IS DISTINCT FROM p.profile_id THEN
+    FOR u IN SELECT public.repond_int_responsables(g.affaire_id, p.profile_id) LOOP
         PERFORM public.create_notification(u, 'mission_probleme'::public.notification_type,
           CASE _reponse WHEN 'non' THEN 'Ne peut pas venir' ELSE 'Souci signalé' END,
           format('%s %s : %s %s, %s.', p.nom, CASE _reponse WHEN 'non' THEN 'ne peut pas venir' ELSE 'signale un souci' END,
             public.repond_int_titre(g.type), g.numero, public.repond_int_jour(e.premier)),
           '/logistique', jsonb_build_object('etape_id', _etape, 'employe_id', _employe));
-      END IF;
     END LOOP;
   END IF;
 END $f$;
@@ -609,5 +616,5 @@ GRANT EXECUTE ON FUNCTION
 --RETOUR DROP FUNCTION public.repond_moi_retirer(uuid), public.repond_moi_conge(date,date,text,text,text,uuid), public.repond_moi_repondre(uuid,text,text), public.repond_moi_vu(jsonb,uuid), public.repond_moi_lire();
 --RETOUR DROP FUNCTION public.repond_tel_retirer(text,uuid), public.repond_tel_conge(text,date,date,text,text,text,uuid), public.repond_tel_repondre(text,uuid,text,text), public.repond_tel_vu(text,jsonb,uuid), public.repond_tel_lire(text);
 --RETOUR DROP FUNCTION public.repond_int_compte(text,jsonb), public.repond_int_tel(text,text,jsonb), public.repond_int_geste(uuid,text,jsonb), public.repond_int_retirer(uuid,uuid), public.repond_int_conge(uuid,date,date,text,text,text,uuid), public.repond_int_repondre(uuid,uuid,text,text);
---RETOUR DROP FUNCTION public.repond_int_responsables(uuid), public.repond_int_page(uuid), public.repond_int_demandes(uuid), public.repond_int_etat(text,text,text), public.repond_int_commence(date,time), public.repond_int_etape(uuid,uuid), public.repond_int_vu(uuid,jsonb,uuid), public.repond_int_ouvrir(uuid), public.repond_int_ecarts(uuid), public.repond_int_sceau(uuid,jsonb), public.repond_int_lignes(uuid,date,date), public.repond_int_peut_conge(uuid), public.repond_int_salarie(uuid), public.repond_int_jour(date), public.repond_int_titre(text);
+--RETOUR DROP FUNCTION public.repond_int_responsables(uuid,uuid), public.repond_int_page(uuid), public.repond_int_demandes(uuid), public.repond_int_etat(text,text,text), public.repond_int_commence(date,time), public.repond_int_etape(uuid,uuid), public.repond_int_vu(uuid,jsonb,uuid), public.repond_int_ouvrir(uuid), public.repond_int_ecarts(uuid), public.repond_int_sceau(uuid,jsonb), public.repond_int_lignes(uuid,date,date), public.repond_int_peut_conge(uuid), public.repond_int_salarie(uuid), public.repond_int_jour(date), public.repond_int_titre(text);
 --RETOUR DROP TABLE public.repond_conges, public.repond_etapes_bougees, public.repond_reponses, public.repond_vu, public.repond_personnes, public.repond_secret;

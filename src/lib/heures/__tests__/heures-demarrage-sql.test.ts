@@ -3560,14 +3560,15 @@ describe("Mon planning : les mêmes lignes que les plannings", () => {
       expect((await repondreA(E.ines, T.change, "souci", "Panne")).erreur).toContain("Je viens");
     });
 
-    it("« Je ne peux pas » et « Signaler un souci » préviennent ceux qui modifient l'étape, une fois, sans le mot", async () => {
+    it("« Je ne peux pas » et « Signaler un souci » préviennent les responsables du chantier, une fois, sans le mot", async () => {
       await serveur();
+      // C_BOIS modifie les étapes et il est placé sur ce chantier : lui seul est prévenu, plus tous ceux qui modifient.
       await db.query("INSERT INTO user_roles(user_id,role) VALUES ($1,'chef_chantier')", [C_BOIS]);
       await db.exec("INSERT INTO role_capabilities(role,capability,granted,scope) VALUES ('chef_chantier','logistique.etape.edit',true,'all') ON CONFLICT DO NOTHING");
       expect((await repondreA(E.yann, T.change, "non", "Déjà pris")).etapes[T.change]).toEqual({ etat: "non", mot: "Déjà pris", commence: false });
       await repondreA(E.yann, T.change, "non", "Déjà pris");
       const n = await notifs();
-      expect(n.map((x) => x.user_id).sort()).toEqual([ADMIN, C_BOIS].sort());
+      expect(n.map((x) => x.user_id)).toEqual([C_BOIS]);
       expect(n[0]).toMatchObject({ titre: "Ne peut pas venir", message: "Yann Fictif ne peut pas venir : permanence 7014, mercredi 20.", lien: "/logistique" });
       expect(JSON.stringify(n)).not.toContain("Déjà pris");
       // Rien ne se retire du planning.
@@ -3575,7 +3576,38 @@ describe("Mon planning : les mêmes lignes que les plannings", () => {
       expect((await repondreA(E.nina, T.demontage, "oui")).erreur).toContain("salarié");
       expect((await repondreA(E.nina, T.demontage, "souci")).erreur).toBe("Écris un mot sur le souci.");
       expect((await repondreA(E.nina, T.demontage, "souci", "Pas de voiture")).etapes[T.demontage]!.etat).toBe("souci");
-      expect((await notifs()).filter((x) => x.titre === "Souci signalé")).toHaveLength(2);
+      expect((await notifs()).filter((x) => x.titre === "Souci signalé")).toHaveLength(1);
+    });
+
+    it("qui est prévenu : chef de projet, chargé d'affaires, logistique, celui qui modifie et y est placé ; actifs seulement", async () => {
+      await serveur();
+      const [CP, CA, RP, CAR, LOGI, PARTI, PLACE, AILLEURS] = [u(961), u(962), u(963), u(964), u(965), u(966), C_BOIS, C_PEINT];
+      const affaire = await value<string>(`SELECT affaire_id::text result FROM affaire_etapes_logistiques WHERE id='${T.change}'`);
+      await db.exec(`INSERT INTO user_roles(user_id,role,status) VALUES ('${CP}','employe','actif'),('${CA}','employe','actif'),('${RP}','employe','actif'),('${CAR}','employe','actif'),
+          ('${LOGI}','logistique','actif'),('${PARTI}','logistique','desactive'),('${PLACE}','chef_chantier','actif'),('${AILLEURS}','chef_chantier','actif');
+        INSERT INTO role_capabilities(role,capability,granted,scope) VALUES ('chef_chantier','logistique.etape.edit',true,'own') ON CONFLICT DO NOTHING;
+        UPDATE affaires SET chef_projet_id='${CP}', charge_affaires_id='${CA}' WHERE id='${affaire}';
+        DELETE FROM affaire_roles WHERE affaire_id='${affaire}';`);
+      for (const [i, compte, role] of [[1, RP, "responsable_projet"], [2, CAR, "charge_affaires"]] as const) {
+        await db.query("INSERT INTO employes(id,prenom,nom,profile_id) VALUES ($1,'Rôle','Inventé',$2)", [u(970 + i), compte]);
+        await db.query("INSERT INTO affaire_roles(affaire_id,employe_id,role) VALUES ($1,$2,$3)", [affaire, u(970 + i), role]);
+      }
+      // PLACE est sur le chantier (sa fiche y a une ligne) ; AILLEURS modifie aussi mais n'y est pas.
+      await db.query("INSERT INTO assignations(employe_id,affaire_id,date,demi_journee) VALUES ($1,$2,'2027-01-25','AM')", [E.cBois, affaire]);
+      await db.query("DELETE FROM assignations WHERE employe_id=$1 AND affaire_id=$2", [E.cPeint, affaire]);
+      const qui = async (sauf: string | null = null) =>
+        (await db.query<{ u: string }>("SELECT repond_int_responsables($1,$2) u", [affaire, sauf])).rows.map((r) => r.u).sort();
+      expect(await qui()).toEqual([CP, CA, RP, CAR, LOGI, PLACE].sort());
+      expect(await qui(CP)).toEqual([CA, RP, CAR, LOGI, PLACE].sort());
+      // Un compte désactivé ne reçoit rien, même chef de projet.
+      await db.query("UPDATE user_roles SET status='desactive' WHERE user_id=$1", [CP]);
+      expect(await qui()).not.toContain(CP);
+      // Personne : les administrateurs.
+      await db.exec(`UPDATE affaires SET chef_projet_id=NULL, charge_affaires_id=NULL WHERE id='${affaire}';
+        DELETE FROM affaire_roles WHERE affaire_id='${affaire}'; DELETE FROM assignations WHERE affaire_id='${affaire}' AND employe_id='${E.cBois}';
+        DELETE FROM user_roles WHERE role='logistique';`);
+      expect(await qui()).toEqual([ADMIN]);
+      expect(await refus(ADMIN, "SELECT repond_int_responsables($1) result", [affaire])).toContain("permission denied");
     });
 
     it("au bureau : « Pas encore vu » sur une étape qui a bougé, les réponses, et seulement pour qui peut la modifier", async () => {

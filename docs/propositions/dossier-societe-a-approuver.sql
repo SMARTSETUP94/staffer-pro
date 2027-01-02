@@ -2,7 +2,7 @@
 -- Les papiers de la société et leurs dates, « Préparer un envoi », les garanties d'un chantier, les sinistres.
 -- Jamais de RIB, d'IBAN, de mot de passe ni de pièce d'identité : la base refuse un nom de fichier ou un texte qui en
 -- contient un. Le contenu des fichiers n'est pas lu.
--- Ajoute : neuf tables fermées, leurs fonctions, un droit d'écran, une tâche par jour (les alertes dans Staffing, aucun
+-- Ajoute : huit tables fermées, leurs fonctions, un droit d'écran, une tâche par jour (les alertes dans Staffing, aucun
 -- mail). Ne change rien à l'existant. Les fichiers vont dans le stockage privé « documents-fournisseurs », sous societe/.
 -- Ne dépend d'aucune proposition en attente. Les photos « Reçu du chantier » (lot 2.28) ne sont proposées que si ce lot
 -- est lui aussi appliqué.
@@ -381,7 +381,7 @@ END $f$;
 -- ─── 6. Écrire ───────────────────────────────────────────────────────────────
 
 CREATE FUNCTION public.societe_papier_modifier(_id uuid, _x jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $f$
-DECLARE p public.societe_papiers; v_societe text; v_intitule text; v_mot text; v_resp uuid;
+DECLARE p public.societe_papiers; v_societe text; v_intitule text; v_mot text; v_resp uuid; x text;
 BEGIN
   PERFORM public.societe_int_exiger(public.societe_int_depose());
   SELECT * INTO p FROM public.societe_papiers q WHERE q.id = _id AND q.retire_le IS NULL FOR UPDATE;
@@ -393,7 +393,10 @@ BEGIN
   IF char_length(v_societe) NOT BETWEEN 2 AND 120 THEN RAISE EXCEPTION 'Quelle société ?' USING ERRCODE = '22023'; END IF;
   IF char_length(coalesce(v_mot, '')) > 500 OR char_length(coalesce(v_intitule, '')) > 120 THEN RAISE EXCEPTION 'Texte trop long' USING ERRCODE = '22023'; END IF;
   IF v_resp IS NOT NULL AND NOT public.heures_int_compte_actif(v_resp) THEN RAISE EXCEPTION 'Ce compte n''est plus actif' USING ERRCODE = '22023'; END IF;
-  PERFORM public.societe_int_refuser(v_societe, v_intitule, v_mot);
+  -- Comme au dépôt, le type du papier compte : la liste des salariés étrangers peut parler des titres de séjour.
+  FOREACH x IN ARRAY ARRAY[v_societe, v_intitule, v_mot] LOOP
+    IF public.societe_int_interdit(x, p.genre) IS NOT NULL THEN RAISE EXCEPTION '%', public.societe_int_interdit(x, p.genre) USING ERRCODE = '22023'; END IF;
+  END LOOP;
   IF EXISTS (SELECT 1 FROM public.societe_papiers q WHERE q.id <> p.id AND q.retire_le IS NULL AND q.genre = p.genre AND lower(q.societe) = lower(v_societe) AND lower(coalesce(q.intitule, '')) = lower(coalesce(v_intitule, ''))) THEN
     RAISE EXCEPTION 'Ce papier est déjà au dossier' USING ERRCODE = '22023'; END IF;
   UPDATE public.societe_papiers q SET societe = v_societe, intitule = v_intitule, mot = v_mot, responsable = v_resp WHERE q.id = p.id;

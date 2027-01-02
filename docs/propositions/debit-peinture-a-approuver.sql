@@ -325,7 +325,9 @@ BEGIN
   THEN RAISE EXCEPTION 'Ce plan parle d''une pièce absente de ce chantier'; END IF;
   IF EXISTS(SELECT 1 FROM jsonb_array_elements(_contenu->'lots') l, jsonb_array_elements(l->'pan') q GROUP BY q->>'cle' HAVING count(*)>1 OR coalesce(q->>'cle','') !~ '^[0-9a-f]{16}$') THEN RAISE EXCEPTION 'Fiche refusée : clés de panneaux'; END IF;
   -- panneaux déjà découpés qui ne sont plus dans le nouveau plan : à dire, rien n'est effacé
+  -- seuls ceux du plan qu'on remplace : ceux d'un plan plus ancien ont été dits la fois d'avant
   SELECT count(*) INTO c FROM public.fabrication_panneaux x WHERE x.affaire_id=_affaire AND x.faits>0 AND a.id IS NOT NULL
+   AND EXISTS(SELECT 1 FROM jsonb_array_elements(a.contenu->'lots') l, jsonb_array_elements(l->'pan') q WHERE q->>'cle'=x.cle)
    AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(_contenu->'lots') l, jsonb_array_elements(l->'pan') q WHERE q->>'cle'=x.cle);
  END IF;
  e:=encode(extensions.digest(t,'sha256'),'hex');
@@ -338,12 +340,14 @@ BEGIN
 END;
 $fn$;
 
--- 12 bis. Pour l'aperçu du connecteur : les panneaux déjà découpés de ce chantier, par clé. Il dit ceux qu'un nouveau plan ne reprend pas.
+-- 12 bis. Pour l'aperçu du connecteur : les panneaux découpés du plan en cours, par clé. Il dit ceux qu'un nouveau plan ne reprend pas.
 CREATE FUNCTION public.fabrication_panneaux_decoupes(_affaire uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $fn$
 BEGIN
  PERFORM public.fabrication_assert(_affaire,'lire');
- RETURN coalesce((SELECT jsonb_object_agg(x.cle,x.faits) FROM public.fabrication_panneaux x WHERE x.affaire_id=_affaire AND x.faits>0),'{}'::jsonb);
+ RETURN coalesce((SELECT jsonb_object_agg(x.cle,x.faits) FROM public.fabrication_panneaux x WHERE x.affaire_id=_affaire AND x.faits>0
+  AND EXISTS(SELECT 1 FROM public.fabrication_fiches f, jsonb_array_elements(f.contenu->'lots') l, jsonb_array_elements(l->'pan') q
+   WHERE f.affaire_id=_affaire AND f.genre='debit' AND f.piece_id IS NULL AND f.retire_le IS NULL AND q->>'cle'=x.cle)),'{}'::jsonb);
 END;
 $fn$;
 REVOKE ALL ON FUNCTION public.fabrication_panneaux_decoupes(uuid) FROM PUBLIC, anon;

@@ -311,6 +311,17 @@ describe("refus : jamais de RIB, d'IBAN, de mot de passe ni de pièce d'identit�
     const r = await deposer(RH, "papier", { cle: randomUUID(), genre: "etrangers", societe: "Société Fictive", mot: "avec les titres de séjour à jour" }, { nom: "liste.pdf" }, true);
     expect(r.ok).toBe(true);
   });
+  it("sa fiche se corrige aussi (la date, le mot), pas celle d'un autre papier avec ces mots", async () => {
+    const r = await deposer(RH, "papier", { cle: randomUUID(), genre: "etrangers", societe: "Société Corrigée", mot: "titres de séjour à revoir" }, { nom: "liste.pdf" }, true);
+    expect(r.ok).toBe(true);
+    const un = await papier({ genre: "etrangers", societe: "Société Corrigée", mot: "titres de séjour à revoir" }, "liste.pdf");
+    expect((await appel(RH, "SELECT societe_papier_modifier($1,$2) v", [un.id, { valable_jusquau: jours(90) }])).ok).toBe(true);
+    expect((await appel(RH, "SELECT societe_papier_modifier($1,$2) v", [un.id, { mot: "cartes de séjour vérifiées" }])).ok).toBe(true);
+    expect((await appel(RH, "SELECT societe_papier_modifier($1,$2) v", [un.id, { mot: "passeport de Lou joint" }])).ok).toBe(false);
+    const autre = await papier({ genre: "autre", intitule: "Divers corrigé" }, "divers.pdf");
+    const refuse = await appel(RH, "SELECT societe_papier_modifier($1,$2) v", [autre.id, { mot: "titres de séjour" }]);
+    expect(refuse.ok ? null : refuse.message).toMatch(/identité/);
+  });
   it("sinistre : rien sur la santé d'une personne", async () => {
     for (const x of [{ degats: "Un poseur blessé à la main" }, { circonstances: "Parti à l'hôpital" }, { tiers: "arrêt de travail du cariste" }]) {
       const r = await sinistre(x);

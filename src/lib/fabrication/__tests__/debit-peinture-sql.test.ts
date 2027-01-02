@@ -408,6 +408,29 @@ describe("Débit — le plan du chantier", () => {
     await identite("", "{}");
     await expect(lire()).rejects.toThrow(/connecté requis/);
   });
+  it("un panneau déjà signalé perdu au remplacement d'avant n'est pas recompté", async () => {
+    const lire = () =>
+      valeur<Record<string, number>>("SELECT fabrication_panneaux_decoupes($1) v", [AFFAIRE]);
+    const d = await deposer("debit", plan(), null);
+    await couper(d.fiche_id, B, 0, 2, 1);
+    await couper(d.fiche_id, P1, 0, 1, 2);
+    await bureau();
+    const sans = (cle: string, autre: string) => (p: ReturnType<typeof plan>) => {
+      for (const l of p.lots) for (const q of l.pan) if (q.cle === cle) q.cle = autre;
+      return p;
+    };
+    const deux = sans(B, "aaaaaaaaaaaaaaaa")(plan());
+    const un = await deposer("debit", deux, null, d.fiche_id);
+    expect(un.coches_perdues).toBe(1);
+    // L'aperçu du connecteur ne voit plus que le panneau du plan en cours.
+    await connecteur();
+    expect(await lire()).toEqual({ [P1]: 1 });
+    await bureau();
+    const trois = sans(P1, "bbbbbbbbbbbbbbbb")(structuredClone(deux));
+    expect((await deposer("debit", trois, null, un.fiche_id)).coches_perdues).toBe(1);
+    await connecteur();
+    expect(await lire()).toEqual({});
+  });
   it("refuse hors Numérique, un panneau absent et un compte impossible", async () => {
     const d = await deposer("debit", plan(), null);
     await expect(couper(d.fiche_id, B, 0, 1, 1, { metier: 3 })).rejects.toThrow(/Numérique/);
