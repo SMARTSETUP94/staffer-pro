@@ -3435,7 +3435,7 @@ describe("Mon planning : les mêmes lignes que les plannings", () => {
     it("les tables sont fermées, les droits donnés fonction par fonction", async () => {
       await serveur();
       const ouvertes = await db.query<{ t: string }>(
-        `SELECT t FROM unnest(ARRAY['repond_personnes','repond_vu','repond_reponses','repond_etapes_bougees','repond_conges']) t, unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_table_privilege(r, 'public.'||t, 'SELECT,INSERT,UPDATE,DELETE')`,
+        `SELECT t FROM unnest(ARRAY['repond_secret','repond_personnes','repond_vu','repond_reponses','repond_etapes_bougees','repond_conges']) t, unnest(ARRAY['anon','authenticated','service_role']) r WHERE has_table_privilege(r, 'public.'||t, 'SELECT,INSERT,UPDATE,DELETE')`,
       );
       expect(ouvertes.rows).toEqual([]);
       const d = (await db.query<{ nom: string; anon: boolean; connecte: boolean }>(
@@ -3487,6 +3487,22 @@ describe("Mon planning : les mêmes lignes que les plannings", () => {
       await vu(E.nina, (await page(E.nina)).changements, CLE(3));
       // Le premier envoi, rejoué, ne remet rien en arrière.
       expect((await vu(E.nina, affiche, CLE(1))).changements).toEqual([]);
+    });
+
+    it("un « J'ai vu » inventé ne fait pas lire un chantier où la personne n'est pas", async () => {
+      await page(E.nina);
+      const faux = [{ genre: "nouveau", avant: null, apres: { jour: "2027-01-13", cle: "inventee", affaire_id: CLOS } }];
+      expect((await vu(E.nina, faux, CLE(7))).erreur).toBe("Envoi illisible");
+      expect(JSON.stringify(await page(E.nina))).not.toContain("Clos fictif");
+      // Une ligne authentique retouchée est refusée aussi.
+      await changerEtape(T.nuit, "heure_debut='21:00'");
+      const affiche = (await page(E.nina)).changements;
+      const retouche = [{ ...affiche[0]!, apres: { ...affiche[0]!.apres, affaire_id: CLOS } }];
+      expect((await vu(E.nina, retouche, CLE(8))).erreur).toBe("Envoi illisible");
+      // La vraie part même si l'affectation a disparu entre l'affichage et l'envoi (hors ligne).
+      await serveur();
+      await db.query("DELETE FROM assignations WHERE employe_id=$1 AND etape_logistique_id=$2", [E.nina, T.nuit]);
+      expect(resume(await vu(E.nina, affiche, CLE(9)))).toEqual(["retire 7014 2027-01-18 21:00 > -"]);
     });
 
     it("placé, retiré, un jour sur deux qui bouge, changement de chantier le même jour, étape annulée", async () => {

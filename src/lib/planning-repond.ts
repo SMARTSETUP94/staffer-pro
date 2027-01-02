@@ -26,6 +26,8 @@ export type Bouge = {
   numero: string;
   nom: string;
   metier?: string | null;
+  /** Posé par la base sur « apres » : « J'ai vu » le renvoie tel quel. */
+  sceau?: string | null;
 };
 export type EtatReponse = "oui" | "non" | "souci" | "a_redemander";
 export type SurEtape = { etat?: EtatReponse; mot?: string; commence?: boolean };

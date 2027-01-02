@@ -1,7 +1,7 @@
 -- PROPOSITION (lot 2.33, « Mon planning répond ») : à approuver par Gabin. NON APPLIQUÉE.
 -- Trois gestes sur « Mon planning » : « Ton planning a bougé », « Je viens » / « Je ne peux pas » (ou « Signaler un souci »),
 -- « Demander un congé ». Rien n'entre dans « Absences » avant l'accord. Aucun taux, aucune heure vendue, aucune santé.
--- Ajoute : cinq tables fermées, leurs fonctions, deux déclencheurs (étape qui bouge, fusion de fiches), deux droits d'écran.
+-- Ajoute : six tables fermées, leurs fonctions, deux déclencheurs (étape qui bouge, fusion de fiches), deux droits d'écran.
 -- Change une seule chose à l'existant : planning_int_moi est renommée planning_int_moi_page, et une enveloppe du même nom
 -- ajoute « repond: true » à sa réponse (c'est ainsi que l'écran sait, sans aucun appel de plus, que tout est en place).
 -- Ne dépend d'aucune proposition en attente, et aucune ne dépend d'elle.
@@ -74,12 +74,18 @@ CREATE TABLE public.repond_conges (
 CREATE INDEX repond_conges_personne ON public.repond_conges (employe_id, du);
 CREATE INDEX repond_conges_attente ON public.repond_conges (du) WHERE statut = 'demandee';
 
+-- Un secret qui ne sort jamais de la base : il scelle chaque changement annoncé, pour que « J'ai vu » ne puisse
+-- renvoyer que ce que la base a elle-même dit (sans quoi un chantier inventé livrerait son nom).
+CREATE TABLE public.repond_secret (valeur text NOT NULL);
+INSERT INTO public.repond_secret (valeur) VALUES (gen_random_uuid()::text || gen_random_uuid()::text);
+
+ALTER TABLE public.repond_secret ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.repond_personnes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.repond_vu ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.repond_reponses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.repond_etapes_bougees ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.repond_conges ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.repond_personnes, public.repond_vu, public.repond_reponses, public.repond_etapes_bougees, public.repond_conges FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON public.repond_secret, public.repond_personnes, public.repond_vu, public.repond_reponses, public.repond_etapes_bougees, public.repond_conges FROM PUBLIC, anon, authenticated, service_role;
 
 -- ─── 2. Les petites lectures internes ────────────────────────────────────────
 
@@ -109,6 +115,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
     JOIN public.affaires a ON a.id = q.affaire_id LEFT JOIN public.affaire_etapes_logistiques g ON g.id = q.etape_id
   ORDER BY q.jour, k.cle, q.chef DESC, q.id $f$;
 
+-- Le sceau d'une ligne annoncée à une personne : sans heure de lecture, il vaut aussi après un envoi différé.
+CREATE FUNCTION public.repond_int_sceau(_employe uuid, _ligne jsonb) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
+  SELECT encode(sha256(convert_to(s.valeur || '|' || _employe::text || '|' || _ligne::text, 'UTF8')), 'hex') FROM public.repond_secret s $f$;
+
 -- Ce qui a bougé entre ce que la personne a vu et son planning d'aujourd'hui, dans les quatorze jours. Lecture seule.
 -- Les jours plus lointains sont notés à la première ouverture : ils ne sont pas « nouveaux » quand la fenêtre les atteint.
 CREATE FUNCTION public.repond_int_ecarts(_employe uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
@@ -128,7 +138,8 @@ CREATE FUNCTION public.repond_int_ecarts(_employe uuid) RETURNS jsonb LANGUAGE s
     WHERE least((i.avant->>'jour')::date, (i.apres->>'jour')::date) <= x.j + 13)
   SELECT coalesce(jsonb_agg(jsonb_build_object(
       'genre', CASE WHEN v.avant IS NULL THEN 'nouveau' WHEN v.apres IS NULL THEN 'retire' ELSE 'change' END,
-      'avant', v.avant, 'apres', v.apres, 'numero', a.numero, 'nom', a.nom, 'metier', m.libelle)
+      'avant', v.avant, 'apres', v.apres, 'numero', a.numero, 'nom', a.nom, 'metier', m.libelle,
+      'sceau', CASE WHEN v.apres IS NOT NULL THEN public.repond_int_sceau(_employe, v.apres) END)
     ORDER BY v.ref->>'jour', a.numero, v.ref->>'cle'), '[]'::jsonb)
   FROM vus v LEFT JOIN public.affaires a ON a.id = (v.ref->>'affaire_id')::uuid LEFT JOIN public.metiers m ON m.id = (v.ref->>'metier_id')::integer $f$;
 
@@ -157,6 +168,8 @@ BEGIN
       DELETE FROM public.repond_vu WHERE employe_id = _employe AND jour = (x->'avant'->>'jour')::date AND cle = x->'avant'->>'cle';
     END IF;
   END LOOP;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(_changements) i WHERE jsonb_typeof(i.value->'apres') = 'object'
+      AND i.value->>'sceau' IS DISTINCT FROM public.repond_int_sceau(_employe, i.value->'apres')) THEN RAISE EXCEPTION 'Envoi illisible'; END IF;
   FOR x IN SELECT value->'apres' FROM jsonb_array_elements(_changements) WHERE jsonb_typeof(value->'apres') = 'object' LOOP
     INSERT INTO public.repond_vu (employe_id, jour, cle, affaire_id, etape_id, atelier, metier_id, type, debut, fin, horaires, lieu)
     VALUES (_employe, (x->>'jour')::date, x->>'cle', (x->>'affaire_id')::uuid, (x->>'etape_id')::uuid, coalesce((x->>'atelier')::boolean, false),
@@ -596,5 +609,5 @@ GRANT EXECUTE ON FUNCTION
 --RETOUR DROP FUNCTION public.repond_moi_retirer(uuid), public.repond_moi_conge(date,date,text,text,text,uuid), public.repond_moi_repondre(uuid,text,text), public.repond_moi_vu(jsonb,uuid), public.repond_moi_lire();
 --RETOUR DROP FUNCTION public.repond_tel_retirer(text,uuid), public.repond_tel_conge(text,date,date,text,text,text,uuid), public.repond_tel_repondre(text,uuid,text,text), public.repond_tel_vu(text,jsonb,uuid), public.repond_tel_lire(text);
 --RETOUR DROP FUNCTION public.repond_int_compte(text,jsonb), public.repond_int_tel(text,text,jsonb), public.repond_int_geste(uuid,text,jsonb), public.repond_int_retirer(uuid,uuid), public.repond_int_conge(uuid,date,date,text,text,text,uuid), public.repond_int_repondre(uuid,uuid,text,text);
---RETOUR DROP FUNCTION public.repond_int_responsables(uuid), public.repond_int_page(uuid), public.repond_int_demandes(uuid), public.repond_int_etat(text,text,text), public.repond_int_commence(date,time), public.repond_int_etape(uuid,uuid), public.repond_int_vu(uuid,jsonb,uuid), public.repond_int_ouvrir(uuid), public.repond_int_ecarts(uuid), public.repond_int_lignes(uuid,date,date), public.repond_int_peut_conge(uuid), public.repond_int_salarie(uuid), public.repond_int_jour(date), public.repond_int_titre(text);
---RETOUR DROP TABLE public.repond_conges, public.repond_etapes_bougees, public.repond_reponses, public.repond_vu, public.repond_personnes;
+--RETOUR DROP FUNCTION public.repond_int_responsables(uuid), public.repond_int_page(uuid), public.repond_int_demandes(uuid), public.repond_int_etat(text,text,text), public.repond_int_commence(date,time), public.repond_int_etape(uuid,uuid), public.repond_int_vu(uuid,jsonb,uuid), public.repond_int_ouvrir(uuid), public.repond_int_ecarts(uuid), public.repond_int_sceau(uuid,jsonb), public.repond_int_lignes(uuid,date,date), public.repond_int_peut_conge(uuid), public.repond_int_salarie(uuid), public.repond_int_jour(date), public.repond_int_titre(text);
+--RETOUR DROP TABLE public.repond_conges, public.repond_etapes_bougees, public.repond_reponses, public.repond_vu, public.repond_personnes, public.repond_secret;
