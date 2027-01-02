@@ -37,12 +37,28 @@ const DIMENSIONS = [
   new RegExp(`(?<![\\d.,])(${NOMBRE})\\s*(?:${UNITE})?${FOIS}(${NOMBRE})\\s*(?:${UNITE})?`, "i"),
 ];
 
+const MOT_EXEMPLAIRES = "(?:ex\\b\\.?|exemplaires?\\b|exs?\\b\\.?|unités?\\b|pièces?\\b|pcs?\\b)";
+
 const QUANTITES = [
-  /(?<![\d.,a-z])(?:x|×)\s*(\d{1,3})(?![\d.,]|\s*(?:mm|cm|m)\b)/i,
+  new RegExp(`(?<![\\d.,a-z])(?:x|×)\\s*(\\d{1,3})(?![\\d.,]|\\s*(?:mm|cm|m)\\b|\\s*${MOT_EXEMPLAIRES})`, "i"),
   /(?<![\d.,a-z])(\d{1,3})\s*(?:x|×)(?![a-z\d])/i,
   /\b(?:qté|qte|quantité|quantite)\s*[:=]?\s*(\d{1,3})\b/i,
-  /\b(\d{1,3})\s*(?:ex\b\.?|exemplaires?\b|exs?\b\.?|unités?\b|pièces?\b|pcs?\b)/i,
+  new RegExp(`(?:(?<![a-z\\d])(?:x|×)\\s*|\\b)(\\d{1,3})\\s*${MOT_EXEMPLAIRES}`, "i"),
 ];
+
+/**
+ * « 2400 x 1200 x 19 » : un troisième nombre écrit comme les deux premiers, sans unité entre eux, est le plus
+ * souvent une épaisseur. « 2400x1200 x2 » s'écrit autrement, et « 12 x 12 cm x 50 » a une unité avant.
+ */
+function troisiemeNombre(trouve: RegExpExecArray, suite: string) {
+  const [tout, a, ua, b, ub] = trouve;
+  if (ua || ub) return null;
+  const serre = (s: string) => s.toLowerCase().replace(/×/g, "x").replace(/\s+/g, " ");
+  const liaison = serre(tout.trimEnd().slice(a!.length, tout.trimEnd().length - b!.length));
+  const t = /^(\s*(?:x|×|\*|par)\s*)(\d{1,3}(?:[.,]\d+)?)(?!\d|[.,]\d)/i.exec(suite);
+  if (!t || serre(t[1]!) !== liaison) return null;
+  return new RegExp(`^\\s*${MOT_EXEMPLAIRES}`, "i").test(suite.slice(t[0].length)) ? null : t[2]!;
+}
 
 function extraireMots(reste: string, liste: string[]): [string[], string] {
   const trouves: string[] = [];
@@ -81,9 +97,13 @@ export function lireLigne(texteBrut: string): Lecture {
   if (!trouve) return doute("Aucune dimension « largeur × hauteur » reconnue");
   const dims = enMillimetres(trouve[1]!, trouve[2], trouve[3]!, trouve[4]);
   if (typeof dims === "string") return doute(dims);
+  const troisieme = troisiemeNombre(trouve, reste.slice(trouve.index + trouve[0].trimEnd().length));
+  if (troisieme) return doute(`Épaisseur ou quantité ? Écrivez « ép. ${troisieme} mm » ou « ${troisieme} ex ».`);
   reste = reste.slice(0, trouve.index) + "\t" + reste.slice(trouve.index + trouve[0].trimEnd().length);
   // « 2400x1200x3 » collé : une troisième cote, ou une épaisseur ; « 2400x1200 x2 » avec une espace : une quantité.
-  if (DIMENSIONS.some((r) => r.test(reste)) || /^(?:x|×|\*)\s*\d/i.test(reste.split("\t")[1] ?? "")) return doute("Plusieurs dimensions sur la même ligne");
+  const colle = reste.split("\t")[1] ?? "";
+  const dit = new RegExp(`^(?:x|×)\\s*\\d{1,3}\\s*${MOT_EXEMPLAIRES}`, "i").test(colle);
+  if (DIMENSIONS.some((r) => r.test(reste)) || (!dit && /^(?:x|×|\*)\s*\d/i.test(colle))) return doute("Plusieurs dimensions sur la même ligne");
   let exemplaires = qteColonne ?? 1, vues = qteColonne === null ? 0 : 1;
   for (const r of QUANTITES) {
     const t = r.exec(reste);
@@ -98,7 +118,8 @@ export function lireLigne(texteBrut: string): Lecture {
   const isole = /(?<![\p{L}\d#°.-])\d+(?:[.,]\d+)?\s*(?:mm|cm)?(?![\p{L}\d])/u.exec(propre(reste).replace(/^(.*?\b(?:n°|no|stand|hall|zone|salle|niveau|lot|face|visuel|panneau|mur|totem|kakémono)\s*)\d+/iu, "$1"));
   if (isole) return doute(`Le nombre « ${isole[0].trim()} » n’est pas compris`);
   const morceaux = reste.split(/[\t;|]|,(?!\d)/).map(propre).filter(Boolean);
-  const nom = (morceaux[0] ?? "").slice(0, 200);
+  // « Bâche 3,20 x 2,00 m » : quand il ne reste que la matière, elle sert de nom.
+  const nom = (morceaux[0] ?? matieres.join(" ")).slice(0, 200);
   if (!nom) return doute("Aucun nom pour ce visuel");
   const autres = morceaux.slice(1).join(", ");
   return {

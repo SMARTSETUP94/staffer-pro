@@ -71,7 +71,7 @@ const produit = (a: Matrice, b: Matrice): Matrice => [
   a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5],
 ];
 
-/** Les seuls opérateurs utiles au contrôle : q, Q, cm, Do. Tout le reste est sauté. */
+/** Rend tous les opérateurs ; le contrôle ne lit que q, Q, cm, Do, Tf et ceux qui écrivent du texte. */
 export function* operations(texte: string): Generator<{ op: string; args: string[] }> {
   const n = texte.length;
   let i = 0, args: string[] = [];
@@ -110,20 +110,18 @@ async function lirePdf(b: Uint8Array): Promise<Analyse> {
   const policesAbsentes = new Set<string>(), policesVues = new Set<object>();
   const dict = (d: Dictionnaire | undefined, cle: string) => d?.lookupMaybe(nom(cle), PDFDict);
   const texteNom = (x: unknown) => (x instanceof PDFName ? x.decodeText() : "");
-  function polices(ressources: Dictionnaire | undefined) {
-    const fontes = dict(ressources, "Font");
-    for (const [cle] of fontes?.entries() ?? []) {
-      const f = fontes!.lookupMaybe(cle, PDFDict);
-      if (!f || policesVues.has(f)) continue;
-      policesVues.add(f);
-      const sorte = texteNom(f.get(nom("Subtype")));
-      if (sorte === "Type3") continue;
-      const porteuse = sorte === "Type0" ? f.lookupMaybe(nom("DescendantFonts"), PDFArray)?.lookupMaybe(0, PDFDict) : f;
-      const desc = dict(porteuse, "FontDescriptor");
-      if (!desc || !["FontFile", "FontFile2", "FontFile3"].some((k) => desc.get(nom(k))))
-        policesAbsentes.add(texteNom(f.get(nom("BaseFont"))).replace(/^[A-Z]{6}\+/, "") || "police sans nom");
-    }
+  /** Appelé seulement quand un texte est écrit : une police déclarée et jamais utilisée ne compte pas. */
+  function verifier(f: Dictionnaire) {
+    if (policesVues.has(f)) return;
+    policesVues.add(f);
+    const sorte = texteNom(f.get(nom("Subtype")));
+    if (sorte === "Type3") return;
+    const porteuse = sorte === "Type0" ? f.lookupMaybe(nom("DescendantFonts"), PDFArray)?.lookupMaybe(0, PDFDict) : f;
+    const desc = dict(porteuse, "FontDescriptor");
+    if (!desc || !["FontFile", "FontFile2", "FontFile3"].some((k) => desc.get(nom(k))))
+      policesAbsentes.add(texteNom(f.get(nom("BaseFont"))).replace(/^[A-Z]{6}\+/, "") || "police sans nom");
   }
+  const ECRITURES = new Set(["Tj", "TJ", "'", '"']);
   function couleur(espace: unknown, profondeur = 0): Image["couleur"] {
     const v = espace instanceof PDFRef ? doc.context.lookup(espace) : espace;
     if (v instanceof PDFName) { const t = v.decodeText(); return t === "DeviceRGB" ? "rvb" : t === "DeviceCMYK" ? "cmjn" : "autre"; }
@@ -143,14 +141,16 @@ async function lirePdf(b: Uint8Array): Promise<Analyse> {
     return t;
   };
   let budget = 400_000;
-  function parcourir(contenu: string, ressources: Dictionnaire | undefined, depart: Matrice, unite: number, images: Image[], niveau: number) {
-    polices(ressources);
-    const objets = dict(ressources, "XObject");
-    let m = depart; const pile: Matrice[] = [];
+  function parcourir(contenu: string, ressources: Dictionnaire | undefined, depart: Matrice, unite: number, images: Image[], niveau: number, heritee?: Dictionnaire) {
+    const objets = dict(ressources, "XObject"), fontes = dict(ressources, "Font");
+    // La matrice et la police choisie font partie de l'état graphique : « q » les garde, « Q » les rend.
+    let m = depart, f = heritee; const pile: [Matrice, Dictionnaire | undefined][] = [];
     for (const { op, args } of operations(contenu)) {
       if (--budget < 0) return;
-      if (op === "q") pile.push(m);
-      else if (op === "Q") m = pile.pop() ?? m;
+      if (op === "q") pile.push([m, f]);
+      else if (op === "Q") [m, f] = pile.pop() ?? [m, f];
+      else if (op === "Tf" && args.length >= 2) f = fontes?.lookupMaybe(nom(args[args.length - 2]!.slice(1)), PDFDict);
+      else if (ECRITURES.has(op)) { if (f) verifier(f); }
       else if (op === "cm" && args.length >= 6) m = produit(args.slice(-6).map(Number) as Matrice, m);
       else if (op === "Do" && args.length && objets) {
         const s = objets.lookup(nom(args[args.length - 1]!.slice(1)));
@@ -164,7 +164,7 @@ async function lirePdf(b: Uint8Array): Promise<Analyse> {
         } else if (sorte === "Form" && niveau < 5) {
           const mat = s.dict.lookupMaybe(nom("Matrix"), PDFArray);
           const propre = mat ? (Array.from({ length: 6 }, (_, i) => mat.lookup(i, PDFNumber).asNumber()) as Matrice) : ([1, 0, 0, 1, 0, 0] as Matrice);
-          parcourir(decoder(s), s.dict.lookupMaybe(nom("Resources"), PDFDict) ?? ressources, produit(propre, m), unite, images, niveau + 1);
+          parcourir(decoder(s), s.dict.lookupMaybe(nom("Resources"), PDFDict) ?? ressources, produit(propre, m), unite, images, niveau + 1, f);
         }
       }
     }

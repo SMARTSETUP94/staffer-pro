@@ -1,7 +1,7 @@
 // Lot 2.31 : le contrôle des fichiers, sur des fichiers fabriqués ici. Aucun fichier de client.
 import { describe, expect, it } from "vitest";
 import { deflateSync } from "node:zlib";
-import { PDFDocument, StandardFonts } from "pdf-lib";
+import { PDFDocument, PDFName, PDFOperator, StandardFonts, type PDFPage } from "pdf-lib";
 import { analyser } from "../analyse";
 import { controler } from "../controle";
 
@@ -78,6 +78,39 @@ describe("contrôle du fichier", () => {
     const c = await dire(await pdf({ texte: true }));
     expect(c.niveau).toBe("a_verifier");
     expect(c.phrases).toContain("Polices non incorporées : Helvetica");
+  });
+  /** Helvetica déclarée dans la page (comme le font beaucoup de logiciels), avec ou sans texte écrit. */
+  async function declaree(ecrire: (page: PDFPage) => void = () => {}) {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([pt(250), pt(130)]);
+    page.setTrimBox(pt(5), pt(5), pt(240), pt(120));
+    const police = await doc.embedFont(StandardFonts.Helvetica);
+    page.node.setFontDictionary(PDFName.of("F9"), police.ref);
+    ecrire(page);
+    return analyser(new Uint8Array(await doc.save()));
+  }
+  const op = (nom: string, ...args: string[]) => PDFOperator.of(nom as never, args);
+  it("une police déclarée sans aucun texte n'est pas signalée", async () => {
+    expect(await declaree()).toMatchObject({ genre: "pdf", policesAbsentes: [] });
+    // Choisie par « Tf », mais rien n'est écrit avec ; puis oubliée par « Q » avant un autre texte.
+    expect(await declaree((p) => p.pushOperators(op("q"), op("BT"), op("Tf", "/F9", "12"), op("ET"), op("Q"), op("BT"), op("Tj", "(a)"), op("ET")))).toMatchObject({ policesAbsentes: [] });
+  });
+  it("une police utilisée et absente est nommée, quel que soit l'opérateur qui écrit", async () => {
+    const ecritures = [op("Tj", "(a)"), op("TJ", "[(a)", "-20", "(b)]"), op("'", "(a)"), op('"', "1", "0", "(a)")];
+    for (const ecriture of ecritures) {
+      const vu = await declaree((p) => p.pushOperators(op("BT"), op("Tf", "/F9", "12"), ecriture, op("ET")));
+      expect(vu).toMatchObject({ policesAbsentes: ["Helvetica"] });
+    }
+  });
+  it("une police utilisée dans un formulaire est nommée", async () => {
+    const source = await PDFDocument.create();
+    const police = await source.embedFont(StandardFonts.Courier);
+    source.addPage([pt(100), pt(100)]).drawText("Dans le formulaire", { x: 10, y: 10, size: 12, font: police });
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([pt(250), pt(130)]);
+    const [formulaire] = await doc.embedPdf(await source.save());
+    page.drawPage(formulaire!, { x: 0, y: 0 });
+    expect(await analyser(new Uint8Array(await doc.save()))).toMatchObject({ genre: "pdf", policesAbsentes: ["Courier"] });
   });
   it("trois pages pour deux visuels", async () => {
     const c = await dire(await pdf({ pages: 3 }), 2);

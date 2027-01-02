@@ -17,6 +17,16 @@ const comprises: [string, { nom: string; largeur_mm: number; hauteur_mm: number;
   ["Signalétique 40cm x 60cm 10 exemplaires adhésif", { nom: "Signalétique", largeur_mm: 400, hauteur_mm: 600, exemplaires: 10, matiere: "adhésif" }],
   ["Largeur 1200 Hauteur 2000 Porte bâche", { nom: "Porte", largeur_mm: 1200, hauteur_mm: 2000, matiere: "bâche" }],
   ["Arche 2,4m x 2,1m, vinyle, recto verso", { nom: "Arche", largeur_mm: 2400, hauteur_mm: 2100, matiere: "vinyle", finition: "recto verso" }],
+  // Des quantités : écrites autrement que les cotes, après une unité, devant le nom, ou dites en toutes lettres.
+  ["Panneau G 2400x1200 x2", { nom: "Panneau G", largeur_mm: 2400, hauteur_mm: 1200, exemplaires: 2 }],
+  ["Dalle 12 x 12 cm x 50", { nom: "Dalle", largeur_mm: 120, hauteur_mm: 120, exemplaires: 50 }],
+  ["2 x Panneau 2400 x 1200", { nom: "Panneau", largeur_mm: 2400, hauteur_mm: 1200, exemplaires: 2 }],
+  ["Panneau H 2400 x 1200 x2", { nom: "Panneau H", largeur_mm: 2400, hauteur_mm: 1200, exemplaires: 2 }],
+  ["Panneau I 2400 x 1200 x 19 ex", { nom: "Panneau I", largeur_mm: 2400, hauteur_mm: 1200, exemplaires: 19, finition: "" }],
+  ["Panneau J 2400x1200x19 exemplaires", { nom: "Panneau J", largeur_mm: 2400, hauteur_mm: 1200, exemplaires: 19, finition: "" }],
+  ["Panneau K 2400 x 1200 ép. 19 mm", { nom: "Panneau K", largeur_mm: 2400, hauteur_mm: 1200, matiere: "ép. 19 mm" }],
+  // Quand il ne reste que la matière, elle sert de nom.
+  ["Bâche 3,20 x 2,00 m", { nom: "Bâche", largeur_mm: 3200, hauteur_mm: 2000, matiere: "Bâche" }],
 ];
 const douteuses = [
   "Panneau C 240x120", "Panneau D 800 x 600 x2", "Logo central, à voir", "Panneau E 2400x1200 x2 3 ex", "2400x1200",
@@ -24,6 +34,14 @@ const douteuses = [
 ];
 
 describe("collage", () => {
+  it.each([
+    ["Panneau 2400 x 1200 x 19", "19"], ["Panneau 2400x1200x19", "19"], ["Panneau 2400 x 1200 x 19 mm", "19"],
+    ["Panneau 2400*1200*3, PVC", "3"], ["Panneau 2,40 × 1,20 × 3 m", "3"],
+  ])("« %s » : épaisseur ou quantité, on demande", (texte, n) => {
+    const lue = lireLigne(texte);
+    expect(lue.ligne).toBeNull();
+    expect(lue.raison).toBe(`Épaisseur ou quantité ? Écrivez « ép. ${n} mm » ou « ${n} ex ».`);
+  });
   it.each(comprises)("comprend « %s »", (texte, attendu) => {
     const lue = lireLigne(texte);
     expect(lue.raison).toBe("");
