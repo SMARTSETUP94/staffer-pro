@@ -85,6 +85,7 @@ import { Route as AppValidationNotesDeFraisRouteImport } from './routes/_app.val
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth.forgot-password'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthSetPasswordRouteImport } from './routes/auth.set-password'
+import { Route as DemandeJetonRouteImport } from './routes/demande.$jeton'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as AppAdminAuditRouteImport } from './routes/_app.admin.audit'
 import { Route as AppAdminConnecteurClaudeRouteImport } from './routes/_app.admin.connecteur-claude'
@@ -145,10 +146,12 @@ import { Route as AppParametresUtilisateursRouteImport } from './routes/_app.par
 import { Route as AppRhIndexRouteImport } from './routes/_app.rh.index'
 import { Route as AppRhContratsRouteImport } from './routes/_app.rh.contrats'
 import { Route as AppStaffingPlanIdRouteImport } from './routes/_app.staffing.$planId'
+import { Route as ApiLiensFichierRouteImport } from './routes/api/liens/fichier'
 import { Route as AtelierEcranLJetonRouteImport } from './routes/atelier-ecran_.l.$jeton'
 import { Route as AppAffairesAffaireIdIndexRouteImport } from './routes/_app.affaires.$affaireId.index'
 import { Route as AppAffairesAffaireIdAchatsRouteImport } from './routes/_app.affaires.$affaireId.achats'
 import { Route as AppAffairesAffaireIdCastingRouteImport } from './routes/_app.affaires.$affaireId.casting'
+import { Route as AppAffairesAffaireIdDemandesRouteImport } from './routes/_app.affaires.$affaireId.demandes'
 import { Route as AppAffairesAffaireIdDevisRouteImport } from './routes/_app.affaires.$affaireId.devis'
 import { Route as AppAffairesAffaireIdDocumentsRouteImport } from './routes/_app.affaires.$affaireId.documents'
 import { Route as AppAffairesAffaireIdEquipeRouteImport } from './routes/_app.affaires.$affaireId.equipe'
@@ -176,9 +179,12 @@ import { Route as ApiPublicChantierVisibleRouteImport } from './routes/api/publi
 import { Route as ApiPublicHooksPollSharedInboxesRouteImport } from './routes/api/public/hooks/poll-shared-inboxes'
 import { Route as ApiPublicHooksPollSmartInboxRouteImport } from './routes/api/public/hooks/poll-smart-inbox'
 import { Route as ApiPublicHooksPurgeMcpTmpRouteImport } from './routes/api/public/hooks/purge-mcp-tmp'
+import { Route as ApiPublicLiensFichierRouteImport } from './routes/api/public/liens/fichier'
+import { Route as ApiPublicLiensRepondreRouteImport } from './routes/api/public/liens/repondre'
 import { Route as AppAffairesAffaireIdDevisStaffingIndexRouteImport } from './routes/_app.affaires.$affaireId.devis-staffing.index'
 import { Route as AppAffairesAffaireIdDevisStaffingDevisIdRouteImport } from './routes/_app.affaires.$affaireId.devis-staffing.$devisId'
 import { Route as AppAffairesAffaireIdObjetsObjetIdRouteImport } from './routes/_app.affaires.$affaireId.objets.$objetId'
+import { Route as ApiPublicLiensPieceJetonFichierRouteImport } from './routes/api/public/liens/piece.$jeton.$fichier'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -563,6 +569,11 @@ const AuthSetPasswordRoute = AuthSetPasswordRouteImport.update({
   path: '/auth/set-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DemandeJetonRoute = DemandeJetonRouteImport.update({
+  id: '/demande/$jeton',
+  path: '/demande/$jeton',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   id: '/.lovable/oauth/consent',
   path: '/.lovable/oauth/consent',
@@ -882,6 +893,11 @@ const AppStaffingPlanIdRoute = AppStaffingPlanIdRouteImport.update({
   path: '/staffing/$planId',
   getParentRoute: () => AppRoute,
 } as any)
+const ApiLiensFichierRoute = ApiLiensFichierRouteImport.update({
+  id: '/api/liens/fichier',
+  path: '/api/liens/fichier',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AtelierEcranLJetonRoute = AtelierEcranLJetonRouteImport.update({
   id: '/atelier-ecran_/l/$jeton',
   path: '/atelier-ecran/l/$jeton',
@@ -903,6 +919,12 @@ const AppAffairesAffaireIdCastingRoute =
   AppAffairesAffaireIdCastingRouteImport.update({
     id: '/casting',
     path: '/casting',
+    getParentRoute: () => AppAffairesAffaireIdRoute,
+  } as any)
+const AppAffairesAffaireIdDemandesRoute =
+  AppAffairesAffaireIdDemandesRouteImport.update({
+    id: '/demandes',
+    path: '/demandes',
     getParentRoute: () => AppAffairesAffaireIdRoute,
   } as any)
 const AppAffairesAffaireIdDevisRoute =
@@ -1063,6 +1085,16 @@ const ApiPublicHooksPurgeMcpTmpRoute =
     path: '/api/public/hooks/purge-mcp-tmp',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicLiensFichierRoute = ApiPublicLiensFichierRouteImport.update({
+  id: '/api/public/liens/fichier',
+  path: '/api/public/liens/fichier',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicLiensRepondreRoute = ApiPublicLiensRepondreRouteImport.update({
+  id: '/api/public/liens/repondre',
+  path: '/api/public/liens/repondre',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAffairesAffaireIdDevisStaffingIndexRoute =
   AppAffairesAffaireIdDevisStaffingIndexRouteImport.update({
     id: '/devis-staffing/',
@@ -1080,6 +1112,12 @@ const AppAffairesAffaireIdObjetsObjetIdRoute =
     id: '/objets/$objetId',
     path: '/objets/$objetId',
     getParentRoute: () => AppAffairesAffaireIdRoute,
+  } as any)
+const ApiPublicLiensPieceJetonFichierRoute =
+  ApiPublicLiensPieceJetonFichierRouteImport.update({
+    id: '/api/public/liens/piece/$jeton/$fichier',
+    path: '/api/public/liens/piece/$jeton/$fichier',
+    getParentRoute: () => rootRouteImport,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -1158,6 +1196,7 @@ export interface FileRoutesByFullPath {
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/set-password': typeof AuthSetPasswordRoute
+  '/demande/$jeton': typeof DemandeJetonRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/audit': typeof AppAdminAuditRoute
   '/admin/connecteur-claude': typeof AppAdminConnecteurClaudeRoute
@@ -1210,6 +1249,7 @@ export interface FileRoutesByFullPath {
   '/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/rh/contrats': typeof AppRhContratsRoute
   '/staffing/$planId': typeof AppStaffingPlanIdRoute
+  '/api/liens/fichier': typeof ApiLiensFichierRoute
   '/atelier-ecran/l/$jeton': typeof AtelierEcranLJetonRoute
   '/affaires/': typeof AppAffairesIndexRoute
   '/devis-staffing/': typeof AppDevisStaffingIndexRoute
@@ -1221,6 +1261,7 @@ export interface FileRoutesByFullPath {
   '/rh/': typeof AppRhIndexRoute
   '/affaires/$affaireId/achats': typeof AppAffairesAffaireIdAchatsRoute
   '/affaires/$affaireId/casting': typeof AppAffairesAffaireIdCastingRoute
+  '/affaires/$affaireId/demandes': typeof AppAffairesAffaireIdDemandesRoute
   '/affaires/$affaireId/devis': typeof AppAffairesAffaireIdDevisRoute
   '/affaires/$affaireId/documents': typeof AppAffairesAffaireIdDocumentsRoute
   '/affaires/$affaireId/equipe': typeof AppAffairesAffaireIdEquipeRoute
@@ -1247,11 +1288,14 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
+  '/api/public/liens/fichier': typeof ApiPublicLiensFichierRoute
+  '/api/public/liens/repondre': typeof ApiPublicLiensRepondreRoute
   '/affaires/$affaireId/': typeof AppAffairesAffaireIdIndexRoute
   '/parametres/devis-modeles/': typeof AppParametresDevisModelesIndexRoute
   '/affaires/$affaireId/devis-staffing/$devisId': typeof AppAffairesAffaireIdDevisStaffingDevisIdRoute
   '/affaires/$affaireId/objets/$objetId': typeof AppAffairesAffaireIdObjetsObjetIdRoute
   '/affaires/$affaireId/devis-staffing/': typeof AppAffairesAffaireIdDevisStaffingIndexRoute
+  '/api/public/liens/piece/$jeton/$fichier': typeof ApiPublicLiensPieceJetonFichierRoute
 }
 export interface FileRoutesByTo {
   '/apercu-ecran-cadre': typeof ApercuEcranCadreRoute
@@ -1326,6 +1370,7 @@ export interface FileRoutesByTo {
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/set-password': typeof AuthSetPasswordRoute
+  '/demande/$jeton': typeof DemandeJetonRoute
   '/': typeof AppIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/admin/audit': typeof AppAdminAuditRoute
@@ -1378,6 +1423,7 @@ export interface FileRoutesByTo {
   '/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/rh/contrats': typeof AppRhContratsRoute
   '/staffing/$planId': typeof AppStaffingPlanIdRoute
+  '/api/liens/fichier': typeof ApiLiensFichierRoute
   '/atelier-ecran/l/$jeton': typeof AtelierEcranLJetonRoute
   '/affaires': typeof AppAffairesIndexRoute
   '/devis-staffing': typeof AppDevisStaffingIndexRoute
@@ -1389,6 +1435,7 @@ export interface FileRoutesByTo {
   '/rh': typeof AppRhIndexRoute
   '/affaires/$affaireId/achats': typeof AppAffairesAffaireIdAchatsRoute
   '/affaires/$affaireId/casting': typeof AppAffairesAffaireIdCastingRoute
+  '/affaires/$affaireId/demandes': typeof AppAffairesAffaireIdDemandesRoute
   '/affaires/$affaireId/devis': typeof AppAffairesAffaireIdDevisRoute
   '/affaires/$affaireId/documents': typeof AppAffairesAffaireIdDocumentsRoute
   '/affaires/$affaireId/equipe': typeof AppAffairesAffaireIdEquipeRoute
@@ -1415,11 +1462,14 @@ export interface FileRoutesByTo {
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
+  '/api/public/liens/fichier': typeof ApiPublicLiensFichierRoute
+  '/api/public/liens/repondre': typeof ApiPublicLiensRepondreRoute
   '/affaires/$affaireId': typeof AppAffairesAffaireIdIndexRoute
   '/parametres/devis-modeles': typeof AppParametresDevisModelesIndexRoute
   '/affaires/$affaireId/devis-staffing/$devisId': typeof AppAffairesAffaireIdDevisStaffingDevisIdRoute
   '/affaires/$affaireId/objets/$objetId': typeof AppAffairesAffaireIdObjetsObjetIdRoute
   '/affaires/$affaireId/devis-staffing': typeof AppAffairesAffaireIdDevisStaffingIndexRoute
+  '/api/public/liens/piece/$jeton/$fichier': typeof ApiPublicLiensPieceJetonFichierRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -1498,6 +1548,7 @@ export interface FileRoutesById {
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/set-password': typeof AuthSetPasswordRoute
+  '/demande/$jeton': typeof DemandeJetonRoute
   '/_app/': typeof AppIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/_app/admin/audit': typeof AppAdminAuditRoute
@@ -1551,6 +1602,7 @@ export interface FileRoutesById {
   '/_app/parametres/utilisateurs': typeof AppParametresUtilisateursRoute
   '/_app/rh/contrats': typeof AppRhContratsRoute
   '/_app/staffing/$planId': typeof AppStaffingPlanIdRoute
+  '/api/liens/fichier': typeof ApiLiensFichierRoute
   '/atelier-ecran_/l/$jeton': typeof AtelierEcranLJetonRoute
   '/_app/affaires/': typeof AppAffairesIndexRoute
   '/_app/devis-staffing/': typeof AppDevisStaffingIndexRoute
@@ -1562,6 +1614,7 @@ export interface FileRoutesById {
   '/_app/rh/': typeof AppRhIndexRoute
   '/_app/affaires/$affaireId/achats': typeof AppAffairesAffaireIdAchatsRoute
   '/_app/affaires/$affaireId/casting': typeof AppAffairesAffaireIdCastingRoute
+  '/_app/affaires/$affaireId/demandes': typeof AppAffairesAffaireIdDemandesRoute
   '/_app/affaires/$affaireId/devis': typeof AppAffairesAffaireIdDevisRoute
   '/_app/affaires/$affaireId/documents': typeof AppAffairesAffaireIdDocumentsRoute
   '/_app/affaires/$affaireId/equipe': typeof AppAffairesAffaireIdEquipeRoute
@@ -1588,11 +1641,14 @@ export interface FileRoutesById {
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
+  '/api/public/liens/fichier': typeof ApiPublicLiensFichierRoute
+  '/api/public/liens/repondre': typeof ApiPublicLiensRepondreRoute
   '/_app/affaires/$affaireId/': typeof AppAffairesAffaireIdIndexRoute
   '/_app/parametres/devis-modeles/': typeof AppParametresDevisModelesIndexRoute
   '/_app/affaires/$affaireId/devis-staffing/$devisId': typeof AppAffairesAffaireIdDevisStaffingDevisIdRoute
   '/_app/affaires/$affaireId/objets/$objetId': typeof AppAffairesAffaireIdObjetsObjetIdRoute
   '/_app/affaires/$affaireId/devis-staffing/': typeof AppAffairesAffaireIdDevisStaffingIndexRoute
+  '/api/public/liens/piece/$jeton/$fichier': typeof ApiPublicLiensPieceJetonFichierRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -1672,6 +1728,7 @@ export interface FileRouteTypes {
     | '/auth/forgot-password'
     | '/auth/reset-password'
     | '/auth/set-password'
+    | '/demande/$jeton'
     | '/.lovable/oauth/consent'
     | '/admin/audit'
     | '/admin/connecteur-claude'
@@ -1724,6 +1781,7 @@ export interface FileRouteTypes {
     | '/parametres/utilisateurs'
     | '/rh/contrats'
     | '/staffing/$planId'
+    | '/api/liens/fichier'
     | '/atelier-ecran/l/$jeton'
     | '/affaires/'
     | '/devis-staffing/'
@@ -1735,6 +1793,7 @@ export interface FileRouteTypes {
     | '/rh/'
     | '/affaires/$affaireId/achats'
     | '/affaires/$affaireId/casting'
+    | '/affaires/$affaireId/demandes'
     | '/affaires/$affaireId/devis'
     | '/affaires/$affaireId/documents'
     | '/affaires/$affaireId/equipe'
@@ -1761,11 +1820,14 @@ export interface FileRouteTypes {
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
+    | '/api/public/liens/fichier'
+    | '/api/public/liens/repondre'
     | '/affaires/$affaireId/'
     | '/parametres/devis-modeles/'
     | '/affaires/$affaireId/devis-staffing/$devisId'
     | '/affaires/$affaireId/objets/$objetId'
     | '/affaires/$affaireId/devis-staffing/'
+    | '/api/public/liens/piece/$jeton/$fichier'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/apercu-ecran-cadre'
@@ -1840,6 +1902,7 @@ export interface FileRouteTypes {
     | '/auth/forgot-password'
     | '/auth/reset-password'
     | '/auth/set-password'
+    | '/demande/$jeton'
     | '/'
     | '/.lovable/oauth/consent'
     | '/admin/audit'
@@ -1892,6 +1955,7 @@ export interface FileRouteTypes {
     | '/parametres/utilisateurs'
     | '/rh/contrats'
     | '/staffing/$planId'
+    | '/api/liens/fichier'
     | '/atelier-ecran/l/$jeton'
     | '/affaires'
     | '/devis-staffing'
@@ -1903,6 +1967,7 @@ export interface FileRouteTypes {
     | '/rh'
     | '/affaires/$affaireId/achats'
     | '/affaires/$affaireId/casting'
+    | '/affaires/$affaireId/demandes'
     | '/affaires/$affaireId/devis'
     | '/affaires/$affaireId/documents'
     | '/affaires/$affaireId/equipe'
@@ -1929,11 +1994,14 @@ export interface FileRouteTypes {
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
+    | '/api/public/liens/fichier'
+    | '/api/public/liens/repondre'
     | '/affaires/$affaireId'
     | '/parametres/devis-modeles'
     | '/affaires/$affaireId/devis-staffing/$devisId'
     | '/affaires/$affaireId/objets/$objetId'
     | '/affaires/$affaireId/devis-staffing'
+    | '/api/public/liens/piece/$jeton/$fichier'
   id:
     | '__root__'
     | '/_app'
@@ -2011,6 +2079,7 @@ export interface FileRouteTypes {
     | '/auth/forgot-password'
     | '/auth/reset-password'
     | '/auth/set-password'
+    | '/demande/$jeton'
     | '/_app/'
     | '/.lovable/oauth/consent'
     | '/_app/admin/audit'
@@ -2064,6 +2133,7 @@ export interface FileRouteTypes {
     | '/_app/parametres/utilisateurs'
     | '/_app/rh/contrats'
     | '/_app/staffing/$planId'
+    | '/api/liens/fichier'
     | '/atelier-ecran_/l/$jeton'
     | '/_app/affaires/'
     | '/_app/devis-staffing/'
@@ -2075,6 +2145,7 @@ export interface FileRouteTypes {
     | '/_app/rh/'
     | '/_app/affaires/$affaireId/achats'
     | '/_app/affaires/$affaireId/casting'
+    | '/_app/affaires/$affaireId/demandes'
     | '/_app/affaires/$affaireId/devis'
     | '/_app/affaires/$affaireId/documents'
     | '/_app/affaires/$affaireId/equipe'
@@ -2101,11 +2172,14 @@ export interface FileRouteTypes {
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
+    | '/api/public/liens/fichier'
+    | '/api/public/liens/repondre'
     | '/_app/affaires/$affaireId/'
     | '/_app/parametres/devis-modeles/'
     | '/_app/affaires/$affaireId/devis-staffing/$devisId'
     | '/_app/affaires/$affaireId/objets/$objetId'
     | '/_app/affaires/$affaireId/devis-staffing/'
+    | '/api/public/liens/piece/$jeton/$fichier'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -2125,7 +2199,9 @@ export interface RootRouteChildren {
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthSetPasswordRoute: typeof AuthSetPasswordRoute
+  DemandeJetonRoute: typeof DemandeJetonRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiLiensFichierRoute: typeof ApiLiensFichierRoute
   AtelierEcranLJetonRoute: typeof AtelierEcranLJetonRoute
   ApiPublicAtelierDirectRoute: typeof ApiPublicAtelierDirectRoute
   ApiPublicAtelierDocumentRoute: typeof ApiPublicAtelierDocumentRoute
@@ -2136,6 +2212,9 @@ export interface RootRouteChildren {
   ApiPublicHooksPollSharedInboxesRoute: typeof ApiPublicHooksPollSharedInboxesRoute
   ApiPublicHooksPollSmartInboxRoute: typeof ApiPublicHooksPollSmartInboxRoute
   ApiPublicHooksPurgeMcpTmpRoute: typeof ApiPublicHooksPurgeMcpTmpRoute
+  ApiPublicLiensFichierRoute: typeof ApiPublicLiensFichierRoute
+  ApiPublicLiensRepondreRoute: typeof ApiPublicLiensRepondreRoute
+  ApiPublicLiensPieceJetonFichierRoute: typeof ApiPublicLiensPieceJetonFichierRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2672,6 +2751,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthSetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/demande/$jeton': {
+      id: '/demande/$jeton'
+      path: '/demande/$jeton'
+      fullPath: '/demande/$jeton'
+      preLoaderRoute: typeof DemandeJetonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.lovable/oauth/consent': {
       id: '/.lovable/oauth/consent'
       path: '/.lovable/oauth/consent'
@@ -3092,6 +3178,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStaffingPlanIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/api/liens/fichier': {
+      id: '/api/liens/fichier'
+      path: '/api/liens/fichier'
+      fullPath: '/api/liens/fichier'
+      preLoaderRoute: typeof ApiLiensFichierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/atelier-ecran_/l/$jeton': {
       id: '/atelier-ecran_/l/$jeton'
       path: '/atelier-ecran/l/$jeton'
@@ -3118,6 +3211,13 @@ declare module '@tanstack/react-router' {
       path: '/casting'
       fullPath: '/affaires/$affaireId/casting'
       preLoaderRoute: typeof AppAffairesAffaireIdCastingRouteImport
+      parentRoute: typeof AppAffairesAffaireIdRoute
+    }
+    '/_app/affaires/$affaireId/demandes': {
+      id: '/_app/affaires/$affaireId/demandes'
+      path: '/demandes'
+      fullPath: '/affaires/$affaireId/demandes'
+      preLoaderRoute: typeof AppAffairesAffaireIdDemandesRouteImport
       parentRoute: typeof AppAffairesAffaireIdRoute
     }
     '/_app/affaires/$affaireId/devis': {
@@ -3309,6 +3409,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksPurgeMcpTmpRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/liens/fichier': {
+      id: '/api/public/liens/fichier'
+      path: '/api/public/liens/fichier'
+      fullPath: '/api/public/liens/fichier'
+      preLoaderRoute: typeof ApiPublicLiensFichierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/liens/repondre': {
+      id: '/api/public/liens/repondre'
+      path: '/api/public/liens/repondre'
+      fullPath: '/api/public/liens/repondre'
+      preLoaderRoute: typeof ApiPublicLiensRepondreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/affaires/$affaireId/devis-staffing/': {
       id: '/_app/affaires/$affaireId/devis-staffing/'
       path: '/devis-staffing'
@@ -3329,6 +3443,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/affaires/$affaireId/objets/$objetId'
       preLoaderRoute: typeof AppAffairesAffaireIdObjetsObjetIdRouteImport
       parentRoute: typeof AppAffairesAffaireIdRoute
+    }
+    '/api/public/liens/piece/$jeton/$fichier': {
+      id: '/api/public/liens/piece/$jeton/$fichier'
+      path: '/api/public/liens/piece/$jeton/$fichier'
+      fullPath: '/api/public/liens/piece/$jeton/$fichier'
+      preLoaderRoute: typeof ApiPublicLiensPieceJetonFichierRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -3408,6 +3529,7 @@ const AppOpportunitesRouteWithChildren = AppOpportunitesRoute._addFileChildren(
 interface AppAffairesAffaireIdRouteChildren {
   AppAffairesAffaireIdAchatsRoute: typeof AppAffairesAffaireIdAchatsRoute
   AppAffairesAffaireIdCastingRoute: typeof AppAffairesAffaireIdCastingRoute
+  AppAffairesAffaireIdDemandesRoute: typeof AppAffairesAffaireIdDemandesRoute
   AppAffairesAffaireIdDevisRoute: typeof AppAffairesAffaireIdDevisRoute
   AppAffairesAffaireIdDocumentsRoute: typeof AppAffairesAffaireIdDocumentsRoute
   AppAffairesAffaireIdEquipeRoute: typeof AppAffairesAffaireIdEquipeRoute
@@ -3430,6 +3552,7 @@ interface AppAffairesAffaireIdRouteChildren {
 const AppAffairesAffaireIdRouteChildren: AppAffairesAffaireIdRouteChildren = {
   AppAffairesAffaireIdAchatsRoute: AppAffairesAffaireIdAchatsRoute,
   AppAffairesAffaireIdCastingRoute: AppAffairesAffaireIdCastingRoute,
+  AppAffairesAffaireIdDemandesRoute: AppAffairesAffaireIdDemandesRoute,
   AppAffairesAffaireIdDevisRoute: AppAffairesAffaireIdDevisRoute,
   AppAffairesAffaireIdDocumentsRoute: AppAffairesAffaireIdDocumentsRoute,
   AppAffairesAffaireIdEquipeRoute: AppAffairesAffaireIdEquipeRoute,
@@ -3711,7 +3834,9 @@ const rootRouteChildren: RootRouteChildren = {
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSetPasswordRoute: AuthSetPasswordRoute,
+  DemandeJetonRoute: DemandeJetonRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiLiensFichierRoute: ApiLiensFichierRoute,
   AtelierEcranLJetonRoute: AtelierEcranLJetonRoute,
   ApiPublicAtelierDirectRoute: ApiPublicAtelierDirectRoute,
   ApiPublicAtelierDocumentRoute: ApiPublicAtelierDocumentRoute,
@@ -3722,6 +3847,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksPollSharedInboxesRoute: ApiPublicHooksPollSharedInboxesRoute,
   ApiPublicHooksPollSmartInboxRoute: ApiPublicHooksPollSmartInboxRoute,
   ApiPublicHooksPurgeMcpTmpRoute: ApiPublicHooksPurgeMcpTmpRoute,
+  ApiPublicLiensFichierRoute: ApiPublicLiensFichierRoute,
+  ApiPublicLiensRepondreRoute: ApiPublicLiensRepondreRoute,
+  ApiPublicLiensPieceJetonFichierRoute: ApiPublicLiensPieceJetonFichierRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

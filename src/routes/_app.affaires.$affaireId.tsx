@@ -24,6 +24,7 @@ import { isAffaireSyntheseHidden, isAffaireTabHidden } from "@/lib/affaire-tabs-
 import { useAuth } from "@/lib/auth-context";
 import { voitCompta } from "@/lib/compta-acces";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
+import { useOngletLiens } from "@/components/liens/useOngletLiens";
 import { EquipeProjetBloc } from "@/components/affaire/EquipeProjetBloc";
 import { ChangerClientDialog } from "@/components/affaire/ChangerClientDialog";
 import { useSuiviChantier } from "@/components/heures/SuiviHeures";
@@ -123,6 +124,7 @@ function AffaireDetailLayout() {
   }, [affaireId]);
 
   const devisStaffingOn = useFeatureFlag("devis_staffing_v1");
+  const ongletLiens = useOngletLiens(affaireId);
 
   // Les onglets non déployés ne doivent pas rester atteignables par URL directe.
   useEffect(() => {
@@ -226,6 +228,9 @@ function AffaireDetailLayout() {
       ? [{ to: `/affaires/${affaire.id}/casting`, label: "Casting", match: path.endsWith("/casting") }]
       : []),
     { to: `/affaires/${affaire.id}/documents`, label: "Documents", match: path.endsWith("/documents") },
+    ...(ongletLiens
+      ? [{ to: `/affaires/${affaire.id}/demandes`, label: "Demandes et accords", match: path.endsWith("/demandes") }]
+      : []),
     { to: `/affaires/${affaire.id}/journal`, label: "Discussion", match: path.endsWith("/journal") },
   ];
 
