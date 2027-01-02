@@ -253,3 +253,12 @@
  .ae-detail-actions{gap:8px;padding:10px 0 12px}.ae-compte button{height:58px}.ae-secondary-actions>*{min-height:48px}
  .atelier-ecran[data-onglet=tous] .ae-ob .ae-piece-top p{display:none}.ae-ob .ae-piece .ae-chaine-action{flex-wrap:nowrap;overflow-x:auto}
 }
+/* Visuels (Impression UV) : la file et l'onglet d'une pièce. */
+.ae-file{flex:1;min-height:0;overflow:auto;padding:16px 32px 32px;background:var(--color-su-fond)}.ae-file-titre{font-size:18px;font-weight:600;margin-bottom:8px}.ae-file h2{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:20px;font-weight:650;margin:18px 0 10px;overflow-wrap:anywhere}.ae-file h2 span{font-size:16px;font-weight:500;color:var(--muted-foreground)}
+.ae-visuels{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:12px;align-content:start;width:100%}.ae-media-stage>.ae-visuels{align-self:stretch;overflow:auto;padding:16px}
+.ae-visuel{background:var(--card);border:1px solid var(--color-su-filet);border-radius:6px;padding:14px;min-width:0}.ae-visuel article{display:flex;flex-direction:column;gap:10px}.ae-visuel[data-gris]{background:var(--muted);color:var(--muted-foreground)}.ae-visuel[data-gris] img{filter:grayscale(1);opacity:.7}
+.ae-visuel-haut{display:flex;gap:12px;min-width:0}.ae-visuel-haut img,.ae-visuel-vide{width:96px;height:96px;flex-shrink:0;border:1px solid var(--color-su-filet);border-radius:4px;object-fit:contain;background:var(--card)}.ae-visuel-vide{display:flex;align-items:center;justify-content:center}.ae-visuel h3{font-size:19px;font-weight:650;overflow-wrap:anywhere}.ae-visuel p{font-size:15px;overflow-wrap:anywhere}.ae-visuel p.ae-visuel-format{font-size:18px;font-weight:600}.ae-visuel-mot{white-space:pre-wrap;border-left:3px solid var(--info);padding-left:8px}
+.ae-visuel-etat strong{font-size:17px}.ae-visuel-manque{display:block;font-weight:600}
+.ae-visuel-actions{display:flex;flex-wrap:wrap;gap:8px}.ae-visuel-actions>button{min-height:48px;font-size:16px}.ae-visuel-actions>.ae-visuel-imprime{flex:1 1 100%;min-height:60px;font-size:20px;font-weight:650}
+.ae-visuel-les svg{max-height:260px}
+@media(max-width:700px){.ae-file{padding:12px}.ae-visuel-haut img,.ae-visuel-vide{width:72px;height:72px}}

@@ -172,6 +172,7 @@ import { Route as AppParametresDevisModelesIndexRouteImport } from './routes/_ap
 import { Route as AppParametresDevisModelesDevisIdRouteImport } from './routes/_app.parametres.devis-modeles.$devisId'
 import { Route as ApiPublicAtelierDirectRouteImport } from './routes/api/public/atelier/direct'
 import { Route as ApiPublicAtelierDocumentRouteImport } from './routes/api/public/atelier/document'
+import { Route as ApiPublicAtelierVisuelRouteImport } from './routes/api/public/atelier/visuel'
 import { Route as ApiPublicChantierEnvoiRouteImport } from './routes/api/public/chantier/envoi'
 import { Route as ApiPublicChantierFichierRouteImport } from './routes/api/public/chantier/fichier'
 import { Route as ApiPublicChantierRangerRouteImport } from './routes/api/public/chantier/ranger'
@@ -1045,6 +1046,11 @@ const ApiPublicAtelierDocumentRoute =
     path: '/api/public/atelier/document',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicAtelierVisuelRoute = ApiPublicAtelierVisuelRouteImport.update({
+  id: '/api/public/atelier/visuel',
+  path: '/api/public/atelier/visuel',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicChantierEnvoiRoute = ApiPublicChantierEnvoiRouteImport.update({
   id: '/api/public/chantier/envoi',
   path: '/api/public/chantier/envoi',
@@ -1281,6 +1287,7 @@ export interface FileRoutesByFullPath {
   '/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
   '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
   '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
+  '/api/public/atelier/visuel': typeof ApiPublicAtelierVisuelRoute
   '/api/public/chantier/envoi': typeof ApiPublicChantierEnvoiRoute
   '/api/public/chantier/fichier': typeof ApiPublicChantierFichierRoute
   '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
@@ -1455,6 +1462,7 @@ export interface FileRoutesByTo {
   '/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
   '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
   '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
+  '/api/public/atelier/visuel': typeof ApiPublicAtelierVisuelRoute
   '/api/public/chantier/envoi': typeof ApiPublicChantierEnvoiRoute
   '/api/public/chantier/fichier': typeof ApiPublicChantierFichierRoute
   '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
@@ -1634,6 +1642,7 @@ export interface FileRoutesById {
   '/_app/parametres/devis-modeles/$devisId': typeof AppParametresDevisModelesDevisIdRoute
   '/api/public/atelier/direct': typeof ApiPublicAtelierDirectRoute
   '/api/public/atelier/document': typeof ApiPublicAtelierDocumentRoute
+  '/api/public/atelier/visuel': typeof ApiPublicAtelierVisuelRoute
   '/api/public/chantier/envoi': typeof ApiPublicChantierEnvoiRoute
   '/api/public/chantier/fichier': typeof ApiPublicChantierFichierRoute
   '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
@@ -1813,6 +1822,7 @@ export interface FileRouteTypes {
     | '/parametres/devis-modeles/$devisId'
     | '/api/public/atelier/direct'
     | '/api/public/atelier/document'
+    | '/api/public/atelier/visuel'
     | '/api/public/chantier/envoi'
     | '/api/public/chantier/fichier'
     | '/api/public/chantier/ranger'
@@ -1987,6 +1997,7 @@ export interface FileRouteTypes {
     | '/parametres/devis-modeles/$devisId'
     | '/api/public/atelier/direct'
     | '/api/public/atelier/document'
+    | '/api/public/atelier/visuel'
     | '/api/public/chantier/envoi'
     | '/api/public/chantier/fichier'
     | '/api/public/chantier/ranger'
@@ -2165,6 +2176,7 @@ export interface FileRouteTypes {
     | '/_app/parametres/devis-modeles/$devisId'
     | '/api/public/atelier/direct'
     | '/api/public/atelier/document'
+    | '/api/public/atelier/visuel'
     | '/api/public/chantier/envoi'
     | '/api/public/chantier/fichier'
     | '/api/public/chantier/ranger'
@@ -2205,6 +2217,7 @@ export interface RootRouteChildren {
   AtelierEcranLJetonRoute: typeof AtelierEcranLJetonRoute
   ApiPublicAtelierDirectRoute: typeof ApiPublicAtelierDirectRoute
   ApiPublicAtelierDocumentRoute: typeof ApiPublicAtelierDocumentRoute
+  ApiPublicAtelierVisuelRoute: typeof ApiPublicAtelierVisuelRoute
   ApiPublicChantierEnvoiRoute: typeof ApiPublicChantierEnvoiRoute
   ApiPublicChantierFichierRoute: typeof ApiPublicChantierFichierRoute
   ApiPublicChantierRangerRoute: typeof ApiPublicChantierRangerRoute
@@ -3360,6 +3373,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAtelierDocumentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/atelier/visuel': {
+      id: '/api/public/atelier/visuel'
+      path: '/api/public/atelier/visuel'
+      fullPath: '/api/public/atelier/visuel'
+      preLoaderRoute: typeof ApiPublicAtelierVisuelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/chantier/envoi': {
       id: '/api/public/chantier/envoi'
       path: '/api/public/chantier/envoi'
@@ -3840,6 +3860,7 @@ const rootRouteChildren: RootRouteChildren = {
   AtelierEcranLJetonRoute: AtelierEcranLJetonRoute,
   ApiPublicAtelierDirectRoute: ApiPublicAtelierDirectRoute,
   ApiPublicAtelierDocumentRoute: ApiPublicAtelierDocumentRoute,
+  ApiPublicAtelierVisuelRoute: ApiPublicAtelierVisuelRoute,
   ApiPublicChantierEnvoiRoute: ApiPublicChantierEnvoiRoute,
   ApiPublicChantierFichierRoute: ApiPublicChantierFichierRoute,
   ApiPublicChantierRangerRoute: ApiPublicChantierRangerRoute,

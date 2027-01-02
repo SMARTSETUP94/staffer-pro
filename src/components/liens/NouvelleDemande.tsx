@@ -97,14 +97,19 @@ function Choix<T extends string | number>({
   );
 }
 
+/** Un accord déjà préparé ailleurs (le bon à tirer d'un visuel). La personne relit tout avant de créer. */
+export type AccordPrepare = { objet: (typeof OBJETS_ACCORD)[number]; question: string; documents: string[] };
+
 export function NouvelleDemande({
   affaireId,
   onFermer,
   onCree,
+  prepare,
 }: {
   affaireId: string;
   onFermer: () => void;
-  onCree: () => void;
+  onCree: (demandeId: string) => void;
+  prepare?: AccordPrepare;
 }) {
   const lire = useServerFn(formulaireLien);
   const q = useQuery({
@@ -127,7 +132,9 @@ export function NouvelleDemande({
             Les liens ne sont pas disponibles pour le moment.
           </p>
         )}
-        {q.data && <Saisie affaireId={affaireId} f={q.data} onCree={onCree} onFermer={onFermer} />}
+        {q.data && (
+          <Saisie affaireId={affaireId} f={q.data} prepare={prepare} onCree={onCree} onFermer={onFermer} />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -137,25 +144,29 @@ function Saisie({
   affaireId,
   f,
   onCree,
+  prepare,
   onFermer,
 }: {
   affaireId: string;
   f: Formulaire;
-  onCree: () => void;
+  onCree: (demandeId: string) => void;
+  prepare?: AccordPrepare;
   onFermer: () => void;
 }) {
   const voir = useServerFn(apercuLien);
   const creer = useServerFn(creerLien);
-  const [genre, setGenre] = useState<Genre>(f.genres[0]!);
+  const [genre, setGenre] = useState<Genre>(prepare && f.genres.includes("accord") ? "accord" : f.genres[0]!);
   const [langue, setLangue] = useState<Langue>("fr");
   const [jours, setJours] = useState(21);
   const [projet, setProjet] = useState(f.affaire.nom);
   const [devisId, setDevisId] = useState(f.devis[0]?.id ?? AUCUN);
   const [devisNumero, setDevisNumero] = useState("");
   const [devisDate, setDevisDate] = useState("");
-  const [objet, setObjet] = useState<(typeof OBJETS_ACCORD)[number]>("esquisse");
-  const [question, setQuestion] = useState("");
-  const [docs, setDocs] = useState<string[]>([]);
+  const [objet, setObjet] = useState<(typeof OBJETS_ACCORD)[number]>(prepare?.objet ?? "esquisse");
+  const [question, setQuestion] = useState(prepare?.question ?? "");
+  const [docs, setDocs] = useState<string[]>(() =>
+    (prepare?.documents ?? []).filter((id) => f.documents.some((d) => d.id === id)),
+  );
   const [sansPrix, setSansPrix] = useState(false);
   const [pieceId, setPieceId] = useState(AUCUN);
   const [reference, setReference] = useState("");
@@ -253,7 +264,7 @@ function Saisie({
       });
       if ("refus" in r) return setErreur(r.refus);
       setLien({ url: `${window.location.origin}/demande/${r.jeton}`, expire: r.expire_le });
-      onCree();
+      onCree(r.id);
     } catch (x) {
       setErreur(
         `Le lien n’a pas été créé : ${(x as Error).message}. Réessayez, ou vérifiez les documents.`,

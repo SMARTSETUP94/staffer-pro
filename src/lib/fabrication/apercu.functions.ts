@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { metierSchema } from './contracts';
+import { visuelEcranSchema,type VisuelEcran } from '../visuels/ecran';
 import { lirePiecesTous,METIERS_ATELIER } from './ecran-tous';
 import { lireSuiviMetiers } from './ecran-suivi';
 import { screenRequestSchema,screenChainesRequestSchema,screenTousRequestSchema,type ScreenRequest,type ScreenChaine } from './ecran-contracts';
@@ -79,4 +80,11 @@ export const readApercuPlanning = createServerFn({ method: 'POST' }).middleware(
  if (first.total > 10000) throw new Error('Planning trop volumineux');
  for (let debut = 200; debut < first.total; debut += 200) { const page = await gateway.planning(data.metier, debut); lignes.push(...page.lignes); }
  return { ...first, lignes };
+});
+// Visuels dans l'aperçu : la même lecture que la tablette, sous le compte connecté, en lecture seule.
+export const readApercuVisuels = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: { piece: string | null }) => z.object({ piece: z.string().uuid().nullable() }).strict().parse(input)).handler(async ({ data, context }): Promise<VisuelEcran[] | null> => {
+ const { data: lu, error } = await (context.supabase as unknown as { rpc: (n: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }> }).rpc('visuels_apercu_ecran', { _piece: data.piece });
+ if (error?.code === 'PGRST202' || error?.code === '42501') return null;
+ if (error) throw new Error('Visuels indisponibles.');
+ return z.array(visuelEcranSchema).parse(lu);
 });

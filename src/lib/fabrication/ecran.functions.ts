@@ -74,6 +74,16 @@ export const readScreenAtelierContenu=createServerFn({method:'POST'}).inputValid
  const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
  return {debit:data.quoi==='debit'?await gateway.debitContenu(hash,data.metier,data.piece,data.fiche):null,finition:data.quoi==='finition'?await gateway.finitionContenu(hash,data.metier,data.piece,data.fiche):null};
 });
+const prenom=z.string().max(40).optional();
+// Visuels du métier Impression UV : ceux d'une pièce, ou « La file » (piece null). null : la base ne les connaît pas encore.
+export const readScreenVisuels=createServerFn({method:'POST'}).inputValidator((input:{piece:string|null})=>z.object({piece:id.nullable()}).strict().parse(input)).handler(async({data})=>{
+ const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
+ return gateway.visuels(hash,9,data.piece);
+});
+export const imprimerVisuel=createServerFn({method:'POST'}).inputValidator((input:{visuel:string;fichier:string;de:number;a:number;operation:string;prenom?:string})=>z.object({visuel:id,fichier:id,de:z.number().int().min(0).max(999),a:z.number().int().min(0).max(999),operation:id,prenom}).strict().parse(input)).handler(async({data})=>{
+ const {screenPosteContext,screenWriteGuard}=await import('./ecran-runtime.server');screenWriteGuard();const {hash,gateway}=await screenPosteContext();
+ return gateway.visuelImprimer(hash,9,data.visuel,data.fichier,data.de,data.a,data.operation,data.prenom??'');
+});
 export const readScreenReglages=createServerFn({method:'POST'}).handler(async()=>{
  const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
  return gateway.reglages(hash);
@@ -85,7 +95,6 @@ export const readScreenPlanning=createServerFn({method:'POST'}).inputValidator((
  for(let debut=200;debut<first.total;debut+=200){const page=await gateway.planning(hash,data.metier,debut);lignes.push(...page.lignes);}
  return {...first,lignes};
 });
-const prenom=z.string().max(40).optional();
 const mutation=z.discriminatedUnion('action',[
  z.object({action:z.literal('terminer'),metier,piece:id,prenom}).strict(),
  z.object({action:z.literal('annuler'),metier,piece:id,validation:id}).strict(),
