@@ -79,6 +79,7 @@ export async function pollSharedInboxes() {
             const res = await fetch(url, { headers: auth });
             if (!res.ok) throw new Error(`Graph ${res.status}: ${(await res.text()).slice(0, 300)}`);
             const messages = ((await res.json()) as { value?: Msg[] }).value ?? [];
+            report[box.source] = { fetched: messages.length, inserted, errors };
             const { data: existing, error: lookupError } = await supa
               .from("emails_entrants")
               .select("id,message_id_outlook,internet_message_id,conversation_id,received_at,from_email,subject")
@@ -116,7 +117,7 @@ export async function pollSharedInboxes() {
                   const { lirePiecesJointesLogistique } = await import("@/lib/logistique/pieces-jointes-lecture.server");
                   pj = await lirePiecesJointesLogistique(token, box.address, msg.id);
                 } catch (e) { pj.erreurs.push((e as Error).message.slice(0, 160)); }
-                if (pj.erreurs.length) console.error(`[log@] pièces jointes ${msg.id} : ${pj.erreurs.join(" ; ")}`);
+                if (pj.erreurs.length) errors.push(...pj.erreurs);
               }
               try {
                 cls = await classifySharedEmail(
@@ -135,6 +136,7 @@ export async function pollSharedInboxes() {
                   box.source === "logistique" ? exemplesPourMail(corrections, correction?.subject ?? identity.subject) : "",
                 );
               } catch (e) {
+                errors.push("Analyse du mail impossible");
                 cls = { categorie: box.source === "devis" ? "opportunite" : "logistique", confiance: 0, resume: `AI failed: ${(e as Error).message}` };
               }
               const { error } = await supa.from("emails_entrants").insert({
@@ -164,9 +166,9 @@ export async function pollSharedInboxes() {
               // Les échéances restent des propositions dans « Demandes logistique » :
               // aucune étape n'est créée sans validation humaine.
             }
-            report[box.address] = { fetched: messages.length, inserted, errors: errors.slice(0, 3) };
+            report[box.source] = { fetched: messages.length, inserted, errors };
           } catch (e) {
-            report[box.address] = { error: (e as Error).message };
+            report[box.source] = { ...(report[box.source] as Record<string, unknown> ?? {}), inserted, errors, error: (e as Error).message };
           }
         }
         try {
@@ -180,8 +182,9 @@ export async function pollSharedInboxes() {
         try {
           const { doitRelancer } = await import("@/lib/pieces-jointes-classement");
           const { classerPiecesJointes } = await import("@/lib/server-fns/classement-pj.server");
-          const { data: rows } = await supa.from("emails_entrants").select("id,opportunite_id,classement_pj")
+          const { data: rows, error: lectureErreur } = await supa.from("emails_entrants").select("id,opportunite_id,classement_pj")
             .eq("source_boite", "devis").not("opportunite_id", "is", null).eq("classement_pj->>etat", "a_reprendre").limit(20);
+          if (lectureErreur) throw lectureErreur;
           const relances = (rows ?? []).filter((r: any) => doitRelancer(r)).slice(0, 5);
           const out: Record<string, string> = {};
           for (const r of relances as any[]) {

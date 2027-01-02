@@ -2,23 +2,24 @@
 -- Aucun changement de tâche dans ce fichier. La bascule gérée ne peut pas être écrite
 -- sans son outil dédié : suivre docs/solidite/bascule-releve.md.
 -- Le drapeau reste faux : le relevé historique continue jusqu'à cette manœuvre.
-BEGIN;
-CREATE TABLE public.solidite_releve (id boolean PRIMARY KEY DEFAULT true CHECK(id), garde boolean NOT NULL DEFAULT false, en_cours uuid, fini_le timestamptz);
+CREATE TABLE public.solidite_releve (id boolean PRIMARY KEY DEFAULT true CHECK(id), garde boolean NOT NULL DEFAULT false, en_cours uuid, pris_le timestamptz, fini_le timestamptz);
 ALTER TABLE public.solidite_releve ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.solidite_releve FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON public.solidite_releve FROM PUBLIC,anon,authenticated,service_role;
 INSERT INTO public.solidite_releve(id) VALUES(true);
 CREATE FUNCTION public.solidite_releve_etat() RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $f$
  SELECT jsonb_build_object('garde',garde) FROM solidite_releve WHERE id $f$;
 CREATE FUNCTION public.solidite_releve_prendre() RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $f$
 DECLARE r solidite_releve; c uuid:=gen_random_uuid(); BEGIN
  SELECT * INTO r FROM solidite_releve WHERE id FOR UPDATE;
- IF r.en_cours IS NOT NULL OR r.fini_le > clock_timestamp()-interval '1 minute' THEN RETURN NULL; END IF;
- UPDATE solidite_releve SET en_cours=c WHERE id; RETURN c;
+ -- un relevé coupé net ne bloque jamais les suivants : son verrou tombe au bout de quinze minutes
+ IF (r.en_cours IS NOT NULL AND r.pris_le > clock_timestamp()-interval '15 minutes') OR r.fini_le > clock_timestamp()-interval '1 minute' THEN RETURN NULL; END IF;
+ UPDATE solidite_releve SET en_cours=c,pris_le=clock_timestamp() WHERE id; RETURN c;
 END $f$;
-CREATE FUNCTION public.solidite_releve_finir(_cle uuid) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=public AS $f$
- UPDATE solidite_releve SET en_cours=NULL,fini_le=clock_timestamp() WHERE id AND en_cours=_cle $f$;
-REVOKE ALL ON FUNCTION public.solidite_releve_etat(),public.solidite_releve_prendre(),public.solidite_releve_finir(uuid) FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.solidite_releve_etat(),public.solidite_releve_prendre(),public.solidite_releve_finir(uuid) TO service_role;
+-- un relevé raté libère le verrou sans compter comme fait : on peut relancer tout de suite
+CREATE FUNCTION public.solidite_releve_finir(_cle uuid,_reussi boolean DEFAULT true) RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=public AS $f$
+ UPDATE solidite_releve SET en_cours=NULL,pris_le=NULL,fini_le=CASE WHEN _reussi THEN clock_timestamp() ELSE fini_le END WHERE id AND en_cours=_cle $f$;
+REVOKE ALL ON FUNCTION public.solidite_releve_etat(),public.solidite_releve_prendre(),public.solidite_releve_finir(uuid,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.solidite_releve_etat(),public.solidite_releve_prendre(),public.solidite_releve_finir(uuid,boolean) TO service_role;
 
 -- Lecteurs : mêmes signatures, mêmes droits, aucun accès supplémentaire.
 CREATE OR REPLACE FUNCTION public.opportunites_planning_lire()
@@ -45,13 +46,18 @@ BEGIN
      WHERE a.typologie = 'prototype' AND a.archived_at IS NULL
        AND a.statut_opportunite IN ('a_faire','envoye','a_l_etude','presque_gagne')
        AND coalesce(a.numero,'') NOT IN ('9440','9462')),
-  d AS (
-    SELECT DISTINCT ON (dv.affaire_id, coalesce(dv.famille_id,dv.id)) dv.affaire_id, dv.id, dv.numero, dv.montant_ht, dv.redige_dans_staffing, dv.version, dv.created_at
+  -- la dernière version de chaque famille ; puis ce qui compte : ni refusé, ni option que personne n'a choisie
+  v AS (
+    SELECT DISTINCT ON (dv.affaire_id, coalesce(dv.famille_id,dv.id)) dv.affaire_id, dv.id, dv.numero, dv.montant_ht, dv.redige_dans_staffing, dv.version, dv.created_at,
+           coalesce(dv.statut_redaction::text,'')<>'refuse' AND (coalesce(f.type,'principal')<>'option' OR dv.statut_redaction::text='signe') AS bon
       FROM devis dv JOIN a ON a.id=dv.affaire_id LEFT JOIN devis_familles f ON f.id=dv.famille_id
      WHERE dv.supprime_le IS NULL AND NOT coalesce(dv.est_modele,false)
-       AND coalesce(dv.statut_redaction::text,'') NOT IN ('refuse','remplace')
-       AND (coalesce(f.type,'principal')<>'option' OR dv.statut_redaction::text='signe')
-     ORDER BY dv.affaire_id, coalesce(dv.famille_id,dv.id), dv.version DESC NULLS LAST,dv.created_at DESC,dv.id),
+     ORDER BY dv.affaire_id, coalesce(dv.famille_id,dv.id), dv.version DESC NULLS LAST, dv.created_at DESC, dv.id),
+  -- un ancien devis importé ne s'ajoute pas à un devis rédigé dans Staffing
+  w AS (SELECT v.*, bon AND (redige_dans_staffing OR NOT bool_or(redige_dans_staffing) OVER (PARTITION BY affaire_id)) AS compte FROM v),
+  x AS (SELECT w.*, bool_or(compte) OVER (PARTITION BY affaire_id) AS reste, row_number() OVER (PARTITION BY affaire_id ORDER BY created_at DESC, version DESC, id) AS rang FROM w),
+  -- s'il ne reste rien qui compte, le dernier créé, comme avant
+  d AS (SELECT affaire_id, id, numero, montant_ht, redige_dans_staffing, version, created_at FROM x WHERE compte OR (NOT reste AND rang=1)),
   c0 AS (SELECT d.*, CASE WHEN d.redige_dans_staffing THEN devis_calculer_interne(d.id) END calc FROM d),
   c AS (
     SELECT c0.affaire_id,(array_agg(c0.id ORDER BY c0.created_at DESC,c0.version DESC,c0.id))[1] id,
@@ -115,37 +121,29 @@ CREATE OR REPLACE FUNCTION public.suivi_ecarts_lire()
  STABLE
  SET search_path TO 'public'
 AS $function$
-  WITH d AS (
-    SELECT DISTINCT ON (dv.affaire_id,coalesce(dv.famille_id,dv.id)) dv.* FROM devis dv LEFT JOIN devis_familles f ON f.id=dv.famille_id
-    WHERE dv.affaire_id IS NOT NULL AND dv.supprime_le IS NULL AND dv.redige_dans_staffing AND NOT dv.est_modele
-      AND coalesce(dv.statut_redaction::text,'') NOT IN ('refuse','remplace')
-      AND (coalesce(f.type,'principal')<>'option' OR dv.statut_redaction::text='signe')
-    ORDER BY dv.affaire_id,coalesce(dv.famille_id,dv.id),dv.version DESC NULLS LAST,dv.created_at DESC,dv.id),
-  rang AS (SELECT d.*,row_number() OVER(PARTITION BY affaire_id ORDER BY version DESC NULLS LAST,created_at DESC,id) AS rn FROM d)
+  WITH v AS (
+    SELECT DISTINCT ON (dv.affaire_id,coalesce(dv.famille_id,dv.id)) dv.*, coalesce(dv.statut_redaction::text,'')<>'refuse' AND (coalesce(f.type,'principal')<>'option' OR dv.statut_redaction::text='signe') AS compte
+      FROM devis dv LEFT JOIN devis_familles f ON f.id=dv.famille_id
+     WHERE dv.affaire_id IS NOT NULL AND dv.supprime_le IS NULL AND dv.redige_dans_staffing AND NOT dv.est_modele
+     ORDER BY dv.affaire_id,coalesce(dv.famille_id,dv.id),dv.version DESC NULLS LAST,dv.created_at DESC,dv.id),
+  x AS (SELECT v.*, bool_or(compte) OVER (PARTITION BY affaire_id) AS reste, row_number() OVER (PARTITION BY affaire_id ORDER BY version DESC NULLS LAST,created_at DESC,id) AS rang FROM v),
+  -- s'il ne reste rien qui compte, le dernier, comme avant : un devis refusé se signale toujours
+  d AS (SELECT x.*, row_number() OVER (PARTITION BY affaire_id ORDER BY version DESC NULLS LAST,created_at DESC,id) AS rn FROM x WHERE compte OR (NOT reste AND rang=1))
   SELECT a.id, a.numero, a.nom, a.client, d.id, d.numero,
          coalesce((d.totaux_snapshot->>'net_ht')::numeric, d.montant_ht),
          x.ecart
-  FROM rang d JOIN affaires a ON a.id=d.affaire_id
+  FROM d JOIN affaires a ON a.id=d.affaire_id
   CROSS JOIN LATERAL (VALUES
     (CASE WHEN a.phase='signe' AND d.rn=1 AND NOT EXISTS (SELECT 1 FROM devis s WHERE s.affaire_id=a.id AND s.statut_redaction='signe' AND s.supprime_le IS NULL AND NOT s.est_modele) THEN 'signe_sans_devis_signe' END),
     (CASE WHEN a.phase='opportunite' AND a.statut_opportunite='envoye' AND d.date_envoi IS NULL THEN 'envoye_sans_date' END),
-    (CASE WHEN a.phase='opportunite' AND a.statut_opportunite='gagne' THEN 'gagne_non_signe' END),
+    (CASE WHEN a.phase='opportunite' AND a.statut_opportunite='gagne' AND d.rn=1 THEN 'gagne_non_signe' END),
     (CASE WHEN a.phase='opportunite' AND a.statut_opportunite NOT IN ('perdu','gagne') AND d.statut_redaction='refuse' THEN 'refuse_opportunite_ouverte' END),
     (CASE WHEN (d.numero_progbat LIKE 'S%' OR d.numero_progbat_provisoire IS NOT NULL) AND coalesce(d.transfere_progbat_le, d.updated_at) < now()-interval '7 days' THEN 'progbat_provisoire' END)
   ) x(ecart)
   WHERE x.ecart IS NOT NULL
-  UNION ALL
-  SELECT a.id,a.numero,a.nom,a.client,NULL::uuid,NULL::text,NULL::numeric,'signe_sans_devis_signe'::text
-  FROM affaires a WHERE a.phase='signe'
-    AND NOT EXISTS(SELECT 1 FROM d WHERE d.affaire_id=a.id)
-    AND EXISTS(SELECT 1 FROM devis s WHERE s.affaire_id=a.id AND s.redige_dans_staffing AND NOT s.est_modele AND s.supprime_le IS NULL)
-    AND NOT EXISTS(SELECT 1 FROM devis s WHERE s.affaire_id=a.id AND s.statut_redaction='signe' AND NOT s.est_modele AND s.supprime_le IS NULL)
 $function$;
 
-COMMIT;
-
 -- Retour : extraire seulement les lignes préfixées --RETOUR.
---RETOUR BEGIN;
 --RETOUR CREATE OR REPLACE FUNCTION public.opportunites_planning_lire()
 --RETOUR  RETURNS jsonb
 --RETOUR  LANGUAGE plpgsql
@@ -247,6 +245,5 @@ COMMIT;
 --RETOUR   ) x(ecart)
 --RETOUR   WHERE x.ecart IS NOT NULL
 --RETOUR $function$;
---RETOUR DROP FUNCTION public.solidite_releve_etat(),public.solidite_releve_prendre(),public.solidite_releve_finir(uuid);
+--RETOUR DROP FUNCTION public.solidite_releve_etat(),public.solidite_releve_prendre(),public.solidite_releve_finir(uuid,boolean);
 --RETOUR DROP TABLE public.solidite_releve;
---RETOUR COMMIT;

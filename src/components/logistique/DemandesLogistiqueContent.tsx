@@ -5,6 +5,7 @@ import { CalendarPlus, Loader2, MailOpen, RefreshCw, Trash2, Truck, X } from "lu
 import { useServerFn } from "@tanstack/react-start";
 import { assistantEtapes } from "@/lib/server-fns/etapes-assistant.functions";
 import { releverDemandesLogistique } from "@/lib/solidite/releve.functions";
+import { messageReleve } from "@/lib/solidite/releve-message";
 import { reanalyseSharedInboxes } from "@/lib/server-fns/shared-inbox-reanalyse.functions";
 import { toast } from "sonner";
 import { useCapability } from "@/hooks/use-capability";
@@ -111,7 +112,10 @@ export function DemandesLogistiqueContent() {
     setReleve(true);
     try {
       const j = await lancerReleve();
-      toast.success(j.deja_fait ? "Déjà fait : un relevé est en cours ou vient de finir." : "Relevé terminé.");
+      const message = messageReleve(j);
+      if (!j.ok) toast.error(message.titre, { description: message.description });
+      else if (j.soucis) toast.warning(message.titre, { description: message.description });
+      else toast.success(message.titre);
       await load();
     } catch (e) { toast.error(`Relève impossible : ${(e as Error).message}`); } finally { setReleve(false); }
   }

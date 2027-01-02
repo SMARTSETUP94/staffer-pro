@@ -16,4 +16,4 @@ Chaque tâche tourne 48 fois par jour ; pendant la transition il y a 96 déclenc
 
 Avant d'exécuter les lignes `--RETOUR` du SQL, remettre `garde=false` et réactiver le job historique dans une transaction. Vérifier un relevé historique réussi ; retirer le nouveau job avec `delete_http_schedule` après relecture de son identifiant et son nom. Exécuter ensuite `--RETOUR`, puis restaurer le code du relevé si souhaité. Les deux lecteurs devis retrouvent leur définition précédente ; leurs grants sont préservés par `CREATE OR REPLACE`.
 
-Le verrou n'expire volontairement pas : un serveur interrompu brutalement ne permet pas à un second relevé de chevaucher le premier. Si `en_cours` reste posé, vérifier d'abord qu'aucun travail ne tourne, puis le libérer manuellement avec accord. Aucun déverrouillage automatique n'est préparé.
+Le verrou expire au bout de quinze minutes : un serveur coupé net ne bloque pas durablement les relevés suivants. Un relevé raté libère le verrou sans compter comme terminé ; il peut être relancé immédiatement. Un relevé ayant lu au moins une boîte compte comme terminé, même si une autre partie est en erreur.

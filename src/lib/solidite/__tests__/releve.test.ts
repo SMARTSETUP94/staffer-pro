@@ -1,12 +1,12 @@
 import {describe,it,expect,vi} from 'vitest';
 import {authenticateCronRequest} from '@/integrations/supabase/cron-auth';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {traiterRelevePlanifie,executerReleve,comptePeutRelever,type ReleveServices} from '../releve.server';
+import {traiterRelevePlanifie,executerReleve,comptePeutRelever,resumerRapport,type ReleveServices} from '../releve.server';
 function banc(garde:boolean|null=false){
  let enCours=false,termine=false;const s:ReleveServices={
   etat:async()=>garde===null?null:{garde},planification:async()=>new Response('Refus',{status:401}),ancien:()=>false,
   prendre:async()=>{if(enCours||termine)return {existe:true,cle:null};enCours=true;return {existe:true,cle:crypto.randomUUID()};},
-  finir:async()=>{enCours=false;termine=true;},relever:vi.fn(async()=>({})),
+  finir:vi.fn(async(_cle,reussi)=>{enCours=false;termine=reussi;}),relever:vi.fn(async()=>({report:{logistique:{fetched:0,inserted:0,errors:[]},devis:{fetched:0,inserted:0,errors:[]}}})),
  };return s;
 }
 describe('relevé sans interruption et sans appel fournisseur avant droits',()=>{
@@ -19,3 +19,19 @@ describe('relevé sans interruption et sans appel fournisseur avant droits',()=>
  it('erreur de contrôle ferme la porte sans fournisseur',async()=>{const s=banc();s.etat=async()=>{throw Error('Indisponible');};expect((await traiterRelevePlanifie(new Request('http://localhost'),s)).status).toBe(503);expect(s.relever).not.toHaveBeenCalled();});
  it.each([[false,true,false],[true,false,false],[true,true,true]])('droit %s compte actif %s : %s',async(droit,actif,attendu)=>{const c={rpc:async()=>({data:droit,error:null}),from:()=>({select:()=>({eq:()=>({eq:()=>({limit:async()=>({data:actif?[{}]:[],error:null})})})})})} as unknown as SupabaseClient;expect(await comptePeutRelever(c,'inventé',{})).toBe(attendu);expect(await comptePeutRelever(c,'inventé',{client_id:'connecteur'})).toBe(false);});
 });
+
+ describe('rapport et libération',()=>{
+ it('une boîte sur deux lue, chaque morceau en erreur compté sans détail rendu',async()=>{
+ const s=banc();s.relever=async()=>({report:{logistique:{fetched:3,inserted:2,errors:['incident mail']},devis:{error:'incident boîte'},outlook:{errors:['incident agenda']},classement_pj:{un:'a_reprendre',error:'incident classement'}}});
+ const r=await executerReleve(s);expect(r).toEqual({ok:true,deja_fait:false,nouveaux:2,soucis:5});expect(s.finir).toHaveBeenCalledWith(expect.any(String),true);
+ });
+ it('aucune boîte lue : 503, verrou libéré sans minute, relance immédiate',async()=>{
+ const s=banc(true);s.planification=async()=>null;s.relever=vi.fn(async()=>({report:{logistique:{error:'indisponible'},devis:{error:'indisponible'}}}));
+ const r=await traiterRelevePlanifie(new Request('http://localhost'),s);expect(r.status).toBe(503);expect(await r.json()).toEqual({ok:false,deja_fait:false,soucis:2,error:'Le relevé est indisponible'});expect(s.finir).toHaveBeenCalledWith(expect.any(String),false);
+ await executerReleve(s);expect(s.relever).toHaveBeenCalledTimes(2);
+ });
+ it('interruption : faux et relance immédiate',async()=>{const s=banc();s.relever=vi.fn(async()=>{throw Error('interruption');});expect((await executerReleve(s)).ok).toBe(false);await executerReleve(s);expect(s.relever).toHaveBeenCalledTimes(2);expect(s.finir).toHaveBeenCalledWith(expect.any(String),false);});
+ it('tâche : seulement les trois compteurs',async()=>{const s=banc(true);s.planification=async()=>null;expect(await (await traiterRelevePlanifie(new Request('http://localhost'),s)).json()).toEqual({ok:true,deja_fait:false,soucis:0});});
+ it('rapport vide ne confirme pas une lecture',()=>expect(resumerRapport({})).toEqual({ok:false,deja_fait:false,nouveaux:0,soucis:2}));
+ it('classement partiel signalé',()=>expect(resumerRapport({report:{logistique:{fetched:0},devis:{fetched:0},classement_pj:{un:'partiel',deux:'classe'}}})).toEqual({ok:true,deja_fait:false,nouveaux:0,soucis:1}));
+ });
