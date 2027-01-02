@@ -1,4 +1,5 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { RecuChantier } from "@/components/chantier/RecuChantier";
 import { requireCapability } from "@/lib/capability-guard";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Loader2, MapPin, User, Lock, Unlock, Link2Off, Plus, Pencil } from "lucide-react";
@@ -361,6 +362,7 @@ function AffaireDetailLayout() {
       </div>
 
       {(path.endsWith("/opportunite") || path.endsWith(affaireId) || path.endsWith(affaireId + "/")) && <div className="mt-1.5"><EquipeProjetBloc affaireId={affaire.id} canEdit={canEditRoles} /></div>}
+      {(path.endsWith("/opportunite") || path.endsWith(affaireId) || path.endsWith(affaireId + "/")) && <div className="mt-1.5"><RecuChantier affaireId={affaire.id} /></div>}
 
       {/* Onglets */}
       <nav className="mt-1 flex gap-1 border-b border-border overflow-x-auto">

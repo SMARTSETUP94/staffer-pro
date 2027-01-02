@@ -15,7 +15,11 @@ export const panne = (m = "Pas de réseau.") => Object.assign(new Error(m), { re
 type Rpc = (
   n: string,
   a: Record<string, unknown>,
-) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null; status?: number }>;
+) => PromiseLike<{
+  data: unknown;
+  error: { message: string; code?: string } | null;
+  status?: number;
+}>;
 const rpc: Rpc = (n, a) => (supabase.rpc as unknown as Rpc).call(supabase, n, a);
 
 async function lire(n: string, a: Record<string, unknown>): Promise<Reponse> {
@@ -29,7 +33,8 @@ async function lire(n: string, a: Record<string, unknown>): Promise<Reponse> {
   }
   if (r.error) {
     if (r.error.code === "PGRST202") return { acces: "non" };
-    if (estPanne(r.error, r.status) || /Trop de tentatives|JWT/i.test(r.error.message)) throw panne();
+    if (estPanne(r.error, r.status) || /Trop de tentatives|JWT/i.test(r.error.message))
+      throw panne();
     throw new Error(r.error.message);
   }
   const p = r.data as Reponse | null;
@@ -37,7 +42,10 @@ async function lire(n: string, a: Record<string, unknown>): Promise<Reponse> {
 }
 
 /** Les en-têtes des adresses serveur : le jeton jamais dans l'adresse. */
-export async function entetes(qui: string, jeton: string | null): Promise<Record<string, string> | null> {
+export async function entetes(
+  qui: string,
+  jeton: string | null,
+): Promise<Record<string, string> | null> {
   if (qui.startsWith("t:")) return jeton ? { "x-chantier-jeton": jeton } : null;
   const { data } = await supabase.auth.getSession();
   const s = data.session;
@@ -50,7 +58,13 @@ async function fichier(qui: string, jeton: string | null, document: string): Pro
   if (!h) throw panne();
   let r: Response;
   try {
-    r = await avecDelai(fetch(`/api/public/chantier/fichier?document=${encodeURIComponent(document)}`, { headers: h, cache: "no-store" }), 60_000);
+    r = await avecDelai(
+      fetch(`/api/public/chantier/fichier?document=${encodeURIComponent(document)}`, {
+        headers: h,
+        cache: "no-store",
+      }),
+      60_000,
+    );
   } catch {
     throw panne();
   }

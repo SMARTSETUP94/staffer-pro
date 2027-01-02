@@ -4,7 +4,8 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/chantier/visible")({
   server: {
     handlers: {
-      POST: async ({ request }) => (await import("@/lib/chantier/routes.server")).allumerHeic(request),
+      POST: async ({ request }) =>
+        (await import("@/lib/chantier/routes.server")).allumerHeic(request),
     },
   },
 });

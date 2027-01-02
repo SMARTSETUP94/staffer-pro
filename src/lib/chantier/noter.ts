@@ -5,10 +5,13 @@ import { typeDe, type DonneesChantier, type DonneesEtape } from "./envois";
 
 /** Au plus 20 photos en attente sur le téléphone. */
 export const PHOTOS_MAX = 20;
-export const TROP_DE_PHOTOS = "20 photos attendent déjà sur ce téléphone. Retrouve du réseau pour les envoyer.";
+export const TROP_DE_PHOTOS =
+  "20 photos attendent déjà sur ce téléphone. Retrouve du réseau pour les envoyer.";
 
 export async function photosEnAttente(p: Proprio): Promise<number> {
-  const l = await fileDe(p).liste().catch(() => []);
+  const l = await fileDe(p)
+    .liste()
+    .catch(() => []);
   return l.filter((x) => "fichier" in x.donnees && x.donnees.fichier).length;
 }
 
@@ -26,7 +29,11 @@ async function envoyerEtDire(p: Proprio, cle: string): Promise<Note> {
   return { etat: "garde", nonConfirme: x.essais > 0 };
 }
 
-export async function noterEtape(p: Proprio, donnees: DonneesEtape, version: string): Promise<Note> {
+export async function noterEtape(
+  p: Proprio,
+  donnees: DonneesEtape,
+  version: string,
+): Promise<Note> {
   let cle: string;
   try {
     cle = await fileDe(p).ajouter({ type: "etape", cible: donnees.etape_id, donnees, version });
@@ -45,17 +52,35 @@ export async function noterEnvoi(
   let fichier: string | null = null;
   try {
     if (photo) {
-      if ((await photosEnAttente(p)) >= PHOTOS_MAX) return { etat: "refus", raison: TROP_DE_PHOTOS, ici: true };
+      if ((await photosEnAttente(p)) >= PHOTOS_MAX)
+        return { etat: "refus", raison: TROP_DE_PHOTOS, ici: true };
       fichier = `${p.qui}|envoi:${crypto.randomUUID()}`;
-      const f: Fichier = { id: fichier, qui: p.qui, genre: "envoi", affaire: donnees.affaire.id, mime: "image/jpeg", taille: photo.size, le: Date.now(), blob: photo };
+      const f: Fichier = {
+        id: fichier,
+        qui: p.qui,
+        genre: "envoi",
+        affaire: donnees.affaire.id,
+        mime: "image/jpeg",
+        taille: photo.size,
+        le: Date.now(),
+        blob: photo,
+      };
       await coffre().ecrire("fichiers", f);
-      if ((await coffre().lire<Fichier>("fichiers", fichier))?.taille !== photo.size) throw new Error("Photo non relue");
+      if ((await coffre().lire<Fichier>("fichiers", fichier))?.taille !== photo.size)
+        throw new Error("Photo non relue");
     }
     const d = fichier ? { ...donnees, fichier } : donnees;
-    const cle = await fileDe(p).ajouter({ type: typeDe(d), cible: donnees.affaire.id, donnees: d as DonneesChantier });
+    const cle = await fileDe(p).ajouter({
+      type: typeDe(d),
+      cible: donnees.affaire.id,
+      donnees: d as DonneesChantier,
+    });
     return envoyerEtDire(p, cle);
   } catch {
-    if (fichier) await coffre().effacer("fichiers", fichier).catch(() => undefined);
+    if (fichier)
+      await coffre()
+        .effacer("fichiers", fichier)
+        .catch(() => undefined);
     return { etat: "impossible" };
   }
 }

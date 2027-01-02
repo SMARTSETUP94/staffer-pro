@@ -15,7 +15,16 @@ export const ADMIN = u(1),
   LOGIS = u(4),
   NINA = u(5),
   TECH = u(6);
-export const E = { admin: u(201), be: u(202), projet: u(203), logis: u(204), nina: u(205), tech: u(206), yann: u(207), karim: u(208) };
+export const E = {
+  admin: u(201),
+  be: u(202),
+  projet: u(203),
+  logis: u(204),
+  nina: u(205),
+  tech: u(206),
+  yann: u(207),
+  karim: u(208),
+};
 export const PLATEAU = u(100),
   VITRINE = u(101),
   ARCHIVE = u(102);
@@ -50,7 +59,10 @@ const COMPLEMENTS = `
     ('admin','logistique.planning.view',true,'all'),('logistique','logistique.planning.view',true,'all'),('chef_chantier','logistique.planning.view',true,'all');
 `;
 
-export async function monterChantier(db: PGlite, { sansSql2 = false }: { sansSql2?: boolean } = {}) {
+export async function monterChantier(
+  db: PGlite,
+  { sansSql2 = false }: { sansSql2?: boolean } = {},
+) {
   await monterBase(db);
   await db.exec("ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'chef_pose'");
   await db.exec(COMPLEMENTS);
@@ -58,8 +70,10 @@ export async function monterChantier(db: PGlite, { sansSql2 = false }: { sansSql
   if (!sansSql2) await db.exec(PROPOSITION_2);
 }
 
-const aujourdhui = async (db: PGlite) => (await db.query<{ d: string }>("SELECT public.heures_int_aujourdhui()::text d")).rows[0]!.d;
-export const plusJours = (jour: string, n: number) => new Date(Date.parse(`${jour}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const aujourdhui = async (db: PGlite) =>
+  (await db.query<{ d: string }>("SELECT public.heures_int_aujourdhui()::text d")).rows[0]!.d;
+export const plusJours = (jour: string, n: number) =>
+  new Date(Date.parse(`${jour}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Des personnes, des chantiers et des documents inventés. Nina et Yann montent le Plateau ; Karim la Vitrine. */
 export async function semer(db: PGlite) {
@@ -109,12 +123,24 @@ export async function semer(db: PGlite) {
   await db.exec("UPDATE heures_options SET valeur = 'ouvert' WHERE cle = 'hors_ligne'");
   return jour;
 }
-export const affecter = (db: PGlite, employe: string, affaire: string, etape: string | null, jour: string) =>
+export const affecter = (
+  db: PGlite,
+  employe: string,
+  affaire: string,
+  etape: string | null,
+  jour: string,
+) =>
   db.exec(`INSERT INTO assignations(employe_id,affaire_id,metier_id,date,demi_journee,heures,terrain,etape_logistique_id)
     VALUES ('${employe}','${affaire}',1,'${jour}','JOURNEE',0,true,${etape ? `'${etape}'` : "NULL"})`);
 
 /** Un document et son fichier dans le stockage. */
-export async function deposer(db: PGlite, id: string, affaire: string, categorie: string | null, options: { nom?: string; mime?: string } = {}) {
+export async function deposer(
+  db: PGlite,
+  id: string,
+  affaire: string,
+  categorie: string | null,
+  options: { nom?: string; mime?: string } = {},
+) {
   const mime = options.mime ?? "application/pdf";
   const chemin = `${affaire}/${id}.pdf`;
   await db.exec(`

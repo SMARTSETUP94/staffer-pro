@@ -6,7 +6,8 @@ export const COTE_MAX = 2048;
 export const PHOTO_MAX = 5 * 1024 * 1024;
 /** En dessous, on prévient avant d'ouvrir l'appareil photo. */
 export const PLACE_MINIMALE = 25 * 1024 * 1024;
-export const PLUS_DE_PLACE = "Ce téléphone n'a plus de place pour une photo. Libère de la place puis réessaie.";
+export const PLUS_DE_PLACE =
+  "Ce téléphone n'a plus de place pour une photo. Libère de la place puis réessaie.";
 
 export async function placePourUnePhoto(): Promise<boolean> {
   try {
@@ -18,7 +19,9 @@ export async function placePourUnePhoto(): Promise<boolean> {
   }
 }
 
-async function dessin(fichier: Blob): Promise<{ image: CanvasImageSource; l: number; h: number; fermer: () => void }> {
+async function dessin(
+  fichier: Blob,
+): Promise<{ image: CanvasImageSource; l: number; h: number; fermer: () => void }> {
   try {
     const b = await createImageBitmap(fichier, { imageOrientation: "from-image" });
     return { image: b, l: b.width, h: b.height, fermer: () => b.close() };
@@ -33,7 +36,12 @@ async function dessin(fichier: Blob): Promise<{ image: CanvasImageSource; l: num
       URL.revokeObjectURL(url);
       throw e;
     }
-    return { image: img, l: img.naturalWidth, h: img.naturalHeight, fermer: () => URL.revokeObjectURL(url) };
+    return {
+      image: img,
+      l: img.naturalWidth,
+      h: img.naturalHeight,
+      fermer: () => URL.revokeObjectURL(url),
+    };
   }
 }
 

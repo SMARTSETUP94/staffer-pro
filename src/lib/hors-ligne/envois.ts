@@ -237,8 +237,17 @@ let minuteur: ReturnType<typeof setTimeout> | null = null;
 async function vider(): Promise<"fini" | "reseau" | "occupe"> {
   for (const e of await tousLesEnvois()) {
     if (!(await peutEnvoyer(e.qui))) continue;
-    const r = await fileDe(e).envoyer((x) => envoyerElement(e.qui, x), signaler, preparer);
-    await ramasser(e.qui);
+    const partis = new Set<string>();
+    const r = await fileDe(e).envoyer(
+      async (x) => {
+        const rep = await envoyerElement(e.qui, x);
+        if ("ok" in rep && "fichier" in x.donnees && x.donnees.fichier) partis.add(x.donnees.fichier);
+        return rep;
+      },
+      signaler,
+      preparer,
+    );
+    await ramasser(e.qui, 60_000, partis);
     if (r !== "fini") return r;
   }
   return "fini";

@@ -7,11 +7,17 @@ import { createClient } from "@supabase/supabase-js";
 
 export const SEAU = "affaires-photos";
 
-export const introuvable = () => new Response("Introuvable", { status: 404, headers: { "Cache-Control": "no-store" } });
+export const introuvable = () =>
+  new Response("Introuvable", { status: 404, headers: { "Cache-Control": "no-store" } });
 export const json = (data: unknown, status = 200) =>
-  new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 
-export type Appelant = { jeton: string; compte: null } | { jeton: null; compte: string; session: string };
+export type Appelant =
+  | { jeton: string; compte: null }
+  | { jeton: null; compte: string; session: string };
 
 /** Le client d'un compte, avec ses droits. */
 export function clientCompte(session: string) {
@@ -33,7 +39,10 @@ export async function appelant(request: Request): Promise<Appelant | null> {
   return { jeton: null, compte: claims.sub, session };
 }
 
-type Rpc = (n: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
+type Rpc = (
+  n: string,
+  a: Record<string, unknown>,
+) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
 
 export async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -41,21 +50,30 @@ export async function admin() {
 }
 
 /** Une fonction réservée au serveur. null : rien (refus, fermé, ou SQL pas encore appliqué). */
-export async function srv<T>(nom: string, args: Record<string, unknown>): Promise<{ valeur: T | null; refus?: string }> {
+export async function srv<T>(
+  nom: string,
+  args: Record<string, unknown>,
+): Promise<{ valeur: T | null; refus?: string }> {
   const a = await admin();
   const { data, error } = await (a.rpc as unknown as Rpc).call(a, nom, args);
   if (error) {
     if (error.code === "PGRST202") return { valeur: null };
     // Les refus écrits par la base (droits, règle métier) se disent ; le reste est une panne.
-    if (error.code && ["22023", "42501", "P0001"].includes(error.code)) return { valeur: null, refus: error.message };
+    if (error.code && ["22023", "42501", "P0001"].includes(error.code))
+      return { valeur: null, refus: error.message };
     throw new Error(error.message);
   }
   return { valeur: (data ?? null) as T | null };
 }
 
-export async function ranger(chemin: string, octets: Uint8Array<ArrayBuffer>): Promise<"neuf" | "deja"> {
+export async function ranger(
+  chemin: string,
+  octets: Uint8Array<ArrayBuffer>,
+): Promise<"neuf" | "deja"> {
   const a = await admin();
-  const { error } = await a.storage.from(SEAU).upload(chemin, new Blob([octets], { type: "image/jpeg" }), { contentType: "image/jpeg", upsert: false });
+  const { error } = await a.storage
+    .from(SEAU)
+    .upload(chemin, octets, { contentType: "image/jpeg", upsert: false });
   if (!error) return "neuf";
   // Le même envoi déjà arrivé une fois : le nom porte l'empreinte du contenu.
   if (/exist|duplicate/i.test(error.message)) return "deja";
@@ -98,7 +116,9 @@ export async function servir(chemin: string, mime: string, nom: string): Promise
 }
 
 export async function empreinte(octets: Uint8Array<ArrayBuffer>) {
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", octets))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", octets))]
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -6,11 +6,20 @@ export const JPEG_MAX = 5 * 1024 * 1024;
 
 /** Les blocs qu'on ne garde pas : APP1 à APP13 sauf APP2 (couleurs), APP15, commentaire. */
 const retire = (m: number) => (m >= 0xe1 && m <= 0xed && m !== 0xe2) || m === 0xef || m === 0xfe;
-const estDebutImage = (m: number) => m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc;
+const estDebutImage = (m: number) =>
+  m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc;
 
 export function nettoyerJpeg(octets: Uint8Array): Uint8Array<ArrayBuffer> | null {
   const n = octets.length;
-  if (n < 20 || n > JPEG_MAX || octets[0] !== 0xff || octets[1] !== 0xd8 || octets[n - 2] !== 0xff || octets[n - 1] !== 0xd9) return null;
+  if (
+    n < 20 ||
+    n > JPEG_MAX ||
+    octets[0] !== 0xff ||
+    octets[1] !== 0xd8 ||
+    octets[n - 2] !== 0xff ||
+    octets[n - 1] !== 0xd9
+  )
+    return null;
   const morceaux: Uint8Array[] = [octets.subarray(0, 2)];
   let i = 2;
   let taille = false;

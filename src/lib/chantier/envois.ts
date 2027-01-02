@@ -12,9 +12,26 @@ import { entetes, panne } from "./acces";
 import type { Moment, Motif } from "./types";
 
 type Commun = { jour: string; affaire: AffaireRef; etape_id?: string; libelle?: string };
-export type DonneesEtape = Commun & { genre: "etape"; etape_id: string; libelle: string; fait_le: string };
-export type DonneesPhoto = Commun & { genre: "photo"; moment?: Moment; texte: string; fichier: string; pris_le: string };
-export type DonneesProbleme = Commun & { genre: "probleme"; motif: Motif; texte: string; fichier?: string; pris_le: string };
+export type DonneesEtape = Commun & {
+  genre: "etape";
+  etape_id: string;
+  libelle: string;
+  fait_le: string;
+};
+export type DonneesPhoto = Commun & {
+  genre: "photo";
+  moment?: Moment;
+  texte: string;
+  fichier: string;
+  pris_le: string;
+};
+export type DonneesProbleme = Commun & {
+  genre: "probleme";
+  motif: Motif;
+  texte: string;
+  fichier?: string;
+  pris_le: string;
+};
 export type DonneesChantier = DonneesEtape | DonneesPhoto | DonneesProbleme;
 
 export const estChantier = (d: { genre: string }): d is DonneesChantier =>
@@ -23,15 +40,24 @@ export const typeDe = (d: DonneesChantier) => (d.genre === "probleme" ? "signale
 /** Ce que la base a changé sur l'étape, montré à côté de la mienne. */
 export type LeurEtape = { statut?: string; du?: string; au?: string; debut?: string; fin?: string };
 
-export const ENVOI_FERME = "Staffing n'a pas pris cet envoi : l'accès est fermé. Montre-le à ton chef.";
+export const ENVOI_FERME =
+  "Staffing n'a pas pris cet envoi : l'accès est fermé. Montre-le à ton chef.";
 export const PHOTO_PERDUE = "La photo n'est plus sur ce téléphone.";
 
 type Rpc = (
   n: string,
   a: Record<string, unknown>,
-) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null; status?: number }>;
+) => PromiseLike<{
+  data: unknown;
+  error: { message: string; code?: string } | null;
+  status?: number;
+}>;
 
-export async function envoyerChantier<L>(qui: string, d: DonneesChantier, x: Element<unknown, unknown>): Promise<Reponse<L>> {
+export async function envoyerChantier<L>(
+  qui: string,
+  d: DonneesChantier,
+  x: Element<unknown, unknown>,
+): Promise<Reponse<L>> {
   if (d.genre === "etape") {
     const { data, error, status } = await avecDelai(
       (supabase.rpc as unknown as Rpc).call(supabase, "chantier_etape_faire", {
@@ -44,13 +70,29 @@ export async function envoyerChantier<L>(qui: string, d: DonneesChantier, x: Ele
     );
     if (error) {
       if (error.code === "PGRST202") return { refus: ENVOI_FERME };
-      if (estPanne(error, status) || status === 401 || /JWT|Trop de tentatives/i.test(error.message)) throw panne();
+      if (
+        estPanne(error, status) ||
+        status === 401 ||
+        /JWT|Trop de tentatives/i.test(error.message)
+      )
+        throw panne();
       return { refus: error.message };
     }
-    const r = (data ?? {}) as { ok?: boolean; refus?: string; conflit?: boolean; vu?: string; leur?: LeurEtape & { le?: string } };
+    const r = (data ?? {}) as {
+      ok?: boolean;
+      refus?: string;
+      conflit?: boolean;
+      vu?: string;
+      leur?: LeurEtape & { le?: string };
+    };
     if (r.refus) return { refus: r.refus };
     if (r.conflit) {
-      const leur = { lignes: [], etape: r.leur ?? {}, ...(r.leur?.le ? { le: r.leur.le } : {}), v: r.vu ?? "change" };
+      const leur = {
+        lignes: [],
+        etape: r.leur ?? {},
+        ...(r.leur?.le ? { le: r.leur.le } : {}),
+        v: r.vu ?? "change",
+      };
       return { conflit: 1, leur: leur as unknown as L & { v: string } };
     }
     return { ok: 1, v: r.vu ?? 0 };
@@ -80,7 +122,10 @@ export async function envoyerChantier<L>(qui: string, d: DonneesChantier, x: Ele
   let r: Response;
   let corps: { ok?: boolean; refus?: string } | null = null;
   try {
-    r = await avecDelai(fetch("/api/public/chantier/envoi", { method: "POST", headers: h, body: form }), 90_000);
+    r = await avecDelai(
+      fetch("/api/public/chantier/envoi", { method: "POST", headers: h, body: form }),
+      90_000,
+    );
     if (r.ok) corps = (await r.json()) as { ok?: boolean; refus?: string };
   } catch {
     throw panne();
@@ -92,17 +137,31 @@ export async function envoyerChantier<L>(qui: string, d: DonneesChantier, x: Ele
   return corps.ok ? { ok: 1, v: 0 } : { refus: ENVOI_FERME };
 }
 
-/** Efface les photos que plus aucun envoi n'attend (parties, ou abandonnées). Les toutes neuves sont épargnées. */
-export async function ramasser(qui: string, ageMinimal = 60_000) {
+/**
+ * Efface les photos que plus aucun envoi n'attend : tout de suite celles qui viennent de partir (« partis »), les autres
+ * après une minute (une photo toute neuve n'est pas encore dans la file).
+ */
+export async function ramasser(
+  qui: string,
+  ageMinimal = 60_000,
+  partis: ReadonlySet<string> = new Set(),
+) {
   try {
-    const texte = (await coffre().lire<{ id: string; qui: string; texte: string }>("envois", qui))?.texte ?? null;
+    const texte =
+      (await coffre().lire<{ id: string; qui: string; texte: string }>("envois", qui))?.texte ??
+      null;
     const attendues = new Set(
       analyser<Record<string, unknown>, unknown>(texte)
         .map((x) => x.donnees["fichier"])
         .filter(Boolean),
     );
     for (const f of await coffre().tous<Fichier>("fichiers"))
-      if (f.qui === qui && f.genre === "envoi" && !attendues.has(f.id) && Date.now() - f.le >= ageMinimal)
+      if (
+        f.qui === qui &&
+        f.genre === "envoi" &&
+        !attendues.has(f.id) &&
+        (partis.has(f.id) || Date.now() - f.le >= ageMinimal)
+      )
         await coffre().effacer("fichiers", f.id);
   } catch {
     /* au prochain passage */

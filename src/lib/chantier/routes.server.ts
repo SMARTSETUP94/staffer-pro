@@ -27,17 +27,33 @@ export async function lireFichier(request: Request): Promise<Response> {
   const document = q.get("document");
   const envoi = q.get("envoi");
   const qui = await appelant(request);
-  if (!qui || (!document && !envoi) || (document && !UUID.test(document)) || (envoi && !UUID.test(envoi))) return introuvable();
-  const { valeur } = await srv<{ chemin: string; mime: string; nom: string }>("chantier_srv_fichier", {
-    _jeton: qui.jeton,
-    _compte: qui.compte,
-    _document: document,
-    _envoi: envoi,
-  });
+  if (
+    !qui ||
+    (!document && !envoi) ||
+    (document && !UUID.test(document)) ||
+    (envoi && !UUID.test(envoi))
+  )
+    return introuvable();
+  const { valeur } = await srv<{ chemin: string; mime: string; nom: string }>(
+    "chantier_srv_fichier",
+    {
+      _jeton: qui.jeton,
+      _compte: qui.compte,
+      _document: document,
+      _envoi: envoi,
+    },
+  );
   return valeur ? servir(valeur.chemin, valeur.mime, valeur.nom) : introuvable();
 }
 
-type ReponseEnvoi = { ok?: boolean; refus?: string; rejoue?: boolean; controle?: boolean; affaire_id?: string; id?: string };
+type ReponseEnvoi = {
+  ok?: boolean;
+  refus?: string;
+  rejoue?: boolean;
+  controle?: boolean;
+  affaire_id?: string;
+  id?: string;
+};
 
 /** POST formulaire « envoi » (JSON) et « photo » facultative : une fois par clé. */
 export async function recevoirEnvoi(request: Request): Promise<Response> {
@@ -56,10 +72,18 @@ export async function recevoirEnvoi(request: Request): Promise<Response> {
   let octets: Uint8Array<ArrayBuffer> | null = null;
   delete envoi["empreinte"];
   if (photo instanceof Blob) {
-    octets = photo.size <= JPEG_MAX ? nettoyerJpeg(new Uint8Array(await photo.arrayBuffer())) : null;
+    octets =
+      photo.size <= JPEG_MAX ? nettoyerJpeg(new Uint8Array(await photo.arrayBuffer())) : null;
     if (!octets) {
       // Avant de dire pourquoi : le hors ligne doit être ouvert pour cette personne.
-      const ouvert = await srv<ReponseEnvoi>("chantier_srv_envoi", { _jeton: qui.jeton, _compte: qui.compte, _envoi: { ...envoi, empreinte: "0".repeat(64) }, _fichier: null, _taille: null, _controle: true });
+      const ouvert = await srv<ReponseEnvoi>("chantier_srv_envoi", {
+        _jeton: qui.jeton,
+        _compte: qui.compte,
+        _envoi: { ...envoi, empreinte: "0".repeat(64) },
+        _fichier: null,
+        _taille: null,
+        _controle: true,
+      });
       return ouvert.valeur ? json({ refus: PAS_UN_JPEG }) : introuvable();
     }
     envoi["empreinte"] = await empreinte(octets);
@@ -99,13 +123,21 @@ export async function allumerHeic(request: Request): Promise<Response> {
   const f = await formulaire(request, FORMULAIRE_MAX);
   const document = f?.get("document");
   const photo = f?.get("photo");
-  if (!f || typeof document !== "string" || !UUID.test(document) || !(photo instanceof Blob)) return introuvable();
+  if (!f || typeof document !== "string" || !UUID.test(document) || !(photo instanceof Blob))
+    return introuvable();
   const sansPrix = f.get("sans_prix") === "oui";
   const appel = (chemin: string | null, taille: number | null) =>
-    srv<unknown>("chantier_srv_document_allumer", { _compte: qui.compte, _document: document, _sans_prix: sansPrix, _jpeg_chemin: chemin, _jpeg_taille: taille });
+    srv<unknown>("chantier_srv_document_allumer", {
+      _compte: qui.compte,
+      _document: document,
+      _sans_prix: sansPrix,
+      _jpeg_chemin: chemin,
+      _jpeg_taille: taille,
+    });
   const avant = await appel(null, null);
   if (!avant.valeur) return avant.refus ? json({ refus: avant.refus }) : introuvable();
-  const octets = photo.size <= JPEG_MAX ? nettoyerJpeg(new Uint8Array(await photo.arrayBuffer())) : null;
+  const octets =
+    photo.size <= JPEG_MAX ? nettoyerJpeg(new Uint8Array(await photo.arrayBuffer())) : null;
   if (!octets) return json({ refus: PAS_UN_JPEG });
   const chemin = `chantier-visibles/${document.toLowerCase()}/${crypto.randomUUID()}.jpg`;
   await ranger(chemin, octets);
@@ -125,10 +157,14 @@ export async function rangerPhoto(request: Request): Promise<Response> {
   const corps = (await request.json().catch(() => null)) as { envoi?: unknown } | null;
   const envoi = typeof corps?.envoi === "string" && UUID.test(corps.envoi) ? corps.envoi : null;
   if (!envoi) return introuvable();
-  const { valeur: v } = await srv<{ affaire_id: string; fichier: string; taille: number; categorie: string | null; nom: string; description: string | null }>(
-    "chantier_srv_ranger",
-    { _compte: qui.compte, _envoi: envoi },
-  );
+  const { valeur: v } = await srv<{
+    affaire_id: string;
+    fichier: string;
+    taille: number;
+    categorie: string | null;
+    nom: string;
+    description: string | null;
+  }>("chantier_srv_ranger", { _compte: qui.compte, _envoi: envoi });
   if (!v) return introuvable();
   const id = crypto.randomUUID();
   const chemin = `${v.affaire_id}/${id}.jpg`;
@@ -153,7 +189,10 @@ export async function rangerPhoto(request: Request): Promise<Response> {
     await effacer([chemin]);
     return json({ refus: "Vous n'avez pas le droit d'ajouter un document à cette affaire." });
   }
-  const { data, error } = await moi.rpc("chantier_envoi_ranger" as never, { _envoi: envoi, _document: id } as never);
+  const { data, error } = await moi.rpc(
+    "chantier_envoi_ranger" as never,
+    { _envoi: envoi, _document: id } as never,
+  );
   if (error) {
     await moi.rpc("soft_delete_affaire_document", { _id: id });
     await effacer([chemin]);

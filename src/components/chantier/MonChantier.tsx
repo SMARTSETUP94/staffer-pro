@@ -8,7 +8,14 @@ import { ChevronLeft, FileText, Loader2 } from "lucide-react";
 import { aujourdhuiParisIso, heureTexte, jourCourt, jourLong } from "@/lib/heures-equipe";
 import { lienCarte, insecable } from "@/lib/mon-planning";
 import { ETAPE_LABELS } from "@/lib/logistique/etapes";
-import { abonner, fileDe, quandConfirme, synchroniser, type ElementEnvoi, type Proprio } from "@/lib/hors-ligne/envois";
+import {
+  abonner,
+  fileDe,
+  quandConfirme,
+  synchroniser,
+  type ElementEnvoi,
+  type Proprio,
+} from "@/lib/hors-ligne/envois";
 import type { AccesChantier } from "@/lib/chantier/acces";
 import {
   abonnerPrepa,
@@ -24,32 +31,57 @@ import {
 } from "@/lib/chantier/copie";
 import { estChantier } from "@/lib/chantier/envois";
 import { noterEtape } from "@/lib/chantier/noter";
-import { phraseChangement, phrasePret, phraseVersion, type Changement } from "@/lib/chantier/regles";
-import { lienTel, nomMoment, nomMotif, type Contact, type DocumentChantier, type Envoye, type EtapeChantier, type PageChantier } from "@/lib/chantier/types";
+import {
+  pageFermee,
+  phraseChangement,
+  phrasePret,
+  phraseVersion,
+  type Changement,
+} from "@/lib/chantier/regles";
+import {
+  lienTel,
+  nomMoment,
+  nomMotif,
+  type Contact,
+  type DocumentChantier,
+  type Envoye,
+  type EtapeChantier,
+  type PageChantier,
+} from "@/lib/chantier/types";
 import { heureDe } from "@/components/hors-ligne/HorsLigne";
 import { useSansReseau } from "@/components/hors-ligne/useSansReseau";
 import { FeuillePhoto, FeuilleProbleme, type Etape } from "./FeuillesEnvoi";
 import { Visionneuse } from "./Visionneuse";
 
 const CARTE = "rounded-xl border border-su-filet bg-su-carte px-4 py-3.5";
-const BOUTON =
-  "min-h-[48px] rounded-[10px] border border-su-filet bg-su-carte px-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-su-bleu";
+const FORME =
+  "min-h-[48px] rounded-[10px] border px-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-su-bleu";
+const BOUTON = `${FORME} border-su-filet bg-su-carte`;
+const BOUTON_BLEU = `${FORME} border-su-bleu bg-su-carte text-su-profond`;
 
 const nomEtape = (t: string) => (ETAPE_LABELS as Record<string, string>)[t] ?? t;
 const horaire = (e: EtapeChantier) =>
-  e.debut && e.fin ? `${heureTexte(e.debut)} à ${heureTexte(e.fin)}` : e.debut ? `À partir de ${heureTexte(e.debut)}` : (e.horaires ?? "Horaire à confirmer");
-const dates = (e: EtapeChantier) => (e.au && e.au !== e.du ? `${jourCourt(e.du)} au ${jourCourt(e.au)}` : jourLong(e.du));
+  e.debut && e.fin
+    ? `${heureTexte(e.debut)} à ${heureTexte(e.fin)}`
+    : e.debut
+      ? `À partir de ${heureTexte(e.debut)}`
+      : (e.horaires ?? "Horaire à confirmer");
+const dates = (e: EtapeChantier) =>
+  e.au && e.au !== e.du ? `${jourCourt(e.du)} au ${jourCourt(e.au)}` : jourLong(e.du);
 
 export function MonChantier({
   acces,
   affaireId,
   proprio,
   retour,
+  piedFixe = true,
 }: {
   acces: AccesChantier;
   affaireId: string;
   proprio: Proprio;
   retour: () => void;
+  /** Sur un compte à l'ordinateur, les deux boutons restent dans la page (le menu est à gauche). */
+  piedFixe?: boolean;
 }) {
   const sansReseau = useSansReseau();
   const [page, setPage] = useState<PageChantier | null>(null);
@@ -108,7 +140,9 @@ export function MonChantier({
   }, [affaireId]);
 
   const lireAttente = useCallback(async () => {
-    const l = await fileDe(proprio).liste().catch(() => []);
+    const l = await fileDe(proprio)
+      .liste()
+      .catch(() => []);
     setAttente(l.filter((x) => estChantier(x.donnees) && x.donnees.affaire.id === affaireId));
   }, [proprio, affaireId]);
 
@@ -125,17 +159,47 @@ export function MonChantier({
     };
   }, [lire, relireEtat, lireAttente, acces.qui]);
   useEffect(() => abonnerPrepa(() => void relireEtat()), [relireEtat]);
+
+  /** L'échéance passée : la page, le plan ouvert et les copies s'en vont. Les photos en attente restent. */
+  const expirer = useCallback(async () => {
+    setOuvert(null);
+    setFeuille(null);
+    setPage(null);
+    setEtat("ferme");
+    await oublierChantier(acc.current.qui, affaireId);
+  }, [affaireId]);
+  const echue = useCallback(
+    () => !!page && pageFermee(page, copieDu !== null || navigator.onLine === false),
+    [page, copieDu],
+  );
+  // Une page restée ouverte : relue toutes les trente secondes et au réveil du téléphone.
+  useEffect(() => {
+    const verifier = () => {
+      if (echue()) void expirer();
+    };
+    verifier();
+    const t = setInterval(verifier, 30_000);
+    document.addEventListener("visibilitychange", verifier);
+    window.addEventListener("offline", verifier);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", verifier);
+      window.removeEventListener("offline", verifier);
+    };
+  }, [echue, expirer]);
   useEffect(() => abonner(() => void lireAttente()), [lireAttente]);
   // Un envoi parti : la page le montre comme reçu.
   useEffect(
     () =>
       quandConfirme((c) => {
-        if (c.qui === proprio.qui && estChantier(c.donnees) && c.donnees.affaire.id === affaireId) void lire().then(lireAttente);
+        if (c.qui === proprio.qui && estChantier(c.donnees) && c.donnees.affaire.id === affaireId)
+          void lire().then(lireAttente);
       }),
     [proprio.qui, affaireId, lire, lireAttente],
   );
 
   const ouvrir = async (d: DocumentChantier) => {
+    if (echue()) return void expirer();
     setOuverture(d.id);
     setErreur(null);
     try {
@@ -143,14 +207,22 @@ export function MonChantier({
       if (!contenu) contenu = await acces.fichier(d.id);
       setOuvert({ doc: d, contenu });
     } catch (e) {
-      setErreur((e as { reseau?: boolean }).reseau ? `${d.nom} n'est pas sur ce téléphone : retrouve du réseau.` : (e as Error).message);
+      setErreur(
+        (e as { reseau?: boolean }).reseau
+          ? `${d.nom} n'est pas sur ce téléphone : retrouve du réseau.`
+          : (e as Error).message,
+      );
     } finally {
       setOuverture(null);
     }
   };
 
   const Retour = (
-    <button type="button" className="flex min-h-[48px] items-center gap-1 text-[15px] font-semibold text-su-profond" onClick={retour}>
+    <button
+      type="button"
+      className="flex min-h-[48px] items-center gap-1 text-[15px] font-semibold text-su-profond"
+      onClick={retour}
+    >
       <ChevronLeft className="h-5 w-5" aria-hidden /> Mon planning
     </button>
   );
@@ -161,12 +233,17 @@ export function MonChantier({
         {Retour}
         {etat === "lecture" ? (
           <div className="flex justify-center py-10">
-            <Loader2 className="h-6 w-6 animate-spin text-su-second" aria-label="Chargement du chantier" />
+            <Loader2
+              className="h-6 w-6 animate-spin text-su-second"
+              aria-label="Chargement du chantier"
+            />
           </div>
         ) : (
           <p className={CARTE} role="status">
             {etat === "ferme"
-              ? "Ce chantier n'est plus accessible."
+              ? acces.qui.startsWith("t:")
+                ? "Ce chantier n'est pas accessible : les plans s'ouvrent la veille de ton premier jour et se ferment le soir du dernier."
+                : "Ce chantier n'est pas accessible avec ton compte."
               : "Pas de réseau : ce chantier n'a pas été préparé sur ce téléphone."}
           </p>
         )}
@@ -175,19 +252,28 @@ export function MonChantier({
 
   const horsLigne = sansReseau || copieDu !== null;
   const auj = aujourdhuiParisIso();
-  const etapes: Etape[] = page.etapes.map((e) => ({ id: e.id, libelle: `${nomEtape(e.type)}, ${jourCourt(e.du)}` }));
+  const etapes: Etape[] = page.etapes.map((e) => ({
+    id: e.id,
+    libelle: `${nomEtape(e.type)}, ${jourCourt(e.du)}`,
+  }));
   const duJour = page.etapes.find((e) => e.du <= auj && auj <= (e.au ?? e.du))?.id ?? "";
-  const enAttenteEtape = new Set(attente.filter((x) => x.donnees.genre === "etape").map((x) => (x.donnees as { etape_id: string }).etape_id));
+  const enAttenteEtape = new Set(
+    attente
+      .filter((x) => x.donnees.genre === "etape")
+      .map((x) => (x.donnees as { etape_id: string }).etape_id),
+  );
   const clesRecues = new Set(page.envoyes.map((e) => e.cle));
 
   return (
-    <div className="space-y-3.5 pb-24 text-su-texte">
+    <div className={`space-y-3.5 text-su-texte ${piedFixe ? "pb-24" : ""}`}>
       {Retour}
       <div>
         <h1 className="font-sora text-2xl font-semibold leading-tight">
           {page.affaire.numero} {page.affaire.nom}
         </h1>
-        {copieDu !== null && <p className="text-[15px] font-medium text-su-orange">Copie lue à {heureDe(copieDu)}</p>}
+        {copieDu !== null && (
+          <p className="text-[15px] font-medium text-su-orange">Copie lue à {heureDe(copieDu)}</p>
+        )}
       </div>
 
       <section aria-label="Prêt hors ligne" className={`${CARTE} space-y-2`}>
@@ -197,7 +283,10 @@ export function MonChantier({
           </p>
         ) : (
           manquants !== null && (
-            <p role="status" className={`text-[15px] font-semibold ${manquants ? "text-su-orange" : ""}`}>
+            <p
+              role="status"
+              className={`text-[15px] font-semibold ${manquants ? "text-su-orange" : ""}`}
+            >
               {phrasePret(manquants)}
             </p>
           )
@@ -207,18 +296,30 @@ export function MonChantier({
             .filter((m) => m.raison !== "reseau")
             .map((m) => (
               <p key={m.id} className="break-words text-[15px] text-su-second">
-                {m.nom} : {m.raison === "gros" ? "trop gros pour ce téléphone" : "pas assez de place"}
+                {m.nom} :{" "}
+                {m.raison === "gros" ? "trop gros pour ce téléphone" : "pas assez de place"}
               </p>
             ))}
         {!!manquants && !sansReseau && !prepa?.enCours && (
-          <button type="button" className={`${BOUTON} w-full`} onClick={() => void preparer(acces, [affaireId]).then(relireEtat).catch(() => undefined)}>
+          <button
+            type="button"
+            className={`${BOUTON} w-full`}
+            onClick={() =>
+              void preparer(acces, [affaireId])
+                .then(relireEtat)
+                .catch(() => undefined)
+            }
+          >
             Préparer maintenant
           </button>
         )}
       </section>
 
       {changements.length > 0 && (
-        <section aria-label="Plans changés" className="space-y-2 rounded-xl border-2 border-su-orange bg-su-carte px-4 py-3">
+        <section
+          aria-label="Plans changés"
+          className="space-y-2 rounded-xl border-2 border-su-orange bg-su-carte px-4 py-3"
+        >
           <h2 className="font-semibold">Les plans ont changé</h2>
           <ul className="space-y-1 text-[15px]">
             {changements.map((c) => (
@@ -227,13 +328,20 @@ export function MonChantier({
               </li>
             ))}
           </ul>
-          <button type="button" className={`${BOUTON} w-full`} onClick={() => void noterVus(acces.qui, affaireId).then(() => setChangements([]))}>
+          <button
+            type="button"
+            className={`${BOUTON} w-full`}
+            onClick={() => void noterVus(acces.qui, affaireId).then(() => setChangements([]))}
+          >
             C'est noté
           </button>
         </section>
       )}
       {erreur && (
-        <p role="alert" className="rounded-xl border border-su-orange bg-su-carte px-4 py-3 text-[15px]">
+        <p
+          role="alert"
+          className="rounded-xl border border-su-orange bg-su-carte px-4 py-3 text-[15px]"
+        >
           {erreur}
         </p>
       )}
@@ -242,7 +350,13 @@ export function MonChantier({
         {page.adresse ? (
           <div className="flex items-center justify-between gap-3">
             <span className="min-w-0 break-words text-base font-medium">{page.adresse}</span>
-            <a href={lienCarte(page.adresse)} target="_blank" rel="noreferrer" aria-label={`Y aller : ${page.adresse}`} className={`${BOUTON} inline-flex flex-none items-center border-su-bleu text-su-profond`}>
+            <a
+              href={lienCarte(page.adresse)}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`Y aller : ${page.adresse}`}
+              className={`${BOUTON_BLEU} inline-flex flex-none items-center`}
+            >
               Carte
             </a>
           </div>
@@ -256,9 +370,15 @@ export function MonChantier({
 
       <section aria-label="Étapes" className="space-y-2">
         <h2 className="font-sora text-lg font-semibold">Mes étapes</h2>
-        {!page.etapes.length && <p className={`${CARTE} text-[15px] text-su-second`}>Aucune étape prévue.</p>}
+        {!page.etapes.length && (
+          <p className={`${CARTE} text-[15px] text-su-second`}>Aucune étape prévue.</p>
+        )}
         {page.etapes.map((e) => (
-          <article key={e.id} aria-label={`${nomEtape(e.type)}, ${dates(e)}`} className={`${CARTE} space-y-1.5`}>
+          <article
+            key={e.id}
+            aria-label={`${nomEtape(e.type)}, ${dates(e)}`}
+            className={`${CARTE} space-y-1.5`}
+          >
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <strong className="text-[17px] font-semibold">{nomEtape(e.type)}</strong>
               <span className="text-[15px] font-medium">{insecable(horaire(e))}</span>
@@ -275,22 +395,36 @@ export function MonChantier({
             {e.vehicule && <Ligne titre="Véhicule">{e.vehicule}</Ligne>}
             {e.responsable && <Ligne titre="Responsable">{e.responsable}</Ligne>}
             {e.contact && <Appel titre="Contact" contact={e.contact} />}
-            {e.consigne && <p className="whitespace-pre-line break-words rounded-lg bg-su-fond px-3 py-2 text-[15px]">{e.consigne}</p>}
+            {e.consigne && (
+              <p className="whitespace-pre-line break-words rounded-lg bg-su-fond px-3 py-2 text-[15px]">
+                {e.consigne}
+              </p>
+            )}
             {e.statut === "fait" ? (
               <p className="text-[15px] font-semibold text-emerald-700">
-                Fait{e.fait ? ` à ${heureDe(e.fait.le)}${e.fait.par ? ` par ${e.fait.par}` : ""}` : ""}
+                Fait
+                {e.fait ? ` à ${heureDe(e.fait.le)}${e.fait.par ? ` par ${e.fait.par}` : ""}` : ""}
               </p>
             ) : enAttenteEtape.has(e.id) ? (
-              <p className="text-[15px] font-medium">« Fait » gardé sur ce téléphone, pas encore confirmé</p>
+              <p className="text-[15px] font-medium">
+                « Fait » gardé sur ce téléphone, pas encore confirmé
+              </p>
             ) : (
               e.peut_valider && (
                 <button
                   type="button"
-                  className={`${BOUTON} w-full border-su-bleu text-su-profond`}
+                  className={`${BOUTON_BLEU} w-full`}
                   onClick={async () => {
                     const n = await noterEtape(
                       proprio,
-                      { genre: "etape", jour: auj, affaire: page.affaire, etape_id: e.id, libelle: `${nomEtape(e.type)}, ${jourCourt(e.du)}`, fait_le: new Date().toISOString() },
+                      {
+                        genre: "etape",
+                        jour: auj,
+                        affaire: page.affaire,
+                        etape_id: e.id,
+                        libelle: `${nomEtape(e.type)}, ${jourCourt(e.du)}`,
+                        fait_le: new Date().toISOString(),
+                      },
                       e.version,
                     );
                     if (n.etat === "refus") setErreur(n.raison);
@@ -308,7 +442,11 @@ export function MonChantier({
 
       <section aria-label="Plans et documents" className="space-y-2">
         <h2 className="font-sora text-lg font-semibold">Plans et documents</h2>
-        {!page.documents.length && <p className={`${CARTE} text-[15px] text-su-second`}>Aucun document montré sur ce chantier.</p>}
+        {!page.documents.length && (
+          <p className={`${CARTE} text-[15px] text-su-second`}>
+            Aucun document montré sur ce chantier.
+          </p>
+        )}
         {page.documents.map((d) => (
           <button
             key={d.id}
@@ -316,10 +454,16 @@ export function MonChantier({
             className={`${CARTE} flex w-full items-center gap-3 text-left`}
             onClick={() => void ouvrir(d)}
           >
-            {ouverture === d.id ? <Loader2 className="h-5 w-5 flex-none animate-spin" /> : <FileText className="h-5 w-5 flex-none text-su-second" aria-hidden />}
+            {ouverture === d.id ? (
+              <Loader2 className="h-5 w-5 flex-none animate-spin" />
+            ) : (
+              <FileText className="h-5 w-5 flex-none text-su-second" aria-hidden />
+            )}
             <span className="min-w-0 flex-1">
               <span className="block break-words text-base font-semibold">{d.nom}</span>
-              {horsLigne && <span className="block text-sm text-su-orange">{phraseVersion(d)}</span>}
+              {horsLigne && (
+                <span className="block text-sm text-su-orange">{phraseVersion(d)}</span>
+              )}
             </span>
           </button>
         ))}
@@ -332,8 +476,12 @@ export function MonChantier({
             .filter((x) => x.donnees.genre !== "etape" && !clesRecues.has(x.cle))
             .map((x) => (
               <p key={x.cle} className={`${CARTE} text-[15px]`}>
-                <strong className="block">{x.donnees.genre === "photo" ? "Photo" : "Problème"}</strong>
-                <span className="text-su-second">{x.etat === "refuse" ? x.raison : "Gardé sur ce téléphone, pas encore envoyé"}</span>
+                <strong className="block">
+                  {x.donnees.genre === "photo" ? "Photo" : "Problème"}
+                </strong>
+                <span className="text-su-second">
+                  {x.etat === "refuse" ? x.raison : "Gardé sur ce téléphone, pas encore envoyé"}
+                </span>
               </p>
             ))}
           {page.envoyes.map((e) => (
@@ -342,12 +490,22 @@ export function MonChantier({
         </section>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-su-filet bg-su-carte px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+      <div
+        className={`${piedFixe ? "fixed inset-x-0 bottom-0" : "sticky bottom-0"} z-10 border-t border-su-filet bg-su-carte px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3`}
+      >
         <div className="mx-auto grid max-w-[560px] grid-cols-2 gap-2">
-          <button type="button" className={`${BOUTON} border-su-bleu bg-su-bleu text-su-carte`} onClick={() => setFeuille("photo")}>
+          <button
+            type="button"
+            className={`${FORME} border-su-bleu bg-su-bleu text-su-carte`}
+            onClick={() => setFeuille("photo")}
+          >
             Prendre une photo
           </button>
-          <button type="button" className={`${BOUTON} border-su-orange text-su-orange`} onClick={() => setFeuille("probleme")}>
+          <button
+            type="button"
+            className={`${FORME} border-su-orange bg-su-carte text-su-orange`}
+            onClick={() => setFeuille("probleme")}
+          >
             Signaler un problème
           </button>
         </div>
@@ -366,7 +524,13 @@ export function MonChantier({
         />
       )}
       {feuille === "photo" && (
-        <FeuillePhoto proprio={proprio} affaire={page.affaire} etapes={etapes} etapeDuJour={duJour} onFermer={() => setFeuille(null)} />
+        <FeuillePhoto
+          proprio={proprio}
+          affaire={page.affaire}
+          etapes={etapes}
+          etapeDuJour={duJour}
+          onFermer={() => setFeuille(null)}
+        />
       )}
       {(feuille === "probleme" || feuille === "cote") && (
         <FeuilleProbleme
@@ -397,7 +561,10 @@ function Appel({ titre, contact }: { titre: string; contact: Contact }) {
       {contact.tel && (
         <>
           {contact.nom ? ", " : ""}
-          <a href={lienTel(contact.tel)} className="inline-block py-1.5 font-semibold text-su-profond underline">
+          <a
+            href={lienTel(contact.tel)}
+            className="inline-block py-1.5 font-semibold text-su-profond underline"
+          >
             {contact.tel}
           </a>
         </>
@@ -406,7 +573,10 @@ function Appel({ titre, contact }: { titre: string; contact: Contact }) {
   );
 }
 function Recu({ e }: { e: Envoye }) {
-  const quoi = e.genre === "photo" ? ["Photo", nomMoment(e.moment)].filter(Boolean).join(", ") : `Problème : ${nomMotif(e.motif)}`;
+  const quoi =
+    e.genre === "photo"
+      ? ["Photo", nomMoment(e.moment)].filter(Boolean).join(", ")
+      : `Problème : ${nomMotif(e.motif)}`;
   return (
     <article aria-label={quoi} className={`${CARTE} space-y-1 text-[15px]`}>
       <div className="flex flex-wrap justify-between gap-x-3">
@@ -416,7 +586,9 @@ function Recu({ e }: { e: Envoye }) {
         </span>
       </div>
       {e.texte && <p className="break-words">{e.texte}</p>}
-      <p className={e.traite_le ? "font-semibold text-emerald-700" : "text-su-second"}>{e.traite_le ? "Traité" : "Reçu par Staffing"}</p>
+      <p className={e.traite_le ? "font-semibold text-emerald-700" : "text-su-second"}>
+        {e.traite_le ? "Traité" : "Reçu par Staffing"}
+      </p>
       {e.reponse && (
         <p className="rounded-lg bg-su-fond px-3 py-2">
           {e.repondu_par ? `${e.repondu_par} : ` : ""}

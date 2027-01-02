@@ -5,7 +5,10 @@ import { effacerPerimes } from "@/lib/chantier/copie";
 import { preparerProches } from "@/lib/chantier/proches";
 import type { LienChantier } from "./EtatChantier";
 
-export function useChantier(acces: AccesChantier | null, ouvrir: (affaire: string) => void): LienChantier | undefined {
+export function useChantier(
+  acces: AccesChantier | null,
+  ouvrir: (affaire: string) => void,
+): LienChantier | undefined {
   const aller = useRef(ouvrir);
   aller.current = ouvrir;
   useEffect(() => {
@@ -19,7 +22,11 @@ export function useChantier(acces: AccesChantier | null, ouvrir: (affaire: strin
   return useMemo(
     () =>
       acces
-        ? { qui: acces.qui, ouvrir: (a: string) => aller.current(a), preparer: () => void preparerProches(acces, true) }
+        ? {
+            qui: acces.qui,
+            ouvrir: (a: string) => aller.current(a),
+            preparer: () => void preparerProches(acces, true),
+          }
         : undefined,
     [acces],
   );

@@ -27,7 +27,8 @@ export type Plan = {
   telecharger: { affaire: string; doc: DocumentChantier }[];
   manquants: Record<string, Manque[]>;
 };
-export const cleFichier = (affaire: string, doc: string, version: string) => `${affaire}|${doc}|${version}`;
+export const cleFichier = (affaire: string, doc: string, version: string) =>
+  `${affaire}|${doc}|${version}`;
 
 /**
  * Les chantiers arrivent dans l'ordre du plus proche au plus lointain. Un fichier plus gros que la place entière, ou qui
@@ -45,7 +46,11 @@ export function choisirFichiers(
     for (const d of c.documents) {
       const taille = Math.max(0, d.taille || 0);
       if (taille > place || total + taille > place) {
-        (plan.manquants[c.affaire] ??= []).push({ id: d.id, nom: d.nom, raison: taille > place ? "gros" : "place" });
+        (plan.manquants[c.affaire] ??= []).push({
+          id: d.id,
+          nom: d.nom,
+          raison: taille > place ? "gros" : "place",
+        });
         continue;
       }
       total += taille;
@@ -59,7 +64,10 @@ export function choisirFichiers(
 
 export type Changement = { genre: "change" | "nouveau" | "retire"; nom: string };
 /** D'une lecture à l'autre. Un plan retiré puis remplacé par un autre du même nom compte comme « changé ». */
-export function comparerDocuments(avant: readonly DocumentChantier[], apres: readonly DocumentChantier[]): Changement[] {
+export function comparerDocuments(
+  avant: readonly DocumentChantier[],
+  apres: readonly DocumentChantier[],
+): Changement[] {
   const parId = new Map(avant.map((d) => [d.id, d]));
   const retires = avant.filter((d) => !apres.some((x) => x.id === d.id));
   const sortie: Changement[] = [];
@@ -79,17 +87,40 @@ export function comparerDocuments(avant: readonly DocumentChantier[], apres: rea
   return sortie;
 }
 export const phraseChangement = (c: Changement) =>
-  c.genre === "change" ? `${c.nom} : nouvelle version` : c.genre === "nouveau" ? `${c.nom} : ajouté` : `${c.nom} : retiré`;
+  c.genre === "change"
+    ? `${c.nom} : nouvelle version`
+    : c.genre === "nouveau"
+      ? `${c.nom} : ajouté`
+      : `${c.nom} : retiré`;
 
 /** « 15/01 », à l'heure de Paris. */
 export const jourMois = (iso: string) =>
-  new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "Europe/Paris" }).format(new Date(iso));
-export const phraseVersion = (d: Pick<DocumentChantier, "le">) => `Version du ${jourMois(d.le)}, à vérifier au retour du réseau`;
+  new Intl.DateTimeFormat("fr-FR", {
+    day: "2-digit",
+    month: "2-digit",
+    timeZone: "Europe/Paris",
+  }).format(new Date(iso));
+export const phraseVersion = (d: Pick<DocumentChantier, "le">) =>
+  `Version du ${jourMois(d.le)}, à vérifier au retour du réseau`;
 
 /** Le lendemain du dernier jour, la copie s'efface. */
 export const perime = (jusquAu: string | null | undefined, maintenant = Date.now()) =>
   !!jusquAu && maintenant >= Date.parse(jusquAu);
 
+/**
+ * La page encore à l'écran après l'échéance se ferme : toujours sur un téléphone sans compte ; sur un compte, seulement
+ * sans réseau (en ligne, ses droits sur l'affaire décident).
+ */
+export const pageFermee = (
+  page: { pour: "compte" | "telephone"; jusqu_au: string | null },
+  horsLigne: boolean,
+  maintenant = Date.now(),
+) => perime(page.jusqu_au, maintenant) && (page.pour === "telephone" || horsLigne);
+
 /** « Prêt hors ligne », ou « 2 plans manquent ». */
 export const phrasePret = (manquants: number) =>
-  manquants === 0 ? "Prêt hors ligne" : manquants === 1 ? "1 plan manque" : `${manquants} plans manquent`;
+  manquants === 0
+    ? "Prêt hors ligne"
+    : manquants === 1
+      ? "1 plan manque"
+      : `${manquants} plans manquent`;

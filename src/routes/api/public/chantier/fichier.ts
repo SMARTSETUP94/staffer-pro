@@ -4,7 +4,8 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/api/public/chantier/fichier")({
   server: {
     handlers: {
-      GET: async ({ request }) => (await import("@/lib/chantier/routes.server")).lireFichier(request),
+      GET: async ({ request }) =>
+        (await import("@/lib/chantier/routes.server")).lireFichier(request),
     },
   },
 });

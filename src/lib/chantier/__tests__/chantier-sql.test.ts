@@ -71,27 +71,61 @@ async function ok<T = any>(qui: Qui, sql: string, args: unknown[] = []): Promise
   return r.r;
 }
 const S = { service: true } as const;
-const telephone = (jeton: string, affaire = PLATEAU) => ok("", "SELECT chantier_public_lire($1,$2) result", [jeton, affaire]);
-const compte = (qui: string, affaire = PLATEAU) => ok(qui, "SELECT chantier_lire($1) result", [affaire]);
-const allumer = (qui: string, doc: string, sansPrix = false) => appel(qui, "SELECT chantier_document_allumer($1,$2) result", [doc, sansPrix]);
-const documents = async (jeton = JETON) => ((await telephone(jeton)).documents ?? []).map((d: { id: string }) => d.id);
-const fichier = (jeton: string | null, qui: string | null, doc: string | null, envoi: string | null = null) =>
-  ok(S, "SELECT chantier_srv_fichier($1,$2,$3,$4) result", [jeton, qui, doc, envoi]);
-const envoi = (e: Record<string, unknown>) => JSON.stringify({ cle: randomUUID(), affaire_id: PLATEAU, pris_le: new Date().toISOString(), ...e });
-const envoyer = (jeton: string | null, qui: string | null, contenu: string, fichierChemin: string | null = null, controle = false) =>
-  ok(S, "SELECT chantier_srv_envoi($1,$2,$3::jsonb,$4,$5,$6) result", [jeton, qui, contenu, fichierChemin, fichierChemin ? 1234 : null, controle]);
+const telephone = (jeton: string, affaire = PLATEAU) =>
+  ok("", "SELECT chantier_public_lire($1,$2) result", [jeton, affaire]);
+const compte = (qui: string, affaire = PLATEAU) =>
+  ok(qui, "SELECT chantier_lire($1) result", [affaire]);
+const allumer = (qui: string, doc: string, sansPrix = false) =>
+  appel(qui, "SELECT chantier_document_allumer($1,$2) result", [doc, sansPrix]);
+const documents = async (jeton = JETON) =>
+  ((await telephone(jeton)).documents ?? []).map((d: { id: string }) => d.id);
+const fichier = (
+  jeton: string | null,
+  qui: string | null,
+  doc: string | null,
+  envoi: string | null = null,
+) => ok(S, "SELECT chantier_srv_fichier($1,$2,$3,$4) result", [jeton, qui, doc, envoi]);
+const envoi = (e: Record<string, unknown>) =>
+  JSON.stringify({
+    cle: randomUUID(),
+    affaire_id: PLATEAU,
+    pris_le: new Date().toISOString(),
+    ...e,
+  });
+const envoyer = (
+  jeton: string | null,
+  qui: string | null,
+  contenu: string,
+  fichierChemin: string | null = null,
+  controle = false,
+) =>
+  ok(S, "SELECT chantier_srv_envoi($1,$2,$3::jsonb,$4,$5,$6) result", [
+    jeton,
+    qui,
+    contenu,
+    fichierChemin,
+    fichierChemin ? 1234 : null,
+    controle,
+  ]);
 const empreinte = "0123456789abcdef".repeat(4);
 const photoDe = async (cle: string, affaire = PLATEAU) => {
   const chemin = `chantier-envois/${affaire}/${cle}-${empreinte.slice(0, 16)}.jpg`;
-  await db.exec(`INSERT INTO storage.objects(bucket_id,name) VALUES ('affaires-photos','${chemin}')`);
+  await db.exec(
+    `INSERT INTO storage.objects(bucket_id,name) VALUES ('affaires-photos','${chemin}')`,
+  );
   return chemin;
 };
-const nb = async (t: string, where = "true") => value<number>(`SELECT count(*)::int result FROM ${t} WHERE ${where}`);
+const nb = async (t: string, where = "true") =>
+  value<number>(`SELECT count(*)::int result FROM ${t} WHERE ${where}`);
 
 beforeAll(async () => {
   db = new PGlite({ extensions: { unaccent, pg_trgm } });
   await monterChantier(db, { sansSql2: true });
-  avant = { fonctions: await value(FONCTIONS), tables: await value(TABLES), declencheurs: await value(DECLENCHEURS) };
+  avant = {
+    fonctions: await value(FONCTIONS),
+    tables: await value(TABLES),
+    declencheurs: await value(DECLENCHEURS),
+  };
   await db.exec(PROPOSITION_2);
   jour = await semer(db);
 }, 240_000);
@@ -109,7 +143,18 @@ describe("ce qui est visible sur le chantier", () => {
   });
 
   it("chaque catégorie : devis et offre fournisseur jamais, les autres oui ; sans catégorie seulement avec la réponse", async () => {
-    const categories = ["brief", "plan", "visuel", "reperage", "autre", "moodboard", "esquisse_commerciale", "logistique", "avant_montage", "incident"];
+    const categories = [
+      "brief",
+      "plan",
+      "visuel",
+      "reperage",
+      "autre",
+      "moodboard",
+      "esquisse_commerciale",
+      "logistique",
+      "avant_montage",
+      "incident",
+    ];
     for (const [i, c] of categories.entries()) {
       await deposer(db, u(510 + i), PLATEAU, c);
       expect((await allumer(PROJET, u(510 + i))).ok, c).toBe(true);
@@ -121,7 +166,9 @@ describe("ce qui est visible sur le chantier", () => {
       expect((r as { message: string }).message).toMatch(/jamais sur le chantier/);
     }
     await deposer(db, u(540), PLATEAU, null);
-    expect((await allumer(BE, u(540))) as { message: string }).toMatchObject({ message: expect.stringMatching(/aucun prix/) });
+    expect((await allumer(BE, u(540))) as { message: string }).toMatchObject({
+      message: expect.stringMatching(/aucun prix/),
+    });
     expect((await allumer(BE, u(540), true)).ok).toBe(true);
     const vus = await documents();
     expect(vus).toHaveLength(categories.length + 1);
@@ -132,7 +179,9 @@ describe("ce qui est visible sur le chantier", () => {
   it("la base refuse aussi une écriture directe, et s'éteint quand le document change, quel que soit le chemin", async () => {
     await deposer(db, u(500), PLATEAU, "devis_setup");
     await expect(
-      db.exec(`INSERT INTO chantier_documents_visibles(document_id,allume_par,sans_prix,fichier) VALUES ('${u(500)}','${ADMIN}',true,chantier_int_fichier('${PLATEAU}/${u(500)}.pdf'))`),
+      db.exec(
+        `INSERT INTO chantier_documents_visibles(document_id,allume_par,sans_prix,fichier) VALUES ('${u(500)}','${ADMIN}',true,chantier_int_fichier('${PLATEAU}/${u(500)}.pdf'))`,
+      ),
     ).rejects.toThrow(/jamais/);
     await db.exec("ROLLBACK; BEGIN");
     for (const [i, changement] of [
@@ -154,7 +203,9 @@ describe("ce qui est visible sur le chantier", () => {
   it("une page tirée d'un devis ne s'allume pas, et s'éteint quand le PDF d'origine devient un devis", async () => {
     await deposer(db, u(500), PLATEAU, "brief");
     await deposer(db, u(501), PLATEAU, null);
-    await db.exec(`UPDATE affaire_documents SET document_parent_id = '${u(500)}' WHERE id = '${u(501)}'`);
+    await db.exec(
+      `UPDATE affaire_documents SET document_parent_id = '${u(500)}' WHERE id = '${u(501)}'`,
+    );
     expect((await allumer(ADMIN, u(501), true)).ok).toBe(true);
     await db.exec(`UPDATE affaire_documents SET categorie = 'devis_setup' WHERE id = '${u(500)}'`);
     expect(await documents()).toEqual([]);
@@ -165,36 +216,70 @@ describe("ce qui est visible sur le chantier", () => {
     const chemin = await deposer(db, u(500), PLATEAU, "plan");
     await allumer(ADMIN, u(500));
     expect(await documents()).toEqual([u(500)]);
-    await db.exec(`UPDATE storage.objects SET version = '2', metadata = '{"eTag":"v2","size":1000}' WHERE name = '${chemin}'`);
+    await db.exec(
+      `UPDATE storage.objects SET version = '2', metadata = '{"eTag":"v2","size":1000}' WHERE name = '${chemin}'`,
+    );
     expect(await documents()).toEqual([]);
     expect(await fichier(JETON, null, u(500))).toBeNull();
   });
 
   it("un HEIC demande son JPEG, rangé par le serveur ; le JPEG est ce qui se lit", async () => {
     await deposer(db, u(500), PLATEAU, "plan", { nom: "photo.HEIC", mime: "image/heic" });
-    expect((await allumer(ADMIN, u(500))) as { message: string }).toMatchObject({ message: expect.stringMatching(/JPEG/) });
-    expect(await ok(S, "SELECT chantier_srv_document_allumer($1,$2,false,NULL,NULL) result", [PROJET, u(500)])).toEqual({ controle: true });
-    expect(await ok(S, "SELECT chantier_srv_document_allumer($1,$2,false,NULL,NULL) result", [TECH, u(500)])).toBeNull();
+    expect((await allumer(ADMIN, u(500))) as { message: string }).toMatchObject({
+      message: expect.stringMatching(/JPEG/),
+    });
+    expect(
+      await ok(S, "SELECT chantier_srv_document_allumer($1,$2,false,NULL,NULL) result", [
+        PROJET,
+        u(500),
+      ]),
+    ).toEqual({ controle: true });
+    expect(
+      await ok(S, "SELECT chantier_srv_document_allumer($1,$2,false,NULL,NULL) result", [
+        TECH,
+        u(500),
+      ]),
+    ).toBeNull();
     const jpeg = `chantier-visibles/${u(500)}/a.jpg`;
-    const refus = await appel(S, "SELECT chantier_srv_document_allumer($1,$2,false,$3,10) result", [PROJET, u(500), "ailleurs/a.jpg"]);
+    const refus = await appel(S, "SELECT chantier_srv_document_allumer($1,$2,false,$3,10) result", [
+      PROJET,
+      u(500),
+      "ailleurs/a.jpg",
+    ]);
     expect(refus.ok).toBe(false);
-    await db.exec(`INSERT INTO storage.objects(bucket_id,name) VALUES ('affaires-photos','${jpeg}')`);
-    await ok(S, "SELECT chantier_srv_document_allumer($1,$2,false,$3,10) result", [PROJET, u(500), jpeg]);
-    expect(await fichier(JETON, null, u(500))).toEqual({ chemin: jpeg, mime: "image/jpeg", nom: "photo.HEIC" });
+    await db.exec(
+      `INSERT INTO storage.objects(bucket_id,name) VALUES ('affaires-photos','${jpeg}')`,
+    );
+    await ok(S, "SELECT chantier_srv_document_allumer($1,$2,false,$3,10) result", [
+      PROJET,
+      u(500),
+      jpeg,
+    ]);
+    expect(await fichier(JETON, null, u(500))).toEqual({
+      chemin: jpeg,
+      mime: "image/jpeg",
+      nom: "photo.HEIC",
+    });
   });
 
   it("le chef de projet, le bureau d'études et les administrateurs allument ; les autres non ; le nom et la date restent", async () => {
     await deposer(db, u(500), PLATEAU, "plan");
     for (const qui of [LOGIS, TECH, NINA]) expect((await allumer(qui, u(500))).ok, qui).toBe(false);
-    await db.exec(`DELETE FROM affaire_roles WHERE affaire_id='${PLATEAU}'; UPDATE affaires SET chef_projet_id = NULL WHERE id='${PLATEAU}'`);
+    await db.exec(
+      `DELETE FROM affaire_roles WHERE affaire_id='${PLATEAU}'; UPDATE affaires SET chef_projet_id = NULL WHERE id='${PLATEAU}'`,
+    );
     expect((await allumer(PROJET, u(500))).ok).toBe(false);
-    await db.exec(`INSERT INTO affaire_roles(affaire_id,role,employe_id) VALUES ('${PLATEAU}','responsable_projet','${E.projet}')`);
+    await db.exec(
+      `INSERT INTO affaire_roles(affaire_id,role,employe_id) VALUES ('${PLATEAU}','responsable_projet','${E.projet}')`,
+    );
     expect((await allumer(PROJET, u(500))).ok).toBe(true);
     const lu = await ok(ADMIN, "SELECT chantier_documents_lire($1) result", [PLATEAU]);
     expect(lu.visibles[u(500)]).toMatchObject({ par: "Paul Projet" });
     expect(lu.peut).toBe(true);
     // Qui lit l'affaire voit la mention, sans pouvoir allumer ; qui ne la lit pas ne voit rien.
-    expect(await ok(LOGIS, "SELECT chantier_documents_lire($1) result", [PLATEAU])).toMatchObject({ peut: false });
+    expect(await ok(LOGIS, "SELECT chantier_documents_lire($1) result", [PLATEAU])).toMatchObject({
+      peut: false,
+    });
     expect(await ok(TECH, "SELECT chantier_documents_lire($1) result", [PLATEAU])).toBeNull();
     await ok(BE, "SELECT chantier_document_eteindre($1) result", [u(500)]);
     expect(await documents()).toEqual([]);
@@ -217,10 +302,24 @@ describe("qui voit quoi", () => {
       contact: { nom: "Rose Imaginée", tel: "0612345678" },
     });
     expect(page.etapes).toHaveLength(1);
-    expect(page.etapes[0]).toMatchObject({ id: ETAPE_MONTAGE, consigne: "Entrer par le quai", debut: "08:00" });
+    expect(page.etapes[0]).toMatchObject({
+      id: ETAPE_MONTAGE,
+      consigne: "Entrer par le quai",
+      debut: "08:00",
+    });
     expect(page.etapes[0].peut_valider).toBeUndefined();
     const texte = JSON.stringify(page);
-    for (const interdit of ["NOTE INTERNE", "06000000", "taux", "montant", "prix", "heures_vendues", "storage", "chemin"]) expect(texte).not.toContain(interdit);
+    for (const interdit of [
+      "NOTE INTERNE",
+      "06000000",
+      "taux",
+      "montant",
+      "prix",
+      "heures_vendues",
+      "storage",
+      "chemin",
+    ])
+      expect(texte).not.toContain(interdit);
     expect(texte).not.toContain(`${PLATEAU}/`);
   });
 
@@ -234,7 +333,9 @@ describe("qui voit quoi", () => {
       expect(await telephone(jeton, affaire)).toEqual({ acces: "non" });
     await db.exec(`UPDATE employes SET actif = false WHERE id = '${E.yann}'`);
     expect(await telephone(JETON_YANN)).toEqual({ acces: "non" });
-    expect(await ok("", "SELECT chantier_public_lire(NULL,$1) result", [PLATEAU])).toEqual({ acces: "non" });
+    expect(await ok("", "SELECT chantier_public_lire(NULL,$1) result", [PLATEAU])).toEqual({
+      acces: "non",
+    });
   });
 
   it("l'avant-veille rien, la veille et le dernier soir oui, le lendemain rien ; retirée du planning : rien tout de suite", async () => {
@@ -263,7 +364,9 @@ describe("qui voit quoi", () => {
     expect((await compte(TECH)).etapes[0].peut_valider).toBeUndefined();
     await db.exec(`UPDATE affaires SET archived_at = now() WHERE id='${PLATEAU}'`);
     expect(await compte(ADMIN)).toEqual({ acces: "non" });
-    expect((await appel(ADMIN, "SELECT chantier_lire($1) result", [PLATEAU], "claude")).ok).toBe(true);
+    expect((await appel(ADMIN, "SELECT chantier_lire($1) result", [PLATEAU], "claude")).ok).toBe(
+      true,
+    );
   });
 
   it("un compte connecté par le connecteur ne lit rien", async () => {
@@ -293,9 +396,17 @@ describe("qui voit quoi", () => {
 
 describe("cocher une étape", () => {
   const faire = (qui: string, cle: string, vu: string) =>
-    ok(qui, "SELECT chantier_etape_faire($1,$2,$3,$4) result", [ETAPE_MONTAGE, cle, vu, "2027-01-01T10:00:00+01:00"]);
+    ok(qui, "SELECT chantier_etape_faire($1,$2,$3,$4) result", [
+      ETAPE_MONTAGE,
+      cle,
+      vu,
+      "2027-01-01T10:00:00+01:00",
+    ]);
   const version = async (qui = ADMIN) => (await compte(qui)).etapes[0].version as string;
-  const statut = () => value<string>(`SELECT statut::text result FROM affaire_etapes_logistiques WHERE id='${ETAPE_MONTAGE}'`);
+  const statut = () =>
+    value<string>(
+      `SELECT statut::text result FROM affaire_etapes_logistiques WHERE id='${ETAPE_MONTAGE}'`,
+    );
 
   it("un compte qui peut la modifier la valide, une seule fois, avec l'heure du téléphone", async () => {
     const v = await version();
@@ -309,15 +420,22 @@ describe("cocher une étape", () => {
 
   it("sans ce droit, ou sans compte : refusée, rien ne change", async () => {
     await affecter(db, E.tech, PLATEAU, ETAPE_MONTAGE, jour);
-    expect(await faire(TECH, randomUUID(), await version(TECH))).toMatchObject({ refus: expect.stringMatching(/droit/) });
-    const anon = await appel("", "SELECT chantier_etape_faire($1,$2,NULL,now()) result", [ETAPE_MONTAGE, randomUUID()]);
+    expect(await faire(TECH, randomUUID(), await version(TECH))).toMatchObject({
+      refus: expect.stringMatching(/droit/),
+    });
+    const anon = await appel("", "SELECT chantier_etape_faire($1,$2,NULL,now()) result", [
+      ETAPE_MONTAGE,
+      randomUUID(),
+    ]);
     expect(anon.ok).toBe(false);
     expect(await statut()).toBe("valide");
   });
 
   it("changée entre-temps : les deux versions, puis le choix ; rien n'est écrasé sans choisir", async () => {
     const vu = await version();
-    await db.exec(`UPDATE affaire_etapes_logistiques SET heure_debut = '10:00' WHERE id='${ETAPE_MONTAGE}'`);
+    await db.exec(
+      `UPDATE affaire_etapes_logistiques SET heure_debut = '10:00' WHERE id='${ETAPE_MONTAGE}'`,
+    );
     const r = await faire(ADMIN, randomUUID(), vu);
     expect(r).toMatchObject({ conflit: true, leur: { statut: "valide", debut: "10:00" } });
     expect(await statut()).toBe("valide");
@@ -331,14 +449,27 @@ describe("cocher une étape", () => {
 describe("photos et problèmes", () => {
   it("la même clé ne crée qu'une photo ; un autre contenu sous la même clé est refusé", async () => {
     const cle = randomUUID();
-    const e = JSON.stringify({ cle, affaire_id: PLATEAU, genre: "photo", moment: "avant", empreinte, pris_le: new Date().toISOString() });
+    const e = JSON.stringify({
+      cle,
+      affaire_id: PLATEAU,
+      genre: "photo",
+      moment: "avant",
+      empreinte,
+      pris_le: new Date().toISOString(),
+    });
     expect(await envoyer(JETON, null, e, null, true)).toMatchObject({ ok: true, controle: true });
     const chemin = await photoDe(cle);
     const r = await envoyer(JETON, null, e, chemin);
     expect(r).toMatchObject({ ok: true });
-    expect(await envoyer(JETON, null, e, chemin)).toMatchObject({ ok: true, rejoue: true, id: r.id });
+    expect(await envoyer(JETON, null, e, chemin)).toMatchObject({
+      ok: true,
+      rejoue: true,
+      id: r.id,
+    });
     expect(await nb("chantier_envois")).toBe(1);
-    expect(await envoyer(JETON, null, e.replace('"avant"', '"apres"'), chemin)).toMatchObject({ refus: expect.any(String) });
+    expect(await envoyer(JETON, null, e.replace('"avant"', '"apres"'), chemin)).toMatchObject({
+      refus: expect.any(String),
+    });
     expect(await envoyer(JETON_YANN, null, e, chemin)).toMatchObject({ refus: expect.any(String) });
     expect((await telephone(JETON)).envoyes).toHaveLength(1);
     expect((await telephone(JETON_YANN)).envoyes).toEqual([]);
@@ -346,10 +477,16 @@ describe("photos et problèmes", () => {
 
   it("pas de fichier à l'emplacement attendu, pas de ligne ; accès fermé ou interrupteur fermé : introuvable", async () => {
     const e = envoi({ genre: "photo", empreinte });
-    expect(await envoyer(JETON, null, e, `chantier-envois/${PLATEAU}/autre.jpg`)).toMatchObject({ refus: expect.any(String) });
+    expect(await envoyer(JETON, null, e, `chantier-envois/${PLATEAU}/autre.jpg`)).toMatchObject({
+      refus: expect.any(String),
+    });
     expect(await nb("chantier_envois")).toBe(0);
-    expect(await envoyer(JETON_KARIM, null, envoi({ genre: "probleme", motif: "casse" }))).toBeNull();
-    expect(await envoyer(JETON_INCONNU, null, envoi({ genre: "probleme", motif: "casse" }))).toBeNull();
+    expect(
+      await envoyer(JETON_KARIM, null, envoi({ genre: "probleme", motif: "casse" })),
+    ).toBeNull();
+    expect(
+      await envoyer(JETON_INCONNU, null, envoi({ genre: "probleme", motif: "casse" })),
+    ).toBeNull();
     expect(await envoyer(null, null, envoi({ genre: "probleme", motif: "casse" }))).toBeNull();
     await db.exec("UPDATE heures_options SET valeur = 'ferme' WHERE cle = 'hors_ligne'");
     expect(await envoyer(JETON, null, envoi({ genre: "probleme", motif: "casse" }))).toBeNull();
@@ -360,13 +497,24 @@ describe("photos et problèmes", () => {
     await db.exec(`DELETE FROM assignations WHERE employe_id='${E.yann}'`);
     await affecter(db, E.yann, PLATEAU, null, plusJours(jour, -1));
     const hier = `${plusJours(jour, -1)}T20:00:00+01:00`;
-    expect(await envoyer(JETON_YANN, null, envoi({ genre: "probleme", motif: "casse", pris_le: hier }))).toMatchObject({ ok: true });
-    expect(await envoyer(JETON_YANN, null, envoi({ genre: "probleme", motif: "casse" }))).toBeNull();
+    expect(
+      await envoyer(JETON_YANN, null, envoi({ genre: "probleme", motif: "casse", pris_le: hier })),
+    ).toMatchObject({ ok: true });
+    expect(
+      await envoyer(JETON_YANN, null, envoi({ genre: "probleme", motif: "casse" })),
+    ).toBeNull();
   });
 
   it("un problème prévient le chef de projet et les administrateurs, pas l'expéditeur", async () => {
-    await ok(S, "SELECT chantier_srv_envoi($1,NULL,$2::jsonb,NULL,NULL,false) result", [JETON, envoi({ genre: "probleme", motif: "danger", texte: "Câble à nu" })]);
-    const recus = (await db.query<{ user_id: string; titre: string }>("SELECT user_id, titre FROM notifications WHERE type='mission_probleme' ORDER BY user_id")).rows;
+    await ok(S, "SELECT chantier_srv_envoi($1,NULL,$2::jsonb,NULL,NULL,false) result", [
+      JETON,
+      envoi({ genre: "probleme", motif: "danger", texte: "Câble à nu" }),
+    ]);
+    const recus = (
+      await db.query<{ user_id: string; titre: string }>(
+        "SELECT user_id, titre FROM notifications WHERE type='mission_probleme' ORDER BY user_id",
+      )
+    ).rows;
     expect(recus.map((x) => x.user_id)).toEqual([ADMIN, PROJET]);
     expect(recus[0]!.titre).toBe("DANGER sur 7014 Plateau fictif");
   });
@@ -376,15 +524,33 @@ describe("photos et problèmes", () => {
     expect(await envoyer(null, NINA, e, null, true)).toMatchObject({ ok: true });
     await db.exec(`INSERT INTO chantier_envois(cle,contenu,affaire_id,employe_id,auteur,genre,fichier,pris_le)
       SELECT gen_random_uuid(),'x','${PLATEAU}','${E.nina}','Nina','photo','f'||n,now() FROM generate_series(1,60) n`);
-    expect(await envoyer(null, NINA, e, null, true)).toMatchObject({ refus: "60 photos aujourd'hui : c'est le maximum." });
-    expect(await envoyer(JETON, null, e, null, true)).toMatchObject({ refus: expect.stringMatching(/60 photos/) });
-    expect(await envoyer(JETON_YANN, null, envoi({ genre: "photo", empreinte }), null, true)).toMatchObject({ ok: true });
+    expect(await envoyer(null, NINA, e, null, true)).toMatchObject({
+      refus: "60 photos aujourd'hui : c'est le maximum.",
+    });
+    expect(await envoyer(JETON, null, e, null, true)).toMatchObject({
+      refus: expect.stringMatching(/60 photos/),
+    });
+    expect(
+      await envoyer(JETON_YANN, null, envoi({ genre: "photo", empreinte }), null, true),
+    ).toMatchObject({ ok: true });
   });
 
   it("au bureau : lire, répondre, traiter, ranger ; la personne voit la réponse ; la photo ne se lit qu'au bureau", async () => {
     const cle = randomUUID();
     const chemin = await photoDe(cle);
-    const r = await envoyer(JETON, null, JSON.stringify({ cle, affaire_id: PLATEAU, genre: "photo", moment: "apres", etape_id: ETAPE_MONTAGE, empreinte }), chemin);
+    const r = await envoyer(
+      JETON,
+      null,
+      JSON.stringify({
+        cle,
+        affaire_id: PLATEAU,
+        genre: "photo",
+        moment: "apres",
+        etape_id: ETAPE_MONTAGE,
+        empreinte,
+      }),
+      chemin,
+    );
     const recus = await ok(PROJET, "SELECT chantier_recus($1) result", [PLATEAU]);
     expect(recus).toMatchObject([{ id: r.id, auteur: "Nina Peintre", photo: true }]);
     expect(await ok(TECH, "SELECT chantier_recus($1) result", [PLATEAU])).toBeNull();
@@ -393,12 +559,17 @@ describe("photos et problèmes", () => {
     expect(await fichier(null, TECH, null, r.id)).toBeNull();
     await ok(PROJET, "SELECT chantier_envoi_repondre($1,$2) result", [r.id, "Bien reçu"]);
     await ok(PROJET, "SELECT chantier_envoi_traiter($1,true) result", [r.id]);
-    expect((await telephone(JETON)).envoyes[0]).toMatchObject({ reponse: "Bien reçu", repondu_par: "Paul Projet" });
+    expect((await telephone(JETON)).envoyes[0]).toMatchObject({
+      reponse: "Bien reçu",
+      repondu_par: "Paul Projet",
+    });
     const range = await ok(S, "SELECT chantier_srv_ranger($1,$2) result", [PROJET, r.id]);
     expect(range).toMatchObject({ affaire_id: PLATEAU, categorie: "apres_montage" });
     await deposer(db, u(600), PLATEAU, "apres_montage");
     await db.exec(`UPDATE affaire_documents SET uploaded_by='${PROJET}' WHERE id='${u(600)}'`);
-    expect((await ok(PROJET, "SELECT chantier_envoi_ranger($1,$2) result", [r.id, u(600)]))[0]).toMatchObject({ range: true });
+    expect(
+      (await ok(PROJET, "SELECT chantier_envoi_ranger($1,$2) result", [r.id, u(600)]))[0],
+    ).toMatchObject({ range: true });
     expect(await ok(S, "SELECT chantier_srv_ranger($1,$2) result", [PROJET, r.id])).toBeNull();
     // Rien ne se range ni ne devient visible tout seul.
     expect(await nb("chantier_documents_visibles")).toBe(0);
@@ -407,18 +578,26 @@ describe("photos et problèmes", () => {
   it("un fichier sans ligne depuis plus de 24 heures est désigné à l'effacement", async () => {
     await db.exec(`INSERT INTO storage.objects(bucket_id,name,created_at) VALUES ('affaires-photos','chantier-envois/x/vieux.jpg',now() - interval '25 hours'),
       ('affaires-photos','chantier-envois/x/neuf.jpg',now()), ('affaires-photos','${PLATEAU}/doc.pdf',now() - interval '3 days')`);
-    expect(await ok(S, "SELECT chantier_srv_orphelins() result")).toEqual(["chantier-envois/x/vieux.jpg"]);
+    expect(await ok(S, "SELECT chantier_srv_orphelins() result")).toEqual([
+      "chantier-envois/x/vieux.jpg",
+    ]);
   });
 });
 
 describe("droits, interrupteur, retour en arrière", () => {
   it("chaque fonction nouvelle : anon, connecté et serveur n'appellent que les leurs ; les tables sont fermées", async () => {
-    const droits = await value<Record<string, string>>(`SELECT jsonb_object_agg(p.oid::regprocedure::text,
+    const droits = await value<
+      Record<string, string>
+    >(`SELECT jsonb_object_agg(p.oid::regprocedure::text,
         concat_ws(',', CASE WHEN has_function_privilege('anon', p.oid, 'execute') THEN 'anon' END,
           CASE WHEN has_function_privilege('authenticated', p.oid, 'execute') THEN 'compte' END,
           CASE WHEN has_function_privilege('service_role', p.oid, 'execute') THEN 'serveur' END)) result
       FROM pg_proc p WHERE p.pronamespace='public'::regnamespace AND p.proname LIKE 'chantier\\_%' AND p.proname NOT LIKE 'chantier\\_suivi%'`);
-    const ouverts = Object.fromEntries(Object.entries(droits).filter(([, v]) => v).map(([k, v]) => [k.split("(")[0], v]));
+    const ouverts = Object.fromEntries(
+      Object.entries(droits)
+        .filter(([, v]) => v)
+        .map(([k, v]) => [k.split("(")[0], v]),
+    );
     expect(ouverts).toEqual({
       chantier_public_lire: "anon,compte",
       chantier_lire: "compte",
@@ -439,7 +618,11 @@ describe("droits, interrupteur, retour en arrière", () => {
     });
     for (const t of ["chantier_documents_visibles", "chantier_envois", "chantier_etapes_faites"])
       for (const role of ["anon", "authenticated", "service_role"])
-        expect(await value(`SELECT has_table_privilege('${role}','public.${t}','select') OR has_table_privilege('${role}','public.${t}','insert') result`)).toBe(false);
+        expect(
+          await value(
+            `SELECT has_table_privilege('${role}','public.${t}','select') OR has_table_privilege('${role}','public.${t}','insert') result`,
+          ),
+        ).toBe(false);
   });
 
   it("interrupteur fermé ou à l'essai pour une autre personne : rien, et pas de « chantier » annoncé", async () => {
@@ -450,11 +633,17 @@ describe("droits, interrupteur, retour en arrière", () => {
     expect(await ok(ADMIN, "SELECT chantier_documents_lire($1) result", [PLATEAU])).toBeNull();
     expect(await ok(ADMIN, "SELECT chantier_recus($1) result", [PLATEAU])).toBeNull();
     expect(await ok(NINA, "SELECT hors_ligne_moi() result")).toEqual({ ouvert: false });
-    await db.exec(`UPDATE heures_options SET valeur = 'essai' WHERE cle = 'hors_ligne'; INSERT INTO heures_hors_ligne_essai(employe_id) VALUES ('${E.yann}')`);
+    await db.exec(
+      `UPDATE heures_options SET valeur = 'essai' WHERE cle = 'hors_ligne'; INSERT INTO heures_hors_ligne_essai(employe_id) VALUES ('${E.yann}')`,
+    );
     expect(await telephone(JETON)).toEqual({ acces: "non" });
-    expect(await ok("", "SELECT heures_public_moi($1) result", [JETON])).not.toHaveProperty("chantier");
+    expect(await ok("", "SELECT heures_public_moi($1) result", [JETON])).not.toHaveProperty(
+      "chantier",
+    );
     expect((await telephone(JETON_YANN)).acces).toBe("ouvert");
-    expect(await ok("", "SELECT heures_public_moi($1) result", [JETON_YANN])).toMatchObject({ chantier: true });
+    expect(await ok("", "SELECT heures_public_moi($1) result", [JETON_YANN])).toMatchObject({
+      chantier: true,
+    });
     expect(await ok(ADMIN, "SELECT chantier_bureau_ouvert() result")).toBe(true);
   });
 

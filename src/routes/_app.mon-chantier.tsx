@@ -6,6 +6,7 @@ import { HorsLigne } from "@/components/hors-ligne/HorsLigne";
 import { useAdaptateurCompte } from "@/components/hors-ligne/useCompteHorsLigne";
 import { usePreview } from "@/lib/preview-context";
 import { requireUneCapability } from "@/lib/capability-guard";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 /** « Mon chantier » d'un compte, ouvert depuis « Mon planning » ; la base vérifie les droits sur l'affaire. */
 export const Route = createFileRoute("/_app/mon-chantier")({
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/_app/mon-chantier")({
 function MonChantierPage() {
   const { affaire } = Route.useSearch();
   const { isEmployePreview } = usePreview();
+  const mobile = useIsMobile();
   const { ouvert, proprio, acces } = useAdaptateurCompte();
   const navigate = useNavigate();
   const retour = () => void navigate({ to: "/mon-planning" });
@@ -36,7 +38,14 @@ function MonChantierPage() {
       ) : (
         <>
           <HorsLigne ouvert={ouvert} proprio={proprio} page="compte" />
-          <MonChantier key={affaire} acces={acces} affaireId={affaire} proprio={proprio} retour={retour} />
+          <MonChantier
+            key={affaire}
+            acces={acces}
+            affaireId={affaire}
+            proprio={proprio}
+            retour={retour}
+            piedFixe={mobile}
+          />
         </>
       )}
     </div>

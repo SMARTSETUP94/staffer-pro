@@ -2,7 +2,14 @@
  * Les copies de « Mon chantier » sur le téléphone, et leur préparation : la lecture de chaque chantier (avec les
  * lectures du lot 2.26) et ses plans (tiroir « fichiers »), 60 Mo au plus, le chantier le plus proche d'abord.
  */
-import { balayerPlans, coffre, garderLecture, lireLecture, type Fichier, type Lecture } from "@/lib/hors-ligne/coffre";
+import {
+  balayerPlans,
+  coffre,
+  garderLecture,
+  lireLecture,
+  type Fichier,
+  type Lecture,
+} from "@/lib/hors-ligne/coffre";
 import type { AccesChantier } from "./acces";
 import {
   choisirFichiers,
@@ -18,7 +25,10 @@ import type { PageChantier } from "./types";
 
 const quoi = (affaire: string) => `chantier:${affaire}`;
 
-export async function lireCopie(qui: string, affaire: string): Promise<{ page: PageChantier; le: number } | null> {
+export async function lireCopie(
+  qui: string,
+  affaire: string,
+): Promise<{ page: PageChantier; le: number } | null> {
   const l = await lireLecture<PageChantier>(qui, quoi(affaire));
   if (!l) return null;
   if (perime(l.valeur.jusqu_au)) {
@@ -31,7 +41,8 @@ export async function lireCopie(qui: string, affaire: string): Promise<{ page: P
 /** Tout ce qui est gardé pour cette personne sur ce chantier. */
 export async function oublierChantier(qui: string, affaire: string) {
   try {
-    for (const q of [quoi(affaire), `chantier-change:${affaire}`]) await coffre().effacer("lectures", `${qui}|${q}`);
+    for (const q of [quoi(affaire), `chantier-change:${affaire}`])
+      await coffre().effacer("lectures", `${qui}|${q}`);
     await balayerPlans();
   } catch {
     /* rien à effacer */
@@ -65,13 +76,20 @@ const idFichier = (qui: string, affaire: string, doc: string) => `${qui}|doc:${a
 
 async function plansGardes(qui: string): Promise<Fichier[]> {
   try {
-    return (await coffre().tous<Fichier>("fichiers")).filter((f) => f.qui === qui && f.genre === "document");
+    return (await coffre().tous<Fichier>("fichiers")).filter(
+      (f) => f.qui === qui && f.genre === "document",
+    );
   } catch {
     return [];
   }
 }
 
-export async function lirePlan(qui: string, affaire: string, doc: string, version: string): Promise<Blob | null> {
+export async function lirePlan(
+  qui: string,
+  affaire: string,
+  doc: string,
+  version: string,
+): Promise<Blob | null> {
   try {
     const f = await coffre().lire<Fichier>("fichiers", idFichier(qui, affaire, doc));
     return f && f.version === version ? f.blob : null;
@@ -82,8 +100,11 @@ export async function lirePlan(qui: string, affaire: string, doc: string, versio
 
 /** Les plans de cette page pas (ou pas à jour) sur le téléphone. */
 export async function plansManquants(qui: string, page: PageChantier): Promise<number> {
-  const gardes = new Set((await plansGardes(qui)).map((f) => cleFichier(f.affaire, f.doc ?? "", f.version ?? "")));
-  return page.documents.filter((d) => !gardes.has(cleFichier(page.affaire.id, d.id, d.version))).length;
+  const gardes = new Set(
+    (await plansGardes(qui)).map((f) => cleFichier(f.affaire, f.doc ?? "", f.version ?? "")),
+  );
+  return page.documents.filter((d) => !gardes.has(cleFichier(page.affaire.id, d.id, d.version)))
+    .length;
 }
 
 // ---------------------------------------------------------------- Ce qui a changé
@@ -102,7 +123,9 @@ export async function garderPage(qui: string, page: PageChantier) {
   if (avant) {
     const neufs = comparerDocuments(avant.valeur.documents, page.documents);
     if (neufs.length) {
-      const deja = (await changementsGardes(qui, page.affaire.id)).filter((c) => !neufs.some((n) => n.nom === c.nom));
+      const deja = (await changementsGardes(qui, page.affaire.id)).filter(
+        (c) => !neufs.some((n) => n.nom === c.nom),
+      );
       await garderLecture(qui, `chantier-change:${page.affaire.id}`, [...deja, ...neufs]);
     }
   }
@@ -126,11 +149,18 @@ const poser = (qui: string, affaire: string, e: EtatPrepa | null) => {
 };
 
 const premierJour = (p: PageChantier) =>
-  p.etapes.flatMap((e) => e.mes_jours ?? []).filter((j) => j >= p.aujourdhui).sort()[0] ?? "9999";
+  p.etapes
+    .flatMap((e) => e.mes_jours ?? [])
+    .filter((j) => j >= p.aujourdhui)
+    .sort()[0] ?? "9999";
 
 let file: Promise<unknown> = Promise.resolve();
 /** Une préparation à la fois : deux écrans ne téléchargent pas deux fois. */
-export function preparer(acces: AccesChantier, proches: string[], place = PLACE_MAX): Promise<void> {
+export function preparer(
+  acces: AccesChantier,
+  proches: string[],
+  place = PLACE_MAX,
+): Promise<void> {
   const p = file.then(() => faire(acces, proches, place));
   file = p.catch(() => undefined);
   return p;
@@ -144,7 +174,8 @@ async function faire(acces: AccesChantier, proches: string[], place: number) {
     .sort((a, b) => premierJour(a).localeCompare(premierJour(b)))
     .map((p) => p.affaire.id);
   const ordre = [...proches, ...autres];
-  for (const a of ordre) poser(qui, a, { manquants: etats.get(`${qui}|${a}`)?.manquants ?? [], enCours: true });
+  for (const a of ordre)
+    poser(qui, a, { manquants: etats.get(`${qui}|${a}`)?.manquants ?? [], enCours: true });
   signaler();
   const pages: PageChantier[] = [];
   try {
@@ -176,7 +207,9 @@ async function faire(acces: AccesChantier, proches: string[], place: number) {
   // D'abord la place : les plans retirés, remplacés ou qui ne tiennent plus.
   for (const f of gardes)
     if (!plan.garder.has(cleFichier(f.affaire, f.doc ?? "", f.version ?? "")))
-      await coffre().effacer("fichiers", f.id).catch(() => undefined);
+      await coffre()
+        .effacer("fichiers", f.id)
+        .catch(() => undefined);
   const manquants: Record<string, Manque[]> = structuredClone(plan.manquants);
   let coupe = false;
   for (const { affaire, doc } of plan.telecharger) {
@@ -202,7 +235,8 @@ async function faire(acces: AccesChantier, proches: string[], place: number) {
     }
     signaler();
   }
-  for (const p of pages) poser(qui, p.affaire.id, { manquants: manquants[p.affaire.id] ?? [], enCours: false });
+  for (const p of pages)
+    poser(qui, p.affaire.id, { manquants: manquants[p.affaire.id] ?? [], enCours: false });
   await balayerPlans();
   signaler();
 }
