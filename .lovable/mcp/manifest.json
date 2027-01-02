@@ -13,7 +13,7 @@
   "mcp": {
     "server": {
       "name": "project-shift",
-      "version": "2.21.0",
+      "version": "2.20.0",
       "title": "Project Shift"
     },
     "tools": [
