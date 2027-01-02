@@ -96,7 +96,7 @@ export function CarnetDeLaTeinte({ carnet, teinte, etat, onOuvrir }: { carnet: C
       {lu?.carnet.length ? (
         <>
           <p className="flex items-center gap-2 font-bold"><BookOpen aria-hidden="true" />Dans le carnet</p>
-          <ul className="grid gap-2">{lu.carnet.map((f) => <li key={f.id}><LigneFiche fiche={f} grand onOuvrir={() => onOuvrir({ mode: "fiche", fiche: f }, teinte.cle)} /></li>)}</ul>
+          <ul className="grid grid-cols-1 gap-2">{lu.carnet.map((f) => <li key={f.id}><LigneFiche fiche={f} grand onOuvrir={() => onOuvrir({ mode: "fiche", fiche: f }, teinte.cle)} /></li>)}</ul>
         </>
       ) : <Button className="h-16 px-6 text-xl" onClick={garder}><Save />Garder cette teinte</Button>}
       <Button variant="outline" className="h-14 px-5 text-lg" aria-expanded={proches} onClick={() => setProches((p) => !p)}>Les plus proches</Button>

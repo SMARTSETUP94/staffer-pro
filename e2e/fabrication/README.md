@@ -70,3 +70,7 @@ Le relais SSE de production est utilisé, mais ses abonnements Cloud sont rempla
 ## Plan de débit et peinture sur la tablette (lot 2.29)
 
 `python3 e2e/fabrication/debit-peinture-ecran-isole.py` (banc neuf) : l'écran d'abord sans le SQL, puis les propositions des lots 2.27 (partie A) et 2.29 exécutées telles quelles en mémoire — deux tablettes au Numérique (panneau, compte périmé, réponse perdue), « Découpée » dans Réunir, aperçu, référence choisie au bureau lue en Peinture, où peindre, étapes, six tailles et plan remplacé. Aucune vraie tablette ni transport Cloud.
+
+## Carnet de teintes (lot 2.32)
+
+`python3 e2e/fabrication/carnet-isole.py` (banc neuf) : le bureau et la tablette Peinture d'abord sans le SQL (une seule sonde de chaque côté), puis avec les propositions 2.27 (partie A), 2.29 et 2.32 exécutées telles quelles en mémoire — teinte gardée avec recette et photo, réseau coupé pendant la photo, séchage et « Ça sèche », échantillon demandé puis fait, fiche des teintes, carnet au clavier, 360 / 390 / 1366 et tablette en paysage. Le stockage est en mémoire ; aucune vraie tablette, aucun lecteur d'écran, aucun transport Cloud.

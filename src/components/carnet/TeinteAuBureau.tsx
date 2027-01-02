@@ -42,7 +42,7 @@ export function TeinteAuBureau({ chantier, teinte, recharger }: { chantier: Chan
         {teinte.carnet.length > 0 ? (
           <>
             <p className="flex items-center gap-2 text-sm font-semibold"><BookOpen className="h-4 w-4" />Dans le carnet</p>
-            <ul className="grid gap-2 sm:grid-cols-2">{teinte.carnet.map((f) => <li key={f.id}><LigneFiche fiche={f} grand={false} onOuvrir={() => setOuverture({ mode: "fiche", fiche: f })} /></li>)}</ul>
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">{teinte.carnet.map((f) => <li key={f.id}><LigneFiche fiche={f} grand={false} onOuvrir={() => setOuverture({ mode: "fiche", fiche: f })} /></li>)}</ul>
           </>
         ) : chantier.ecrire ? <Button variant="outline" size="sm" onClick={garder}><Save />Garder cette teinte</Button> : <p className="text-sm text-muted-foreground">Pas encore dans le carnet.</p>}
         <Button variant="ghost" size="sm" aria-expanded={proches} onClick={() => setProches((p) => !p)}>Les plus proches</Button>

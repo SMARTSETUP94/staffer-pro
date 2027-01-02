@@ -16,6 +16,7 @@ import { ScreenAccessError } from '../../src/lib/fabrication/ecran-core.server';
 import { fabricationSchema,heuresSchema,historiqueSchema,documentSchema,signalementSchema } from '../../src/lib/fabrication/contracts';
 import { z } from 'zod';
 import { traiterVisuels,fichiers } from './visuels-recette';
+import { traiterCarnet,traiterCarnetTablette,traiterPhoto,photoBureau,tablette,photos } from './carnet-recette';
 
 const project=process.cwd();
 const temp='/tmp/browser/fabrication-isolee/runtime';
@@ -59,7 +60,7 @@ const server=await createServer({
     name:'isolated-fabrication-api',
     configureServer(vite){vite.middlewares.use(async(req,res,next)=>{
       const url=new URL(req.url??'/', 'http://127.0.0.1:8081');
-      if(!url.pathname.startsWith('/__recette/')&&!url.pathname.startsWith('/api/public/atelier/'))return next();
+      if(!url.pathname.startsWith('/__recette/')&&!url.pathname.startsWith('/api/public/atelier/')&&url.pathname!=='/api/carnet/photo')return next();
       const json=(data:unknown,status=200)=>{res.statusCode=status;res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');res.end(JSON.stringify(data));};
       const hash=async()=>{const token=(req.headers.cookie??'').split(';').map(x=>x.trim()).find(x=>x.startsWith('setup_atelier_session='))?.slice('setup_atelier_session='.length);if(!token)throw new Error('Session absente');return hashScreenToken(token);};
       const context=async()=>{const h=await hash();const {vue,...identity}=await bank.gateway.session(h);return {h,identity,vue};};
@@ -73,6 +74,13 @@ const server=await createServer({
           const stream=screenLiveStream({verify:async()=>{try{return autorise((await bank.gateway.identity(h)).metier_ids);}catch{return false;}},subscribe:async(change,ready)=>{bank.listeners.add(change);queueMicrotask(ready);return()=>bank.listeners.delete(change);}},abort.signal);
           res.setHeader('Content-Type','text/event-stream');res.setHeader('Cache-Control','no-store');res.flushHeaders();
           const reader=stream.getReader();while(true){const chunk=await reader.read();if(chunk.done)break;res.write(chunk.value);}res.end();return;
+        }
+        // Lot 2.32 : les photos du carnet, comme les deux routes (tablette : cookie ; bureau : session du compte).
+        if(url.pathname==='/api/public/atelier/carnet-photo'||url.pathname==='/api/carnet/photo'){
+          const id=url.searchParams.get('photo')??'';let octets:Uint8Array|undefined;
+          if(url.pathname==='/api/carnet/photo'){if(req.headers.authorization!=='Bearer essai'){res.statusCode=404;res.end();return;}octets=await photoBureau(bank,id);}
+          else{const {h}=await poste();const chemin=await tablette(bank).photoChemin(h,id);octets=chemin?photos.get(chemin):undefined;}
+          if(!octets){res.statusCode=404;res.end();return;}res.setHeader('Content-Type','image/jpeg');res.setHeader('Cache-Control','private, no-store');res.end(Buffer.from(octets));return;
         }
         // Lot 2.31 : fichiers des visuels, comme /api/public/atelier/visuel (tablette) et le lien temporaire du bureau.
         if(url.pathname==='/api/public/atelier/visuel'){
@@ -91,6 +99,10 @@ const server=await createServer({
         if(name==='apercu-document'){res.setHeader('Content-Type','application/pdf');res.setHeader('Cache-Control','no-store');res.end(planServi);return;}
         if(name==='fixture'){json({postes:bank.postes,affaire:AFFAIRE,piece:bank.planPiece,pieces:bank.pieces});return;}
         const chunks:Buffer[]=[];for await(const chunk of req)chunks.push(Buffer.from(chunk));
+        if(name==='envoyerPhotoEcran'||name==='envoyerPhotoBureau'){
+          const form=await new Request('http://127.0.0.1',{method:'POST',headers:{'content-type':String(req.headers['content-type'])},body:Buffer.concat(chunks)}).formData();
+          json(await traiterPhoto(bank,name,form,async()=>(await poste()).h));return;
+        }
         const d=JSON.parse(Buffer.concat(chunks).toString()||'{}');
         if(req.method!=='POST'||req.headers.origin!=='http://127.0.0.1:8081')throw new Error('Origine refusée');
         if(name==='planning-affectation'){
@@ -112,6 +124,8 @@ const server=await createServer({
         }
         if(name==='deposer-fiche'){const contenu=d.contenu??JSON.parse(readFileSync(resolve(project,'src/lib/fabrication/__tests__/fiches/cloison-essai.json'),'utf8'));const lu=await bank.rpc('fabrication_fiche_deposer',{_affaire:AFFAIRE,_piece:d.piece,_genre:d.genre??'montage',_contenu:contenu,_vue:d.vue??null},true);bank.listeners.forEach(fn=>fn());json(lu);return;}
         const visuel=await traiterVisuels(bank,project,name??'',d);if(visuel!==undefined){json(visuel);return;}
+        const carnet=await traiterCarnet(bank,project,name??'',d);if(carnet!==undefined){json(carnet);return;}
+        const carnetTablette=await traiterCarnetTablette(bank,name??'',d,async()=>(await poste()).h);if(carnetTablette!==undefined){json(carnetTablette);return;}
         if(name==='activer-suivi'){await bank.db.exec(readFileSync(resolve(project,'drizzle/migrations/0235_ecran_suivi.sql'),'utf8'));bank.listeners.forEach(fn=>fn());json({ok:true});return;}
         if(name==='plan'){planServi=d.base64?Buffer.from(String(d.base64),'base64'):d.type==='a4'?pdfBytes:planEssai(String(d.type));json({taille:planServi.length});return;}
         if(name==='ajouter-piece'){const ids=await bank.rpc('fabrication_liste_ajouter',{_affaire:AFFAIRE,_lignes:JSON.stringify([{nom:d.nom,quantite:d.quantite,metiers:d.metiers}])},true) as string[];bank.listeners.forEach(fn=>fn());json({id:ids[0]});return;}
@@ -241,6 +255,8 @@ const server=await createServer({
     {find:'@/lib/fabrication/bureau.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/lib/fabrication/teintes.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/lib/visuels/visuels.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
+    {find:'@/lib/carnet/carnet.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
+    {find:'@/lib/carnet/ecran.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/lib/liens/liens.functions',replacement:resolve(project,'e2e/fabrication/isolated-client.ts')},
     {find:'@/hooks/use-feature-flag',replacement:resolve(project,'e2e/fabrication/isolated-flag.ts')},
     {find:'@/integrations/supabase/client',replacement:resolve(project,'e2e/fabrication/isolated-supabase.ts')},

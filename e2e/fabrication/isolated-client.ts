@@ -67,3 +67,30 @@ export const verifierFichiersLien=(input?:{data:unknown})=>call('verifierFichier
 export const apercuLien=(input?:{data:unknown})=>call('apercuLien',input);
 export const creerLien=(input?:{data:unknown})=>call('creerLien',input);
 export const formulaireLien=(input?:{data:unknown})=>call('formulaireLien',input);
+// Lot 2.32 : le carnet de teintes. Les photos partent en formulaire, comme vers les vraies fonctions.
+async function formulaire(name: string, form: FormData) {
+  const response = await fetch(`/__recette/${name}`, { method: 'POST', body: form });
+  const dto = await response.json(); if (!response.ok) throw new Error(dto.error ?? 'Recette refusée'); return dto;
+}
+export const envoyerPhotoEcran = (input: { data: FormData }) => formulaire('envoyerPhotoEcran', input.data);
+export const envoyerPhotoBureau = (input: { data: FormData }) => formulaire('envoyerPhotoBureau', input.data);
+export const lireTeintesEcran = (input?: { data: unknown }) => call('lireTeintesEcran', input);
+export const chercherCarnetEcran = (input?: { data: unknown }) => call('chercherCarnetEcran', input);
+export const couleursCarnetEcran = () => call('couleursCarnetEcran');
+export const caSecheEcran = () => call('caSecheEcran');
+export const enregistrerFicheEcran = (input?: { data: unknown }) => call('enregistrerFicheEcran', input);
+export const servirFicheEcran = (input?: { data: unknown }) => call('servirFicheEcran', input);
+export const echantillonFaitEcran = (input?: { data: unknown }) => call('echantillonFaitEcran', input);
+export const carnetPret = () => call('carnetPret');
+export const chercherCarnet = (input?: { data: unknown }) => call('chercherCarnet', input);
+export const lireFiche = (input?: { data: unknown }) => call('lireFiche', input);
+export const couleursCarnet = () => call('couleursCarnet');
+export const enregistrerFiche = (input?: { data: unknown }) => call('enregistrerFiche', input);
+export const retirerFiche = (input?: { data: unknown }) => call('retirerFiche', input);
+export const servirFiche = (input?: { data: unknown }) => call('servirFiche', input);
+export const lireTeintesChantier = (input?: { data: unknown }) => call('lireTeintesChantier', input);
+export const noterEchantillon = (input?: { data: unknown }) => call('noterEchantillon', input);
+export const noterDemandeAccord = (input?: { data: unknown }) => call('noterDemandeAccord', input);
+export const lireSechages = () => call('lireSechages');
+export const enregistrerSechages = (input?: { data: unknown }) => call('enregistrerSechages', input);
+export const retirerPhotoCarnet = (input?: { data: unknown }) => call('retirerPhotoCarnet', input);

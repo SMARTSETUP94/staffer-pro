@@ -40,7 +40,7 @@ export function LesPlusProches({ source, couleur, onOuvrir }: { source: SourceCa
       {q.isPending && <p>Recherche…</p>}
       {q.isError && <p role="alert" className="text-destructive">Carnet indisponible pour le moment.</p>}
       {q.data && proches.length === 0 && <p className="text-muted-foreground">Aucune teinte du carnet avec une couleur notée.</p>}
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{proches.map((p) => <li key={p.id}><LigneFiche fiche={{ ...p, brillance: p.brillance ?? "" }} grand={source.grand} onOuvrir={() => onOuvrir(p)} /></li>)}</ul>
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{proches.map((p) => <li key={p.id}><LigneFiche fiche={{ ...p, brillance: p.brillance ?? "" }} grand={source.grand} onOuvrir={() => onOuvrir(p)} /></li>)}</ul>
     </div>
   );
 }
@@ -133,7 +133,7 @@ export function Fiches({ source, ouverture, setOuverture, dire, actionsFiche, en
       {page.isError && <p role="alert" className="text-destructive">Carnet indisponible pour le moment.</p>}
       {page.isPending && <p>Chargement…</p>}
       {page.data && <p className="text-muted-foreground" role="status">{total === 0 ? (q ? "Aucune teinte trouvée." : "Le carnet est vide.") : `${total} teinte${total > 1 ? "s" : ""}, les plus récentes d’abord`}</p>}
-      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{page.data?.lignes.map((f) => <li key={f.id}><LigneFiche fiche={f} grand={grand} onOuvrir={() => setOuverture({ mode: "fiche", fiche: f })} /></li>)}</ul>
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">{page.data?.lignes.map((f) => <li key={f.id}><LigneFiche fiche={f} grand={grand} onOuvrir={() => setOuverture({ mode: "fiche", fiche: f })} /></li>)}</ul>
       {total > 30 && (
         <div className="flex gap-3">
           <Button variant="outline" className={grand ? "h-14 text-lg" : ""} disabled={debut === 0} onClick={() => setDebut(Math.max(0, debut - 30))}>Précédentes</Button>

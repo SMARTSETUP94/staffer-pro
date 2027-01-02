@@ -179,6 +179,10 @@ describe("Carnet — la tablette", () => {
     await refuse(/non affichée/, () => ecran("carnet_ecran_teintes", { _piece: voisine }));
     await refuse(/permission denied/, () => banc.db.exec("SET LOCAL ROLE authenticated; SELECT public.carnet_ecran_lire('x',3)"));
   });
+  it("comme les teintes et les étapes, toute tablette appairée passée sur Peinture a le carnet (choix du 30/11)", async () => {
+    // Chaque tablette d'atelier accède aux six métiers : le poste « Menuiserie » n'est refusé qu'à son propre métier.
+    expect((await banc.rpc("service", "carnet_ecran_lire", { _empreinte: menuiserie, _metier: 3 })).total).toBe(0);
+  });
   it("les photos : chemin imposé, quatre au plus, le même envoi une seule fois, jamais le chemin dans la fiche", async () => {
     const { ligne } = await creer();
     const photo = (n: number, chemin?: string) => ecran("carnet_ecran_photo", { _photo: op(n), _teinte: ligne.id, _echantillon: null,
