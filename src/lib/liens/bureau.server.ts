@@ -225,31 +225,58 @@ export async function enregistrerCommande(
     }
   }
 
-  // 2. Les fichiers rangés dans les documents de l'affaire, seulement sur ce clic.
+  // 2. Le numéro est vérifié avant le premier dépôt, avec les droits de la personne.
+  const numero = e.numero.trim();
+  if (numero) {
+    const existants = await c.db
+      .from("affaire_bons_commande")
+      .select("numero")
+      .eq("affaire_id", d.affaire_id)
+      .is("annule_le", null);
+    if (existants.error) return refus("Le numéro du bon de commande n'a pas pu être vérifié.");
+    const normalise = (x: string) => x.trim().toLowerCase();
+    if (
+      (existants.data ?? []).some(
+        (b: { numero: string | null }) =>
+          typeof b.numero === "string" && normalise(b.numero) === normalise(numero),
+      )
+    )
+      return refus(`Le bon de commande ${numero} est déjà enregistré sur cette affaire`);
+  }
+
+  // 3. Les fichiers rangés dans les documents de l'affaire, seulement sur ce clic.
   const ranges: { id: string; chemin: string }[] = [];
   const defaire = async () => {
+    let reste = false;
     for (const r of ranges) {
-      await c.db
-        .from("affaire_documents")
-        .update({ deleted_at: new Date().toISOString(), deleted_by: c.compte })
-        .eq("id", r.id);
+      // La lecture de la table exige deleted_at IS NULL : seul ce chemin existant peut retirer la ligne.
+      const retrait = await c.db.rpc("soft_delete_affaire_document", { _id: r.id });
+      if (retrait.error) {
+        reste = true;
+        continue;
+      }
       await c.db.storage.from(DOCUMENTS).remove([r.chemin]);
     }
+    return reste;
   };
+  const refusApresDefaire = async (message: string) =>
+    (await defaire())
+      ? refus(`${message} Le fichier reçu est resté dans les documents de l'affaire : retirez-le à la main.`)
+      : refus(message);
   for (const id of e.ranger) {
     const fichier = d.fichiers.find((f) => f.id === id && f.sens === "recu");
-    if (!fichier) return (await defaire(), refus("Fichier inconnu."));
+    if (!fichier) return refusApresDefaire("Fichier inconnu.");
     const info = await base<{ chemin: string; mime: string; nom: string }>(
       "liens_srv_bureau_fichier",
       { _compte: c.compte, _fichier: id },
     );
     const octets = info && !estRefus(info) ? await lireObjet(info.chemin) : null;
-    if (!info || estRefus(info) || !octets) return (await defaire(), refus("Fichier illisible."));
+    if (!info || estRefus(info) || !octets) return refusApresDefaire("Fichier illisible.");
     const chemin = `${d.affaire_id}/bons/${crypto.randomUUID()}.${info.chemin.split(".").pop()}`;
     const depot = await c.db.storage
       .from(DOCUMENTS)
       .upload(chemin, octets, { contentType: info.mime, upsert: false });
-    if (depot.error) return (await defaire(), refus("Le fichier n'a pas pu être rangé."));
+    if (depot.error) return refusApresDefaire("Le fichier n'a pas pu être rangé.");
     const ligne = await c.db
       .from("affaire_documents")
       .insert({
@@ -264,15 +291,15 @@ export async function enregistrerCommande(
       .select("id")
       .single();
     if (ligne.error || !ligne.data) {
-      await c.db.storage.from(DOCUMENTS).remove([chemin]);
-      return (await defaire(), refus("Le fichier n'a pas pu être rangé dans les documents."));
+      // Sans ligne, la personne n'a pas le droit de retirer l'objet : le client du serveur le fait.
+      await effacerFichiers([chemin], DOCUMENTS);
+      return refusApresDefaire("Le fichier n'a pas pu être rangé dans les documents.");
     }
     ranges.push({ id: ligne.data.id, chemin });
   }
 
-  // 3. Le bon de commande, par la fonction existante.
+  // 4. Le bon de commande, par la fonction existante (le filet si un autre enregistrement est passé entre-temps).
   let bon: string | null = null;
-  const numero = e.numero.trim();
   if (numero) {
     const r = await c.db.rpc("bon_commande_enregistrer", {
       _affaire_id: d.affaire_id,
@@ -283,11 +310,11 @@ export async function enregistrerCommande(
       _document_id: ranges[0]?.id ?? null,
       _note: "Reçu par lien",
     });
-    if (r.error) return (await defaire(), refus(r.error.message));
+    if (r.error) return refusApresDefaire(r.error.message);
     bon = r.data?.bon_commande_id ?? null;
   }
 
-  // 4. La fiche client, par le chemin existant (droits de la personne).
+  // 5. La fiche client, par le chemin existant (droits de la personne).
   let alerte: string | null = null;
   if (Object.keys(patch).length) {
     const r = await c.db.from("clients").update(patch).eq("id", clientId).select("id");

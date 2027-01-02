@@ -94,12 +94,25 @@ describe("la page publique", () => {
       expect(html).not.toMatch(/€|signature électronique/i);
     }
   }, 30_000);
-  it("en anglais quand le lien l'a choisi", async () => {
-    const l = await creerLien(db, "accord", { langue: "en" });
+  it("en anglais : deux-points sans espace, KB et MB ; le français ne change pas", async () => {
+    const l = await creerLien(db, "accord", { langue: "en", tailles: [1024, 2097152] });
     const html = await (await page(l.jeton)).text();
     expect(html).toContain('<html lang="en">');
     expect(html).toContain("Your approval");
     expect(html).toContain("I ask for a change");
+    expect(html).toContain("Project:");
+    expect(html).toContain("Open:");
+    expect(html).toContain("1 KB");
+    expect(html).toContain("2.0 MB");
+    expect(html).not.toMatch(/ :/);
+    expect(html).not.toMatch(/\b\d+(?:[.,]\d+)? [KM]o\b/);
+
+    const fr = await creerLien(db, "accord", { tailles: [1024, 2097152] });
+    const francais = await (await page(fr.jeton)).text();
+    expect(francais).toContain("Projet :");
+    expect(francais).toContain("Ouvrir :");
+    expect(francais).toContain("1 Ko");
+    expect(francais).toContain("2,0 Mo");
   });
   it("le texte saisi au bureau est échappé", async () => {
     const l = await creerLien(db, "commande", {

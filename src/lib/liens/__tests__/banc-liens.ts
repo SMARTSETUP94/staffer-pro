@@ -59,7 +59,7 @@ CREATE TABLE public.user_roles (user_id uuid, role public.app_role);
 CREATE TABLE public.role_capabilities (role public.app_role, capability text, granted boolean NOT NULL DEFAULT true, scope text DEFAULT 'all');
 CREATE TABLE public.affaire_documents (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), affaire_id uuid, storage_path text, filename text, nom_lisible text, categorie text,
   mime_type text, taille_bytes bigint, uploaded_by uuid, description text, deleted_at timestamptz, deleted_by uuid, document_parent_id uuid);
-CREATE TABLE public.affaire_bons_commande (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), affaire_id uuid, numero text, date_reception date, devis_id uuid, mentions_facture text, document_id uuid, note text);
+CREATE TABLE public.affaire_bons_commande (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), affaire_id uuid, numero text, date_reception date, devis_id uuid, mentions_facture text, document_id uuid, note text, annule_le timestamptz);
 CREATE TABLE public.compta_fournisseurs (id uuid PRIMARY KEY, nom text);
 CREATE TABLE public.compta_pieces (id uuid PRIMARY KEY, genre text, fournisseur_id uuid, numero text, objet text, le date, promis_le date, annule_le timestamptz, document_id uuid, ht numeric, ttc numeric,
   statut text NOT NULL DEFAULT 'en_cours', cree_par uuid, maj_le timestamptz);
@@ -182,6 +182,7 @@ export async function creerLien(
     donnees?: Record<string, unknown>;
     langue?: string;
     jours?: number;
+    tailles?: number[];
   } = {},
 ) {
   const compte = o.compte ?? CHARGE,
@@ -194,11 +195,11 @@ export async function creerLien(
     _donnees: donnees,
   });
   const t = jeton();
-  const fichiers = (p.documents as { id: string; mime: string }[]).map((d) => ({
+  const fichiers = (p.documents as { id: string; mime: string }[]).map((d, i) => ({
     document_id: d.id,
     chemin: `montre/${randomUUID()}/${randomUUID()}.${d.mime === "application/pdf" ? "pdf" : d.mime === "image/png" ? "png" : "jpg"}`,
     mime: d.mime,
-    taille: 20,
+    taille: o.tailles?.[i] ?? 20,
     empreinte: hash(d.id),
     source_empreinte: hash(d.id),
   }));

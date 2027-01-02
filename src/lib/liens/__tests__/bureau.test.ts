@@ -204,17 +204,80 @@ describe("la commande", () => {
     expect(await etat()).toEqual(avant);
     expect(compte.ecritures).toEqual([]);
   });
-  it("bon déjà saisi : refus de la base, le fichier rangé est retiré", async () => {
+  it("numéro déjà pris, même avec une autre casse : refus avant tout dépôt", async () => {
     const l = await commandeRepondue();
     const avant = await etat();
     const r = await bureau.enregistrerCommande(ctx(), {
       ...vide(l.id),
-      numero: "BC-ANCIEN",
+      numero: "  bc-ancien  ",
       ranger: [l.fichier],
     });
-    expect(r).toMatchObject({ refus: expect.stringMatching(/déjà enregistré/) });
+    expect(r).toEqual({
+      refus: "Le bon de commande bc-ancien est déjà enregistré sur cette affaire",
+    });
     expect(await etat()).toEqual(avant);
+    expect(appels["bon"]).toBeUndefined();
+    expect(compte.ecritures).toEqual([]);
     expect([...fichiers.keys()].filter((k) => k.includes("/bons/"))).toEqual([]);
+  });
+  it("refus après le dépôt : la ligne et l'objet sont retirés, sans update direct du document", async () => {
+    const l = await commandeRepondue();
+    const avant = await etat();
+    const original = metier.bon_commande_enregistrer;
+    metier.bon_commande_enregistrer = async () => ({
+      error: { message: "Le bon de commande PO-77 est déjà enregistré sur cette affaire" },
+    });
+    try {
+      const r = await bureau.enregistrerCommande(ctx(), {
+        ...vide(l.id),
+        numero: "PO-77",
+        ranger: [l.fichier],
+      });
+      expect(r).toMatchObject({ refus: expect.stringMatching(/déjà enregistré/) });
+      expect(await etat()).toEqual(avant);
+      expect(appels["soft_delete"]).toHaveLength(1);
+      expect(compte.ecritures).toContain("rpc soft_delete_affaire_document");
+      expect(compte.ecritures).not.toContain("update affaire_documents");
+      expect(
+        await un<number>(
+          "SELECT count(*)::int v FROM affaire_documents WHERE description IS NOT NULL AND deleted_at IS NOT NULL",
+        ),
+      ).toBe(1);
+      expect([...fichiers.keys()].filter((k) => k.includes("/bons/"))).toEqual([]);
+    } finally {
+      metier.bon_commande_enregistrer = original;
+    }
+  });
+  it("si le retrait de la ligne échoue, le fichier reste et le refus le dit", async () => {
+    const l = await commandeRepondue();
+    const avant = await etat();
+    const bonOriginal = metier.bon_commande_enregistrer;
+    const retraitOriginal = metier.soft_delete_affaire_document;
+    metier.bon_commande_enregistrer = async () => ({
+      error: { message: "Le bon de commande PO-77 est déjà enregistré sur cette affaire" },
+    });
+    metier.soft_delete_affaire_document = async () => ({
+      data: null,
+      error: { message: "Retrait refusé" },
+    });
+    try {
+      const r = await bureau.enregistrerCommande(ctx(), {
+        ...vide(l.id),
+        numero: "PO-77",
+        ranger: [l.fichier],
+      });
+      expect(r).toMatchObject({
+        refus: expect.stringContaining(
+          "Le fichier reçu est resté dans les documents de l'affaire : retirez-le à la main.",
+        ),
+      });
+      expect(await etat()).toEqual({ ...avant, documents: avant.documents + 1 });
+      expect(compte.ecritures).not.toContain("update affaire_documents");
+      expect([...fichiers.keys()].filter((k) => k.includes("/bons/"))).toHaveLength(1);
+    } finally {
+      metier.bon_commande_enregistrer = bonOriginal;
+      metier.soft_delete_affaire_document = retraitOriginal;
+    }
   });
 });
 const vide = (id: string) => ({ id, numero: "", mentions: "", ranger: [], client: [] });

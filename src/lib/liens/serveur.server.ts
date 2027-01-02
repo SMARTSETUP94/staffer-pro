@@ -100,10 +100,10 @@ export async function lireObjet(chemin: string, seau: string = SEAU_LIENS) {
   return error || !data ? null : new Uint8Array(await data.arrayBuffer());
 }
 
-export async function effacerFichiers(chemins: string[]) {
+export async function effacerFichiers(chemins: string[], seau: string = SEAU_LIENS) {
   if (!chemins.length) return;
   const a = await admin();
-  await a.storage.from(SEAU_LIENS).remove(chemins);
+  await a.storage.from(seau).remove(chemins);
 }
 
 export const disposition = (forme: "inline" | "attachment", nom: string) =>

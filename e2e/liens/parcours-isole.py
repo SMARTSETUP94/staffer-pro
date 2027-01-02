@@ -115,6 +115,12 @@ async def main():
         await expect(carte).to_contain_text('Ouvert le')
         await carte.get_by_role('button', name='Voir la réponse').click()
         await expect(carte.get_by_text('Fichier reçu de l’extérieur')).to_be_visible()
+        numero = carte.get_by_label('Numéro du bon de commande', exact=True)
+        mentions = carte.get_by_label('Mentions à reporter sur la facture', exact=True)
+        await expect(numero).to_be_visible()
+        await expect(mentions).to_be_visible()
+        bn, bm = await numero.bounding_box(), await mentions.bounding_box()
+        assert bn and bm and abs(bn['y'] - bm['y']) < 2, f'champs désalignés : {bn} / {bm}'
         adresse = carte.get_by_role('checkbox', name=re.compile('^Adresse : '))
         await expect(adresse).not_to_be_checked()
         await expect(carte.get_by_role('checkbox', name=re.compile('^Code postal'))).to_have_count(0)

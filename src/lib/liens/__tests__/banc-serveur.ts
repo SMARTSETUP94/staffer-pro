@@ -73,7 +73,7 @@ export function doublureCompte(
     const executer = async () => {
       const ou = (debut: number) =>
         filtres.length
-          ? ` WHERE ${filtres.map(([c], i) => `${c} = $${i + debut}`).join(" AND ")}`
+          ? ` WHERE ${filtres.map(([c], i) => `${c} IS NOT DISTINCT FROM $${i + debut}`).join(" AND ")}`
           : "";
       const k = Object.keys(valeurs);
       try {
@@ -107,6 +107,7 @@ export function doublureCompte(
       insert: (v: Record<string, unknown>) => ((op = "insert"), (valeurs = v), q),
       update: (v: Record<string, unknown>) => ((op = "update"), (valeurs = v), q),
       eq: (c: string, v: unknown) => (filtres.push([c, v]), q),
+      is: (c: string, v: unknown) => (filtres.push([c, v]), q),
       maybeSingle: premier,
       single: premier,
       then: (ok: (r: unknown) => unknown, ko?: (e: unknown) => unknown) => executer().then(ok, ko),
@@ -143,6 +144,16 @@ export function doublureMetier(
   const un = async (sql: string, args: unknown[]) =>
     (await db().query<{ v: unknown }>(sql, args)).rows[0]?.v;
   return {
+    soft_delete_affaire_document: async (a: Record<string, unknown>) => {
+      (appels["soft_delete"] ??= []).push(a);
+      const id = await un(
+        "UPDATE affaire_documents SET deleted_at=now() WHERE id=$1 AND deleted_at IS NULL RETURNING id v",
+        [a["_id"]],
+      );
+      return id
+        ? { data: { id }, error: null }
+        : { data: null, error: { message: "Document introuvable" } };
+    },
     bon_commande_enregistrer: async (a: Record<string, unknown>) => {
       (appels["bon"] ??= []).push(a);
       const deja = await un(

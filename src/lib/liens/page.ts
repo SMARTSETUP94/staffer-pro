@@ -63,7 +63,7 @@ a{color:#7a3a0a}table{width:100%;border-collapse:collapse}th,td{text-align:left;
 export const SCRIPT = `(function(){
 var d=document,b=d.body;b.className=b.className.replace("sansjs","");
 var f=d.getElementById("f");if(!f)return;
-var jeton=f.getAttribute("data-jeton"),m=JSON.parse(f.getAttribute("data-messages")),genre=f.getAttribute("data-genre");
+var jeton=f.getAttribute("data-jeton"),deuxPoints=f.getAttribute("data-deux-points")||":",m=JSON.parse(f.getAttribute("data-messages")),genre=f.getAttribute("data-genre");
 var etat=d.getElementById("etat"),bouton=d.getElementById("envoyer"),occupe=false,deposes={},cles={};
 function uuid(){var a=[],i,c=window.crypto||window.msCrypto;if(c&&c.getRandomValues){var u=new Uint8Array(16);c.getRandomValues(u);for(i=0;i<16;i++)a.push(u[i])}else{for(i=0;i<16;i++)a.push(Math.floor(Math.random()*256))}
 a[6]=a[6]&15|64;a[8]=a[8]&63|128;var h="";for(i=0;i<16;i++){h+=(a[i]+256).toString(16).slice(1);if(i===3||i===5||i===7||i===9)h+="-"}return h}
@@ -77,7 +77,7 @@ if(genre==="livraison"&&c.date)c.date=jour(c.date);return c}
 function envoi(url,corps,json,fin){var x=new XMLHttpRequest();x.open("POST",url);x.timeout=120000;if(json)x.setRequestHeader("Content-Type","application/json");
 x.onload=function(){var r={};try{r=JSON.parse(x.responseText)}catch(e){}fin(x.status,r)};x.onerror=x.ontimeout=function(){fin(0,{})};x.send(corps)}
 function echec(s,r){occupe=false;bouton.disabled=false;var t=s===0?m.reseau:s===429?m.trop:s===404?m.invalide:r.refus?m[r.refus]||m.panne:m.panne;
-if(r.champ){var e=f.elements[r.champ];var l=d.querySelector('[data-pour="'+r.champ+'"]');if(l)t+=" : "+l.textContent;if(e&&e.focus)e.focus()}dire(t)}
+if(r.champ){var e=f.elements[r.champ];var l=d.querySelector('[data-pour="'+r.champ+'"]');if(l)t+=deuxPoints+" "+l.textContent;if(e&&e.focus)e.focus()}dire(t)}
 function cle(x){return x.name+"|"+x.size+"|"+x.lastModified}
 function deposer(liste,i,ids,fin){if(i>=liste.length)return fin(ids);var x=liste[i],k=cle(x);
 if(deposes[k]){ids.push(deposes[k]);return deposer(liste,i+1,ids,fin)}
@@ -100,9 +100,6 @@ if(!c.sans_bon&&!liste.length){echec(400,{refus:"bon"});return false}
 deposer(liste,0,[],function(ids){retirer(ids);c.fichiers=ids;repondre(c)});return false};
 })();`;
 
-const ligne = (titre: string, valeur: string) =>
-  valeur ? `<p><strong>${esc(titre)} :</strong> ${esc(valeur)}</p>` : "";
-
 function champ(
   nom: string,
   libelle: string,
@@ -117,13 +114,17 @@ function champ(
   }`;
 }
 
-const poids = (n: number) =>
+const poids = (n: number, langue: Langue) =>
   n >= 1048576
-    ? `${(n / 1048576).toFixed(1).replace(".", ",")} Mo`
-    : `${Math.max(1, Math.round(n / 1024))} Ko`;
+    ? `${langue === "fr" ? (n / 1048576).toFixed(1).replace(".", ",") : (n / 1048576).toFixed(1)} ${langue === "fr" ? "Mo" : "MB"}`
+    : `${Math.max(1, Math.round(n / 1024))} ${langue === "fr" ? "Ko" : "KB"}`;
 
 function corps(o: Ouverture, jeton: string | null): string {
   const t = TEXTES[o.langue];
+  const ligne = (titre: string, valeur: string) =>
+    valeur
+      ? `<p><strong>${esc(titre)}${o.langue === "fr" ? " :" : ":"}</strong> ${esc(valeur)}</p>`
+      : "";
   const inactif = jeton === null;
   const c = (nom: string, libelle: string, max: number, plus: Record<string, unknown> = {}) =>
     champ(nom, libelle, max, { ...plus, inactif });
@@ -158,7 +159,7 @@ function corps(o: Ouverture, jeton: string | null): string {
       : o.fichiers
           .map((d) => {
             const url = `/api/public/liens/piece/${esc(jeton)}/${esc(d.id)}`;
-            return `<p><a href="${url}" target="_blank" rel="noreferrer noopener">${esc(t.voir)} : ${esc(d.nom)}</a> <span class="fin">(${poids(d.taille)})</span>${
+            return `<p><a href="${url}" target="_blank" rel="noreferrer noopener">${esc(t.voir)}${o.langue === "fr" ? " :" : ":"} ${esc(d.nom)}</a> <span class="fin">(${poids(d.taille, o.langue)})</span>${
               d.mime.startsWith("image/")
                 ? `<br><img class="vue" src="${url}" alt="${esc(d.nom)}">`
                 : ""
@@ -197,7 +198,7 @@ function corps(o: Ouverture, jeton: string | null): string {
       c("nom", t.nomFacultatif, 100, { auto: "name" });
   }
   const donnees = jeton
-    ? ` data-jeton="${esc(jeton)}" data-genre="${o.genre}" data-messages="${esc(JSON.stringify(t.messages))}"`
+    ? ` data-jeton="${esc(jeton)}" data-genre="${o.genre}" data-deux-points="${o.langue === "fr" ? " :" : ":"}" data-messages="${esc(JSON.stringify(t.messages))}"`
     : "";
   return (
     `<p class="marque">Set Up</p><h1>${esc(t.titre[o.genre])}</h1><p>${esc(t.intro[o.genre])}</p>` +
