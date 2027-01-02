@@ -15064,6 +15064,31 @@ export type Database = {
           },
         ]
       }
+      solidite_releve: {
+        Row: {
+          en_cours: string | null
+          fini_le: string | null
+          garde: boolean
+          id: boolean
+          pris_le: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          en_cours?: string | null
+          fini_le?: string | null
+          garde?: boolean
+          id?: boolean
+          pris_le?: string | null
+        }
+        Update: {
+          en_cours?: string | null
+          fini_le?: string | null
+          garde?: boolean
+          id?: boolean
+          pris_le?: string | null
+        }
+        Relationships: []
+      }
       sous_traitants: {
         Row: {
           actif: boolean
@@ -22330,6 +22355,15 @@ export type Database = {
         Returns: undefined
       }
       soft_delete_objet_photo: { Args: { _id: string }; Returns: undefined }
+      solidite_releve_etat: { Args: Record<PropertyKey, never>; Returns: Json }
+      solidite_releve_finir: {
+        Args: { _cle: string; _reussi?: boolean }
+        Returns: undefined
+      }
+      solidite_releve_prendre: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       staffer_mobile_create_mission: {
         Args: {
           _chantier_id: string

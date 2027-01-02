@@ -17,3 +17,4 @@ Accord de Gabin du 2 janvier 2027. Les fichiers de ce dossier ne sont pas modifi
 | `etape-complete-a-approuver.sql` | 2 janvier 2027 | `0246_etape_complete` |
 | `permanence-a-approuver.sql` | 2 janvier 2027 | `0247_permanence` |
 | `deplacer-etape-referent-a-approuver.sql` | 2 janvier 2027 | `0248_deplacer_etape_referent` |
+| `solidite-1-a-approuver.sql` | 2 janvier 2027 | `0249_solidite_1` |
