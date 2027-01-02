@@ -8,6 +8,7 @@ import { ETAPE_CLASSES, ETAPE_LABELS, etapeCouvreJour } from "@/lib/logistique/e
 import type { EtapeLogistique } from "@/hooks/use-etapes-logistiques";
 import { regrouperEtapesJour } from "@/lib/logistique/regroupement";
 import { EtapeGroupeCard } from "./EtapeGroupeCard";
+import { ManqueEtape } from "./etape/Manque";
 
 /** Vue téléphone : sélecteur de jour + liste aérée des étapes du jour. */
 export function PlanningJourMobile({ jours, etapes, conflits, onCardClick, onAdd, regrouper = true }: {
@@ -78,6 +79,7 @@ export function PlanningJourMobile({ jours, etapes, conflits, onCardClick, onAdd
               {e.date_fin && e.date_fin !== e.date_debut && <div className="text-xs">Du {format(parseISO(e.date_debut), "d MMM", { locale: fr })} au {format(parseISO(e.date_fin), "d MMM", { locale: fr })}</div>}
             </div>
             {(e.note || e.commentaire_equipe) && <p className="mt-2 line-clamp-2 text-xs">{e.commentaire_equipe || e.note}</p>}
+            <ManqueEtape id={e.id} className="mt-2 text-xs" />
           </button>
         );
       })}

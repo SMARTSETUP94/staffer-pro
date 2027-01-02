@@ -19,6 +19,7 @@ import {
 import type { AccesChantier } from "@/lib/chantier/acces";
 import {
   abonnerPrepa,
+  avecListes,
   changementsGardes,
   etatPrepa,
   garderPage,
@@ -30,7 +31,10 @@ import {
   preparer,
 } from "@/lib/chantier/copie";
 import { estChantier } from "@/lib/chantier/envois";
-import { noterEtape } from "@/lib/chantier/noter";
+import { noterCoche, noterEtape } from "@/lib/chantier/noter";
+import { appliquer, type Liste, type Quoi } from "@/lib/etape/regles";
+import type { DonneesCoche } from "@/lib/etape/envoi";
+import { ListeEmporter } from "@/components/logistique/etape/ListeEmporter";
 import {
   pageFermee,
   phraseChangement,
@@ -98,6 +102,8 @@ export function MonChantier({
   const [ouverture, setOuverture] = useState<string | null>(null);
   const [feuille, setFeuille] = useState<"photo" | "probleme" | "cote" | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  /** Les cases à peine touchées, le temps que le téléphone les garde ou les envoie. */
+  const [tapees, setTapees] = useState<Tapee[]>([]);
   const acc = useRef(acces);
   acc.current = acces;
   useEffect(() => {
@@ -124,8 +130,9 @@ export function MonChantier({
         setEtat("ferme");
         return;
       }
-      await garderPage(a.qui, r);
-      setPage(r);
+      const avec = await avecListes(a, r);
+      await garderPage(a.qui, avec);
+      setPage(avec);
       setCopieDu(null);
       setEtat("ouvert");
       // Les nouvelles versions remplacent les anciennes.
@@ -150,7 +157,7 @@ export function MonChantier({
     const l = await fileDe(proprio)
       .liste()
       .catch(() => []);
-    setAttente(l.filter((x) => estChantier(x.donnees) && x.donnees.affaire.id === affaireId));
+    setAttente(l.filter((x) => (estChantier(x.donnees) || x.donnees.genre === "coche") && x.donnees.affaire.id === affaireId));
   }, [proprio, affaireId]);
 
   useEffect(() => {
@@ -199,7 +206,7 @@ export function MonChantier({
   useEffect(
     () =>
       quandConfirme((c) => {
-        if (c.qui === proprio.qui && estChantier(c.donnees) && c.donnees.affaire.id === affaireId)
+        if (c.qui === proprio.qui && (estChantier(c.donnees) || c.donnees.genre === "coche") && c.donnees.affaire.id === affaireId)
           void lire().then(lireAttente);
       }),
     [proprio.qui, affaireId, lire, lireAttente],
@@ -270,6 +277,18 @@ export function MonChantier({
       .map((x) => (x.donnees as { etape_id: string }).etape_id),
   );
   const clesRecues = new Set(page.envoyes.map((e) => e.cle));
+  // Les cases cochées sans réseau s'affichent tout de suite, avec « pas encore envoyé ».
+  const coches = attente.filter((x) => x.donnees.genre === "coche" && (x.etat === "attente" || x.etat === "envoi"));
+  const listeDe = (etape: string): Liste | undefined => {
+    let l = page.listes?.find((x) => x.etape_id === etape);
+    for (const x of coches) {
+      const d = x.donnees as DonneesCoche;
+      if (l && d.etape_id === etape && x.version === l.generation) l = appliquer(l, d.ligne, d.quoi, d.valeur, proprio.nom, d.mot);
+    }
+    for (const t of tapees) if (l && t.etape === etape) l = appliquer(l, t.ligne, t.quoi, t.valeur, proprio.nom, t.mot);
+    return l;
+  };
+  const enAttenteLignes = new Set(coches.map((x) => (x.donnees as DonneesCoche).ligne));
 
   return (
     <div className={`space-y-3.5 text-su-texte ${piedFixe ? "pb-24" : ""}`}>
@@ -407,6 +426,30 @@ export function MonChantier({
                 {e.consigne}
               </p>
             )}
+            {listeDe(e.id) && (
+              <Emporter
+                liste={listeDe(e.id)!}
+                attente={enAttenteLignes}
+                tete={{ titre: `À emporter · ${page.affaire.numero} ${nomEtape(e.type)}`, sousTitre: `${page.affaire.nom} · ${dates(e)}`, numero: page.affaire.numero, date: e.du }}
+                onCocher={async (ligne, quoi, valeur, mot) => {
+                  const liste = listeDe(e.id)!;
+                  const tapee: Tapee = { etape: e.id, ligne: ligne.id, quoi, valeur, ...(mot ? { mot } : {}) };
+                  setTapees((t) => [...t, tapee]);
+                  const n = await noterCoche(
+                    proprio,
+                    { genre: "coche", jour: auj, affaire: page.affaire, etape_id: e.id, libelle: `${nomEtape(e.type)}, ${jourCourt(e.du)}`,
+                      nom: `${ligne.quantite} × ${ligne.nom}`, ligne: ligne.id, quoi, valeur, ...(mot ? { mot } : {}) },
+                    liste.generation,
+                  );
+                  if (n.etat === "refus") setErreur(n.raison);
+                  if (n.etat === "impossible") setErreur("Ce téléphone n'a pas pu le garder.");
+                  if (n.etat === "envoye")
+                    setPage((p) => p && { ...p, listes: p.listes?.map((x) => (x.etape_id === e.id ? appliquer(x, ligne.id, quoi, valeur, proprio.nom, mot) : x)) ?? [] });
+                  await lireAttente();
+                  setTapees((t) => t.filter((x) => x !== tapee));
+                }}
+              />
+            )}
             {e.statut === "fait" ? (
               <p className="text-[15px] font-semibold text-emerald-700">
                 Fait
@@ -476,11 +519,11 @@ export function MonChantier({
         ))}
       </section>
 
-      {(page.envoyes.length > 0 || attente.length > 0) && (
+      {(page.envoyes.length > 0 || attente.some((x) => x.donnees.genre === "photo" || x.donnees.genre === "probleme")) && (
         <section aria-label="Ce que j'ai envoyé" className="space-y-2">
           <h2 className="font-sora text-lg font-semibold">Ce que j'ai envoyé</h2>
           {attente
-            .filter((x) => x.donnees.genre !== "etape" && !clesRecues.has(x.cle))
+            .filter((x) => (x.donnees.genre === "photo" || x.donnees.genre === "probleme") && !clesRecues.has(x.cle))
             .map((x) => (
               <p key={x.cle} className={`${CARTE} text-[15px]`}>
                 <strong className="block">
@@ -554,6 +597,30 @@ export function MonChantier({
   );
 }
 
+type Tapee = { etape: string; ligne: string; quoi: Quoi; valeur: boolean; mot?: string };
+/** « À emporter » d'une étape, repliée jusqu'au toucher. */
+function Emporter({
+  liste,
+  tete,
+  attente,
+  onCocher,
+}: {
+  liste: Liste;
+  tete: React.ComponentProps<typeof ListeEmporter>["tete"];
+  attente: ReadonlySet<string>;
+  onCocher: NonNullable<React.ComponentProps<typeof ListeEmporter>["onCocher"]>;
+}) {
+  const [ouvert, setOuvert] = useState(false);
+  const charges = liste.lignes.filter((l) => l.charge).length;
+  return (
+    <div className="space-y-2">
+      <button type="button" aria-expanded={ouvert} className={`${BOUTON} w-full`} onClick={() => setOuvert((o) => !o)}>
+        À emporter · {charges} sur {liste.lignes.length} chargée{charges > 1 ? "s" : ""}
+      </button>
+      {ouvert && <ListeEmporter liste={liste} tete={tete} onCocher={onCocher} enAttente={attente} />}
+    </div>
+  );
+}
 function Ligne({ titre, children }: { titre: string; children: React.ReactNode }) {
   return (
     <p className="break-words text-[15px]">

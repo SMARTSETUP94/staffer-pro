@@ -31,6 +31,20 @@ export const opportunitePatch = z.object({
   .refine(p => p.statut !== "perdu" || Boolean(p.motif), "Motif obligatoire pour clore en perdu")
   .refine(p => p.statut !== "perdu" || (p.motif ?? "").length <= 1900, "Motif de perte : 1900 caractères maximum")
   .refine(p => p.statut !== "perdu" || (p.prochaine_action === undefined && p.jalon === undefined && p.echeance == null), "Pas de prochaine action, d'échéance ni de jalon avec un passage en perdu");
+const portable = z.string().trim().max(30);
+/** « L'étape complète » (lot 2.36) : les mêmes champs que la fiche. Jamais un prix, un taux ni une heure vendue. */
+export const etapeCompletSchema = z.object({
+  chauffeur_employe_id: uuid.nullable().optional(), transporteur: z.string().max(120).nullable().optional(), chauffeur_nom: z.string().max(120).nullable().optional(), chauffeur_portable: portable.nullable().optional(),
+  contact_id: uuid.nullable().optional(), contact_nouveau: z.object({ nom: z.string().trim().min(1).max(120), portable: portable.optional(), role: z.string().max(80).optional() }).strict().optional(),
+  ouvre_a: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional().describe("« Nous ouvre à »."),
+  stationnement: z.enum(["rien", "demande", "accorde", "refuse"]).nullable().optional(), demande_le: nullableDate, accorde_du: nullableDate, accorde_au: nullableDate,
+  stationnement_numero: z.string().max(80).nullable().optional(), stationnement_document_id: uuid.nullable().optional(), contraintes: z.string().max(300).nullable().optional(),
+  a_rendre_ajouter: z.array(z.object({ quoi: z.string().trim().min(2).max(160), a_qui: z.string().max(120).optional(), avant: dateSchema }).strict()).max(20).optional(),
+  a_rendre_rendu: z.array(z.object({ id: uuid, rendu_le: dateSchema.nullable() }).strict()).max(20).optional(), a_rendre_retirer: z.array(uuid).max(20).optional(),
+  voyage_ajouter: z.array(z.object({ genre: z.enum(["hotel", "train", "repas"]), reserve: z.boolean().optional(), par: z.string().max(80).optional(), lieu: z.string().max(160).optional(), adresse: z.string().max(240).optional(), numero: z.string().max(80).optional(), document_id: uuid.optional() }).strict()).max(10).optional(),
+  voyage_modifier: z.array(z.object({ id: uuid, genre: z.enum(["hotel", "train", "repas"]), reserve: z.boolean(), par: z.string().max(80).optional(), lieu: z.string().max(160).optional(), adresse: z.string().max(240).optional(), numero: z.string().max(80).optional(), document_id: uuid.optional() }).strict()).max(10).optional(),
+  voyage_retirer: z.array(uuid).max(20).optional(),
+}).strict().refine(p => Object.keys(p).length > 0, "Modification vide").describe("Chauffeur, contact sur place, stationnement, choses à rendre et voyage de l'étape. voyage_modifier remplace toute la réservation.");
 export const etapePatchShape = {
   type: z.enum(ETAPE_TYPES).optional(), sens: z.enum(["aller", "retour"]).nullable().optional(),
   date_debut: dateSchema.optional(), date_fin: nullableDate, heure_debut: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(), heure_fin: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
@@ -38,6 +52,7 @@ export const etapePatchShape = {
   responsable: z.string().max(255).nullable().optional(), vehicule_id: uuid.nullable().optional(), immatriculation_libre: nullableText,
   acces: nullableText, note: nullableText, commentaire_equipe: nullableText,
   statut: z.enum(["propose", "valide", "fait"]).optional(),
+  complet: etapeCompletSchema.optional(),
 };
 export const writeSchemas = {
   creer_opportunite: {

@@ -18,6 +18,9 @@ import { useEtapesLogistiques, useInvalidateEtapes, type EtapeLogistique } from 
 import { LegendeEtapes, PlanningLogistiqueGrid } from "@/components/logistique/PlanningLogistiqueGrid";
 import { EtapeDialog } from "@/components/logistique/EtapeDialog";
 import { RetoursPlanning } from "@/components/logistique/RetoursPlanning";
+import { ManquesPlanning } from "@/components/logistique/etape/Manque";
+import { Departs } from "@/components/logistique/etape/Departs";
+import { useDepartEnPlace } from "@/lib/etape/client";
 import { RegrouperToggle, useRegrouperParChantier } from "@/components/logistique/EtapeGroupeCard";
 import { NavigationSemaine } from "@/components/logistique/NavigationSemaine";
 import { PlanningEquipes, lundiCourant, usePlanningTerrain, useDroitsTerrain } from "@/components/logistique/PlanningEquipes";
@@ -28,7 +31,7 @@ import { ImportHistoriqueConsolide } from "@/components/logistique/ImportHistori
 import { ajouterJours, numeroSemaine, plageSemaine } from "@/lib/dispos";
 import { alertesPlanning, estJeudiOuApres, filtrerEtapes, sansReponse, FILTRES_VIDES, type Alerte, type FiltresPlanning } from "@/lib/logistique/planning-semaine";
 
-const VUES = ["etapes", "equipes", "personnes", "chef"] as const;
+const VUES = ["etapes", "equipes", "personnes", "chef", "departs"] as const;
 type Vue = (typeof VUES)[number];
 
 export const Route = createFileRoute("/_app/logistique/")({
@@ -56,7 +59,8 @@ function PlanningLogistiquePage() {
   const canTerrain = useCapability("dispos.view");
   const droitsTerrain = useDroitsTerrain();
   const ecritTerrain = !!droitsTerrain.data;
-  const vue: Vue = vueUrl && (vueUrl === "etapes" || canTerrain) ? vueUrl : "etapes";
+  const departs = useDepartEnPlace();
+  const vue: Vue = vueUrl === "departs" ? (departs ? "departs" : "etapes") : vueUrl && (vueUrl === "etapes" || canTerrain) ? vueUrl : "etapes";
   const setVue = (v: Vue) => navigate({ search: { vue: v === "etapes" ? undefined : v } });
 
   const [debut, setDebut] = useState(lundiCourant);
@@ -140,6 +144,11 @@ function PlanningLogistiquePage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "Export impossible"); }
     finally { setExportBusy(false); }
   }
+  async function ouvrirEtape(id: string) {
+    const { data, error } = await supabase.from("affaire_etapes_logistiques").select("*, affaire:affaires(id,numero,nom,client,lieu), vehicule:vehicules(id,nom,immatriculation)").eq("id", id).maybeSingle();
+    if (error || !data) { toast.error("Étape introuvable"); return; }
+    setDlg({ open: true, etape: data as unknown as EtapeLogistique });
+  }
   const ouvrirAlerte = (a: Alerte) => { if (!a.etape_id) return; setVue("equipes"); setFocus({ etape_id: a.etape_id, jour: a.jour }); };
   const rouges = alertes.filter((a) => a.gravite === "rouge").length;
 
@@ -148,6 +157,7 @@ function PlanningLogistiquePage() {
 
   return (
     <RetoursPlanning etapes={suivies}>
+    <ManquesPlanning etapes={etapesBrutes.length ? [...etapesBrutes, ...suivies] : suivies}>
     <div className="space-y-4 p-4 sm:p-6">
       <div className="space-y-2">
         <h1 className="text-2xl font-bold">Planning logistique · semaine {numeroSemaine(debut)}</h1>
@@ -200,10 +210,11 @@ function PlanningLogistiquePage() {
           {canTerrain && <TabsTrigger value="equipes">Équipes</TabsTrigger>}
           {canTerrain && <TabsTrigger value="personnes">Personnes</TabsTrigger>}
           {canTerrain && !ecritTerrain && <TabsTrigger value="chef">Mes chantiers</TabsTrigger>}
+          {departs && <TabsTrigger value="departs">Départs des 7 jours</TabsTrigger>}
         </TabsList>
       </Tabs>
 
-      <div className="grid gap-2 rounded-lg border border-border p-2 sm:grid-cols-2 lg:grid-cols-6">
+      {vue !== "departs" && <div className="grid gap-2 rounded-lg border border-border p-2 sm:grid-cols-2 lg:grid-cols-6">
         <Input aria-label="Filtrer par chantier" placeholder="Chantier (n° ou nom)" value={filtres.chantier} onChange={(e) => setFiltres({ chantier: e.target.value })} />
         <select aria-label="Filtrer par opération" className="h-9 rounded-md border border-input bg-background px-2 text-sm" value={filtres.operation} onChange={(e) => setFiltres({ operation: e.target.value })}>
           <option value="">Toutes opérations</option>{ETAPE_TYPES.map((t) => <option key={t} value={t}>{ETAPE_LABELS[t]}</option>)}
@@ -212,9 +223,9 @@ function PlanningLogistiquePage() {
         {canTerrain && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={filtres.nonPourvu} onChange={(e) => setFiltres({ nonPourvu: e.target.checked })} />Non pourvu</label>}
         {canTerrain && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={filtres.alerte} onChange={(e) => setFiltres({ alerte: e.target.checked })} />Avec alerte</label>}
         <Button variant="ghost" size="sm" onClick={() => setFiltres(FILTRES_VIDES)}>Effacer les filtres</Button>
-      </div>
+      </div>}
 
-      {vue === "etapes" ? <>
+      {vue === "departs" ? <Departs modifie={canEdit} onOuvrir={(id) => void ouvrirEtape(id)} /> : vue === "etapes" ? <>
         <div className="flex flex-wrap items-center justify-between gap-2"><div className="hidden md:block"><LegendeEtapes /></div><RegrouperToggle value={regrouper} onChange={setRegrouper} /></div>
         {isLoading ? <p className="text-sm text-muted-foreground">Chargement…</p> : <>
           <div className="md:hidden"><PlanningJourMobile jours={jours} etapes={etapes} conflits={conflits} regrouper={regrouper} onCardClick={canEdit ? (e) => setDlg({ open: true, etape: e }) : undefined} onAdd={canEdit ? (d) => setDlg({ open: true, date: d }) : undefined} /></div>
@@ -223,10 +234,11 @@ function PlanningLogistiquePage() {
         </>}
       </> : <PlanningEquipes debut={debut} vue={vue} filtres={filtres} alertes={alertes} focus={focus} />}
 
-      {vue !== "etapes" && ecritTerrain && <ImportHistoriqueConsolide />}
+      {vue !== "etapes" && vue !== "departs" && ecritTerrain && <ImportHistoriqueConsolide />}
       <EtapeDialog open={dlg.open} onOpenChange={(o) => setDlg((p) => ({ ...p, open: o }))} etape={dlg.etape} defaultDate={dlg.date ?? debut} />
       {calendrierOpen && <CalendrierChantierDialog open={calendrierOpen} onOpenChange={setCalendrierOpen} etapes={etapes} />}
     </div>
+    </ManquesPlanning>
     </RetoursPlanning>
   );
 }

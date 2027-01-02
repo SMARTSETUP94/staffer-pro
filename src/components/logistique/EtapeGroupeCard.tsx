@@ -11,6 +11,7 @@ import {
 } from "@/lib/labels";
 import type { EtapeLogistique } from "@/hooks/use-etapes-logistiques";
 import { RetoursEtape } from "./RetoursPlanning";
+import { ManqueEtape } from "./etape/Manque";
 
 const PREF_KEY = "logistique.regrouper-par-chantier";
 const SESSION_KEY = "logistique.groupes-deplies";
@@ -114,6 +115,7 @@ export function EtapeGroupeCard({ groupKey, etapes, plage, responsables, conflit
                 )}
               </button>
               <RetoursEtape id={e.id} className={cn("px-1 pl-10", sm)} />
+              <ManqueEtape id={e.id} className={cn("px-1 pl-10", sm)} />
               </Fragment>
             );
           })}

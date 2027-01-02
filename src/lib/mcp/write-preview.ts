@@ -121,7 +121,15 @@ export async function prepareWrite(context: McpAppContext, tool: WriteName, args
       // Stable ID-to-name resolution is intentionally not persisted in arguments.
       if (args.responsable_id) throw new ToolError("Le planning stocke un responsable en texte : utiliser responsable, pas responsable_id");
       before = {}; after = payload;
-    } else if (tool === "modifier_etape_logistique") { payload = { patch: args.champs }; after = { ...before, ...(args.champs as Record<string, unknown>) }; }
+    } else if (tool === "modifier_etape_logistique") {
+      payload = { patch: args.champs }; after = { ...before, ...(args.champs as Record<string, unknown>) };
+      if ((args.champs as Record<string, unknown>).complet) {
+        if (!context.caps.has("logistique.depart.voir")) throw new ToolError("Ces champs ne sont pas encore en place dans Staffing");
+        const actuel = await context.db.rpc("etape_depart_lire" as never, { _etapes: [etapeId] } as never);
+        if (actuel.error) throw new ToolError("Lecture de l'étape indisponible");
+        before = { ...before, complet: (actuel.data as Record<string, { complet?: unknown }> | null)?.[etapeId!]?.complet ?? {} };
+      }
+    }
     else if (tool === "deplacer_etape_logistique") {
       payload = { nouveau_debut: args.nouveau_debut, ...(args.nouvelle_fin ? { nouvelle_fin: args.nouvelle_fin } : {}) };
       const duration = before.date_fin ? Date.parse(String(before.date_fin)) - Date.parse(String(before.date_debut)) : 0;

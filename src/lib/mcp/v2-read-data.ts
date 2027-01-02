@@ -14,6 +14,17 @@ export async function logisticsRows(context: McpAppContext, du: string, au: stri
   if (error || (data?.length ?? 0) >= 1000) throw new ToolError("Planning indisponible ou période trop volumineuse");
   return data ?? [];
 }
+/** « L'étape complète » (lot 2.36) : rien n'est appelé tant que le droit n'existe pas. Portables : la base les réserve. */
+async function departsDe(context: McpAppContext, ids: string[]) {
+  const sortie: Record<string, { complet?: unknown; manque?: string[] }> = {};
+  if (!context.caps.has("logistique.depart.voir")) return sortie;
+  for (let i = 0; i < ids.length; i += 500) {
+    const { data, error } = await context.db.rpc("etape_depart_lire" as never, { _etapes: ids.slice(i, i + 500) } as never);
+    if (error) throw new ToolError("Planning indisponible");
+    Object.assign(sortie, data);
+  }
+  return sortie;
+}
 export async function readV2(context: McpAppContext, name: V2ReadName, args: Record<string, unknown>) {
   const start = Date.now(); let count = 0, status = "ok", result, motif: string | undefined;
   try {
@@ -65,7 +76,12 @@ export async function readV2(context: McpAppContext, name: V2ReadName, args: Rec
     } else {
       const stages = await logisticsRows(context, String(args.du), String(args.au));
       const conflicts = conflitsVehicules(stages);
-      if (name === "planning_logistique") rows = stages.filter(e => (!args.type || e.type === args.type) && (!args.affaire || e.affaire_id === args.affaire) && (!args.vehicule || e.vehicule_id === args.vehicule)).map(e => ({ ...e, conflit_vehicule: conflicts.has(e.id) }));
+      if (name === "planning_logistique") {
+        const vues = stages.filter(e => (!args.type || e.type === args.type) && (!args.affaire || e.affaire_id === args.affaire) && (!args.vehicule || e.vehicule_id === args.vehicule));
+        const departs = await departsDe(context, vues.map(e => e.id));
+        // Rien de saisi ni de réglé : la ligne reste celle d'avant.
+        rows = vues.map(e => ({ ...e, conflit_vehicule: conflicts.has(e.id), ...(departs[e.id]?.complet ? { complet: departs[e.id]!.complet } : {}), ...(departs[e.id]?.manque ? { manque: departs[e.id]!.manque } : {}) }));
+      }
       else {
         const { data, error } = await context.db.from("vehicules").select("id,nom,immatriculation,type,date_debut_location,date_fin_location").eq("actif", true).order("nom").order("id").limit(1000);
         if (error || (data?.length ?? 0) >= 1000) throw new ToolError("Véhicules indisponibles");

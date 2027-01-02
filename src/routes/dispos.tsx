@@ -350,7 +350,7 @@ function DisposPage() {
           />
         )}
         {vue === "planning" && acces === "ouvert" && adaptateur && (
-          <MonPlanning adaptateur={adaptateur} rappelDispos={rappelDispos} {...(chantier ? { chantier } : {})}
+          <MonPlanning adaptateur={adaptateur} rappelDispos={rappelDispos} {...(chantier ? { chantier } : {})} {...(jeton ? { depart: { jeton } } : {})}
             {...(securiteEnPlace ? { permis: (affaire: string, depart: Depart) => setPermis({ affaire, depart }) } : {})} />
         )}
         {permis && jeton && vue === "planning" && acces === "ouvert" && (

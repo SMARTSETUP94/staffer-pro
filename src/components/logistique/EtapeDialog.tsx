@@ -1,5 +1,5 @@
 import { ResponsableAutocomplete } from "./ResponsableAutocomplete";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Check, ChevronsUpDown, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +16,11 @@ import { LieuAutocomplete } from "./LieuAutocomplete";
 import { PermisFeuDialogue } from "@/components/securite/PermisFeu";
 import { useSecuriteEnPlace } from "@/lib/securite/client";
 import { RetoursEtape } from "./RetoursPlanning";
+import { ChampsEtape, type PoigneeChamps } from "./etape/ChampsEtape";
+import { CLE_DEPART } from "./etape/Manque";
+import { useDepartEnPlace } from "@/lib/etape/client";
+import { useCapability } from "@/hooks/use-capability";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useAffairesPourLogistique, useInvalidateEtapes, useVehiculesActifs, type EtapeLogistique,
 } from "@/hooks/use-etapes-logistiques";
@@ -41,6 +46,10 @@ export function EtapeDialog({ open, onOpenChange, etape, defaultDate, defaultAff
   const [saving, setSaving] = useState(false);
   const securite = useSecuriteEnPlace();
   const [permis, setPermis] = useState(false);
+  const depart = useDepartEnPlace();
+  const modifie = useCapability("logistique.etape.edit");
+  const champs = useRef<PoigneeChamps>(null);
+  const qc = useQueryClient();
   const [affaireOpen, setAffaireOpen] = useState(false);
   const [f, setF] = useState(() => init());
   const [chefProjet, setChefProjet] = useState<string | null>(null);
@@ -123,8 +132,12 @@ export function EtapeDialog({ open, onOpenChange, etape, defaultDate, defaultAff
     const { error } = etape
       ? await supabase.rpc("app_modifier_etape_logistique", { _id: etape.id, _patch: payloadWithoutAffaire(payload) })
       : await supabase.rpc("app_creer_etape_logistique", { _payload: payload });
+    if (error) { setSaving(false); toast.error("Enregistrement impossible", { description: error.message }); return; }
+    // Chauffeur, contact, stationnement… : leurs propres champs, après la fiche.
+    const refus = await champs.current?.enregistrer();
     setSaving(false);
-    if (error) { toast.error("Enregistrement impossible", { description: error.message }); return; }
+    void qc.invalidateQueries({ queryKey: [CLE_DEPART] });
+    if (refus) { invalidate(); toast.error("L'étape est enregistrée, pas le reste", { description: refus }); return; }
     toast.success(etape ? "Étape mise à jour" : "Étape ajoutée au planning");
     invalidate();
     onOpenChange(false);
@@ -236,6 +249,11 @@ export function EtapeDialog({ open, onOpenChange, etape, defaultDate, defaultAff
           <div className="sm:col-span-2"><Label>Accès (quai, code…)</Label><Input value={f.acces} onChange={(e) => set("acces", e.target.value)} /></div>
           <div className="sm:col-span-2"><Label>Note</Label><Textarea rows={2} value={f.note} onChange={(e) => set("note", e.target.value)} /></div>
           <div className="sm:col-span-2"><Label>Commentaire pour l'équipe</Label><Textarea rows={3} placeholder="Indications du chef d'équipe au chef logistique et à tous…" value={f.commentaire_equipe} onChange={(e) => set("commentaire_equipe", e.target.value)} /></div>
+          {depart && modifie && etape && <div className="sm:col-span-2"><ChampsEtape key={etape.id} ref={champs} etapeId={etape.id} cible={{
+            etape_id: etape.id, numero: etape.affaire?.numero ?? "", date: etape.date_debut,
+            titre: `${etape.affaire?.numero ?? ""} ${ETAPE_LABELS[etape.type as EtapeType]}`, sousTitre: `${etape.affaire?.nom ?? ""} · ${etape.date_debut.split("-").reverse().join("/")}`,
+          }} /></div>}
+          {depart && modifie && !etape && <p className="text-sm text-muted-foreground sm:col-span-2">Enregistrez l'étape pour ajouter le chauffeur, le contact sur place, le stationnement et la liste à emporter.</p>}
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
           {etape ? <Button variant="outline" className="text-destructive" onClick={remove}><Trash2 className="mr-1 h-4 w-4" />Supprimer l'étape</Button> : <span />}

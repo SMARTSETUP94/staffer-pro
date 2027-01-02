@@ -9,6 +9,7 @@ import { requireUneCapability } from "@/lib/capability-guard";
 import { useState } from "react";
 import { PermisFeuDialogue, type Depart } from "@/components/securite/PermisFeu";
 import { useSecuriteEnPlace } from "@/lib/securite/client";
+import { useDepartEnPlace } from "@/lib/etape/client";
 
 /** Chacun lit son planning à soi : la base ne rend que la fiche reliée au compte. */
 export const Route = createFileRoute("/_app/mon-planning")({
@@ -24,6 +25,7 @@ function MonPlanningPage() {
   const navigate = useNavigate();
   const chantier = useChantier(acces, (affaire) => void navigate({ to: "/mon-chantier", search: { affaire } }));
   const securite = useSecuriteEnPlace();
+  const departs = useDepartEnPlace();
   const [permis, setPermis] = useState<{ affaire: string; depart: Depart } | null>(null);
   return (
     <div className="mx-auto max-w-[560px] p-4 sm:p-6 lg:max-w-5xl">
@@ -41,7 +43,7 @@ function MonPlanningPage() {
               page="compte"
               onCorriger={() => void navigate({ to: "/mes-heures" })}
             />
-            <MonPlanning adaptateur={adaptateur} large {...(chantier ? { chantier } : {})}
+            <MonPlanning adaptateur={adaptateur} large {...(chantier ? { chantier } : {})} {...(departs ? { depart: { jeton: null } } : {})}
               {...(securite ? { permis: (affaire: string, depart: Depart) => setPermis({ affaire, depart }) } : {})} />
             {permis && <PermisFeuDialogue jeton={null} affaireId={permis.affaire} depart={permis.depart} onFermer={() => setPermis(null)} />}
           </>

@@ -1,4 +1,5 @@
 /** « Mon chantier » : ce que la base rend (chantier_lire, chantier_public_lire) et les mots de l'écran. */
+import type { Liste } from "@/lib/etape/regles";
 export type Contact = { nom?: string | null; tel?: string | null };
 export type EtapeChantier = {
   id: string;
@@ -62,6 +63,8 @@ export type PageChantier = {
   etapes: EtapeChantier[];
   documents: DocumentChantier[];
   envoyes: Envoye[];
+  /** « À emporter » (lot 2.36), gardé avec la page : absent tant que la base ne le sait pas. */
+  listes?: Liste[];
 };
 export type Reponse = PageChantier | { acces: "non" };
 

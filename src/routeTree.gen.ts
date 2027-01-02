@@ -180,6 +180,7 @@ import { Route as ApiPublicChantierEnvoiRouteImport } from './routes/api/public/
 import { Route as ApiPublicChantierFichierRouteImport } from './routes/api/public/chantier/fichier'
 import { Route as ApiPublicChantierRangerRouteImport } from './routes/api/public/chantier/ranger'
 import { Route as ApiPublicChantierVisibleRouteImport } from './routes/api/public/chantier/visible'
+import { Route as ApiPublicEtapeDocumentRouteImport } from './routes/api/public/etape/document'
 import { Route as ApiPublicHooksPollSharedInboxesRouteImport } from './routes/api/public/hooks/poll-shared-inboxes'
 import { Route as ApiPublicHooksPollSmartInboxRouteImport } from './routes/api/public/hooks/poll-smart-inbox'
 import { Route as ApiPublicHooksPurgeMcpTmpRouteImport } from './routes/api/public/hooks/purge-mcp-tmp'
@@ -1093,6 +1094,11 @@ const ApiPublicChantierVisibleRoute =
     path: '/api/public/chantier/visible',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicEtapeDocumentRoute = ApiPublicEtapeDocumentRouteImport.update({
+  id: '/api/public/etape/document',
+  path: '/api/public/etape/document',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksPollSharedInboxesRoute =
   ApiPublicHooksPollSharedInboxesRouteImport.update({
     id: '/api/public/hooks/poll-shared-inboxes',
@@ -1320,6 +1326,7 @@ export interface FileRoutesByFullPath {
   '/api/public/chantier/fichier': typeof ApiPublicChantierFichierRoute
   '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
   '/api/public/chantier/visible': typeof ApiPublicChantierVisibleRoute
+  '/api/public/etape/document': typeof ApiPublicEtapeDocumentRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1499,6 +1506,7 @@ export interface FileRoutesByTo {
   '/api/public/chantier/fichier': typeof ApiPublicChantierFichierRoute
   '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
   '/api/public/chantier/visible': typeof ApiPublicChantierVisibleRoute
+  '/api/public/etape/document': typeof ApiPublicEtapeDocumentRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1683,6 +1691,7 @@ export interface FileRoutesById {
   '/api/public/chantier/fichier': typeof ApiPublicChantierFichierRoute
   '/api/public/chantier/ranger': typeof ApiPublicChantierRangerRoute
   '/api/public/chantier/visible': typeof ApiPublicChantierVisibleRoute
+  '/api/public/etape/document': typeof ApiPublicEtapeDocumentRoute
   '/api/public/hooks/poll-shared-inboxes': typeof ApiPublicHooksPollSharedInboxesRoute
   '/api/public/hooks/poll-smart-inbox': typeof ApiPublicHooksPollSmartInboxRoute
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -1867,6 +1876,7 @@ export interface FileRouteTypes {
     | '/api/public/chantier/fichier'
     | '/api/public/chantier/ranger'
     | '/api/public/chantier/visible'
+    | '/api/public/etape/document'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -2046,6 +2056,7 @@ export interface FileRouteTypes {
     | '/api/public/chantier/fichier'
     | '/api/public/chantier/ranger'
     | '/api/public/chantier/visible'
+    | '/api/public/etape/document'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -2229,6 +2240,7 @@ export interface FileRouteTypes {
     | '/api/public/chantier/fichier'
     | '/api/public/chantier/ranger'
     | '/api/public/chantier/visible'
+    | '/api/public/etape/document'
     | '/api/public/hooks/poll-shared-inboxes'
     | '/api/public/hooks/poll-smart-inbox'
     | '/api/public/hooks/purge-mcp-tmp'
@@ -2273,6 +2285,7 @@ export interface RootRouteChildren {
   ApiPublicChantierFichierRoute: typeof ApiPublicChantierFichierRoute
   ApiPublicChantierRangerRoute: typeof ApiPublicChantierRangerRoute
   ApiPublicChantierVisibleRoute: typeof ApiPublicChantierVisibleRoute
+  ApiPublicEtapeDocumentRoute: typeof ApiPublicEtapeDocumentRoute
   ApiPublicHooksPollSharedInboxesRoute: typeof ApiPublicHooksPollSharedInboxesRoute
   ApiPublicHooksPollSmartInboxRoute: typeof ApiPublicHooksPollSmartInboxRoute
   ApiPublicHooksPurgeMcpTmpRoute: typeof ApiPublicHooksPurgeMcpTmpRoute
@@ -3481,6 +3494,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicChantierVisibleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/etape/document': {
+      id: '/api/public/etape/document'
+      path: '/api/public/etape/document'
+      fullPath: '/api/public/etape/document'
+      preLoaderRoute: typeof ApiPublicEtapeDocumentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/poll-shared-inboxes': {
       id: '/api/public/hooks/poll-shared-inboxes'
       path: '/api/public/hooks/poll-shared-inboxes'
@@ -3949,6 +3969,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicChantierFichierRoute: ApiPublicChantierFichierRoute,
   ApiPublicChantierRangerRoute: ApiPublicChantierRangerRoute,
   ApiPublicChantierVisibleRoute: ApiPublicChantierVisibleRoute,
+  ApiPublicEtapeDocumentRoute: ApiPublicEtapeDocumentRoute,
   ApiPublicHooksPollSharedInboxesRoute: ApiPublicHooksPollSharedInboxesRoute,
   ApiPublicHooksPollSmartInboxRoute: ApiPublicHooksPollSmartInboxRoute,
   ApiPublicHooksPurgeMcpTmpRoute: ApiPublicHooksPurgeMcpTmpRoute,

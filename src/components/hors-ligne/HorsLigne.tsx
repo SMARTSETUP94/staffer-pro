@@ -25,6 +25,7 @@ import { cleCompte, cleTelephone } from "@/components/heures/adaptateurs-heures"
 import { duree, heureTexte, horaires, jourLong, nomCode, calculHeures } from "@/lib/heures-equipe";
 import { useSansReseau } from "./useSansReseau";
 import { estChantier, ramasser, type DonneesChantier } from "@/lib/chantier/envois";
+import { phraseCoche } from "@/lib/etape/envoi";
 import { nomMoment, nomMotif } from "@/lib/chantier/types";
 
 export const heureDe = (iso: string | number) =>
@@ -176,7 +177,7 @@ export function HorsLigne({
                 signaler();
                 void synchroniser({ maintenant: true });
               }}
-              {...(onCorriger && !estChantier(x.donnees) && x.donnees.genre !== "vu"
+              {...(onCorriger && !estChantier(x.donnees) && x.donnees.genre !== "vu" && x.donnees.genre !== "coche"
                 ? {
                     onCorriger: () => {
                       setListe(false);
@@ -213,6 +214,7 @@ function contenu(x: ElementEnvoi): string[] {
   const d = x.donnees;
   if (estChantier(d)) return contenuChantier(d);
   if (d.genre === "vu") return ["« J'ai vu » sur mon planning"];
+  if (d.genre === "coche") return [`À emporter, ${d.libelle}`, d.nom, phraseCoche(d)];
   if (d.genre === "moi")
     return d.brouillon.lignes
       .filter((l) => l.code !== "absent")
@@ -238,7 +240,7 @@ function Saisie({
 }) {
   const d = x.donnees;
   const vieux = Date.now() - x.le > TRENTE_JOURS;
-  const titre = estChantier(d)
+  const titre = estChantier(d) || d.genre === "coche"
     ? `${d.affaire.numero} ${d.affaire.nom}`
     : d.genre === "equipe"
       ? `${d.personne}, ${jourLong(d.jour)}`

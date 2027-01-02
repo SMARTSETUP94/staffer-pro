@@ -2,11 +2,15 @@
 import { supabase } from "@/integrations/supabase/client";
 import { avecDelai, estPanne, sansReseau } from "@/lib/hors-ligne/etat";
 import type { Reponse } from "./types";
+import { sondeEtape } from "@/lib/etape/client";
+import type { Liste } from "@/lib/etape/regles";
 
 export type AccesChantier = {
   /** « t:fiche » ou « c:compte » : à qui sont les copies du téléphone. */
   qui: string;
   lire: (affaire: string) => Promise<Reponse>;
+  /** Les listes « À emporter » où la personne peut cocher. null : pas encore en place, ou pas de réseau. */
+  listes?: (affaire: string) => Promise<Liste[] | null>;
   fichier: (document: string) => Promise<Blob>;
 };
 
@@ -40,6 +44,9 @@ async function lire(n: string, a: Record<string, unknown>): Promise<Reponse> {
   const p = r.data as Reponse | null;
   return p?.acces === "ouvert" ? p : { acces: "non" };
 }
+
+const listes = (jeton: string | null, affaire: string) =>
+  avecDelai(sondeEtape<Liste[]>("etape_emporter_chantier", { _jeton: jeton, _affaire: affaire }), 8000).catch(() => null);
 
 /** Les en-têtes des adresses serveur : le jeton jamais dans l'adresse. */
 export async function entetes(
@@ -77,6 +84,7 @@ export function accesTelephone(qui: string, jeton: string): AccesChantier {
   return {
     qui,
     lire: (affaire) => lire("chantier_public_lire", { _jeton: jeton, _affaire: affaire }),
+    listes: (affaire) => listes(jeton, affaire),
     fichier: (d) => fichier(qui, jeton, d),
   };
 }
@@ -85,6 +93,7 @@ export function accesCompte(uid: string): AccesChantier {
   return {
     qui,
     lire: (affaire) => lire("chantier_lire", { _affaire: affaire }),
+    listes: (affaire) => listes(null, affaire),
     fichier: (d) => fichier(qui, null, d),
   };
 }

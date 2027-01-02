@@ -510,7 +510,7 @@
       {
         "name": "planning_logistique",
         "title": "Lire le planning logistique et les conflits véhicule",
-        "description": "Lire le planning logistique et les conflits véhicule. Lecture seule sous les permissions du compte, pagination limit/cursor.",
+        "description": "Lire le planning logistique et les conflits véhicule ; par étape, « complet » (chauffeur, sur place, stationnement, à rendre, voyage) et « manque » quand ils existent. Lecture seule sous les permissions du compte, pagination limit/cursor.",
         "annotations": {
           "readOnlyHint": true,
           "destructiveHint": false,
@@ -1359,7 +1359,7 @@
       {
         "name": "modifier_etape_logistique",
         "title": "Modifier une étape logistique",
-        "description": "Modifier une étape logistique avec les droits du compte. Premier appel : aperçu sans écriture métier. Après accord humain explicite, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes. Aucune suppression ni signature.",
+        "description": "Modifier une étape logistique avec les droits du compte, dont champs.complet (chauffeur, contact sur place, stationnement, à rendre, voyage). Premier appel : aperçu sans écriture métier. Après accord humain explicite, renvoyer les mêmes arguments avec confirmation_id sous 10 minutes. Aucune suppression ni signature.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -1508,6 +1508,314 @@
                     "valide",
                     "fait"
                   ]
+                },
+                "complet": {
+                  "type": "object",
+                  "properties": {
+                    "chauffeur_employe_id": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/etape_id"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "transporteur": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 120
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "chauffeur_nom": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 120
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "chauffeur_portable": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 30
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contact_id": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/etape_id"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contact_nouveau": {
+                      "type": "object",
+                      "properties": {
+                        "nom": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120
+                        },
+                        "portable": {
+                          "$ref": "#/properties/champs/properties/complet/properties/chauffeur_portable/anyOf/0"
+                        },
+                        "role": {
+                          "type": "string",
+                          "maxLength": 80
+                        }
+                      },
+                      "required": [
+                        "nom"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "ouvre_a": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{2}:\\d{2}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "« Nous ouvre à »."
+                    },
+                    "stationnement": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "rien",
+                            "demande",
+                            "accorde",
+                            "refuse"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "demande_le": {
+                      "$ref": "#/properties/champs/properties/date_fin"
+                    },
+                    "accorde_du": {
+                      "$ref": "#/properties/champs/properties/date_fin"
+                    },
+                    "accorde_au": {
+                      "$ref": "#/properties/champs/properties/date_fin"
+                    },
+                    "stationnement_numero": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 80
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "stationnement_document_id": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/properties/etape_id"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "contraintes": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "a_rendre_ajouter": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "quoi": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 160
+                          },
+                          "a_qui": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "avant": {
+                            "$ref": "#/properties/champs/properties/date_debut"
+                          }
+                        },
+                        "required": [
+                          "quoi",
+                          "avant"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 20
+                    },
+                    "a_rendre_rendu": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "$ref": "#/properties/etape_id"
+                          },
+                          "rendu_le": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/properties/champs/properties/date_debut"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "rendu_le"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 20
+                    },
+                    "a_rendre_retirer": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/properties/etape_id"
+                      },
+                      "maxItems": 20
+                    },
+                    "voyage_ajouter": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "genre": {
+                            "type": "string",
+                            "enum": [
+                              "hotel",
+                              "train",
+                              "repas"
+                            ]
+                          },
+                          "reserve": {
+                            "type": "boolean"
+                          },
+                          "par": {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          "lieu": {
+                            "type": "string",
+                            "maxLength": 160
+                          },
+                          "adresse": {
+                            "type": "string",
+                            "maxLength": 240
+                          },
+                          "numero": {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          "document_id": {
+                            "$ref": "#/properties/etape_id"
+                          }
+                        },
+                        "required": [
+                          "genre"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 10
+                    },
+                    "voyage_modifier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "$ref": "#/properties/etape_id"
+                          },
+                          "genre": {
+                            "type": "string",
+                            "enum": [
+                              "hotel",
+                              "train",
+                              "repas"
+                            ]
+                          },
+                          "reserve": {
+                            "type": "boolean"
+                          },
+                          "par": {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          "lieu": {
+                            "type": "string",
+                            "maxLength": 160
+                          },
+                          "adresse": {
+                            "type": "string",
+                            "maxLength": 240
+                          },
+                          "numero": {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          "document_id": {
+                            "$ref": "#/properties/etape_id"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "genre",
+                          "reserve"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 10
+                    },
+                    "voyage_retirer": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/properties/etape_id"
+                      },
+                      "maxItems": 20
+                    }
+                  },
+                  "additionalProperties": false,
+                  "description": "Chauffeur, contact sur place, stationnement, choses à rendre et voyage de l'étape. voyage_modifier remplace toute la réservation."
                 }
               },
               "additionalProperties": false

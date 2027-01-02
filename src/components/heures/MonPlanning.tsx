@@ -34,11 +34,14 @@ import { EtatChantier, type LienChantier } from "@/components/chantier/EtatChant
 import type { PageRepond } from "@/lib/planning-repond";
 import type { ApiRepond } from "./adaptateurs-heures";
 import { Conges, PlanningBouge, ReponseEtape } from "./PlanningRepond";
+import { VoyageMission, type InfosEtape } from "./VoyageMission";
+import { sondeEtape } from "@/lib/etape/client";
 
 export type OuvrirPermis = (affaireId: string, depart: { jour: string; etapeId: string | null }) => void;
 
 /** « Mon planning répond » sous les étapes à venir ; absent tant que la base ne le sait pas. */
 type Reponses = { page: PageRepond; api: ApiRepond; surPage: (p: PageRepond) => void };
+type Voyages = { infos: Record<string, InfosEtape>; jeton: string | null };
 
 const CARTE = "rounded-xl border border-su-filet bg-su-carte px-4 py-3.5";
 const FORME =
@@ -65,8 +68,11 @@ export function MonPlanning({
   large = false,
   chantier,
   permis,
+  depart,
 }: {
   adaptateur: AdaptateurHeures;
+  /** Voyage et « À emporter » (lot 2.36). Le jeton du téléphone, ou null pour un compte. Absent : rien n'est lu. */
+  depart?: { jeton: string | null };
   /** « Mon chantier » ouvert pour la personne : « Plans et consignes » sous chaque journée à venir. */
   chantier?: LienChantier;
   /** Sur /dispos seulement : les dispos de la semaine prochaine ne sont pas données. */
@@ -85,6 +91,9 @@ export function MonPlanning({
   const [repond, setRepond] = useState<PageRepond | null>(null);
   const adRef = useRef(adaptateur);
   adRef.current = adaptateur;
+  const [infos, setInfos] = useState<Record<string, InfosEtape>>({});
+  const avecDepart = !!depart,
+    jetonDepart = depart?.jeton ?? null;
   const cleVu = `planning-vu:${adaptateur.cle}`;
 
   const lire = useCallback(async () => {
@@ -129,6 +138,18 @@ export function MonPlanning({
 
   // L'écran affiché, le téléphone garde aussi ce que liront les autres onglets.
   const affiche = !!planning;
+  // Avec le planning (et à chaque relecture) : le voyage et les listes d'aujourd'hui et de demain.
+  useEffect(() => {
+    if (!avecDepart || !planning) return;
+    let vivant = true;
+    void sondeEtape<{ etapes: Record<string, InfosEtape> }>("etape_moi", { _jeton: jetonDepart }).then(
+      (r) => vivant && setInfos(r?.etapes ?? {}),
+      () => undefined,
+    );
+    return () => {
+      vivant = false;
+    };
+  }, [avecDepart, jetonDepart, planning]);
   useEffect(() => {
     if (affiche) void adaptateur.garderDAvance?.();
   }, [affiche, adaptateur]);
@@ -247,6 +268,7 @@ export function MonPlanning({
               {...(chantier ? { chantier } : {})}
               {...(permis ? { permis } : {})}
               {...(reponses ? { reponses } : {})}
+              {...(avecDepart ? { voyages: { infos, jeton: jetonDepart } } : {})}
             />
             {n === 1 && rappelDispos && planning.intermittent && (
               <section className={`${CARTE} space-y-3`}>
@@ -314,7 +336,9 @@ function Semaine({
   chantier,
   permis,
   reponses,
+  voyages,
 }: {
+  voyages?: Voyages;
   planning: Planning;
   semaine: 0 | 1;
   passes: boolean;
@@ -364,7 +388,7 @@ function Semaine({
       ) : (
         montres.map((j) => (
           <Jour key={j.jour} jour={j} planning={planning} dites={dites} {...(chantier ? { chantier } : {})} {...(permis ? { permis } : {})}
-            {...(reponses ? { reponses, aRepondre } : {})} />
+            {...(reponses ? { reponses, aRepondre } : {})} {...(voyages ? { voyages } : {})} />
         ))
       )}
     </>
@@ -379,7 +403,9 @@ function Jour({
   permis,
   reponses,
   aRepondre,
+  voyages,
 }: {
+  voyages?: Voyages;
   jour: JourPlanning;
   planning: Planning;
   dites: ReadonlyMap<string, string>;
@@ -423,6 +449,10 @@ function Jour({
             ? { permis: () => permis(m.affaire.id, { jour: j.jour, etapeId: /^[0-9a-f-]{36}$/.test(m.id) ? m.id : null }) }
             : {})}
           {...(reponses && aRepondre?.get(m.id) === j.jour ? { reponses } : {})}
+          {...((auj || demain) && !m.atelier && voyages?.infos[m.id]
+            ? { voyage: <VoyageMission infos={voyages.infos[m.id]!} jeton={voyages.jeton} cible={{ etape_id: m.id, numero: m.affaire.numero, date: j.jour,
+                titre: `${m.affaire.numero} ${titreMission(m)}`, sousTitre: `${m.affaire.nom} · ${jourLong(j.jour)}` }} /> }
+            : {})}
         />
       ))}
       {plans.map((e) => (
@@ -465,7 +495,9 @@ function UneMission({
   chantier,
   permis,
   reponses,
+  voyage,
 }: {
+  voyage?: ReactNode;
   mission: Mission;
   atelier?: string | null;
   /** Le jour où les consignes de cette étape sont déjà écrites, plus haut. */
@@ -562,6 +594,7 @@ function UneMission({
           Mêmes consignes que {jourCourt(comme)}
         </button>
       )}
+      {voyage}
       {chantier && (
         <>
           <button type="button" className={`${BOUTON_BLEU} w-full`} onClick={() => chantier.ouvrir(m.affaire.id)}>

@@ -2,6 +2,7 @@
 import { coffre, type Fichier } from "@/lib/hors-ligne/coffre";
 import { fileDe, signaler, synchroniser, type Note, type Proprio } from "@/lib/hors-ligne/envois";
 import { typeDe, type DonneesChantier, type DonneesEtape } from "./envois";
+import type { DonneesCoche } from "@/lib/etape/envoi";
 
 /** Au plus 20 photos en attente sur le téléphone. */
 export const PHOTOS_MAX = 20;
@@ -27,6 +28,17 @@ async function envoyerEtDire(p: Proprio, cle: string): Promise<Note> {
   if (x.etat === "refuse") return { etat: "refus", raison: x.raison ?? "Refusé" };
   if (x.etat === "conflit") return { etat: "conflit" };
   return { etat: "garde", nonConfirme: x.essais > 0 };
+}
+
+/** Une case de « À emporter » : le dernier état voulu remplace celui qui attendait. « generation » : la liste vue. */
+export async function noterCoche(p: Proprio, donnees: DonneesCoche, generation: number): Promise<Note> {
+  let cle: string;
+  try {
+    cle = await fileDe(p).ajouter({ type: "coche", cible: `${donnees.ligne}:${donnees.quoi}`, donnees, version: generation });
+  } catch {
+    return { etat: "impossible" };
+  }
+  return envoyerEtDire(p, cle);
 }
 
 export async function noterEtape(

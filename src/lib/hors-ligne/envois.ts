@@ -22,6 +22,7 @@ import { avecDelai, compteGarde, estPanne, jamaisOuvert, lireMemoire, sansReseau
 import { lireJeton } from "./jeton";
 import { envoyerChantier, estChantier, ramasser, type DonneesChantier, type LeurEtape } from "@/lib/chantier/envois";
 import type { Bouge } from "@/lib/planning-repond";
+import { envoyerCoche, type DonneesCoche } from "@/lib/etape/envoi";
 
 export type Proprio = { qui: string; nom: string };
 export type DonneesMoi = {
@@ -53,8 +54,8 @@ export type DonneesEquipe = {
 };
 /** « J'ai vu » (lot 2.33) : les changements de planning tels que la personne les avait sous les yeux. */
 export type DonneesVu = { genre: "vu"; jour: string; changements: Bouge[] };
-/** Les heures (lot 2.26), le chantier (étape faite, photo, problème) et « J'ai vu » sur le planning. */
-export type Donnees = DonneesMoi | DonneesEquipe | DonneesChantier | DonneesVu;
+/** Les heures (lot 2.26), le chantier (étape faite, photo, problème), « J'ai vu » sur le planning et « À emporter ». */
+export type Donnees = DonneesMoi | DonneesEquipe | DonneesChantier | DonneesVu | DonneesCoche;
 export type Leur = { par?: string; le?: string; lignes: (LignePerso | LigneJourEquipe)[]; etape?: LeurEtape };
 export type ElementEnvoi = Element<Donnees, Leur>;
 
@@ -177,6 +178,11 @@ export async function envoyerElement(qui: string, x: ElementEnvoi): Promise<Repo
     return r;
   }
   if (x.donnees.genre === "vu") return envoyerVu(qui, x, x.donnees);
+  if (x.donnees.genre === "coche") {
+    const r = await envoyerCoche<Leur>(qui, x.donnees, x);
+    if ("ok" in r) confirmations.forEach((f) => f({ qui, donnees: x.donnees, reponse: {} }));
+    return r;
+  }
   const { data, error, status } = await appeler(qui, x);
   // La base est revenue en arrière : sans clé ni version vue, cette saisie pourrait écraser plus récent qu'elle.
   // Elle ne part pas toute seule ; la personne la voit et décide.

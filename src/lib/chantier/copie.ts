@@ -120,6 +120,8 @@ export async function noterVus(qui: string, affaire: string) {
 /** Garde la lecture d'un chantier ; ce qui a changé dans ses plans s'ajoute à ce qui n'a pas encore été vu. */
 export async function garderPage(qui: string, page: PageChantier) {
   const avant = await lireLecture<PageChantier>(qui, quoi(page.affaire.id));
+  // Les listes « À emporter » pas relues (réseau coupé entre les deux) : celles déjà gardées restent.
+  if (!page.listes && avant?.valeur.listes) page.listes = avant.valeur.listes;
   if (avant) {
     const neufs = comparerDocuments(avant.valeur.documents, page.documents);
     if (neufs.length) {
@@ -130,6 +132,12 @@ export async function garderPage(qui: string, page: PageChantier) {
     }
   }
   await garderLecture(qui, quoi(page.affaire.id), page);
+}
+
+/** La page avec ses listes « À emporter », quand la base les connaît (lot 2.36). */
+export async function avecListes(acces: AccesChantier, page: PageChantier): Promise<PageChantier> {
+  const listes = await acces.listes?.(page.affaire.id);
+  return listes ? { ...page, listes } : page;
 }
 
 // ---------------------------------------------------------------- Préparer
@@ -187,7 +195,7 @@ async function faire(acces: AccesChantier, proches: string[], place: number) {
         poser(qui, affaire, null);
         continue;
       }
-      await garderPage(qui, r);
+      await garderPage(qui, await avecListes(acces, r));
       pages.push(r);
     }
   } catch (e) {

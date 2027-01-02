@@ -1,6 +1,14 @@
 # Roadmap
 
-## Lot 2.35 — « Sécurité » (demandé le 2 janvier 2027)
+## Lot 2.36 — « L'étape complète » (demandé le 2 janvier 2027)
+- [x] Trois corrections de propositions (dossier société, planning qui répond, débit et peinture), essayées.
+- [x] Chauffeur, sur place, stationnement, à rendre, voyage, « À emporter » (réseau ou non), « Il manque », départs des 7 jours, connecteur. Rien de visible sans le SQL. Aucune publication.
+- [x] Essais base (dont deux coches au même instant), écrans 360 / 390 / 1366 sur banc inventé (e2e/etape), avec et sans le SQL.
+- [ ] SQL à approuver par Gabin : docs/propositions/etape-complete-a-approuver.sql (non appliqué).
+- [ ] Modèles de matériel et manques par type d'étape, à régler par la logistique.
+- [ ] À essayer sur un vrai téléphone, avec un lecteur d'écran et avec Claude.
+
+## Lot 2.35 — « Sécurité" (demandé le 2 janvier 2027)
 - [x] Bouton « En cas d'accident » (Mon planning, Mon chantier, écrans d'atelier), signalement à la direction et à la RH, contrôles, permis de feu signé, encadré « Sécurité ». Rien de visible sans le SQL. Aucune publication.
 - [x] Essais base et règles, écrans 360 / 390 / 1366 et tablette sur banc inventé (e2e/securite), avec et sans le SQL.
 - [ ] SQL à approuver par Gabin : docs/propositions/securite-a-approuver.sql (non appliqué).

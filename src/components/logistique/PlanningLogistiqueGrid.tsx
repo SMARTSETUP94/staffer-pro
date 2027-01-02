@@ -7,6 +7,7 @@ import type { EtapeLogistique } from "@/hooks/use-etapes-logistiques";
 import { regrouperEtapesJour } from "@/lib/logistique/regroupement";
 import { EtapeGroupeCard } from "./EtapeGroupeCard";
 import { RetoursEtape } from "./RetoursPlanning";
+import { ManqueEtape } from "./etape/Manque";
 
 interface Props {
   jours: string[];
@@ -56,6 +57,7 @@ export function EtapeCard({ e, conflit, big, onClick, draggable }: {
       )}
     </button>
     <RetoursEtape id={e.id} className="px-2 text-[11px]" />
+    <ManqueEtape id={e.id} className="px-2 text-[11px]" />
     </>
   );
 }
