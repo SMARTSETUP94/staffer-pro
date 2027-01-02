@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Bouton, Champ, Fenetre, Mot, Recherche, Texte, Vide } from "@/components/compta/commun";
 import { Etats } from "@/components/heures-equipe/commun";
 import { CHAMP } from "@/components/rh/commun";
-import { fichierSociete, rpcSociete, telecharger, useRafraichir, useSociete, zipper } from "@/lib/societe/client";
+import { depose, fichierSociete, rpcSociete, telecharger, useRafraichir, useSociete, zipper } from "@/lib/societe/client";
 import { deposerSociete } from "@/lib/societe/societe.functions";
 import { GENRES, JAMAIS, motEtat, nomGenre, tonEtat, type Dossier, type EnvoiPret, type Papier, type Version } from "@/lib/societe/types";
 import { jourFr } from "@/lib/compta";
@@ -106,7 +106,7 @@ function Depot({ dossier, papier, onFermer }: { dossier: Dossier; papier?: Papie
       if (!f) throw new Error("Choisissez le fichier.");
       const { preparerFichier, enBase64 } = await import("@/lib/compta-pdf"), b = await preparerFichier(f);
       const x = papier ? { cle: cle.current, papier_id: papier.id, valable_jusquau: v.valable_jusquau } : { cle: cle.current, ...v };
-      return envoyer({ data: { quoi: "papier", x, fichier: { nom: b.name, base64: await enBase64(b) } } });
+      return depose(await envoyer({ data: { quoi: "papier", x, fichier: { nom: b.name, base64: await enBase64(b) } } }));
     },
     onSuccess: async () => { toast.success(papier ? "Fichier remplacé. L'ancien reste dans l'historique." : "Papier ajouté au dossier."); await rafraichir(); onFermer(); },
   });

@@ -449,7 +449,9 @@ describe("garanties", () => {
     expect(chef.rows).toHaveLength(1);
     expect(chef.rows[0]).not.toHaveProperty("montant");
     expect(chef.rows[0]).not.toHaveProperty("fichier");
-    expect(chef.rows[0].motif).toBe("Retenue de garantie 5 %, soit …");
+    // Le motif est un texte libre : il ne part pas du tout vers un chef de projet.
+    expect(chef.rows[0].motif).toBeNull();
+    expect(JSON.stringify(chef)).not.toMatch(/234|Retenue de garantie/);
     expect(chef.fournisseurs).toEqual([]);
     for (const qui of [RH, CHARGE, AUTRE, SALARIE, TABLETTE])
       expect(await refus(qui, "SELECT societe_garanties_lire() result"), qui).toMatch(/Accès refusé/);
@@ -484,6 +486,18 @@ describe("garanties", () => {
 });
 
 describe("sinistres", () => {
+  it.each([
+    ["Montant estimé : 800 HT", "Montant estimé : …"],
+    ["Retenue de 1234.50 à prévoir", "Retenue de … à prévoir"],
+    ["Devis 1 234,50€ et 900EUR, soit 2k", "Devis … et …, soit …"],
+    ["Environ 800, franchise EUR 150", "Environ …, franchise …"],
+    ["Stand B12 à 14h30, 3 chaises", "Stand B12 à 14h30, … chaises"],
+  ])("un chef de projet ne lit aucun montant : %s", async (degats, vu) => {
+    await sinistre({ degats, circonstances: degats, tiers: degats });
+    const [s] = (await ok(CHEF, "SELECT societe_sinistres_lire() result")).rows;
+    expect([s.degats, s.circonstances, s.tiers]).toEqual([vu, vu, vu]);
+    expect((await ok(ADMIN, "SELECT societe_sinistres_lire() result")).rows[0].degats).toBe(degats);
+  });
   it("la comptable et la direction déclarent ; le chef de projet lit les siens ; une fois par envoi", async () => {
     const cle = randomUUID();
     const a = await sinistre({ degats: "Vitre cassée, 800 € environ" }, ADMIN, cle);
@@ -520,6 +534,11 @@ describe("sinistres", () => {
     expect((await ok(COMPTABLE, "SELECT societe_sinistre_reprendre($1,ARRAY[$2]::uuid[]) result", [id, u(300)])).ajoutees).toBe(0);
     const photos = (await ok(CHEF, "SELECT societe_sinistres_lire() result")).rows[0].photos;
     expect(photos).toHaveLength(2);
+    // Le nom d'un fichier déposé peut dire un montant : un chef de projet lit « Photo ».
+    expect(photos.map((p: any) => p.nom).sort()).toEqual(["Photo", expect.stringMatching(/^Photo du chantier, Mila Fictive/)]);
+    const deposee = photos.find((p: any) => !p.envoi_id);
+    expect((await ok("service", "SELECT societe_srv_fichier($1,'photo',$2) result", [CHEF, deposee.id])).nom).toBe("photo");
+    expect((await ok("service", "SELECT societe_srv_fichier($1,'photo',$2) result", [ADMIN, deposee.id])).nom).toBe("vitre.jpg");
     const chantier = photos.find((p: any) => p.envoi_id);
     expect((await ok("service", "SELECT societe_srv_fichier($1,'photo',$2) result", [CHEF, chantier.id])).bucket).toBe("affaires-photos");
     expect(await ok("service", "SELECT societe_srv_fichier($1,'photo',$2) result", [AUTRE, chantier.id])).toBeNull();

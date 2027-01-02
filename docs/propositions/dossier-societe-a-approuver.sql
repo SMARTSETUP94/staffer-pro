@@ -200,9 +200,11 @@ BEGIN
   END LOOP;
 END $f$;
 
--- Un chef de projet lit sans montant, y compris dans une phrase.
+-- Un chef de projet lit sans montant. Dans un texte libre, reconnaître « un montant » ne suffit pas (« 800 HT »,
+-- « 1234.50 ») : tout nombre écrit seul est masqué. Les repères collés à des lettres restent (B12, 14h30).
 CREATE FUNCTION public.societe_int_sans_montant(_t text) RETURNS text LANGUAGE sql IMMUTABLE SET search_path TO '' AS $f$
-  SELECT regexp_replace(regexp_replace(_t, '[0-9](?:[0-9 .,\u00a0\u202f]*[0-9])?[ \u00a0\u202f]*(?:k€|€|euros?|eur\M)', '…', 'gi'), '€[ \u00a0\u202f]*[0-9][0-9 .,\u00a0\u202f]*', '…', 'g') $f$;
+  SELECT regexp_replace(regexp_replace(_t, '(?:k€|€|\meur)[ \u00a0\u202f]*[0-9][0-9 .,\u00a0\u202f]*|[0-9](?:[0-9 .,\u00a0\u202f]*[0-9])?[ \u00a0\u202f]*(?:k€|€|euros?\M|eur\M|ht\M|ttc\M|k\M)', '…', 'gi'),
+    '\m[0-9]+(?:[ .,''\u00a0\u202f][0-9]+)*\M', '…', 'g') $f$;
 
 -- ─── 3. Les droits ───────────────────────────────────────────────────────────
 
@@ -335,7 +337,7 @@ BEGIN
     'rows', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'genre', g.genre, 'affaire', jsonb_build_object('id', g.affaire_id, 'nom', public.societe_int_chantier(g.affaire_id), 'statut', a.statut),
         'tiers', jsonb_build_object('genre', CASE WHEN g.client_id IS NOT NULL THEN 'client' ELSE 'fournisseur' END, 'id', coalesce(g.client_id, g.fournisseur_id), 'nom', coalesce(c.nom, f.nom)),
         'le', g.le, 'a_rendre_le', g.a_rendre_le, 'rendue_le', g.rendue_le, 'jours', g.a_rendre_le - public.heures_int_aujourdhui(),
-        'motif', CASE WHEN tout THEN g.motif ELSE public.societe_int_sans_montant(g.motif) END)
+        'motif', CASE WHEN tout THEN g.motif END)
         || CASE WHEN tout THEN jsonb_build_object('montant', g.montant, 'fichier', g.fichier) ELSE '{}'::jsonb END
         ORDER BY (g.rendue_le IS NOT NULL), g.a_rendre_le NULLS LAST, g.le DESC), '[]'::jsonb)
       FROM public.societe_garanties g JOIN public.affaires a ON a.id = g.affaire_id LEFT JOIN public.clients c ON c.id = g.client_id LEFT JOIN public.compta_fournisseurs f ON f.id = g.fournisseur_id
@@ -356,7 +358,7 @@ BEGIN
         'degats', CASE WHEN tout THEN s.degats ELSE public.societe_int_sans_montant(s.degats) END,
         'circonstances', CASE WHEN tout THEN s.circonstances ELSE public.societe_int_sans_montant(s.circonstances) END,
         'tiers', CASE WHEN tout THEN s.tiers ELSE public.societe_int_sans_montant(s.tiers) END,
-        'photos', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nom', p.nom, 'envoi_id', p.envoi_id) ORDER BY p.ajoute_le, p.id), '[]'::jsonb) FROM public.societe_sinistre_photos p WHERE p.sinistre_id = s.id))
+        'photos', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nom', CASE WHEN tout OR p.envoi_id IS NOT NULL THEN p.nom ELSE 'Photo' END, 'envoi_id', p.envoi_id) ORDER BY p.ajoute_le, p.id), '[]'::jsonb) FROM public.societe_sinistre_photos p WHERE p.sinistre_id = s.id))
         ORDER BY s.survenu_le DESC, s.cree_le DESC), '[]'::jsonb)
       FROM public.societe_sinistres s WHERE s.retire_le IS NULL AND (tout OR s.affaire_id IS NOT NULL AND public.societe_int_chef(s.affaire_id))),
     'chantiers', CASE WHEN tout THEN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'nom', public.societe_int_chantier(q.id))), '[]'::jsonb)
@@ -691,7 +693,7 @@ BEGIN
     SELECT jsonb_build_object('bucket', 'documents-fournisseurs', 'chemin', g.chemin, 'mime', g.mime, 'nom', g.fichier) INTO r
       FROM public.societe_garanties g WHERE g.id = _id AND g.retiree_le IS NULL AND g.chemin IS NOT NULL;
   ELSIF _genre = 'photo' AND public.societe_int_compte() THEN
-    SELECT p.bucket, p.chemin, p.nom, s.affaire_id INTO ph FROM public.societe_sinistre_photos p JOIN public.societe_sinistres s ON s.id = p.sinistre_id WHERE p.id = _id AND s.retire_le IS NULL;
+    SELECT p.bucket, p.chemin, CASE WHEN public.societe_int_argent() THEN p.nom ELSE 'photo' END AS nom, s.affaire_id INTO ph FROM public.societe_sinistre_photos p JOIN public.societe_sinistres s ON s.id = p.sinistre_id WHERE p.id = _id AND s.retire_le IS NULL;
     IF ph.chemin IS NOT NULL AND (public.societe_int_argent() OR public.societe_int_chef(ph.affaire_id)) THEN
       r := jsonb_build_object('bucket', ph.bucket, 'chemin', ph.chemin, 'mime', CASE WHEN ph.chemin ~ '\.png$' THEN 'image/png' ELSE 'image/jpeg' END, 'nom', ph.nom);
     END IF;

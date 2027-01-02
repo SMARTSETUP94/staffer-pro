@@ -18,6 +18,11 @@ export function useSocieteMoi() {
 }
 export const useRafraichir = () => { const qc = useQueryClient(); return () => qc.invalidateQueries({ queryKey: ["societe"], predicate: (q) => q.queryKey[1] !== "moi" }); };
 
+/** Une session refusée revient comme une réponse, pas comme une erreur : sans l'identifiant, rien n'a été enregistré. */
+export function depose<T extends { id: string }>(r: T): T {
+  if (typeof r?.id !== "string" || !r.id) throw new Error("L'envoi n'a pas abouti : rien n'est enregistré. Reconnectez-vous et réessayez.");
+  return r;
+}
 export async function fichierSociete(genre: "papier" | "garantie" | "photo", id: string): Promise<Blob> {
   const { data } = await supabase.auth.getSession();
   const r = await fetch(`/api/public/societe/fichier?genre=${genre}&id=${id}`, { headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` } });

@@ -1,5 +1,11 @@
 # Roadmap
 
+## Lot 2.34 — « Le dossier de la société » (demandé le 2 janvier 2027)
+- [x] Papiers et échéances, « Préparer un envoi » (ZIP et message), garanties, sinistres avec PDF, lecture par Claude. Rien de visible sans le SQL. Aucune publication.
+- [x] Essais base, dépôt, et écrans 390 / 1366 sur banc inventé (e2e/societe), avec et sans le SQL.
+- [ ] SQL à approuver par Gabin : docs/propositions/dossier-societe-a-approuver.sql (non appliqué).
+- [ ] À essayer sur un vrai téléphone, avec un lecteur d'écran et le vrai stockage.
+
 ## Lot 2.33 — « Mon planning répond » (demandé le 2 janvier 2027)
 - [x] « Ton planning a bougé », « Je viens » / « Signaler un souci », demande de congé, réponses au Planning logistique, demandes dans « Absences », deux outils Claude. Rien de visible sans le SQL. Aucune publication.
 - [x] Essais base (dont deux gestes au même instant), écrans 360 / 390 / 1366 sur banc inventé (e2e/planning-repond).

@@ -9,7 +9,7 @@ import { Bouton, Champ, Fenetre, Montant, Mot, Recherche, Texte, Vide } from "@/
 import { Etats } from "@/components/heures-equipe/commun";
 import { CHAMP } from "@/components/rh/commun";
 import { euros, jourFr, lireMontant, saisie } from "@/lib/compta";
-import { fichierSociete, rpcSociete, telecharger, useRafraichir, useSociete, useSocieteMoi } from "@/lib/societe/client";
+import { depose, fichierSociete, rpcSociete, telecharger, useRafraichir, useSociete, useSocieteMoi } from "@/lib/societe/client";
 import { deposerSociete } from "@/lib/societe/societe.functions";
 import { GARANTIES, JAMAIS, nomGarantie, type Garantie, type Garanties } from "@/lib/societe/types";
 
@@ -20,7 +20,7 @@ const Ligne = ({ g, chantier, children }: { g: Garantie; chantier?: boolean; chi
     <div className="min-w-0">
       <span className="flex flex-wrap items-center gap-2"><strong className="font-semibold">{nomGarantie(g.genre)}</strong>{g.montant !== undefined && <span className="font-semibold tabular-nums">{euros(g.montant)}</span>}{etat(g)}</span>
       <span className="block text-[15px] text-muted-foreground">{[chantier ? null : g.affaire.nom, g.tiers.nom, `le ${jourFr(g.le)}`].filter(Boolean).join(" · ")}</span>
-      <span className="block text-[15px]">{g.motif}</span>
+      {g.motif && <span className="block text-[15px]">{g.motif}</span>}
     </div>
     {children && <div className="flex flex-wrap gap-2 md:justify-end">{children}</div>}
   </li>
@@ -71,7 +71,7 @@ function Edition({ d, g, onFermer }: { d: Garanties; g: Garantie | null; onFerme
       let fichier = null;
       if (f) { const { preparerFichier, enBase64 } = await import("@/lib/compta-pdf"), b = await preparerFichier(f); fichier = { nom: b.name, base64: await enBase64(b) }; }
       const montant = lireMontant(v.montant);
-      return envoyer({ data: { quoi: "garantie", x: { cle: cle.current, id: g?.id ?? "", genre: v.genre, affaire_id: v.affaire_id, client_id: v.tiers === "client" ? v.tiers_id : "", fournisseur_id: v.tiers === "fournisseur" ? v.tiers_id : "", montant: montant === null ? "" : String(montant), le: v.le, motif: v.motif, a_rendre_le: v.a_rendre_le }, fichier } });
+      return depose(await envoyer({ data: { quoi: "garantie", x: { cle: cle.current, id: g?.id ?? "", genre: v.genre, affaire_id: v.affaire_id, client_id: v.tiers === "client" ? v.tiers_id : "", fournisseur_id: v.tiers === "fournisseur" ? v.tiers_id : "", montant: montant === null ? "" : String(montant), le: v.le, motif: v.motif, a_rendre_le: v.a_rendre_le }, fichier } }));
     },
     onSuccess: async () => { await rafraichir(); onFermer(); },
   });

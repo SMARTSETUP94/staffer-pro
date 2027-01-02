@@ -34,7 +34,7 @@ export type Dossier = { aujourdhui: string; depose: boolean; papiers: Papier[]; 
 export type EnvoiPret = { id: string; rejoue: boolean; message: string; fichiers: { version_id: string; nom: string }[] };
 export type Garantie = {
   id: string; genre: (typeof GARANTIES)[number][0]; affaire: Ref & { statut: string }; tiers: { genre: "client" | "fournisseur"; id: string; nom: string | null };
-  le: string; a_rendre_le: string | null; rendue_le: string | null; jours: number | null; motif: string; montant?: number; fichier?: string | null;
+  le: string; a_rendre_le: string | null; rendue_le: string | null; jours: number | null; motif: string | null; montant?: number; fichier?: string | null;
 };
 export type Garanties = { aujourdhui: string; tout: boolean; rows: Garantie[]; chantiers: (Ref & { client_id: string | null })[]; clients: Ref[]; fournisseurs: Ref[] };
 export type Photo = { id: string; nom: string; envoi_id: string | null };

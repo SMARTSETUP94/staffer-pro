@@ -8,7 +8,7 @@ import { Bouton, Champ, Fenetre, Recherche, Texte, Vide } from "@/components/com
 import { Etats } from "@/components/heures-equipe/commun";
 import { CHAMP } from "@/components/rh/commun";
 import { jourFr } from "@/lib/compta";
-import { fichierSociete, rpcSociete, useRafraichir, useSociete } from "@/lib/societe/client";
+import { depose, fichierSociete, rpcSociete, useRafraichir, useSociete } from "@/lib/societe/client";
 import { deposerSociete } from "@/lib/societe/societe.functions";
 import { BLESSE, DELAI, JAMAIS, type PhotoChantier, type Sinistre, type Sinistres } from "@/lib/societe/types";
 
@@ -41,7 +41,7 @@ function Carte({ s, tout }: { s: Sinistre; tout: boolean }) {
   const ajouter = useMutation({
     mutationFn: async (fichiers: File[]) => {
       const { preparerFichier, enBase64 } = await import("@/lib/compta-pdf");
-      for (const f of fichiers) { const b = await preparerFichier(f); await envoyer({ data: { quoi: "photo", x: { cle: crypto.randomUUID(), sinistre_id: s.id }, fichier: { nom: b.name, base64: await enBase64(b) } } }); }
+      for (const f of fichiers) { const b = await preparerFichier(f); depose(await envoyer({ data: { quoi: "photo", x: { cle: crypto.randomUUID(), sinistre_id: s.id }, fichier: { nom: b.name, base64: await enBase64(b) } } })); }
     },
     onSettled: () => rafraichir(), onError: erreur,
   });
