@@ -34,3 +34,4 @@
 - PDF plans are drawn by PlanPdf with the legacy pdf.js build (old Android), its worker and image decoders served as app assets and left out of the server bundle; never an iframe or an outside host.
 
 - Assembly-sheet tabs share fiche-montage.ts and useFicheMontage; screen and bureau preview read the same sheet state/content through separate guarded RPCs, and the preview never writes. Missing functions keep the tabs absent, because the proposed SQL must remain optional. Three.js assembly rendering stays lazy, respects reduced motion and releases its resources on closure; no personal duration is ever derived.
+- Trade sheets on screens (cutting plan, painting, cut status; useFichesMetier) stay absent while their functions are missing; a queued tablet write keeps the piece, sheet and métier it was tapped on, never the screen's current ones, because step keys repeat across pieces.

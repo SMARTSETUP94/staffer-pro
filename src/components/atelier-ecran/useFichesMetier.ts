@@ -80,19 +80,24 @@ export function useFinition({ relecture, onRemplacee, onErreur, ...l }: Lecture 
   const id = etat.data?.id;
   const contenu = useQuery({ queryKey: ['atelier-finition', poste, id], enabled: actif && Boolean(id), retry: 1, staleTime: Infinity, gcTime: 600_000, queryFn: async () => (piece && id ? (await (apercu ? contenuVue : contenuPoste)({ data: { metier, piece, fiche: id, quoi: 'finition' } })).finition : null) });
   useRemplacement(piece, id, onRemplacee);
-  const [, redessiner] = useState(0); const envoyer = useRef<(c: string, coche: boolean) => Promise<{ remplacee: boolean; coches: { cle: string; par: string }[] } | null>>(async () => null);
-  envoyer.current = async (c, coche) => {
-    if (!piece || !id) return null; await qc.cancelQueries({ queryKey: cle });
-    const envoi = () => ecrire({ data: { action: 'cocher', metier, piece, fiche: id, cle: c, coche, ...(prenomCoche.current ? { prenom: prenomCoche.current } : {}) } });
-    const lu = await envoi().catch(() => new Promise(r => setTimeout(r, 1200)).then(envoi)).catch(() => null);
-    if (!lu?.coches) { onErreur('Étape non enregistrée. Touche-la à nouveau.'); return null; }
-    const recu = lu.coches; if (recu.remplacee) void qc.invalidateQueries({ queryKey: cle }); else qc.setQueryData(cle, (e: EtatFinition | null | undefined) => (e && e.id === id ? { ...e, coches: recu.coches } : e));
-    return recu;
-  };
-  const prenomCoche = useRef<string | null>(null);
+  const [, redessiner] = useState(0);
   const lues = etat.data?.coches;
-  // Une fiche, un jeu de lignes cochées : il repart de ce que la base rend.
-  const jeu = useMemo(() => { const c = creerCoches([], (k, v) => envoyer.current(k, v), () => redessiner(n => n + 1)); return { ...c, toucher: (k: string, prenom: string | null) => { prenomCoche.current = prenom; c.toucher(k, prenom); } }; }, [id]);
+  // Une fiche, un jeu de lignes cochées : il repart de ce que la base rend. Ses envois restent attachés à sa pièce et à sa
+  // fiche, même si un autre objet est ouvert avant que la file soit vide : les clés d'étapes sont les mêmes d'une pièce à l'autre.
+  const jeu = useMemo(() => {
+    const auteurs = new Map<string, string | null>();
+    const envoyer = async (c: string, coche: boolean) => {
+      if (!piece || !id) return null; await qc.cancelQueries({ queryKey: cle });
+      const auteur = auteurs.get(c);
+      const envoi = () => ecrire({ data: { action: 'cocher', metier, piece, fiche: id, cle: c, coche, ...(auteur ? { prenom: auteur } : {}) } });
+      const lu = await envoi().catch(() => new Promise(r => setTimeout(r, 1200)).then(envoi)).catch(() => null);
+      if (!lu?.coches) { onErreur('Étape non enregistrée. Touche-la à nouveau.'); return null; }
+      const recu = lu.coches; if (recu.remplacee) void qc.invalidateQueries({ queryKey: cle }); else qc.setQueryData(cle, (e: EtatFinition | null | undefined) => (e && e.id === id ? { ...e, coches: recu.coches } : e));
+      return recu;
+    };
+    const c = creerCoches([], envoyer, () => redessiner(n => n + 1));
+    return { ...c, toucher: (k: string, prenom: string | null) => { auteurs.set(k, prenom); c.toucher(k, prenom); } };
+  }, [id]);
   useEffect(() => { jeu.relire(lues ?? []); }, [jeu, lues]);
   if (!actif || !etat.data || contenu.data === null) return null;
   return { etat: etat.data, contenu: contenu.data ?? null, coches: jeu };
