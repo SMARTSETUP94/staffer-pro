@@ -19,6 +19,9 @@ const cle = z.string().regex(/^[a-z0-9_-]{1,24}$/i);
 const repere = z.string().regex(/^[A-Z]{1,3}\d{0,4}$/);
 const couleur = z.string().regex(/^#[0-9a-f]{6}$/i);
 
+/** Les mêmes briques pour les autres fiches de l'atelier (plan de débit, finition). */
+export const briques = { nombre, texte, cle, repere, couleur };
+
 /** Ce qui tient deux pièces : rainure, taquets, avant-trous, repéré, au choix du chef, métal, plaque fine. */
 export const TENUES = ['r', 't', 'v', 'c', 'x', 'm', 'g'] as const;
 export type Tenue = (typeof TENUES)[number];

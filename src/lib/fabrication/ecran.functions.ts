@@ -65,6 +65,15 @@ export const readScreenFicheContenu=createServerFn({method:'POST'}).inputValidat
  const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
  return gateway.ficheContenu(hash,data.metier,data.piece,data.fiche);
 });
+// Plan de débit, découpe et finition : une seule lecture à la fois, les autres restent à null.
+export const readScreenAtelier=createServerFn({method:'POST'}).inputValidator((input:{metier:number;piece:string;quoi:'debit'|'decoupe'|'finition'})=>z.object({metier,piece:id,quoi:z.enum(['debit','decoupe','finition'])}).strict().parse(input)).handler(async({data})=>{
+ const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
+ return {debit:data.quoi==='debit'?await gateway.debit(hash,data.metier,data.piece):null,decoupe:data.quoi==='decoupe'?await gateway.decoupe(hash,data.metier,data.piece):null,finition:data.quoi==='finition'?await gateway.finition(hash,data.metier,data.piece):null};
+});
+export const readScreenAtelierContenu=createServerFn({method:'POST'}).inputValidator((input:{metier:number;piece:string;fiche:string;quoi:'debit'|'finition'})=>z.object({metier,piece:id,fiche:id,quoi:z.enum(['debit','finition'])}).strict().parse(input)).handler(async({data})=>{
+ const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
+ return {debit:data.quoi==='debit'?await gateway.debitContenu(hash,data.metier,data.piece,data.fiche):null,finition:data.quoi==='finition'?await gateway.finitionContenu(hash,data.metier,data.piece,data.fiche):null};
+});
 export const readScreenReglages=createServerFn({method:'POST'}).handler(async()=>{
  const {screenPosteContext}=await import('./ecran-runtime.server');const {hash,gateway}=await screenPosteContext();
  return gateway.reglages(hash);
@@ -86,13 +95,15 @@ const mutation=z.discriminatedUnion('action',[
  z.object({action:z.literal('compter'),metier,piece:id,ecart:z.number().int().min(-200).max(200),operation:id,prenom}).strict(),
  z.object({action:z.literal('cocher'),metier,piece:id,fiche:id,cle:z.string().min(3).max(CLE_COCHE_MAX),coche:z.boolean(),prenom}).strict(),
  z.object({action:z.literal('tout_decocher'),metier,piece:id,fiche:id}).strict(),
+ z.object({action:z.literal('panneau'),metier,piece:id,fiche:id,cle:z.string().regex(/^[0-9a-f]{16}$/),de:z.number().int().min(0).max(999),a:z.number().int().min(0).max(999),operation:id,prenom}).strict(),
 ]);
 export type ScreenMutation=z.infer<typeof mutation>;
 export const mutateScreen=createServerFn({method:'POST'}).inputValidator((input:ScreenMutation)=>mutation.parse(input)).handler(async({data})=>{
  const {screenPosteContext,screenWriteGuard}=await import('./ecran-runtime.server');screenWriteGuard();
  const {hash,gateway}=await screenPosteContext();
- if(data.action==='terminer')return {done:await gateway.donePar(hash,data.metier,data.piece,data.prenom??''),geste:null,coches:null,serverNow:new Date().toISOString()};
- if(data.action==='cocher'||data.action==='tout_decocher')return {done:null,geste:null,serverNow:new Date().toISOString(),
+ if(data.action==='terminer')return {done:await gateway.donePar(hash,data.metier,data.piece,data.prenom??''),geste:null,coches:null,panneau:null,serverNow:new Date().toISOString()};
+ if(data.action==='panneau')return {done:null,geste:null,coches:null,panneau:await gateway.panneau(hash,data.metier,data.piece,data.fiche,data.cle,data.de,data.a,data.operation,data.prenom??''),serverNow:new Date().toISOString()};
+ if(data.action==='cocher'||data.action==='tout_decocher')return {done:null,geste:null,panneau:null,serverNow:new Date().toISOString(),
   coches:data.action==='cocher'?await gateway.cocher(hash,data.metier,data.piece,data.fiche,data.cle,data.coche,data.prenom??''):await gateway.toutDecocher(hash,data.metier,data.piece,data.fiche)};
  let geste=null;
  if(data.action==='annuler')await gateway.undo(hash,data.metier,data.piece,data.validation);
@@ -100,7 +111,7 @@ export const mutateScreen=createServerFn({method:'POST'}).inputValidator((input:
  else if(data.action==='commencer')geste=await gateway.commencer(hash,data.metier,data.piece,data.prenom??'');
  else if(data.action==='compter')geste=await gateway.compter(hash,data.metier,data.piece,data.ecart,data.operation,data.prenom??'');
  else await gateway.pasCommence(hash,data.metier,data.piece);
- return {done:null,geste,coches:null,serverNow:new Date().toISOString()};
+ return {done:null,geste,coches:null,panneau:null,serverNow:new Date().toISOString()};
 });
 export const uploadScreenPhoto=createServerFn({method:'POST'}).inputValidator((form:FormData)=>form).handler(async({data})=>{
  const {screenPosteContext,screenWriteGuard}=await import('./ecran-runtime.server');screenWriteGuard();
