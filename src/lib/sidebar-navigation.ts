@@ -62,7 +62,7 @@ export const SIDEBAR_SECTIONS: NavSection[] = [
   ] },
 ];
 const URLS_MODULE_HEURES = ["/heures-equipe", "/mes-heures", "/absences"];
-export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean, roles: readonly string[] = [], moduleHeures = false): NavSection[] {
+export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean, roles: readonly string[] = [], moduleHeures = false, dossierSociete = false): NavSection[] {
   // La comptable a tout dans « Comptabilité » ; un administrateur garde ses entrées.
   const comptableSeule = roles.includes("comptable") && !roles.includes("admin");
   return SIDEBAR_SECTIONS.map(section => ({ ...section, items: section.items.filter(item =>
@@ -70,7 +70,8 @@ export function visibleSidebarSections(caps: Set<string>, devisStaffing: boolean
     && (moduleHeures || !URLS_MODULE_HEURES.includes(item.url))
     && (!["/parametres/comptes-ecran", "/parametres/import-personnel", "/parametres/charges-patronales", "/parametres/collegues-ia"].includes(item.url) || roles.includes("admin"))
     && (item.url !== "/apercu-ecrans" || apercuAutorise(roles))
-    && (item.url !== "/compta" || voitCompta(roles))
+    // Le dossier de la société y ouvre aussi la porte (RH, chefs de projet).
+    && (item.url !== "/compta" || voitCompta(roles) || dossierSociete)
     && (!comptableSeule || !["/mon-atelier", "/facturation"].includes(item.url))
     // Qui a la page RH prépare les contrats lui-même.
     && (item.url !== "/contrats-demandes" || !caps.has("section.contrats_rh"))

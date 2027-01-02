@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useCapabilitiesSet } from "@/hooks/use-capability";
 import { useFeatureFlag } from "@/hooks/use-feature-flag";
 import { visibleSidebarSections } from "@/lib/sidebar-navigation";
+import { useSocieteMoi } from "@/lib/societe/client";
 import { useSuiviDisponible } from "@/components/suivi/suivi-client";
 import { useModuleHeures } from "@/hooks/use-module-heures";
 import { useCompteHeures } from "@/hooks/use-compte-heures";
@@ -48,9 +49,10 @@ export function AppSidebar() {
   const compteRh = useCompteRh(!!caps?.has("section.contrats_rh"));
   const compteAtelier = useCompteAtelier();
   const compteCompta = useCompteCompta();
+  const dossierSociete = useSocieteMoi().data?.papiers === true;
   const pastilles: Record<string, number> = { "/heures-equipe": attente, "/rh": compteRh.data ?? 0, "/mon-atelier": compteAtelier.data ?? 0, "/compta": compteCompta.data ?? 0 };
   // « À facturer » n'apparaît qu'une fois sa base en place.
-  const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing, roles, moduleHeures)
+  const sections = visibleSidebarSections(capsLoading ? new Set<string>() : caps, devisStaffing, roles, moduleHeures, dossierSociete)
     .map((s) => ({ ...s, items: s.items.filter((i) => i.url !== "/facturation" || suiviDisponible) }));
 
   // Un item n'est actif que s'il est la correspondance la plus précise

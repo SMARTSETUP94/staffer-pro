@@ -184,6 +184,7 @@ import { Route as ApiPublicHooksPollSmartInboxRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksPurgeMcpTmpRouteImport } from './routes/api/public/hooks/purge-mcp-tmp'
 import { Route as ApiPublicLiensFichierRouteImport } from './routes/api/public/liens/fichier'
 import { Route as ApiPublicLiensRepondreRouteImport } from './routes/api/public/liens/repondre'
+import { Route as ApiPublicSocieteFichierRouteImport } from './routes/api/public/societe/fichier'
 import { Route as AppAffairesAffaireIdDevisStaffingIndexRouteImport } from './routes/_app.affaires.$affaireId.devis-staffing.index'
 import { Route as AppAffairesAffaireIdDevisStaffingDevisIdRouteImport } from './routes/_app.affaires.$affaireId.devis-staffing.$devisId'
 import { Route as AppAffairesAffaireIdObjetsObjetIdRouteImport } from './routes/_app.affaires.$affaireId.objets.$objetId'
@@ -1114,6 +1115,11 @@ const ApiPublicLiensRepondreRoute = ApiPublicLiensRepondreRouteImport.update({
   path: '/api/public/liens/repondre',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSocieteFichierRoute = ApiPublicSocieteFichierRouteImport.update({
+  id: '/api/public/societe/fichier',
+  path: '/api/public/societe/fichier',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAffairesAffaireIdDevisStaffingIndexRoute =
   AppAffairesAffaireIdDevisStaffingIndexRouteImport.update({
     id: '/devis-staffing/',
@@ -1312,6 +1318,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
   '/api/public/liens/fichier': typeof ApiPublicLiensFichierRoute
   '/api/public/liens/repondre': typeof ApiPublicLiensRepondreRoute
+  '/api/public/societe/fichier': typeof ApiPublicSocieteFichierRoute
   '/affaires/$affaireId/': typeof AppAffairesAffaireIdIndexRoute
   '/parametres/devis-modeles/': typeof AppParametresDevisModelesIndexRoute
   '/affaires/$affaireId/devis-staffing/$devisId': typeof AppAffairesAffaireIdDevisStaffingDevisIdRoute
@@ -1489,6 +1496,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
   '/api/public/liens/fichier': typeof ApiPublicLiensFichierRoute
   '/api/public/liens/repondre': typeof ApiPublicLiensRepondreRoute
+  '/api/public/societe/fichier': typeof ApiPublicSocieteFichierRoute
   '/affaires/$affaireId': typeof AppAffairesAffaireIdIndexRoute
   '/parametres/devis-modeles': typeof AppParametresDevisModelesIndexRoute
   '/affaires/$affaireId/devis-staffing/$devisId': typeof AppAffairesAffaireIdDevisStaffingDevisIdRoute
@@ -1671,6 +1679,7 @@ export interface FileRoutesById {
   '/api/public/hooks/purge-mcp-tmp': typeof ApiPublicHooksPurgeMcpTmpRoute
   '/api/public/liens/fichier': typeof ApiPublicLiensFichierRoute
   '/api/public/liens/repondre': typeof ApiPublicLiensRepondreRoute
+  '/api/public/societe/fichier': typeof ApiPublicSocieteFichierRoute
   '/_app/affaires/$affaireId/': typeof AppAffairesAffaireIdIndexRoute
   '/_app/parametres/devis-modeles/': typeof AppParametresDevisModelesIndexRoute
   '/_app/affaires/$affaireId/devis-staffing/$devisId': typeof AppAffairesAffaireIdDevisStaffingDevisIdRoute
@@ -1853,6 +1862,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/purge-mcp-tmp'
     | '/api/public/liens/fichier'
     | '/api/public/liens/repondre'
+    | '/api/public/societe/fichier'
     | '/affaires/$affaireId/'
     | '/parametres/devis-modeles/'
     | '/affaires/$affaireId/devis-staffing/$devisId'
@@ -2030,6 +2040,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/purge-mcp-tmp'
     | '/api/public/liens/fichier'
     | '/api/public/liens/repondre'
+    | '/api/public/societe/fichier'
     | '/affaires/$affaireId'
     | '/parametres/devis-modeles'
     | '/affaires/$affaireId/devis-staffing/$devisId'
@@ -2211,6 +2222,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/purge-mcp-tmp'
     | '/api/public/liens/fichier'
     | '/api/public/liens/repondre'
+    | '/api/public/societe/fichier'
     | '/_app/affaires/$affaireId/'
     | '/_app/parametres/devis-modeles/'
     | '/_app/affaires/$affaireId/devis-staffing/$devisId'
@@ -2254,6 +2266,7 @@ export interface RootRouteChildren {
   ApiPublicHooksPurgeMcpTmpRoute: typeof ApiPublicHooksPurgeMcpTmpRoute
   ApiPublicLiensFichierRoute: typeof ApiPublicLiensFichierRoute
   ApiPublicLiensRepondreRoute: typeof ApiPublicLiensRepondreRoute
+  ApiPublicSocieteFichierRoute: typeof ApiPublicSocieteFichierRoute
   ApiPublicLiensPieceJetonFichierRoute: typeof ApiPublicLiensPieceJetonFichierRoute
 }
 
@@ -3484,6 +3497,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLiensRepondreRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/societe/fichier': {
+      id: '/api/public/societe/fichier'
+      path: '/api/public/societe/fichier'
+      fullPath: '/api/public/societe/fichier'
+      preLoaderRoute: typeof ApiPublicSocieteFichierRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/affaires/$affaireId/devis-staffing/': {
       id: '/_app/affaires/$affaireId/devis-staffing/'
       path: '/devis-staffing'
@@ -3913,6 +3933,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksPurgeMcpTmpRoute: ApiPublicHooksPurgeMcpTmpRoute,
   ApiPublicLiensFichierRoute: ApiPublicLiensFichierRoute,
   ApiPublicLiensRepondreRoute: ApiPublicLiensRepondreRoute,
+  ApiPublicSocieteFichierRoute: ApiPublicSocieteFichierRoute,
   ApiPublicLiensPieceJetonFichierRoute: ApiPublicLiensPieceJetonFichierRoute,
 }
 export const routeTree = rootRouteImport

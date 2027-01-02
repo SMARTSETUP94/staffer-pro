@@ -1,4 +1,5 @@
 /** Les chantiers en chiffres, et le dossier de chacun : ce qui est vendu, acheté, dépensé, avec tous les papiers. Les heures sont données sans leur coût. */
+import { GarantiesChantier } from "@/components/societe/Garanties";
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Etats } from "@/components/heures-equipe/commun";
@@ -34,6 +35,7 @@ export function Dossier({ id, retour, ouvrirDevis, ouvrirFacture }: { id: string
   return <Etats chargement={q.isLoading} erreur={q.error as Error | null}>{d && <div className="space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-3"><div>{retour && <Button variant="ghost" className="-ml-3 h-10 px-3" onClick={retour}><ChevronLeft />Tous les chantiers</Button>}{retour && <><h2 className="text-2xl font-bold leading-tight">{titre(d.affaire)}</h2><p className="text-[15px] text-muted-foreground">{[d.affaire.client, d.affaire.charge_affaires && `chargé d'affaires ${d.affaire.charge_affaires}`, d.affaire.chef_projet && `chef de projet ${d.affaire.chef_projet}`, d.affaire.montage && `montage le ${jourFr(d.affaire.montage)}`].filter(Boolean).join(" · ")}</p></>}</div><div className="flex flex-wrap gap-2">{d.moi.deposer && <Bouton onClick={() => setDepot({})}>Déposer une pièce</Bouton>}{d.moi.couts && <Bouton variant="outline" onClick={() => void exporter(`Bilan ${d.affaire.numero}`, tableauBilan(d))}>Bilan Excel</Bouton>}</div></div>
     <Tuiles c={d.chiffres} />
+    <GarantiesChantier affaireId={id} />
     {d.manques.length > 0 && <Partie titre="Papiers demandés"><ul className="grid gap-3 lg:grid-cols-2">{d.manques.map((m) => <LigneManque key={m.id} m={m} deposer={(x) => setDepot({ manque: x })} suivi={d.moi.gere} />)}</ul></Partie>}
     {(d.devis.length > 0 || d.factures.length > 0 || d.a_facturer.length > 0) && <Partie titre="Ce qu'on a vendu">
       {d.devis.length > 0 && <ul className="divide-y divide-border rounded-xl border border-border bg-card">{d.devis.map((x) => <li key={x.id} className="flex items-center justify-between gap-3 px-4 py-2.5"><span className="min-w-0">{ouvrirDevis && d.moi.montants ? <button type="button" className="font-medium hover:underline" onClick={() => ouvrirDevis(x.id)}>Devis {x.numero}</button> : <strong className="font-medium">Devis {x.numero}</strong>}<span className="block truncate text-sm text-muted-foreground">{x.libelle}, signé le {jourFr(x.signe_le)}</span></span><span className="flex-none text-right tabular-nums">{euros(x.net)}<span className="block text-[13px] text-muted-foreground">{partFacturee(x)}</span></span></li>)}</ul>}

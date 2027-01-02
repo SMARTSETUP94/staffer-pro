@@ -9177,6 +9177,25 @@
         },
         "outputSchema": null,
         "conditional": true
+      },
+      {
+        "name": "societe_documents_lire",
+        "title": "Papiers de la société",
+        "description": "Lecture seule : les papiers de la société (Kbis, attestations, assurances…), la société concernée, « valable jusqu'au », l'état et qui s'en occupe, plus la date d'assurance des véhicules. Aucun fichier, lien ni chemin ; rien ne se modifie.",
+        "annotations": {
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "outputSchema": null,
+        "conditional": true
       }
     ]
   }

@@ -20,5 +20,6 @@ export const TOOL_CAPS = {
   visuels_lire: "section.affaires",
   teintes_lire: "section.affaires",
   mon_planning: "heures.personnelles.saisir",
+  societe_documents_lire: "societe.dossier",
 } as const;
 export type ToolName = keyof typeof TOOL_CAPS;
