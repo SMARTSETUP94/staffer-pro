@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Phone, Siren } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth-context";
+import { ETAPE_LABELS, type EtapeType } from "@/lib/logistique/etapes";
 import { useChantierAffiche } from "@/lib/securite/affiche";
 import { useFeuilleUrgence, useSecuriteEnPlace, useSignalement, type Source } from "@/lib/securite/client";
 import { NUMEROS_URGENCE } from "@/lib/securite/textes";
@@ -72,11 +73,14 @@ function Feuille({ source, feuille, affiche, signal }: { source: Source; feuille
         {lieux.length > 1 && (
           <fieldset className="space-y-1.5">
             <legend className="text-base font-medium">Où est-ce ?</legend>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid gap-2">
               {lieux.map((l) => (
-                <label key={l.cle} className="cursor-pointer">
+                <label key={l.cle} className="block cursor-pointer">
                   <input type="radio" name="accident-lieu" className="peer sr-only" checked={l.cle === ou.cle} onChange={() => setChoix(l.cle)} />
-                  <span className="flex min-h-[44px] items-center rounded-lg border-2 border-border px-3 text-[15px] font-semibold peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">{l.titre}</span>
+                  <span className="flex min-h-[52px] flex-col justify-center rounded-lg border-2 border-border px-3 py-1.5 peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring">
+                    <span className="break-words text-[15px] font-bold">{l.etape ? `${ETAPE_LABELS[l.etape as EtapeType] ?? l.etape}, ${l.titre}` : l.titre}</span>
+                    <span className="break-words text-[15px]">{l.adresse ?? "Adresse non indiquée"}</span>
+                  </span>
                 </label>
               ))}
             </div>

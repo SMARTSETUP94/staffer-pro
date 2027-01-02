@@ -1,7 +1,7 @@
 // Les règles de la sécurité sans base ni écran : lieux à lire, envoi qui attend, contrôles, documents reconnus.
 import { describe, expect, it } from "vitest";
 import { etatControle, genreDocument, lieuxDuMoment, type Urgence } from "../regles";
-import { faireSuivre, garderFeuille, lireFeuille, preparerEnvoi } from "../garde";
+import { effacerFeuilles, faireSuivre, garderFeuille, lireEnvoi, lireFeuille, preparerEnvoi } from "../garde";
 import { A_VALIDER, EMPLACEMENTS, NUMEROS_URGENCE } from "../textes";
 
 const memoire = () => {
@@ -50,7 +50,80 @@ describe("« À dire au téléphone »", () => {
   });
 });
 
+describe("deux adresses le même jour", () => {
+  const ATELIER_ADR = "8 avenue Fictive";
+  // Le cas de Gabin : chargement à l'atelier de 6 h 30 à 9 h, montage chez le client de 9 h 30 à 17 h.
+  const chargement = ligne("6101", { adresse: ATELIER_ADR, debut: "06:30", fin: "09:00", etape: "chargement" });
+  const montage = ligne("6101", { adresse: "12 rue du Client", debut: "09:30", fin: "17:00", etape: "montage" });
+  const a = (h: string, jours = [chargement, montage], affiche?: Parameters<typeof lieuxDuMoment>[2], jour = JOUR) =>
+    lieuxDuMoment(feuille(jours), new Date(`${jour}T${h}:00+01:00`), affiche);
+  const premier = (r: ReturnType<typeof a>) => {
+    expect(r.choisi).toBe(r.lieux[0]!.cle);
+    return r.lieux[0]!;
+  };
+
+  it("choisit la ligne en cours, sinon la dernière commencée, sinon la prochaine", () => {
+    expect(premier(a("07:00"))).toMatchObject({ adresse: ATELIER_ADR, etape: "chargement" });
+    expect(premier(a("09:15"))).toMatchObject({ adresse: ATELIER_ADR });
+    expect(premier(a("10:00"))).toMatchObject({ adresse: "12 rue du Client", etape: "montage" });
+    expect(premier(a("20:00"))).toMatchObject({ adresse: "12 rue du Client" });
+    expect(premier(a("05:00"))).toMatchObject({ adresse: ATELIER_ADR });
+    expect(a("10:00").lieux.map((l) => [l.etape, l.adresse])).toEqual([["montage", "12 rue du Client"], ["chargement", ATELIER_ADR]]);
+  });
+  it("lit à 1 h une nuit de 20 h à 2 h, et non le travail du jour qui vient", () => {
+    const nuit = ligne("6101", { jour: "2027-01-03", adresse: "Nuit", debut: "20:00", fin: "02:00", nuit: true, etape: "demontage" });
+    const jour = ligne("6102", { adresse: "Jour", debut: "09:00", fin: "17:00" });
+    expect(premier(a("01:00", [nuit, jour])).adresse).toBe("Nuit");
+    expect(premier(a("03:00", [nuit, jour])).adresse).toBe("Jour");
+    const ceSoir = ligne("6103", { adresse: "Ce soir", debut: "20:00", fin: "02:00", nuit: true });
+    expect(premier(a("23:00", [jour, ceSoir])).adresse).toBe("Ce soir");
+  });
+  it("vaut entre deux chantiers, et pour une journée d'atelier qui a ses heures", () => {
+    const autre = ligne("6102", { adresse: "3 rue Imaginée", debut: "14:00", fin: "18:00" });
+    const atelierMatin = ligne("6101", { atelier: true, adresse: undefined, debut: "07:00", fin: "09:00" });
+    expect(premier(a("15:00", [montage, autre])).affaire_id).toBe("6102");
+    expect(premier(a("10:00", [montage, autre])).affaire_id).toBe("6101");
+    expect(premier(a("08:00", [atelierMatin, autre])).lieu).toBe("atelier");
+    expect(premier(a("16:00", [atelierMatin, autre])).affaire_id).toBe("6102");
+  });
+  it("sans heure, prend la première ; avec et sans, la ligne à l'heure", () => {
+    const sans = ligne("6101", { adresse: "Sans heure" }), sans2 = ligne("6102", { adresse: "Sans heure non plus" });
+    expect(premier(a("10:00", [sans, sans2])).adresse).toBe("Sans heure");
+    expect(premier(a("10:00", [sans, montage])).adresse).toBe("12 rue du Client");
+  });
+  it("lit une copie gardée avant la correction (sans début ni fin)", () => {
+    const vieux = [ligne("6101", { adresse: ATELIER_ADR }), ligne("6101", { adresse: "12 rue du Client" })];
+    const r = a("10:00", vieux);
+    expect(premier(r).adresse).toBe(ATELIER_ADR);
+    expect(r.lieux.map((l) => l.adresse)).toEqual([ATELIER_ADR, "12 rue du Client"]);
+    expect(r.lieux[0]).not.toHaveProperty("etape");
+  });
+  it("sur « Mon chantier », garde le chantier ouvert en tête et choisit parmi ses adresses", () => {
+    const autre = ligne("6102", { adresse: "3 rue Imaginée", debut: "10:00", fin: "18:00" });
+    const ouvert = { affaire_id: "6101", numero: "6101", nom: "Inventé" };
+    const r = a("10:30", [chargement, montage, autre], ouvert);
+    expect(r.lieux.map((l) => l.adresse)).toEqual(["12 rue du Client", ATELIER_ADR, "3 rue Imaginée"]);
+    expect(premier(a("07:00", [autre, chargement, montage], ouvert)).adresse).toBe(ATELIER_ADR);
+  });
+  it("à la même adresse, ne montre qu'un choix : l'étape commencée la première, l'accès du moment", () => {
+    const tot = { ...chargement, adresse: "Même quai", acces: "porte A" }, tard = { ...montage, adresse: "Même quai", acces: "porte B" };
+    const r = a("10:00", [tot, tard]);
+    expect(r.lieux).toHaveLength(1);
+    expect(r.lieux[0]).toMatchObject({ etape: "chargement", acces: "porte B" });
+  });
+});
+
 describe("ce que l'appareil garde", () => {
+  it("un téléphone plus accepté perd ses feuilles, jamais le signalement qui attend ni la feuille d'un compte", () => {
+    const s = memoire();
+    garderFeuille("t:x", { pret: true }, 0, s);
+    garderFeuille("c:y", { pret: true }, 0, s);
+    preparerEnvoi("t:x", { lieu: "atelier", affaire_id: null }, 0, () => "cle", s);
+    effacerFeuilles("t:", s);
+    expect(lireFeuille("t:x", 0, s)).toBeNull();
+    expect(lireFeuille("c:y", 0, s)).not.toBeNull();
+    expect(lireEnvoi("t:x", s)).not.toBeNull();
+  });
   it("efface la feuille dès qu'elle n'est plus prête, et au bout de sept jours", () => {
     const s = memoire();
     garderFeuille("t:x", { pret: true }, 0, s);

@@ -23,6 +23,7 @@ import { accesTelephone } from "@/lib/chantier/acces";
 import { preparerProches } from "@/lib/chantier/proches";
 import { demanderJour } from "@/lib/hors-ligne/bulletin";
 import { effacerLectures } from "@/lib/hors-ligne/coffre";
+import { effacerFeuilles } from "@/lib/securite/garde";
 import { fileDe, phraseRestantes } from "@/lib/hors-ligne/envois";
 import { avecDelai, debutJeton, estPanne, lireOuverture, majTelephone, sansReseau, telephoneGarde, type MemoireTelephone } from "@/lib/hors-ligne/etat";
 import { ecrireJeton, lireJeton } from "@/lib/hors-ligne/jeton";
@@ -170,6 +171,8 @@ function DisposPage() {
     const ouvert = r.acces === "ouvert" && r.hors_ligne === true;
     const avecChantier = ouvert && r.chantier === true;
     if (sienne && (ouvert || garde)) majTelephone({ jeton: debutJeton(j), fiche: sienne, prenom: qui, ouvert, chantier: avecChantier });
+    // Un téléphone qui n'est plus accepté ne garde ni ses lectures ni la feuille d'accident (adresses, codes).
+    if (r.acces !== "ouvert") effacerFeuilles("t:");
     if (r.acces !== "ouvert" && sienne) void effacerLectures({ qui: `t:${sienne}` });
     setChantierOuvert(avecChantier);
     setHorsLigne(ouvert);
@@ -242,6 +245,7 @@ function DisposPage() {
       : await lecture;
     if (error) {
       if (sessionInconnue(error)) {
+        effacerFeuilles("t:");
         if (garde) { majTelephone({ ...garde, ouvert: false, chantier: false }); void effacerLectures({ qui: `t:${garde.fiche}` }); setHorsLigne(false); setChantierOuvert(false); }
         ecrireJeton(null); setJeton(null); setEtat("identite");
       } else if (garde?.ouvert && estPanne(error)) ouvrirSansReseau(j, garde);
@@ -402,6 +406,7 @@ function DisposPage() {
               const n = p ? await fileDe(p).nombre().catch(() => 0) : 0;
               if (n && !window.confirm(`${phraseRestantes(n)} Changer de personne quand même ? Elles restent sur ce téléphone.`)) return;
               if (p) await effacerLectures({ qui: p.qui });
+              effacerFeuilles("t:");
               ecrireJeton(null); setJeton(null); setMoi(null); setFiche(null); setEtat("identite");
             }}
           />

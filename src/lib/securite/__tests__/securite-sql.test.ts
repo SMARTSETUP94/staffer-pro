@@ -6,7 +6,7 @@ import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import {
   ADMIN, CHEF, CHEF_ATELIER, COUPE, C6101, C6102, E, EMPREINTE, ETAPE_MONTAGE, JETON_KARIM, JETON_REFUSE, JETON_YANN, LOGIS, MILA,
-  PROPOSITION, RETOUR, RH, SALARIE, SANS_ADRESSE, TABLETTE, aujourdhui, affecter, monterSecurite, plusJours, semer,
+  PROPOSITION, RETOUR, RH, SALARIE, SANS_ADRESSE, TABLETTE, aujourdhui, affecter, monterSecurite, plusJours, semer, u,
 } from "./banc-securite";
 
 const ETAT = `SELECT jsonb_build_object(
@@ -124,8 +124,21 @@ describe("le bouton « En cas d'accident »", () => {
     const u = await urgence(MILA);
     const auj = u.jours.filter((j: any) => j.jour === jour);
     expect(auj.map((j: any) => j.numero)).toEqual(["6101", "6102"]);
-    expect(auj[0]).toMatchObject({ adresse: "12 rue Inventée, Paris", acces: "Quai B, 3e étage", code: "4521" });
+    expect(auj[0]).toMatchObject({ adresse: "12 rue Inventée, Paris", acces: "Quai B, 3e étage", code: "4521", debut: "08:00", fin: "17:00", etape: "montage" });
     expect(u.atelier).toBe("8 avenue Fictive, 94400 Vitry");
+  });
+  it("sépare deux adresses d'un même chantier, chacune avec ses heures et son étape, une nuit comprise", async () => {
+    await regler();
+    const e = (n: number, type: string, debut: string, fin: string, lieu: string) =>
+      db.exec(`INSERT INTO affaire_etapes_logistiques(id,affaire_id,type,date_debut,date_fin,heure_debut,heure_fin,statut,updated_at,lieu_libre)
+        VALUES ('${u(n)}','${C6101}','${type}','${jour}','${jour}','${debut}','${fin}','valide',now(),'${lieu}')`);
+    await e(410, "chargement", "06:30", "09:00", "Quai atelier");
+    await e(411, "demontage", "22:00", "02:00", "Quai atelier");
+    await e(412, "finitions", "18:00", "19:00", "Hall client");
+    for (const n of [410, 411, 412]) await affecter(db, E.karim, C6101, jour, { etape: u(n) });
+    const lignes = (await urgenceTel(JETON_KARIM)).jours.filter((j: any) => j.jour === jour && j.numero === "6101");
+    expect(lignes.map((j: any) => [j.adresse, j.debut, j.fin, j.etape, j.nuit ?? false])).toEqual([
+      ["Quai atelier", "06:30", "02:00", "chargement", true], ["Hall client", "18:00", "19:00", "finitions", false]]);
   });
   it("laisse l'adresse absente quand Staffing ne la connaît pas, et ne liste rien sans chantier", async () => {
     await regler();

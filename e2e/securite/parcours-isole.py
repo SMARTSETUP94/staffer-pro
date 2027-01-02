@@ -220,8 +220,26 @@ async def main():
         await c.close()
         print("5 ok : adresse absente, il le dit")
 
+        # 5 bis. Le chef retire l'accès : la feuille (adresses, codes) part du téléphone, le signalement en attente reste.
+        c, p = await telephone(navigateur, YANN)
+        await p.goto(f"{APP}/dispos?vue=planning")
+        await expect(bouton(p)).to_be_visible(timeout=90_000)
+        feuilles = "Object.keys(localStorage).filter(k => k.startsWith('securite:feuille:t:')).length"
+        assert await p.evaluate(feuilles) == 1
+        await p.evaluate("localStorage.setItem('securite:envoi:t:essai', '{}')")
+        sql(f"UPDATE heures_telephones SET statut='refuse' WHERE jeton_hash=encode(sha256('{YANN}'::bytea),'hex')")
+        await p.reload()
+        await expect(p.get_by_text("Voyez avec votre chef.")).to_be_visible(timeout=90_000)
+        assert await p.evaluate(feuilles) == 0, "la feuille est restée"
+        assert await p.evaluate("localStorage.getItem('securite:envoi:t:essai')") == "{}"
+        sql(f"UPDATE heures_telephones SET statut='confirme' WHERE jeton_hash=encode(sha256('{YANN}'::bytea),'hex')")
+        await c.close()
+        print("5 bis ok : accès retiré, feuille effacée, signalement en attente gardé")
+
         # 6. Un compte, deux chantiers : on choisit, au clavier.
         c, p = await compte(navigateur, MILA, 390)
+        # Dix heures : le premier chantier est en cours, quelle que soit l'heure du passage.
+        await p.clock.set_fixed_time(f"{sql('SELECT heures_int_aujourdhui()::text d')[0]['d']}T10:00:00+01:00")
         await p.goto(f"{APP}/mon-planning")
         await expect(bouton(p)).to_be_visible(timeout=90_000)
         await sans_debord(p, "mon planning 390")
@@ -240,7 +258,9 @@ async def main():
         await premier.focus()
         await p.keyboard.press("ArrowRight")
         await expect(d.get_by_role("radio", name="6102 Vitrine inventée")).to_be_checked()
-        await expect(d.get_by_text("3 rue Imaginée, Paris")).to_be_visible()
+        # Sur son bouton (l'étape, le chantier, l'adresse) et dans l'adresse à lire.
+        await expect(d.get_by_role("radio", name="Montage, 6102 Vitrine inventée 3 rue Imaginée, Paris")).to_be_checked()
+        await expect(d.get_by_text("3 rue Imaginée, Paris")).to_have_count(2)
         await d.screenshot(path=SORTIE / "accident-390-deux-chantiers.png")
         await d.get_by_role("button", name="Prévenir la direction et la RH").click()
         await expect(d.get_by_role("status")).to_contain_text("Envoyé à")

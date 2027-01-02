@@ -13,6 +13,10 @@ export type LigneJour = {
   code?: string;
   /** Un travail qui finit après minuit : il compte encore le lendemain matin. */
   nuit?: boolean;
+  /** Premier début et dernière fin, « HH:MM » ; le type de l'étape. Absents d'une copie gardée avant. */
+  debut?: string;
+  fin?: string;
+  etape?: string;
 };
 export type Urgence = {
   pret: boolean;
@@ -28,15 +32,33 @@ export type Lieu = {
   lieu: "chantier" | "atelier" | "inconnu";
   affaire_id: string | null;
   titre: string;
+  /** Le type de l'étape, pour ne pas confondre deux adresses du même chantier. */
+  etape?: string;
   adresse: string | null;
   acces: string | null;
   code: string | null;
 };
 /** Le chantier affiché sur « Mon chantier » : proposé même s'il n'est pas au planning du jour. */
-export type ChantierAffiche = Omit<LigneJour, "jour" | "atelier" | "nuit">;
+export type ChantierAffiche = Omit<LigneJour, "jour" | "atelier" | "nuit" | "debut" | "fin" | "etape">;
 
 const parisJour = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const parisHeure = (d: Date) => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(d));
+const enMinutes = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+const parisMinutes = (d: Date) => enMinutes(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d));
+
+/**
+ * Le rang d'une ligne à cet instant, le plus petit d'abord : en cours (la dernière commencée d'abord), sinon la dernière
+ * commencée aujourd'hui, sinon la prochaine, sinon sans heure (dans l'ordre reçu). La nuit d'hier passe en dernier.
+ */
+function rang(j: LigneJour, auj: string, maintenant: number): [number, number] {
+  const hier = j.jour !== auj;
+  if (j.debut) {
+    const debut = enMinutes(j.debut) - (hier ? 1440 : 0);
+    const fin = j.fin ? enMinutes(j.fin) + (j.fin <= j.debut ? 1440 : 0) - (hier ? 1440 : 0) : null;
+    if (fin !== null && debut <= maintenant && maintenant < fin) return [0, -debut];
+    if (!hier) return debut <= maintenant ? [1, -debut] : [2, debut];
+  }
+  return [hier ? 4 : 3, 0];
+}
 
 const atelier = (adresse: string | null | undefined): Lieu => ({
   cle: "atelier", lieu: "atelier", affaire_id: null, titre: "Atelier", adresse: adresse || null, acces: null, code: null,
@@ -45,28 +67,44 @@ export const LIEU_INCONNU: Lieu = { cle: "ailleurs", lieu: "inconnu", affaire_id
 
 /**
  * Où l'on peut être à cet instant : les chantiers du jour (et ceux de la nuit passée, avant midi), l'atelier si une
- * journée y est prévue. Sans rien au planning : l'atelier ou « Ailleurs », à choisir.
+ * journée y est prévue. Le lieu du moment passe en tête et il est choisi ; sur « Mon chantier », parmi les adresses du
+ * chantier ouvert. Sans rien au planning : l'atelier ou « Ailleurs », à choisir.
  */
 export function lieuxDuMoment(u: Urgence, maintenant: Date, affiche?: ChantierAffiche | null): { lieux: Lieu[]; choisi: string; auPlanning: boolean } {
-  const auj = parisJour(maintenant), hier = ajouterJours(auj, -1), matin = parisHeure(maintenant) < 12;
-  const duJour = (u.jours ?? []).filter((j) => j.jour === auj || (matin && j.nuit && j.jour === hier));
+  const auj = parisJour(maintenant), hier = ajouterJours(auj, -1), heure = parisMinutes(maintenant);
+  const duJour = (u.jours ?? []).filter((j) => j.jour === auj || (heure < 720 && j.nuit && j.jour === hier));
+  const cleDe = (j: ChantierAffiche & { atelier?: boolean }) => (j.atelier ? "atelier" : `c:${j.affaire_id}:${j.adresse ?? ""}`);
+  // Les lignes, celle du moment d'abord (à rang égal, l'ordre reçu).
+  const classees = duJour
+    .map((j, i) => ({ j, i, r: rang(j, auj, heure) }))
+    .sort((a, b) => a.r[0] - b.r[0] || a.r[1] - b.r[1] || a.i - b.i)
+    .map((x) => x.j);
   const lieux: Lieu[] = [];
-  const ajouter = (j: ChantierAffiche) => {
-    const cle = `c:${j.affaire_id}:${j.adresse ?? ""}`;
-    if (!lieux.some((l) => l.cle === cle))
-      lieux.push({ cle, lieu: "chantier", affaire_id: j.affaire_id, titre: `${j.numero} ${j.nom}`, adresse: j.adresse || null, acces: j.acces || null, code: j.code || null });
+  const ajouter = (j: ChantierAffiche, etape?: string) => {
+    if (!lieux.some((l) => l.cle === cleDe(j)))
+      lieux.push({ cle: cleDe(j), lieu: "chantier", affaire_id: j.affaire_id, titre: `${j.numero} ${j.nom}`, adresse: j.adresse || null, acces: j.acces || null, code: j.code || null, ...(etape ? { etape } : {}) });
   };
-  for (const j of duJour) if (!j.atelier) ajouter(j);
-  // « Mon chantier » ouvert : ce chantier-là passe en premier.
-  if (affiche) {
-    const deja = lieux.findIndex((l) => l.affaire_id === affiche.affaire_id);
-    if (deja < 0) ajouter(affiche);
-    const i = lieux.findIndex((l) => l.affaire_id === affiche.affaire_id);
-    lieux.unshift(...lieux.splice(i, 1));
+  for (const j of duJour) {
+    if (j.atelier) continue;
+    // L'accès et le code : ceux de la ligne du moment. L'étape : la première commencée ce jour-là à cette adresse.
+    const ici = classees.find((x) => !x.atelier && cleDe(x) === cleDe(j))!;
+    ajouter(ici, duJour.find((x) => !x.atelier && x.jour === ici.jour && x.etape && cleDe(x) === cleDe(j))?.etape);
   }
+  // « Mon chantier » ouvert : ce chantier-là reste en tête, même s'il n'est pas au planning du jour.
+  if (affiche && !lieux.some((l) => l.affaire_id === affiche.affaire_id)) ajouter(affiche);
   const auPlanning = duJour.length > 0;
   if (duJour.some((j) => j.atelier) || !auPlanning) lieux.push(atelier(u.atelier));
   if (!auPlanning && !affiche) lieux.push(LIEU_INCONNU);
+  const enTete = (cle: string | undefined) => {
+    const i = lieux.findIndex((l) => l.cle === cle);
+    if (i > 0) lieux.unshift(...lieux.splice(i, 1));
+  };
+  if (affiche) {
+    const siens = lieux.filter((l) => l.affaire_id === affiche.affaire_id);
+    lieux.splice(0, lieux.length, ...siens, ...lieux.filter((l) => l.affaire_id !== affiche.affaire_id));
+    const ici = classees.find((j) => !j.atelier && j.affaire_id === affiche.affaire_id);
+    if (ici) enTete(cleDe(ici));
+  } else if (classees[0]) enTete(cleDe(classees[0]));
   return { lieux, auPlanning, choisi: !auPlanning && !affiche ? LIEU_INCONNU.cle : lieux[0]!.cle };
 }
 

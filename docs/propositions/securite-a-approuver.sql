@@ -175,18 +175,23 @@ CREATE FUNCTION public.securite_int_atelier() RETURNS text LANGUAGE sql STABLE S
   SELECT nullif(btrim(l.adresse_complete), '') FROM public.lieux l WHERE l.type::text = 'atelier' AND l.actif ORDER BY l.created_at LIMIT 1 $f$;
 
 -- Les chantiers de la personne, de la veille (un travail de nuit) à dans sept jours : le téléphone les garde pour
--- s'en servir sans réseau. Mêmes lignes et mêmes adresses que « Mon planning ».
+-- s'en servir sans réseau. Mêmes lignes et mêmes adresses que « Mon planning ». Chaque ligne dit son premier début, sa
+-- dernière fin (« HH:MM ») et le type de l'étape commencée la première : le téléphone choisit ainsi l'adresse du moment.
 CREATE FUNCTION public.securite_int_jours(_employe uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' SET jit TO 'off' AS $f$
   WITH q AS (SELECT * FROM public.planning_int_affectations(public.heures_int_aujourdhui() - 1, public.heures_int_aujourdhui() + 7, _employe) WHERE _employe IS NOT NULL),
   l AS (SELECT q.jour, q.atelier, a.id AS affaire_id, a.numero, a.nom,
       CASE WHEN NOT q.atelier THEN nullif(btrim(coalesce(g.lieu_libre, a.lieu)), '') END AS adresse,
       CASE WHEN NOT q.atelier THEN nullif(concat_ws(' · ', nullif(btrim(g.acces), ''), nullif(btrim(a.acces_livraison), '')), '') END AS acces,
       CASE WHEN NOT q.atelier THEN nullif(btrim(a.code_acces), '') END AS code,
-      bool_or(q.lendemain OR coalesce(q.fin <= q.debut, false)) AS nuit, min(q.debut) AS debut
+      bool_or(q.lendemain OR coalesce(q.fin <= q.debut, false)) AS nuit, min(q.debut) AS debut,
+      -- En minutes, une fin avant le début comptée le lendemain : la plus tardive est bien la dernière.
+      max((extract(epoch FROM q.fin) / 60)::integer + CASE WHEN q.lendemain OR coalesce(q.fin <= q.debut, false) THEN 1440 ELSE 0 END) AS fin,
+      (array_agg(q.type ORDER BY q.debut NULLS LAST) FILTER (WHERE q.type IS NOT NULL))[1] AS etape
     FROM q JOIN public.affaires a ON a.id = q.affaire_id LEFT JOIN public.affaire_etapes_logistiques g ON g.id = q.etape_id
     GROUP BY 1, 2, 3, 4, 5, 6, 7, 8)
   SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('jour', l.jour, 'atelier', CASE WHEN l.atelier THEN true END, 'affaire_id', l.affaire_id,
-    'numero', l.numero, 'nom', l.nom, 'adresse', l.adresse, 'acces', l.acces, 'code', l.code, 'nuit', CASE WHEN l.nuit THEN true END))
+    'numero', l.numero, 'nom', l.nom, 'adresse', l.adresse, 'acces', l.acces, 'code', l.code, 'nuit', CASE WHEN l.nuit THEN true END,
+    'debut', to_char(l.debut, 'HH24:MI'), 'fin', to_char(make_time((l.fin % 1440) / 60, l.fin % 60, 0), 'HH24:MI'), 'etape', l.etape))
     ORDER BY l.jour, l.debut NULLS LAST, l.atelier, l.numero), '[]'::jsonb) FROM l $f$;
 
 CREATE FUNCTION public.securite_int_urgence(_employe uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $f$
