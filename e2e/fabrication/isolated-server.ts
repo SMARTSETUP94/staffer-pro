@@ -100,7 +100,7 @@ const server=await createServer({
         // Bureau : mêmes réponses que teintes.functions, null tant que la fonction manque.
         if(name==='lireTeintes'||name==='choisirTeinte'||name==='lireEtapesPeinture'||name==='enregistrerEtapesPeinture'){
           const [fonction,valeurs]:[string,Record<string,unknown>]=name==='lireTeintes'?['fabrication_teintes_lire',{_affaire:d.affaireId}]:name==='choisirTeinte'?['fabrication_teinte_choisir',{_affaire:d.affaireId,_cle:d.cle,_nuancier:d.nuancier,_code:d.code}]:name==='lireEtapesPeinture'?['fabrication_gamme_lire',{_metier:3}]:['fabrication_gamme_ecrire',{_metier:3,_etapes:JSON.stringify(d.etapes)}];
-          try{json(await bank.rpc(fonction,valeurs,true));}catch(error){if((name==='lireTeintes'||name==='lireEtapesPeinture')&&/does not exist/.test((error as Error).message)){json(null);return;}throw error;}return;
+          try{const avant=await sonneries();const rendu=await bank.rpc(fonction,valeurs,true);if(await sonneries()>avant)bank.listeners.forEach(fn=>fn());json(rendu);}catch(error){if((name==='lireTeintes'||name==='lireEtapesPeinture')&&/does not exist/.test((error as Error).message)){json(null);return;}throw error;}return;
         }
         if(name==='deposer-fiche'){const contenu=d.contenu??JSON.parse(readFileSync(resolve(project,'src/lib/fabrication/__tests__/fiches/cloison-essai.json'),'utf8'));const lu=await bank.rpc('fabrication_fiche_deposer',{_affaire:AFFAIRE,_piece:d.piece,_genre:d.genre??'montage',_contenu:contenu,_vue:d.vue??null},true);bank.listeners.forEach(fn=>fn());json(lu);return;}
         if(name==='activer-suivi'){await bank.db.exec(readFileSync(resolve(project,'drizzle/migrations/0235_ecran_suivi.sql'),'utf8'));bank.listeners.forEach(fn=>fn());json({ok:true});return;}
@@ -166,6 +166,13 @@ const server=await createServer({
         if(name==='modifierFabrication'&&d.action==='traiter'){await admin('fabrication_signalement_traiter',{_signalement:d.signalement,_reponse:d.reponse});json({id:null,ids:[]});return;}
         // Aperçu : fonction proposée exécutée sous l'identité bureau fictive, sans cookie ni session de poste.
         if(name==='readApercuFiche'||name==='readApercuFicheContenu'){const apercu=createApercuGateway(async()=>{throw new Error('hors périmètre');},undefined,undefined,async args=>{try{return await bank.rpc('fabrication_ecran_apercu_fiche',args,true);}catch(error){if(/does not exist/.test((error as Error).message))return null;throw error;}});json(name==='readApercuFiche'?await apercu.fiche(d.metier,d.piece):await apercu.ficheContenu(d.metier,d.piece,d.fiche));return;}
+        // Lot 2.29 : plan de débit, découpe et finition de l'aperçu, null tant que la fonction manque.
+        if(name==='readApercuAtelier'||name==='readApercuAtelierContenu'){
+          const ouNull=(fonction:string)=>async(args:object)=>{try{return await bank.rpc(fonction,Object.fromEntries(Object.entries(args).filter(([,v])=>v!==undefined)),true);}catch(error){if(/does not exist/.test((error as Error).message))return null;throw error;}};
+          const apercu=createApercuGateway(async()=>{throw new Error('hors périmètre');},undefined,undefined,ouNull('fabrication_ecran_apercu_fiche'),ouNull('fabrication_ecran_apercu_atelier'));
+          if(name==='readApercuAtelier'){apercuLectures++;json({debit:d.quoi==='debit'?await apercu.debit(d.metier,d.piece):null,decoupe:d.quoi==='decoupe'?await apercu.decoupe(d.metier,d.piece):null,finition:d.quoi==='finition'?await apercu.finition(d.metier,d.piece):null});return;}
+          json({debit:d.quoi==='debit'?await apercu.debitContenu(d.metier,d.piece,d.fiche):null,finition:d.quoi==='finition'?await apercu.finitionContenu(d.metier,d.piece,d.fiche):null});return;
+        }
         if(name==='readApercuSuivi'){apercuLectures++;const apercu=createApercuGateway(async()=>{throw new Error('hors périmètre');},undefined,async args=>{try{return await bank.rpc('fabrication_ecran_apercu_suivi',args,true);}catch(error){if(/does not exist/.test((error as Error).message))return null;throw error;}});json(await lireSuiviMetiers(m=>apercu.suivi(m,d.affaire),d.metier===0?METIERS_ATELIER:[d.metier]));return;}
         if(name==='readApercu'||name==='readApercuPlanning'||name==='readApercuChaines'||name==='readApercuTous'){
           apercuLectures++;const apercu=createApercuGateway(args=>bank.rpc('fabrication_ecran_apercu',Object.fromEntries(Object.entries(args).filter(([,v])=>v!==undefined)),true));
@@ -186,6 +193,8 @@ const server=await createServer({
         }
         if(name==='readScreenFiche'){json(await suiviGateway.fiche(h,d.metier,d.piece));return;}
         if(name==='readScreenFicheContenu'){json(await suiviGateway.ficheContenu(h,d.metier,d.piece,d.fiche));return;}
+        if(name==='readScreenAtelier'){json({debit:d.quoi==='debit'?await suiviGateway.debit(h,d.metier,d.piece):null,decoupe:d.quoi==='decoupe'?await suiviGateway.decoupe(h,d.metier,d.piece):null,finition:d.quoi==='finition'?await suiviGateway.finition(h,d.metier,d.piece):null});return;}
+        if(name==='readScreenAtelierContenu'){json({debit:d.quoi==='debit'?await suiviGateway.debitContenu(h,d.metier,d.piece,d.fiche):null,finition:d.quoi==='finition'?await suiviGateway.finitionContenu(h,d.metier,d.piece,d.fiche):null});return;}
         if(name==='readScreenTous'){json(await lirePiecesTous({pieces:(m,affaire,debut)=>bank.gateway.pieces(h,m,affaire,true,debut),chaines:(m,affaire,debut)=>bank.gateway.chaines(h,m,affaire,debut)},d.affaire));return;}
         if(name==='readScreenSuivi'){json(await lireSuiviMetiers(m=>suiviGateway.suivi(h,m,d.affaire),d.metier===0?METIERS_ATELIER:[d.metier]));return;}
         if(name==='readScreenReglages'){json(await bank.gateway.reglages(h));return;}
@@ -194,6 +203,7 @@ const server=await createServer({
         if(name==='readScreenEvents'){json((await bank.gateway.direct(h,d.metier,d.depuis)).lignes);return;}
         if(name==='mutateScreen'){
           if(d.action==='cocher'||d.action==='tout_decocher'){const coches=d.action==='cocher'?await suiviGateway.cocher(h,d.metier,d.piece,d.fiche,d.cle,d.coche,d.prenom??''):await suiviGateway.toutDecocher(h,d.metier,d.piece,d.fiche);json({done:null,geste:null,coches,serverNow:new Date().toISOString()});return;}
+          if(d.action==='panneau'){const panneau=await suiviGateway.panneau(h,d.metier,d.piece,d.fiche,d.cle,d.de,d.a,d.operation,d.prenom??'');json({done:null,geste:null,coches:null,panneau,serverNow:new Date().toISOString()});return;}
           const avant=await sonneries();const prevenir=async()=>{if(await sonneries()>avant)bank.listeners.forEach(fn=>fn());};
           if(d.action==='terminer'){
             // Let both real browser requests arrive before either SQL call starts.

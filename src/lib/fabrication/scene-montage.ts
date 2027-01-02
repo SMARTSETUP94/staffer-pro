@@ -11,6 +11,8 @@ export type SceneMontage = {
   /** Joue l'étape n, ou la montre tout de suite avec `vite`. `fini` est appelé une seule fois, jamais si l'étape est coupée. */
   etape: (n: number, options?: { vite?: boolean; fini?: () => void }) => void;
   voirATravers: (oui: boolean) => void;
+  /** L'objet entier, assemblé (0) ou écarté (1), chaque pièce dans sa couleur ; null garde celle de la matière. */
+  exposer: (m: ModuleFiche, couleur: (repere: string) => string | null, ecart: number, choisie?: string | null) => void;
   /** Une image fixe de l'étape, sans toucher à ce qui est affiché. */
   image: (m: ModuleFiche, n: number, largeur: number, hauteur: number) => string;
   arreter: () => void;
@@ -80,7 +82,7 @@ export function creerSceneMontage(hote: HTMLElement, f: FicheMontage, options: {
 
   let groupe = new T.Group(); let marques = new T.Group(); let noms = new T.Group(); let grille: T.GridHelper | null = null; let public_: T.Mesh | null = null;
   let piece: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>[] = []; let centres: T.Vector3[] = []; let teintes: string[] = [];
-  let mod: ModuleFiche | null = null; let taille = 1; let rang = -1; let travers = false; let trame = 0; let tour = 0; let fini = false;
+  let mod: ModuleFiche | null = null; let taille = 1; let rang = -1; let travers = false; let trame = 0; let tour = 0; let fini = false; let expose: (() => void) | null = null;
   const oeil = { az: 35, el: 24, d: 3000, c: new T.Vector3() };
 
   const poser = () => {
@@ -144,8 +146,20 @@ export function creerSceneMontage(hote: HTMLElement, f: FicheMontage, options: {
     });
   }
 
+  function exposer(m: ModuleFiche, couleur: (repere: string) => string | null, loin: number, choisie?: string | null): void {
+    const nouveau = mod !== m; if (nouveau) charger(m); arreter(); rang = -1; vider(marques); vider(noms); if (public_) public_.visible = true; groupe.rotation.x = 0; groupe.position.set(0, 0, 0);
+    const milieu = v3(m.b[0]).add(v3(m.b[1])).multiplyScalar(0.5); const vues = new Set<string>();
+    piece.forEach((x, i) => {
+      const r = m.pcs[i]?.r ?? ''; const sienne = choisie === r; x.visible = true; x.material.color.set(sienne ? AJOUT : (couleur(r) ?? teintes[i])); x.material.opacity = 1; x.material.depthWrite = true; x.castShadow = loin < 0.02;
+      (x.children[0] as T.LineSegments<T.BufferGeometry, T.LineBasicMaterial>).material.opacity = 0.75; const d = centres[i].clone().sub(milieu); d.y *= 1.1; x.position.copy(d.multiplyScalar(loin * 0.95));
+      if (loin > 0.15 && !vues.has(r)) { vues.add(r); const s = etiquette(r); s.scale.multiplyScalar(0.78); s.position.copy(centres[i]).add(x.position); noms.add(s); }
+    });
+    groupe.updateMatrixWorld(true); const b = new T.Box3(); piece.forEach(x => b.expandByObject(x)); const bas = b.isEmpty() ? 0 : b.min.y; groupe.position.y = -bas; groupe.updateMatrixWorld(true); b.translate(new T.Vector3(0, -bas, 0));
+    const but = reculer(b, oeil.az, oeil.el); oeil.c.copy(but.c); oeil.d = but.d; dessiner(); expose = () => exposer(m, couleur, loin, choisie);
+  }
+
   function etape(n: number, o: { vite?: boolean; fini?: () => void } = {}): void {
-    arreter(); const e = mod?.S[n]; if (!mod || !e) return; const precedente = mod.S[n - 1]; const poses = dejaPosees(mod, n); const avant = new Set(poses); const vues = [...new Set([...poses, ...e.I])]; const visibles = vues.length ? vues : piece.map((_, i) => i);
+    expose = null; arreter(); const e = mod?.S[n]; if (!mod || !e) return; const precedente = mod.S[n - 1]; const poses = dejaPosees(mod, n); const avant = new Set(poses); const vues = [...new Set([...poses, ...e.I])]; const visibles = vues.length ? vues : piece.map((_, i) => i);
     const suite = n === rang + 1 && !e.V && !precedente?.V; rang = n; piece.forEach(m => m.position.set(0, 0, 0)); peindre(e, avant); marquer(e); nommer(e); if (public_) public_.visible = e.pl === 0;
     const a1 = bascule(e.pl); const a0 = suite && precedente ? bascule(precedente.pl) : a1; const tourne = a0 !== a1; const but = { az: e.az, el: e.el, ...reculer(coucher(a1, visibles), e.az, e.el) }; const dep = { az: oeil.az, el: oeil.el, d: oeil.d, c: oeil.c.clone() };
     const da = ((((but.az - dep.az) % 360) + 540) % 360) - 180; const loin = taille * 0.75; const inverse = new T.Euler(-a1, 0, 0); const vers = e.I.map((_, k) => v3(DIR[e.d[k] ?? 'top']).applyEuler(inverse));
@@ -179,10 +193,10 @@ export function creerSceneMontage(hote: HTMLElement, f: FicheMontage, options: {
   };
   const molette = (e: WheelEvent) => { e.preventDefault(); oeil.d = Math.max(taille * 0.3, Math.min(taille * 12, oeil.d * Math.exp(e.deltaY * 0.001))); if (!trame) dessiner(); };
   toile.addEventListener('pointerdown', bas); toile.addEventListener('pointermove', mouvement); toile.addEventListener('pointerup', haut); toile.addEventListener('pointercancel', haut); toile.addEventListener('wheel', molette, { passive: false });
-  const regard = new ResizeObserver(() => { mesurer(); if (!trame && rang >= 0) { const r = rang; const fin = tour; etape(r, { vite: true }); void fin; } }); regard.observe(hote); mesurer();
+  const regard = new ResizeObserver(() => { mesurer(); if (expose) expose(); else if (!trame && rang >= 0) { const r = rang; const fin = tour; etape(r, { vite: true }); void fin; } }); regard.observe(hote); mesurer();
 
   return {
-    charger, etape, image, arreter, voirATravers: oui => { travers = oui; const e = mod?.S[rang]; if (mod && e) { peindre(e, new Set(dejaPosees(mod, rang))); if (!trame) dessiner(); } },
+    charger, etape, exposer, image, arreter, voirATravers: oui => { travers = oui; const e = mod?.S[rang]; if (mod && e) { peindre(e, new Set(dejaPosees(mod, rang))); if (!trame) dessiner(); } },
     detruire: () => { if (fini) return; arreter(); fini = true; regard.disconnect(); jeter(monde); rendu.dispose(); rendu.forceContextLoss(); toile.remove(); },
   };
 }

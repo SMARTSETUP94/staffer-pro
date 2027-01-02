@@ -8,6 +8,7 @@ import {
   type EtatFiche, type FicheMontage as Fiche, type GesteCoche, type LigneReunir, type ModuleFiche, type OngletFiche, type PieceReunir,
 } from '@/lib/fabrication/fiche-montage';
 import type { SceneMontage } from '@/lib/fabrication/scene-montage';
+import { phraseDecoupe, type Decoupe } from '@/lib/fabrication/fiche-debit';
 
 /** Où en est le montage : gardé par la fiche ouverte, pour revenir à la même étape après un détour par le plan. */
 export type PositionFiche = { module: number; etape: number };
@@ -22,16 +23,16 @@ function FormePiece({ piece, fiche, largeur = 54 }: { piece: Pick<PieceReunir, '
 }
 const Repere = ({ children }: { children: string }) => <span className="ae-fm-repere">{children}</span>;
 
-function Reunir({ fiche, coches, prenom, inactif, onToutDecocher, onMonter }: { fiche: Fiche; coches: Coches; prenom: string | null; inactif: boolean; onToutDecocher: () => void; onMonter: () => void }) {
+function Reunir({ fiche, coches, decoupe, prenom, inactif, onToutDecocher, onMonter }: { fiche: Fiche; coches: Coches; decoupe: Decoupe | null; prenom: string | null; inactif: boolean; onToutDecocher: () => void; onMonter: () => void }) {
   const lignes = useMemo(() => lignesReunir(fiche), [fiche]); const [question, setQuestion] = useState(false);
   const vus = coches.lire(); const faites = lignes.filter(l => vus.has(l.cle)).length;
   const bloc = (genre: LigneReunir['genre'], titre: string, aide: string) => {
     const L = lignes.filter(l => l.genre === genre); if (!L.length) return null;
     return <section className="ae-fm-bloc"><h3>{titre}</h3><p>{aide}</p><div className="ae-fm-lignes">{L.map(l => {
-      const coche = vus.has(l.cle); const par = vus.get(l.cle);
+      const coche = vus.has(l.cle); const par = vus.get(l.cle); const scie = l.piece ? phraseDecoupe(decoupe, l.piece.r, l.piece.n) : null;
       return <button key={l.cle} type="button" className="ae-fm-ligne" aria-pressed={coche} disabled={inactif} onClick={() => coches.toucher(l.cle, prenom)}>
         {l.piece && <FormePiece piece={l.piece} fiche={fiche} />}
-        <span className="ae-fm-texte"><b>{l.piece && <><Repere>{l.piece.r}</Repere> </>}{l.titre}</b>{l.detail && <small>{l.detail}</small>}{l.note && <small>{l.note}</small>}{coche && par && <small className="ae-fm-par">{par}</small>}</span>
+        <span className="ae-fm-texte"><b>{l.piece && <><Repere>{l.piece.r}</Repere> </>}{l.titre}</b>{l.detail && <small>{l.detail}</small>}{l.note && <small>{l.note}</small>}{scie && <small className="ae-fm-decoupe" data-k={scie.etat}>{scie.texte}</small>}{coche && par && <small className="ae-fm-par">{par}</small>}</span>
         {l.combien && <span className="ae-fm-combien">{/^[\d\s\u202f]+$/.test(l.combien) ? `× ${l.combien}` : l.combien}</span>}
         <span className="ae-fm-case" aria-hidden="true">{coche && <Check />}</span>
       </button>;
@@ -168,14 +169,14 @@ function Guide({ fiche, coches, position, onPosition, onMontrer }: { fiche: Fich
 }
 
 /** Les trois onglets d'une pièce qui a une fiche de montage. À remonter (`key`) quand la fiche est remplacée. Sans fiche, rien de tout cela n'est chargé. */
-export function FicheMontage({ fiche, etat, onglet, position, onPosition, onMontrer, prenom, inactif, onCocher, onToutDecocher, onProbleme }: {
-  fiche: Fiche; etat: EtatFiche; onglet: OngletFiche; position: PositionFiche; onPosition: (p: PositionFiche) => void; onMontrer: (p: PositionFiche) => void; prenom: string | null; inactif: boolean;
+export function FicheMontage({ fiche, etat, decoupe = null, onglet, position, onPosition, onMontrer, prenom, inactif, onCocher, onToutDecocher, onProbleme }: {
+  fiche: Fiche; etat: EtatFiche; /** Ce que le Numérique a déjà découpé, si un plan de débit existe. */ decoupe?: Decoupe | null; onglet: OngletFiche; position: PositionFiche; onPosition: (p: PositionFiche) => void; onMontrer: (p: PositionFiche) => void; prenom: string | null; inactif: boolean;
   onCocher: (cle: string, coche: boolean) => Promise<GesteCoche | null>; onToutDecocher: () => void; onProbleme: (note: string) => void;
 }) {
   const [, redessiner] = useReducer((n: number) => n + 1, 0); const envoyer = useRef(onCocher); envoyer.current = onCocher;
   const [coches] = useState(() => creerCoches(etat.coches, (cle, coche) => envoyer.current(cle, coche), redessiner));
   useEffect(() => { coches.relire(etat.coches); }, [coches, etat.coches]);
-  if (onglet === 'reunir') return <Reunir fiche={fiche} coches={coches} prenom={prenom} inactif={inactif} onToutDecocher={onToutDecocher} onMonter={() => onMontrer(position)} />;
+  if (onglet === 'reunir') return <Reunir fiche={fiche} coches={coches} decoupe={decoupe} prenom={prenom} inactif={inactif} onToutDecocher={onToutDecocher} onMonter={() => onMontrer(position)} />;
   if (onglet === 'guide') return <Guide fiche={fiche} coches={coches} position={position} onPosition={onPosition} onMontrer={onMontrer} />;
   return <Monter fiche={fiche} coches={coches} position={position} onPosition={onPosition} prenom={prenom} inactif={inactif} onProbleme={onProbleme} />;
 }

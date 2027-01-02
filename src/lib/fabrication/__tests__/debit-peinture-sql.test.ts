@@ -520,6 +520,80 @@ describe("Débit et peinture — l'aperçu et les accès", () => {
     expect(await vue.finitionContenu(3, piece, f.fiche_id)).toEqual(finition());
     expect(await nombre("SELECT count(*)::int v FROM fabrication_panneaux")).toBe(1);
   });
+  it("les quatre lectures de l'aperçu suivent la tablette : sans fiche, en cours, plan remplacé puis retiré", async () => {
+    const vue = createApercuGateway(
+      async () => null,
+      undefined,
+      undefined,
+      undefined,
+      async (a) =>
+        valeur<unknown>("SELECT fabrication_ecran_apercu_atelier($1,$2,$3,$4) v", [
+          a._metier,
+          a._piece,
+          a._quoi,
+          a._fiche ?? null,
+        ]),
+    );
+    // Chaque lecture sous le métier qui s'en sert : Numérique, Menuiserie, Peinture.
+    async function comparer(fiche: string, cible = piece) {
+      const tablette = {
+        debit: await gateway.debit(session, 4, cible),
+        contenu: await gateway.debitContenu(session, 4, cible, fiche),
+        decoupe: await gateway.decoupe(session, 1, cible),
+        finition: await gateway.finition(session, 3, cible),
+      };
+      await bureau();
+      expect({
+        debit: await vue.debit(4, cible),
+        contenu: await vue.debitContenu(4, cible, fiche),
+        decoupe: await vue.decoupe(1, cible),
+        finition: await vue.finition(3, cible),
+      }).toEqual(tablette);
+      return tablette;
+    }
+    const rien = { debit: null, contenu: null, decoupe: null, finition: null };
+    expect(await comparer(operation(0))).toEqual(rien);
+
+    const d = await deposer("debit", plan(), null);
+    await deposer("finition", finition(), piece);
+    await choisir(CHOISIE[0]!.cle, "RAL", "9005");
+    await regler([{ cle: "poncer", t: "Poncer", x: "" }]);
+    await couper(d.fiche_id, P1, 0, 1, 1);
+    await couper(d.fiche_id, B, 0, 2, 2, { empreinte: seconde, prenom: "Lila" });
+    const f = (await gateway.finition(session, 3, piece))!;
+    await gateway.cocher(session, 3, piece, f.id, "e:poncer", true, "Olivier");
+    await bureau();
+    const enCours = await comparer(d.fiche_id);
+    // L'égalité porte bien sur des lectures remplies.
+    expect(enCours.debit?.faits).toHaveLength(2);
+    expect(enCours.contenu).toEqual(plan());
+    expect(enCours.decoupe?.["A1"]).toEqual([1, 1, "Plateau"]);
+    expect(enCours.finition).toMatchObject({
+      references: CHOISIE,
+      etapes: [{ cle: "poncer" }],
+      coches: [{ cle: "e:poncer", par: "Olivier" }],
+    });
+
+    const nouveau = plan();
+    nouveau.lots[1]!.pan[1]!.cle = "aaaaaaaaaaaaaaaa";
+    const g = await deposer("debit", nouveau, null, d.fiche_id);
+    // L'ancienne fiche ne se lit plus, ni d'un côté ni de l'autre.
+    expect((await comparer(d.fiche_id)).contenu).toBeNull();
+    await bureau();
+    expect((await comparer(g.fiche_id)).contenu).toEqual(nouveau);
+    // La voisine n'est qu'à la Peinture : refusée au Numérique des deux côtés, et rien de « découpé » pour elle.
+    await expect(gateway.debit(session, 4, voisine)).rejects.toThrow();
+    await bureau();
+    await expect(vue.debit(4, voisine)).rejects.toThrow(/non affichée/);
+    expect(await vue.decoupe(3, voisine)).toBeNull();
+    expect(await gateway.decoupe(session, 3, voisine)).toBeNull();
+
+    await bureau();
+    await deposer("debit", null, null, g.fiche_id);
+    const apres = await comparer(g.fiche_id);
+    expect([apres.debit, apres.contenu, apres.decoupe]).toEqual([null, null, null]);
+    expect(apres.finition?.coches).toEqual([{ cle: "e:poncer", par: "Olivier" }]);
+  });
   it("session révoquée : rien ; aperçu refusé au visiteur, au connecteur et aux autres rôles", async () => {
     const d = await deposer("debit", plan(), null);
     await banc.db.query(

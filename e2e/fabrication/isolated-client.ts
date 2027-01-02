@@ -41,3 +41,7 @@ export const lireTeintes=(input:{data:unknown})=>call('lireTeintes',input);
 export const choisirTeinte=(input:{data:unknown})=>call('choisirTeinte',input);
 export const lireEtapesPeinture=()=>call('lireEtapesPeinture');
 export const enregistrerEtapesPeinture=(input:{data:unknown})=>call('enregistrerEtapesPeinture',input);
+export const readScreenAtelier=(input:{data:unknown})=>call('readScreenAtelier',input);
+export const readScreenAtelierContenu=(input:{data:unknown})=>call('readScreenAtelierContenu',input);
+export const readApercuAtelier=(input:{data:unknown})=>call('readApercuAtelier',input);
+export const readApercuAtelierContenu=(input:{data:unknown})=>call('readApercuAtelierContenu',input);
